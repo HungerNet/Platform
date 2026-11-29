@@ -1,96 +1,63 @@
+"""Username generation.
+
+Usernames are derived from display names: Unicode is folded to ASCII, everything except
+``[a-z0-9_]`` is dropped, and collisions get the lowest free numeric suffix starting at 2
+(``johnsmith``, ``johnsmith2``, ``johnsmith3``...). The same rules apply to local sign-up,
+OAuth sign-up, and profile edits, so behaviour is identical in every deployment mode.
+"""
+
 from __future__ import annotations
 
 import re
-import secrets
+import unicodedata
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import User
 
-USERNAME_PATTERN = re.compile(r"^[a-z0-9_]+$")
-GENERATED_USERNAME_PATTERN = re.compile(r"^([a-z0-9_]+)#\d{4}$")
+USERNAME_PATTERN = re.compile(r"^[a-z0-9_]{1,64}$")
+MAX_USERNAME_LENGTH = 64
+FALLBACK_USERNAME = "user"
 
 
-class ReservedUsernameError(ValueError):
-    pass
+def slugify_username(value: str) -> str:
+    """``"John Smith"`` -> ``"johnsmith"``; ``"Zoë-Ä"`` -> ``"zoe_a"``; empty -> ``"user"``."""
+    folded = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-z0-9_]", "", folded.lower().replace("-", "_"))[:MAX_USERNAME_LENGTH]
+    return slug or FALLBACK_USERNAME
 
 
-def username_base(display_name: str) -> str:
-    normalized = display_name.lower().replace("-", "_")
-    base = re.sub(r"[^a-z0-9_]", "", normalized)[:59]
-    return base or "user"
-
-
-async def _username_exists(
-    db: AsyncSession,
-    username: str,
-    *,
-    exclude_user_id: str | None = None,
-) -> bool:
-    query = select(User.id).where(User.username == username)
+async def _taken_usernames(
+    db: AsyncSession, base: str, *, exclude_user_id: str | None = None
+) -> set[str]:
+    query = select(User.username).where(User.username.startswith(base, autoescape=True))
     if exclude_user_id is not None:
         query = query.where(User.id != exclude_user_id)
-    return await db.scalar(query) is not None
+    return set((await db.scalars(query)).all())
+
+
+async def unique_username(
+    db: AsyncSession, requested: str, *, exclude_user_id: str | None = None
+) -> str:
+    """Return ``requested`` if free, otherwise ``requested`` + the lowest free suffix >= 2."""
+    if not USERNAME_PATTERN.fullmatch(requested):
+        raise ValueError("Username must be 1-64 lowercase letters, numbers, or underscores")
+    taken = await _taken_usernames(db, requested, exclude_user_id=exclude_user_id)
+    if requested not in taken:
+        return requested
+    suffix = 2
+    while True:
+        suffix_text = str(suffix)
+        base = requested[: MAX_USERNAME_LENGTH - len(suffix_text)]
+        candidate = f"{base}{suffix_text}"
+        if base != requested:
+            # A 64-character name had to be shortened; the prefetched set doesn't cover it.
+            taken |= await _taken_usernames(db, candidate, exclude_user_id=exclude_user_id)
+        if candidate not in taken:
+            return candidate
+        suffix += 1
 
 
 async def generate_username(db: AsyncSession, display_name: str) -> str:
-    return await resolve_new_username(db, None, display_name)
-
-
-async def resolve_new_username(db: AsyncSession, requested_username: str | None, display_name: str) -> str:
-    base = requested_username if requested_username is not None else username_base(display_name)
-    if not USERNAME_PATTERN.fullmatch(base):
-        raise ValueError("Username must contain only lowercase letters, numbers, and underscores")
-    reserved = await db.scalars(
-        select(User.username).where(User.username.startswith(f"{base}#", autoescape=True))
-    )
-    if not await _username_exists(db, base) and not any(
-        (match := GENERATED_USERNAME_PATTERN.fullmatch(username)) and match.group(1) == base
-        for username in reserved
-    ):
-        return base
-
-    for _ in range(10000):
-        username = f"{base}#{secrets.randbelow(10000):04d}"
-        if not await _username_exists(db, username):
-            return username
-    raise ValueError("Could not generate a unique username")
-
-
-async def resolve_edited_username(
-    db: AsyncSession,
-    requested_username: str,
-    *,
-    current_username: str,
-    user_id: str,
-) -> str:
-    if not USERNAME_PATTERN.fullmatch(requested_username):
-        raise ValueError("Username must contain only lowercase letters, numbers, and underscores")
-
-    generated_match = GENERATED_USERNAME_PATTERN.fullmatch(current_username)
-    if generated_match and requested_username == generated_match.group(1):
-        raise ReservedUsernameError("The base of your generated username is reserved")
-
-    generated_names = await db.scalars(
-        select(User.username)
-        .where(
-            User.username.startswith(f"{requested_username}#", autoescape=True),
-            User.id != user_id,
-        )
-    )
-    if any(
-        (match := GENERATED_USERNAME_PATTERN.fullmatch(username))
-        and match.group(1) == requested_username
-        for username in generated_names
-    ):
-        raise ReservedUsernameError("The base of a generated username is reserved")
-
-    if not await _username_exists(db, requested_username, exclude_user_id=user_id):
-        return requested_username
-
-    for _ in range(10000):
-        username = f"{requested_username}#{secrets.randbelow(10000):04d}"
-        if not await _username_exists(db, username, exclude_user_id=user_id):
-            return username
-    raise ValueError("Could not generate a unique username")
+    return await unique_username(db, slugify_username(display_name))

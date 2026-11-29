@@ -73,7 +73,9 @@ def _request(
 
 
 def test_mfa_setup_return_url_replaces_untrusted_challenge_parameters() -> None:
-    return_to = "https://account.hungernet.dev/profile?tab=security&mfa_setup=0&mfa_challenge=bad#top"
+    return_to = (
+        "https://account.hungernet.dev/profile?tab=security&mfa_setup=0&mfa_challenge=bad#top"
+    )
 
     challenge_url = _mfa_challenge_return_url(
         return_to,
@@ -107,7 +109,6 @@ async def test_optional_mfa_enrollment_and_sequential_login(
         created = await register(
             RegisterRequest(
                 email="member@example.test",
-                username="member_one",
                 display_name="Member One",
                 password=PASSWORD,
             ),
@@ -116,7 +117,7 @@ async def test_optional_mfa_enrollment_and_sequential_login(
             response=Response(),
         )
         assert created["authenticated"]
-        user = await db.scalar(select(User).where(User.username == "member_one"))
+        user = await db.scalar(select(User).where(User.username == "memberone"))
         assert user is not None and user.totp_secret is None
         assert user.display_name == "Member One"
 
@@ -175,8 +176,10 @@ async def test_optional_mfa_enrollment_and_sequential_login(
             db,
         )
         assert session.authenticated and session.user is not None
-        assert session.user.username == "member_one"
-        db_session = await db.scalar(select(models.Session).where(models.Session.user_id == user.id))
+        assert session.user.username == "memberone"
+        db_session = await db.scalar(
+            select(models.Session).where(models.Session.user_id == user.id)
+        )
         assert db_session is not None
         assert db_session.expires_at - db_session.created_at > timedelta(days=89)
 
@@ -190,7 +193,6 @@ async def test_optional_mfa_can_be_disabled_with_password_and_current_code() -> 
         await register(
             RegisterRequest(
                 email="mfa-disable@example.test",
-                username="mfa_disable",
                 display_name="MFA Disable",
                 password=PASSWORD,
             ),
@@ -198,7 +200,7 @@ async def test_optional_mfa_can_be_disabled_with_password_and_current_code() -> 
             request=_request(),
             response=Response(),
         )
-        user = await db.scalar(select(User).where(User.username == "mfa_disable"))
+        user = await db.scalar(select(User).where(User.username == "mfadisable"))
         assert user is not None
         credentials = CredentialsRequest(identifier=user.username, password=PASSWORD)
         setup = await setup_mfa(credentials, _request(), db)
@@ -235,7 +237,6 @@ async def test_required_role_prompts_for_mfa_enrollment() -> None:
         await register(
             RegisterRequest(
                 email="required@example.test",
-                username="required_user",
                 display_name="Required User",
                 password=PASSWORD,
             ),
@@ -243,7 +244,7 @@ async def test_required_role_prompts_for_mfa_enrollment() -> None:
             request=_request(),
             response=Response(),
         )
-        user = await db.scalar(select(User).where(User.username == "required_user"))
+        user = await db.scalar(select(User).where(User.username == "requireduser"))
         assert user is not None
         await PermissionService.seed_member_role(db)
         role = Role(key="protected", name="Protected", requires_mfa=True)
@@ -253,7 +254,7 @@ async def test_required_role_prompts_for_mfa_enrollment() -> None:
         await db.commit()
 
         result = await login(
-            CredentialsRequest(identifier="required_user", password=PASSWORD),
+            CredentialsRequest(identifier="requireduser", password=PASSWORD),
             _request(),
             Response(),
             db,
@@ -270,7 +271,6 @@ async def test_inactive_accounts_cannot_login_or_start_mfa_setup() -> None:
         await register(
             RegisterRequest(
                 email="inactive@example.test",
-                username="inactive",
                 display_name="Inactive User",
                 password=PASSWORD,
             ),
@@ -278,11 +278,11 @@ async def test_inactive_accounts_cannot_login_or_start_mfa_setup() -> None:
             request=_request(),
             response=Response(),
         )
-        user = await db.scalar(select(User).where(User.username == "inactive"))
+        user = await db.scalar(select(User).where(User.username == "inactiveuser"))
         assert user is not None
         user.is_active = False
         await db.commit()
-        credentials = CredentialsRequest(identifier="inactive", password=PASSWORD)
+        credentials = CredentialsRequest(identifier="inactiveuser", password=PASSWORD)
 
         with pytest.raises(HTTPException) as login_error:
             await login(credentials, _request(), Response(), db)

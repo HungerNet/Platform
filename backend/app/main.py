@@ -22,6 +22,8 @@ from app.core.middleware import (
     SecurityHeadersMiddleware,
 )
 from app.core.observability import configure_logging
+from app.db.session import SessionLocal
+from app.services.bootstrap import run_startup_bootstrap
 
 configure_logging(settings.log_level)
 
@@ -32,10 +34,12 @@ async def lifespan(app: FastAPI):
     if settings.rate_limit_enabled:
         await redis.ping()
     app.state.redis = redis
+    await run_startup_bootstrap(SessionLocal)
     try:
         yield
     finally:
         await redis.aclose()
+
 
 app = FastAPI(
     title=settings.app_name,
@@ -67,11 +71,17 @@ app.add_middleware(RequestContextMiddleware)
 
 @app.exception_handler(StarletteHTTPException)
 async def http_error_handler(request: Request, exception: StarletteHTTPException) -> JSONResponse:
+    # ``detail`` may be a plain message or {"code": ..., "message": ...} for machine-readable
+    # errors such as ``sudo_required``.
+    code = "http_error"
     detail = exception.detail if isinstance(exception.detail, str) else "Request failed"
+    if isinstance(exception.detail, dict):
+        code = str(exception.detail.get("code") or code)
+        detail = str(exception.detail.get("message") or detail)
     return JSONResponse(
         status_code=exception.status_code,
         content={
-            "code": "http_error",
+            "code": code,
             "message": detail,
             "requestId": getattr(request.state, "request_id", None),
         },

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -8,8 +9,9 @@ from app.core.security import validate_password
 
 
 class RegisterRequest(BaseModel):
+    """Local sign-up. The username is generated from ``display_name`` server-side."""
+
     email: str = Field(min_length=3, max_length=254)
-    username: str | None = Field(default=None, min_length=1, max_length=64)
     display_name: str = Field(min_length=1, max_length=120)
     password: str = Field(min_length=12, max_length=128)
 
@@ -20,13 +22,6 @@ class RegisterRequest(BaseModel):
         if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", normalized):
             raise ValueError("Enter a valid email address")
         return normalized
-
-    @field_validator("username")
-    @classmethod
-    def validate_username(cls, value: str | None) -> str | None:
-        if value is not None and not re.fullmatch(r"[a-z0-9_]+", value):
-            raise ValueError("Username must contain only lowercase letters, numbers, and underscores")
-        return value
 
     @field_validator("display_name")
     @classmethod
@@ -59,22 +54,17 @@ class MfaSetupChallengeRequest(BaseModel):
     challenge: str = Field(min_length=32, max_length=128)
 
 
-class TokenResponse(BaseModel):
-    access_token: str = Field(..., description="Session token used for bearer authentication.")
-    token_type: str = Field(default="bearer")
-    expires_in_minutes: int = Field(default=60)
+class SudoRequest(BaseModel):
+    """Step 1: ``password`` only. Step 2 (accounts with MFA): ``password`` + ``code``."""
+
+    password: str = Field(min_length=1, max_length=128)
+    code: str | None = Field(default=None, pattern=r"^\d{6}$")
 
 
-class OAuthStartResponse(BaseModel):
-    provider: str
-    state: str
-    authorization_url: str
-
-
-class OAuthCallbackResponse(BaseModel):
-    provider: str
-    status: str = "ok"
-    user_id: str | None = None
+class SudoStatusResponse(BaseModel):
+    active: bool
+    expires_at: datetime | None = None
+    mfa_required: bool = False
 
 
 class SessionStatusResponse(BaseModel):
@@ -91,3 +81,6 @@ class SessionUserResponse(BaseModel):
     display_name: str = Field(serialization_alias="displayName")
     avatar_url: str | None = Field(default=None, serialization_alias="avatarUrl")
     permissions: list[str] = Field(default_factory=list)
+    # The status the user selected (online/idle/dnd/invisible) and their custom status.
+    presence: str = "online"
+    custom_status: str | None = Field(default=None, serialization_alias="customStatus")

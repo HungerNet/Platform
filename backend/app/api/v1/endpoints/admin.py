@@ -1,9 +1,6 @@
 from __future__ import annotations
 
-import re
 from datetime import UTC, datetime
-from pathlib import Path
-from urllib.parse import urlsplit
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import delete, func, select, update
@@ -15,27 +12,27 @@ from app.core.config import settings
 from app.core.deps import (
     get_current_user,
     get_db,
+    require_admin_access,
     require_csrf,
     require_permission,
+    require_sudo,
 )
-from app.core.security import encrypt_secret
+from app.core.security import decrypt_secret, encrypt_secret
 from app.db.models import (
-    Announcement,
     AppRefreshToken,
     AuditEvent,
     OAuthProviderConfig,
     OAuthTransaction,
     Permission,
-    Project,
     Role,
     Session,
     User,
     UserRole,
 )
 from app.integrations.oauth import (
+    SUPPORTED_PROVIDERS,
     OAuthProviderError,
-    load_provider_config,
-    provider_config_metadata,
+    normalize_tenant,
     verify_provider_credentials,
 )
 from app.schemas.admin import (
@@ -45,26 +42,44 @@ from app.schemas.admin import (
     AuditEventResponse,
     OAuthProviderConfigRequest,
     OAuthProviderConfigResponse,
+    OAuthProviderTestRequest,
     RoleAssignmentRequest,
     RoleCreateRequest,
     RoleResponse,
     RoleUpdateRequest,
     UserStatusUpdateRequest,
 )
-from app.services.permission_service import PERMISSION_REGISTRY, role_identifier
-from app.services.username_service import ReservedUsernameError, resolve_edited_username
+from app.services.media_service import delete_image, stored_file
+from app.services.permission_service import (
+    PERMISSION_REGISTRY,
+    PERMISSIONS,
+    PermissionService,
+    is_superuser,
+    role_identifier,
+)
+from app.services.username_service import unique_username
 
-router = APIRouter(prefix="/admin", tags=["admin"])
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin_access)])
 
 
-def avatar_storage_file(avatar_url: str | None) -> Path | None:
-    if not avatar_url:
-        return None
-    path = urlsplit(avatar_url).path
-    match = re.search(r"/media/avatars/([a-f0-9]{32}\.(?:png|jpg|gif|webp))$", path)
-    if match is None:
-        return None
-    return Path(settings.avatar_storage_dir) / "avatars" / match.group(1)
+async def permission_rows(db: AsyncSession, keys: list[str]) -> list[Permission]:
+    wanted = set(keys)
+    return [row for row in await PermissionService.ensure_permission_rows(db) if row.key in wanted]
+
+
+async def other_active_superusers(db: AsyncSession, user_id: str) -> int:
+    return (
+        await db.scalar(
+            select(func.count())
+            .select_from(User)
+            .where(
+                User.id != user_id,
+                User.is_active.is_(True),
+                (User.is_superuser.is_(True) | User.roles.any(Role.key == "superuser")),
+            )
+        )
+        or 0
+    )
 
 
 async def find_role(db: AsyncSession, identifier: str) -> Role | None:
@@ -101,7 +116,7 @@ async def revoke_user_sessions(db: AsyncSession, user_ids: list[str]) -> None:
 async def list_users(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100000),
-    _: User = Depends(require_permission("platform.admin.users.read")),
+    _: User = Depends(require_permission("admin.users.read")),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, object]:
     query = select(User).options(selectinload(User.roles)).order_by(User.created_at.desc())
@@ -127,7 +142,7 @@ async def list_users(
 
 @router.get("/roles", response_model=list[RoleResponse])
 async def list_roles(
-    _: User = Depends(require_permission("platform.admin.roles.manage")),
+    _: User = Depends(require_permission("admin.roles.manage")),
     db: AsyncSession = Depends(get_db),
 ) -> list[RoleResponse]:
     roles = await db.scalars(
@@ -151,7 +166,7 @@ async def list_roles(
 @router.get("/users/{user_id}", response_model=AdminUserDetailResponse)
 async def get_user(
     user_id: str,
-    _: User = Depends(require_permission("platform.admin.users.read")),
+    _: User = Depends(require_permission("admin.users.read")),
     db: AsyncSession = Depends(get_db),
 ) -> AdminUserDetailResponse:
     user = await db.scalar(
@@ -162,14 +177,12 @@ async def get_user(
             selectinload(User.permissions),
             selectinload(User.identities),
             selectinload(User.sessions),
-            selectinload(User.projects),
         )
     )
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    from app.services.permission_service import PermissionService
 
-    avatar_file = avatar_storage_file(user.avatar_url)
+    avatar_file = stored_file(user.avatar_url, "avatars")
     avatar_exists = bool(avatar_file and avatar_file.is_file())
     avatar_bytes = avatar_file.stat().st_size if avatar_exists and avatar_file else 0
     return AdminUserDetailResponse(
@@ -189,7 +202,6 @@ async def get_user(
         identities=user.identities,
         sessions=user.sessions,
         permissions=PermissionService.effective_permissions(user),
-        project_count=len(user.projects),
         storage={
             "avatar_filename": avatar_file.name if avatar_file else None,
             "avatar_exists": avatar_exists,
@@ -203,7 +215,7 @@ async def get_user(
     response_model=AdminUserDetailResponse,
     dependencies=[
         Depends(require_csrf),
-        Depends(require_permission("platform.admin.users.update")),
+        Depends(require_permission("admin.users.update")),
     ],
 )
 async def update_user(
@@ -220,13 +232,8 @@ async def update_user(
     username = updates.get("username")
     if username is not None and username != user.username:
         try:
-            updates["username"] = await resolve_edited_username(
-                db,
-                username,
-                current_username=user.username,
-                user_id=user.id,
-            )
-        except (ReservedUsernameError, ValueError) as error:
+            updates["username"] = await unique_username(db, username, exclude_user_id=user.id)
+        except ValueError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
     if "email" in updates and updates["email"] is not None:
         conflict = await db.scalar(
@@ -235,27 +242,9 @@ async def update_user(
         if conflict:
             raise HTTPException(status_code=409, detail="Email is already in use")
 
-    if (
-        updates.get("is_superuser") is False
-        and (user.is_superuser or any(role.key == "superuser" for role in user.roles))
-        and user.is_active
-    ):
-        active_admins = (
-            await db.scalar(
-                select(func.count())
-                .select_from(User)
-                .where(
-                    User.id != user.id,
-                    User.is_active.is_(True),
-                    (User.is_superuser.is_(True) | User.roles.any(Role.key == "superuser")),
-                )
-            )
-            or 0
-        )
-        if active_admins == 0:
-            raise HTTPException(
-                status_code=409, detail="Cannot remove the last active administrator"
-            )
+    if updates.get("is_superuser") is False and is_superuser(user) and user.is_active:
+        if await other_active_superusers(db, user.id) == 0:
+            raise HTTPException(status_code=409, detail="Cannot remove the last active superuser")
 
     if updates.get("totp_enabled") is True and not user.totp_secret:
         raise HTTPException(
@@ -293,7 +282,7 @@ async def update_user(
     "/roles",
     response_model=RoleResponse,
     status_code=status.HTTP_201_CREATED,
-    dependencies=[Depends(require_csrf), Depends(require_permission("roles.create"))],
+    dependencies=[Depends(require_csrf), Depends(require_permission("admin.roles.create"))],
 )
 async def create_role(
     payload: RoleCreateRequest,
@@ -305,19 +294,7 @@ async def create_role(
         raise HTTPException(status_code=422, detail="Unknown permission node")
     if await db.scalar(select(Role.id).where(Role.key == payload.key)):
         raise HTTPException(status_code=409, detail="Role key already exists")
-    permissions = (
-        list(
-            (await db.scalars(select(Permission).where(Permission.key.in_(permission_keys)))).all()
-        )
-        if permission_keys
-        else []
-    )
-    existing = {permission.key for permission in permissions}
-    for key in permission_keys:
-        if key not in existing:
-            permission = Permission(key=key, description=f"Allows {key} actions")
-            db.add(permission)
-            permissions.append(permission)
+    permissions = await permission_rows(db, permission_keys)
     role = Role(
         key=payload.key,
         name=payload.name,
@@ -356,7 +333,7 @@ async def create_role(
     response_model=RoleResponse,
     dependencies=[
         Depends(require_csrf),
-        Depends(require_permission("platform.admin.roles.manage")),
+        Depends(require_permission("admin.roles.manage")),
     ],
 )
 async def update_role(
@@ -378,22 +355,7 @@ async def update_role(
         permission_keys = list(dict.fromkeys(permission_keys))
         if any(key not in PERMISSION_REGISTRY for key in permission_keys):
             raise HTTPException(status_code=422, detail="Unknown permission node")
-        permissions = (
-            list(
-                (
-                    await db.scalars(select(Permission).where(Permission.key.in_(permission_keys)))
-                ).all()
-            )
-            if permission_keys
-            else []
-        )
-        existing = {permission.key for permission in permissions}
-        for key in permission_keys:
-            if key not in existing:
-                permission = Permission(key=key, description=f"Allows {key} actions")
-                db.add(permission)
-                permissions.append(permission)
-        role.permissions = permissions
+        role.permissions = await permission_rows(db, permission_keys)
 
     if "color" in updates and updates["color"] is not None:
         updates["color"] = updates["color"].lower()
@@ -401,11 +363,7 @@ async def update_role(
         setattr(role, field, value)
     if enforce_mfa:
         user_ids = list(
-            (
-                await db.scalars(
-                    select(UserRole.user_id).where(UserRole.role_id == role.id)
-                )
-            ).all()
+            (await db.scalars(select(UserRole.user_id).where(UserRole.role_id == role.id))).all()
         )
         await revoke_user_sessions(db, user_ids)
     db.add(
@@ -434,15 +392,15 @@ async def update_role(
 
 @router.get("/permissions")
 async def list_permissions(
-    _: User = Depends(require_permission("platform.admin.roles.manage")),
-) -> dict[str, list[str]]:
-    return {"items": sorted(PERMISSION_REGISTRY)}
+    _: User = Depends(require_permission("admin.roles.manage")),
+) -> dict[str, object]:
+    return {"items": sorted(PERMISSION_REGISTRY), "descriptions": PERMISSIONS}
 
 
 @router.get("/users/{user_id}/permissions")
 async def user_permissions(
     user_id: str,
-    _: User = Depends(require_permission("platform.admin.users.read")),
+    _: User = Depends(require_permission("admin.users.read")),
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, list[str]]:
     user = await db.scalar(
@@ -454,8 +412,6 @@ async def user_permissions(
     )
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
-    from app.services.permission_service import PermissionService
-
     return {"permissions": PermissionService.effective_permissions(user)}
 
 
@@ -464,7 +420,7 @@ async def user_permissions(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[
         Depends(require_csrf),
-        Depends(require_permission("platform.admin.roles.manage")),
+        Depends(require_permission("admin.roles.manage")),
     ],
 )
 async def assign_role(
@@ -500,7 +456,7 @@ async def assign_role(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[
         Depends(require_csrf),
-        Depends(require_permission("platform.admin.roles.manage")),
+        Depends(require_permission("admin.roles.manage")),
     ],
 )
 async def revoke_role(
@@ -521,23 +477,8 @@ async def revoke_role(
             raise HTTPException(
                 status_code=409, detail="Administrators cannot remove their own superuser role"
             )
-        if user.is_active:
-            active_admins = (
-                await db.scalar(
-                    select(func.count())
-                    .select_from(User)
-                    .where(
-                        User.id != user.id,
-                        User.is_active.is_(True),
-                        (User.is_superuser.is_(True) | User.roles.any(Role.key == "superuser")),
-                    )
-                )
-                or 0
-            )
-            if active_admins == 0:
-                raise HTTPException(
-                    status_code=409, detail="Cannot remove the last active administrator"
-                )
+        if user.is_active and await other_active_superusers(db, user.id) == 0:
+            raise HTTPException(status_code=409, detail="Cannot remove the last active superuser")
     if role not in user.roles:
         return
     user.roles.remove(role)
@@ -559,7 +500,7 @@ async def revoke_role(
     response_model=AdminUserResponse,
     dependencies=[
         Depends(require_csrf),
-        Depends(require_permission("platform.admin.users.update")),
+        Depends(require_permission("admin.users.update")),
     ],
 )
 async def update_user_status(
@@ -575,23 +516,12 @@ async def update_user_status(
         raise HTTPException(
             status_code=409, detail="Administrators cannot disable their own account"
         )
-    has_superuser_role = any(role.key == "superuser" for role in user.roles)
-    if (user.is_superuser or has_superuser_role) and not payload.active:
-        active_admins = (
-            await db.scalar(
-                select(func.count())
-                .select_from(User)
-                .where(
-                    User.is_active.is_(True),
-                    (User.is_superuser.is_(True) | User.roles.any(Role.key == "superuser")),
-                )
-            )
-            or 0
-        )
-        if active_admins <= 1:
-            raise HTTPException(
-                status_code=409, detail="Cannot disable the last active administrator"
-            )
+    if (
+        is_superuser(user)
+        and not payload.active
+        and await other_active_superusers(db, user.id) == 0
+    ):
+        raise HTTPException(status_code=409, detail="Cannot disable the last active superuser")
     user.is_active = payload.active
     if not payload.active:
         sessions = await db.scalars(
@@ -625,7 +555,7 @@ async def update_user_status(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[
         Depends(require_csrf),
-        Depends(require_permission("platform.admin.users.update")),
+        Depends(require_permission("admin.users.update")),
     ],
 )
 async def delete_user(
@@ -633,48 +563,17 @@ async def delete_user(
     actor: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> None:
-    user = await db.scalar(
-        select(User)
-        .where(User.id == user_id)
-        .options(selectinload(User.roles), selectinload(User.projects))
-    )
+    user = await db.scalar(select(User).where(User.id == user_id).options(selectinload(User.roles)))
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")
     if user.id == actor.id:
         raise HTTPException(
             status_code=409, detail="Administrators cannot delete their own account"
         )
+    if user.is_active and is_superuser(user) and await other_active_superusers(db, user.id) == 0:
+        raise HTTPException(status_code=409, detail="Cannot delete the last active superuser")
 
-    is_admin = user.is_superuser or any(role.key == "superuser" for role in user.roles)
-    if user.is_active and is_admin:
-        active_admins = (
-            await db.scalar(
-                select(func.count())
-                .select_from(User)
-                .where(
-                    User.id != user.id,
-                    User.is_active.is_(True),
-                    (User.is_superuser.is_(True) | User.roles.any(Role.key == "superuser")),
-                )
-            )
-            or 0
-        )
-        if active_admins == 0:
-            raise HTTPException(
-                status_code=409, detail="Cannot delete the last active administrator"
-            )
-
-    avatar_file = avatar_storage_file(user.avatar_url)
-    project_slugs = list(
-        (await db.scalars(select(Project.slug).where(Project.user_id == user.id))).all()
-    )
-    if project_slugs:
-        await db.execute(
-            update(Announcement)
-            .where(Announcement.project_slug.in_(project_slugs))
-            .values(project_slug=None)
-        )
-
+    avatar_url, background_url = user.avatar_url, user.profile_background_url
     await db.execute(delete(AppRefreshToken).where(AppRefreshToken.user_id == user.id))
     await db.execute(delete(OAuthTransaction).where(OAuthTransaction.user_id == user.id))
     await db.execute(
@@ -691,18 +590,15 @@ async def delete_user(
     )
     await db.delete(user)
     await db.commit()
-    if avatar_file:
-        try:
-            avatar_file.unlink(missing_ok=True)
-        except OSError:
-            pass
+    delete_image(avatar_url, "avatars")
+    delete_image(background_url, "backgrounds")
 
 
 @router.get("/audit-events", response_model=list[AuditEventResponse])
 async def list_audit_events(
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=100000),
-    _: User = Depends(require_permission("platform.admin.audit.read")),
+    _: User = Depends(require_permission("admin.audit.read")),
     db: AsyncSession = Depends(get_db),
 ) -> list[AuditEventResponse]:
     events = await db.scalars(
@@ -713,99 +609,89 @@ async def list_audit_events(
 
 @router.get("/sso/providers", response_model=list[OAuthProviderConfigResponse])
 async def list_sso_providers(
-    _: User = Depends(require_permission("platform.admin.roles.manage")),
+    _: User = Depends(require_permission("admin.sso.manage")),
     db: AsyncSession = Depends(get_db),
 ) -> list[OAuthProviderConfigResponse]:
-    supported = {"google", "github", "discord", "microsoft"}
-    providers = list(
-        dict.fromkeys(
-            provider.lower()
-            for provider in settings.allowed_oauth_providers
-            if provider.lower() in supported
-        )
-    )
     results = []
-    for provider in providers:
+    for provider in allowed_providers():
         stored = await db.get(OAuthProviderConfig, provider)
-        config = await load_provider_config(provider, db)
-        results.append(
-            OAuthProviderConfigResponse(
-                provider=provider,
-                enabled=config is not None,
-                client_id=stored.client_id if stored else (
-                    config.client_id if config else None
-                ),
-                updated_at=stored.updated_at if stored else None,
-            )
-        )
+        results.append(provider_response(provider, stored))
     return results
 
 
 @router.post(
     "/sso/providers/test",
-    dependencies=[
-        Depends(require_csrf),
-        Depends(require_permission("platform.admin.roles.manage")),
-    ],
+    dependencies=[Depends(require_csrf), Depends(require_permission("admin.sso.manage"))],
 )
 async def test_sso_provider(
-    payload: OAuthProviderConfigRequest,
+    payload: OAuthProviderTestRequest,
+    db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
-    provider = payload.provider.lower()
-    if provider not in {item.lower() for item in settings.allowed_oauth_providers}:
-        raise HTTPException(status_code=422, detail="OAuth provider is not allowed")
+    provider = require_allowed_provider(payload.provider)
+    stored = await db.get(OAuthProviderConfig, provider)
+    secret = resolve_secret(payload.client_secret, stored)
     try:
-        await verify_provider_credentials(provider, payload.client_id, payload.client_secret)
+        await verify_provider_credentials(
+            provider, payload.client_id, secret, tenant_id=parse_tenant(payload.tenant_id)
+        )
     except OAuthProviderError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     return {"verified": True}
 
 
-@router.post(
-    "/sso/providers",
+@router.put(
+    "/sso/providers/{provider}",
     response_model=OAuthProviderConfigResponse,
     dependencies=[
         Depends(require_csrf),
-        Depends(require_permission("platform.admin.roles.manage")),
+        Depends(require_permission("admin.sso.manage")),
+        Depends(require_sudo),
     ],
 )
 async def save_sso_provider(
+    provider: str,
     payload: OAuthProviderConfigRequest,
     actor: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> OAuthProviderConfigResponse:
-    provider = payload.provider.lower()
-    if provider not in {item.lower() for item in settings.allowed_oauth_providers}:
-        raise HTTPException(status_code=422, detail="OAuth provider is not allowed")
-    try:
-        await verify_provider_credentials(provider, payload.client_id, payload.client_secret)
-    except OAuthProviderError as error:
-        raise HTTPException(status_code=422, detail=str(error)) from error
-
+    """Save credentials and the enabled flag. Changed credentials are verified first."""
+    provider = require_allowed_provider(provider)
     config = await db.get(OAuthProviderConfig, provider)
+    secret = resolve_secret(payload.client_secret, config)
+    tenant_id = parse_tenant(payload.tenant_id) if provider == "microsoft" else None
+    client_id = payload.client_id.strip()
+    credentials_changed = (
+        config is None
+        or config.client_id != client_id
+        or bool(payload.client_secret)
+        or (config.tenant_id or None) != tenant_id
+    )
+    if credentials_changed:
+        try:
+            await verify_provider_credentials(provider, client_id, secret, tenant_id=tenant_id)
+        except OAuthProviderError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
     if config is None:
         config = OAuthProviderConfig(provider=provider)
         db.add(config)
-    config.client_id = payload.client_id.strip()
-    config.encrypted_client_secret = encrypt_secret(payload.client_secret)
-    config.enabled = True
+    config.client_id = client_id
+    if payload.client_secret:
+        config.encrypted_client_secret = encrypt_secret(payload.client_secret)
+    config.tenant_id = tenant_id
+    config.enabled = payload.enabled
     db.add(
         AuditEvent(
             actor_user_id=actor.id,
             action="sso.provider.configured",
             target_type="oauth_provider",
             target_id=provider,
-            details="OAuth provider credentials verified and saved",
+            details=f"enabled={payload.enabled}; credentials_changed={credentials_changed}",
         )
     )
     await db.commit()
     await db.refresh(config)
-    return OAuthProviderConfigResponse(
-        provider=provider,
-        enabled=True,
-        client_id=config.client_id,
-        updated_at=config.updated_at,
-    )
+    return provider_response(provider, config)
 
 
 @router.delete(
@@ -813,36 +699,75 @@ async def save_sso_provider(
     status_code=status.HTTP_204_NO_CONTENT,
     dependencies=[
         Depends(require_csrf),
-        Depends(require_permission("platform.admin.roles.manage")),
+        Depends(require_permission("admin.sso.manage")),
+        Depends(require_sudo),
     ],
 )
-async def disable_sso_provider(
+async def remove_sso_provider(
     provider: str,
     actor: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> None:
-    provider = provider.lower()
-    try:
-        provider_config_metadata(provider)
-    except OAuthProviderError as error:
-        raise HTTPException(status_code=404, detail="Unsupported OAuth provider") from error
-    if provider not in {item.lower() for item in settings.allowed_oauth_providers}:
-        raise HTTPException(status_code=404, detail="Unsupported OAuth provider")
+    """Disable a provider and erase its stored credentials."""
+    provider = require_allowed_provider(provider)
     config = await db.get(OAuthProviderConfig, provider)
-    if config is None:
-        config = OAuthProviderConfig(provider=provider, enabled=False)
-        db.add(config)
-    else:
-        config.enabled = False
-        config.client_id = None
-        config.encrypted_client_secret = None
+    if config is not None:
+        await db.delete(config)
     db.add(
         AuditEvent(
             actor_user_id=actor.id,
-            action="sso.provider.disabled",
+            action="sso.provider.removed",
             target_type="oauth_provider",
             target_id=provider,
             details="OAuth provider credentials removed",
         )
     )
     await db.commit()
+
+
+def allowed_providers() -> list[str]:
+    return list(
+        dict.fromkeys(
+            provider.lower()
+            for provider in settings.allowed_oauth_providers
+            if provider.lower() in SUPPORTED_PROVIDERS
+        )
+    )
+
+
+def parse_tenant(value: str | None) -> str | None:
+    try:
+        return normalize_tenant(value)
+    except OAuthProviderError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+
+def require_allowed_provider(provider: str) -> str:
+    provider = provider.lower()
+    if provider not in allowed_providers():
+        raise HTTPException(status_code=404, detail="Unsupported OAuth provider")
+    return provider
+
+
+def resolve_secret(submitted: str | None, stored: OAuthProviderConfig | None) -> str:
+    if submitted:
+        return submitted
+    if stored is not None and stored.encrypted_client_secret:
+        return decrypt_secret(stored.encrypted_client_secret)
+    raise HTTPException(status_code=422, detail="A client secret is required")
+
+
+def provider_response(
+    provider: str, stored: OAuthProviderConfig | None
+) -> OAuthProviderConfigResponse:
+    has_secret = bool(stored and stored.encrypted_client_secret)
+    configured = bool(stored and stored.client_id and has_secret)
+    return OAuthProviderConfigResponse(
+        provider=provider,
+        enabled=bool(stored and stored.enabled and configured),
+        configured=configured,
+        client_id=stored.client_id if stored else None,
+        has_secret=has_secret,
+        tenant_id=stored.tenant_id if stored else None,
+        updated_at=stored.updated_at if stored else None,
+    )

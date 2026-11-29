@@ -17,7 +17,9 @@ user_roles = Table(
     Base.metadata,
     Column("user_id", String(36), ForeignKey("users.id"), primary_key=True),
     Column("role_id", String(36), ForeignKey("roles.id"), primary_key=True),
-    Column("created_at", DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False),
+    Column(
+        "created_at", DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    ),
 )
 
 role_permissions = Table(
@@ -25,7 +27,9 @@ role_permissions = Table(
     Base.metadata,
     Column("role_id", String(36), ForeignKey("roles.id"), primary_key=True),
     Column("permission_id", String(36), ForeignKey("permissions.id"), primary_key=True),
-    Column("created_at", DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False),
+    Column(
+        "created_at", DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False
+    ),
 )
 
 
@@ -40,7 +44,9 @@ class Role(Base):
     is_system: Mapped[bool] = mapped_column(default=False, nullable=False)
     requires_mfa: Mapped[bool] = mapped_column(default=False, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False,
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
     )
 
     users: Mapped[list[User]] = relationship(back_populates="roles", secondary=user_roles)
@@ -56,10 +62,14 @@ class Permission(Base):
     key: Mapped[str] = mapped_column(String(128), unique=True, nullable=False, index=True)
     description: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False,
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
     )
 
-    roles: Mapped[list[Role]] = relationship(back_populates="permissions", secondary=role_permissions)
+    roles: Mapped[list[Role]] = relationship(
+        back_populates="permissions", secondary=role_permissions
+    )
 
 
 class UserPermission(Base):
@@ -72,7 +82,9 @@ class UserPermission(Base):
     reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False,
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
     )
 
     user: Mapped[User] = relationship(back_populates="permissions")

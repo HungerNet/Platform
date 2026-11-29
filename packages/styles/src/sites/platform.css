@@ -7,11 +7,26 @@
 @import "./themes/periwinkle.css";
 
 :root {
-  --site-theme: default;
   --glass-bg: rgba(15, 25, 36, 0.8);
   --glass-bg-strong: rgba(17, 24, 36, 0.92);
   --glass-border: rgba(146, 172, 200, 0.22);
   --glass-shadow: 0 26px 70px rgba(2, 8, 16, 0.52);
+  /* Glass recipe tokens */
+  --glass-tint: rgba(17, 28, 40, 0.66);
+  --glass-tint-deep: rgba(10, 17, 27, 0.6);
+  --glass-sheen: rgba(255, 255, 255, 0.045);
+  --glass-edge-light: rgba(255, 255, 255, 0.22);
+  --glass-edge-soft: rgba(255, 255, 255, 0.06);
+  --glass-glint: rgba(255, 255, 255, 0.075);
+  --glass-blur: blur(22px) saturate(150%);
+  --glass-depth:
+    inset 0 1px 0 var(--glass-edge-soft),
+    0 1px 2px rgba(2, 8, 16, 0.35),
+    0 22px 56px -16px rgba(2, 8, 16, 0.62);
+  --glass-depth-raised:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 2px 4px rgba(2, 8, 16, 0.35),
+    0 30px 70px -18px rgba(2, 8, 16, 0.7);
   --text-primary: #ecf7ff;
   --text-secondary: #b9c8d6;
   --text-muted: #a2b5c6;
@@ -26,30 +41,8 @@
   --radius-xl: 2rem;
 }
 
-/* Site-to-theme assignments */
-:root[data-site="hungernet"] {
-  --site-theme: brightred;
-}
-
-:root[data-site="hungersmp"] {
-  --site-theme: periwinkle;
-}
-
-:root[data-site="ifamished"] {
-  --site-theme: cyan;
-}
-
-:root[data-site="optifineforfabric"] {
-  --site-theme: amber;
-}
-
-:root[data-site="admin"] {
-  --site-theme: fire;
-}
-
-:root[data-site="account"] {
-  --site-theme: fire;
-}
+/* Themes are selected by <html data-theme> (static in each index.html, kept in sync by
+   applySiteTheme() from packages/api-client/src/sites.ts). */
 
 html {
   background: var(--site-bg, #07111b);
@@ -110,9 +103,10 @@ h4 {
   background: var(--navbar-bg);
   border-color: var(--glass-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--glass-depth);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }
-
 .navbar-brand .brand-dot {
   background: var(--accent-1) !important;
   box-shadow: 0 0 12px var(--accent-glow-1);
@@ -122,27 +116,44 @@ h4 {
   color: var(--accent-1);
 }
 
+/* ------------------------------------------------------------------ */
+/* Glass system: one recipe shared by cards, bars, menus and panels.   */
+/* Translucent tint + strong blur/saturation, a soft inner top         */
+/* highlight, and layered ambient + contact shadows for depth.         */
+/* ------------------------------------------------------------------ */
+
 .glass-card {
-  background: linear-gradient(180deg, rgba(15, 25, 36, 0.8), rgba(12, 18, 28, 0.7));
+  background:
+    radial-gradient(120% 80% at 0% 0%, var(--glass-sheen), transparent 55%),
+    linear-gradient(180deg, var(--glass-tint), var(--glass-tint-deep));
   border-color: var(--glass-border);
   border-radius: var(--radius-xl);
-  box-shadow: var(--glass-shadow);
+  box-shadow: var(--glass-depth);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   transition:
-    transform 220ms var(--ease),
+    transform 260ms var(--ease),
     border-color 220ms var(--ease),
-    box-shadow 220ms var(--ease),
+    box-shadow 260ms var(--ease),
     background-color 220ms var(--ease);
 }
 
+/* Soft specular edge along the top (replaces the hard 40% white line). */
+.glass-card::before {
+  inset: 0 12% auto;
+  background: linear-gradient(90deg, transparent, var(--glass-edge-light), transparent);
+}
+
 .glass-card:hover {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   border-color: var(--glass-border-strong);
-  background: linear-gradient(180deg, rgba(17, 29, 40, 0.86), rgba(12, 20, 30, 0.78));
-  box-shadow: var(--glass-shadow), 0 14px 38px var(--hover-glow);
+  box-shadow: var(--glass-depth-raised), 0 14px 38px var(--hover-glow);
 }
 
 .glass-card--hero {
-  background: linear-gradient(180deg, rgba(15, 25, 36, 0.84), rgba(12, 18, 28, 0.76));
+  background:
+    radial-gradient(90% 70% at 15% 0%, var(--glass-sheen), transparent 60%),
+    linear-gradient(180deg, var(--glass-tint), var(--glass-tint-deep));
   border-radius: var(--radius-xl);
 }
 
@@ -150,9 +161,62 @@ h4 {
   display: none;
 }
 
+/* Glint: a single, subtle light sweep on hover for *interactive* cards only (project,
+   overview, role and provider cards). Large form/settings panels stay still. */
+.project-card::after,
+.overview-card::after,
+.role-card::after,
+.sso-provider-card::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 38%, var(--glass-glint) 50%, transparent 62%);
+  background-position: 160% 0;
+  background-size: 250% 100%;
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .project-card:hover::after,
+  .overview-card:hover::after,
+  .role-card:hover::after,
+  .sso-provider-card:hover::after {
+    animation: glass-glint 1100ms var(--ease) 1;
+  }
+}
+
+@keyframes glass-glint {
+  0% { background-position: 160% 0; opacity: 0; }
+  15% { opacity: 1; }
+  100% { background-position: -60% 0; opacity: 0; }
+}
+
+/* Large static panels: no lift on hover (avoids jitter while typing in forms). */
+.settings-card:hover,
+.project-editor-form:hover,
+.entity-editor:hover,
+.project-order-card:hover,
+.sso-editor:hover,
+.role-editor:hover {
+  transform: none;
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-card,
+  .navbar-inner,
+  .profile-control-trigger,
+  .profile-control-menu {
+    background: var(--glass-bg-strong);
+  }
+}
 .glass-btn {
   border-radius: 999px;
   font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--glass-edge-soft);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
 }
 
 .glass-btn--primary {
@@ -166,7 +230,8 @@ h4 {
 }
 
 .stat-pill {
-  background: linear-gradient(180deg, rgba(15, 25, 36, 0.8), rgba(12, 18, 28, 0.7));
+  background: linear-gradient(180deg, var(--glass-tint), var(--glass-tint-deep));
+  box-shadow: inset 0 1px 0 var(--glass-edge-soft);
   border-color: var(--glass-border);
   border-radius: var(--radius-lg);
 }

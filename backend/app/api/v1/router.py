@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v1.endpoints import admin, announcements, auth, projects, public, users
+from app.api.v1.endpoints import admin, admin_projects, auth, projects, public, users
 from app.core.deps import get_db
 from app.schemas.health import HealthResponse
 
@@ -24,5 +24,5 @@ router.include_router(auth.router)
 router.include_router(users.router)
 router.include_router(public.router)
 router.include_router(projects.router)
-router.include_router(announcements.router)
 router.include_router(admin.router)
+router.include_router(admin_projects.router)

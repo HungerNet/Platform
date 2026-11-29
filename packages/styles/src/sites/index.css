@@ -15,6 +15,7 @@
 @import "./components/Navbar.css";
 @import "./components/Searchbar.css";
 @import "./components/StatPill.css";
+@import "./components/Presence.css";
 
 /* Subcomponents */
 @import "./components/subcomponents/ContactSocials.css";

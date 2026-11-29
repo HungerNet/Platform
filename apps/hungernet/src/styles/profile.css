@@ -54,6 +54,19 @@
     repeating-linear-gradient(135deg, transparent 0 34px, rgba(164, 232, 235, 0.045) 35px 36px);
 }
 
+.user-profile-cover.has-custom-background {
+  background-position: center;
+  background-size: cover;
+}
+
+/* Keep names readable over any uploaded image or gradient. */
+.user-profile-cover.has-custom-background::before {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(5, 12, 20, 0.12) 0%, rgba(5, 12, 20, 0.35) 55%, rgba(7, 17, 27, 0.88) 100%);
+  content: "";
+}
+
 .user-profile-cover::after {
   position: absolute;
   inset: auto 0 0;
@@ -85,6 +98,7 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
   font-size: 2.2rem;
   font-weight: 700;
+  --presence-cutout: #0d1924;
 }
 
 .user-profile-avatar img,
@@ -99,19 +113,8 @@
 
 .user-profile-presence {
   position: absolute;
-  right: 0.1rem;
-  bottom: 0.1rem;
-  width: 1.2rem;
-  aspect-ratio: 1;
-  border: 3px solid #0d1924;
-  border-radius: 50%;
-  background: #8793a1;
-}
-
-.user-profile-presence.is-online,
-.profile-presence-dot.is-online {
-  background: #50dc91;
-  box-shadow: 0 0 0.8rem rgba(80, 220, 145, 0.55);
+  right: 0.15rem;
+  bottom: 0.15rem;
 }
 
 .user-profile-names {
@@ -124,6 +127,10 @@
   overflow-wrap: anywhere;
   font-size: 2.35rem;
   line-height: 1.08;
+}
+
+.user-profile-custom-status {
+  overflow-wrap: anywhere;
 }
 
 .user-profile-names p {
@@ -211,12 +218,6 @@
   font-size: 0.88rem;
 }
 
-.profile-presence-dot {
-  width: 0.65rem;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #8793a1;
-}
 
 .user-profile-error {
   color: #ff9b9b;

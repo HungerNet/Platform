@@ -1,30 +1,5 @@
-# OptiFine for Fabric Site
+# OptiFine for Fabric site (@hungernet/optifineforfabric)
 
-This app exposes the public OptiFine for Fabric site and uses the shared Modrinth client logic for version fetching and release metadata.
+Public OptiFine for Fabric site. Version data comes from Modrinth via `@hungernet/api-client` (`fetchModrinthProjectVersions`). `/auth/callback` completes the shared sign-in. Page-specific styles: `src/styles/overrides.css`.
 
-The `/auth/callback` route completes the shared OAuth flow for the `optifineforfabric` client. Global colors, glass surfaces, responsive spacing, and reduced-motion behavior come from `packages/styles/src/sites/platform.css`; page-specific rules stay in `src/styles/overrides.css`.
-
-## Local development
-
-```bash
-cd /Core
-pnpm install
-pnpm --filter @hungernet/optifineforfabric dev
-```
-
-## Build
-
-```bash
-cd /Core
-pnpm --filter @hungernet/optifineforfabric build
-```
-
-## Cloudflare Pages configuration
-
-- Root directory: `.`
-- Build command: `pnpm --filter @hungernet/optifineforfabric build`
-- Output directory: `apps/optifineforfabric/dist`
-
-The API and Account hosts are selected from the current origin using hardcoded domain constants; no build-time URL setting is required.
-
-The Modrinth integration is intentionally kept in the shared client layer so it is not duplicated across multiple app code paths.
+Build, deploy, and local URLs: [docs/deployment](../../docs/deployment/README.md), [docs/development.md](../../docs/development.md).

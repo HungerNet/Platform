@@ -1,12 +1,12 @@
 from logging.config import fileConfig
 
-from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+import app.db.models  # noqa: F401  (registers every model on Base.metadata)
+from alembic import context
 from app.core.config import settings
 from app.db.base import Base
-from app.db.models import AuditEvent, Identity, Permission, Project, Role, RolePermission, Session, User, UserPermission, UserRole
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
@@ -34,6 +34,7 @@ async def run_migrations_online() -> None:
         poolclass=pool.NullPool,
     )
     async with connectable.connect() as connection:
+
         def do_run_migrations(sync_connection) -> None:
             context.configure(connection=sync_connection, target_metadata=target_metadata)
             with context.begin_transaction():

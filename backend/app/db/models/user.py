@@ -13,8 +13,10 @@ from app.db.base import Base
 if TYPE_CHECKING:
     from app.db.models.identity import Identity
     from app.db.models.permission import Role, UserPermission
-    from app.db.models.project import Project
     from app.db.models.session import Session
+
+USERNAME_RE = re.compile(r"[a-z0-9_]{1,64}")
+PRESENCE_STATUSES = ("online", "idle", "dnd", "invisible")
 
 
 class User(Base):
@@ -33,8 +35,20 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     is_superuser: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     profile_visibility: Mapped[str] = mapped_column(String(20), default="public", nullable=False)
+    # Profile customization: an uploaded background image XOR a two-colour gradient.
+    profile_background_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    profile_gradient_start: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    profile_gradient_end: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    # Presence: the status the user selected, an optional free-text (unicode/emoji) status,
+    # an optional expiry for temporary invisibility, and the last detected user activity.
+    presence_status: Mapped[str] = mapped_column(String(16), default="online", nullable=False)
+    custom_status: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    invisible_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False,
+        DateTime(timezone=True),
+        default=lambda: datetime.now(UTC),
+        nullable=False,
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
@@ -45,20 +59,20 @@ class User(Base):
 
     @validates("username")
     def validate_username(self, _key: str, value: str) -> str:
-        if not re.fullmatch(r"(?:[a-z0-9_]+|[a-z0-9_]+#\d{4})", value):
-            raise ValueError(
-                "Username must be lowercase and use letters, numbers, underscores, "
-                "or a generated suffix"
-            )
+        if not USERNAME_RE.fullmatch(value):
+            raise ValueError("Username must be 1-64 lowercase letters, numbers, or underscores")
+        return value
+
+    @validates("presence_status")
+    def validate_presence_status(self, _key: str, value: str) -> str:
+        if value not in PRESENCE_STATUSES:
+            raise ValueError("Unknown presence status")
         return value
 
     identities: Mapped[list[Identity]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
     sessions: Mapped[list[Session]] = relationship(
-        back_populates="user", cascade="all, delete-orphan"
-    )
-    projects: Mapped[list[Project]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
     roles: Mapped[list[Role]] = relationship(back_populates="users", secondary="user_roles")

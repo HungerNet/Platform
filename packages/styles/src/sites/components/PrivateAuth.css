@@ -92,9 +92,12 @@
   border: 1px solid var(--glass-border);
   border-top-color: var(--glass-border-strong);
   border-radius: var(--radius-lg);
-  background: linear-gradient(155deg, rgba(17, 29, 40, 0.96), rgba(8, 17, 27, 0.94));
-  box-shadow: var(--glass-shadow);
-  backdrop-filter: blur(18px);
+  background:
+    radial-gradient(120% 80% at 0% 0%, var(--glass-sheen, rgba(255, 255, 255, 0.045)), transparent 55%),
+    linear-gradient(155deg, rgba(17, 29, 40, 0.9), rgba(8, 17, 27, 0.88));
+  box-shadow: var(--glass-depth, var(--glass-shadow));
+  backdrop-filter: var(--glass-blur, blur(18px));
+  -webkit-backdrop-filter: var(--glass-blur, blur(18px));
 }
 
 .auth-header {
@@ -197,8 +200,7 @@
   color: var(--text-primary);
 }
 
-.auth-actions,
-.auth-provider-list {
+.auth-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
@@ -263,32 +265,142 @@
 }
 
 .auth-provider-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
   margin-top: 0.5rem;
 }
 
+.auth-provider-list--count-1 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.auth-provider-list--count-3 > :first-child {
+  grid-column: 1 / -1;
+}
+
+/* Official provider marks on the providers' own dark-theme button colours. */
 .auth-provider-link {
+  --provider-bg: rgba(255, 255, 255, 0.04);
+  --provider-border: var(--glass-border);
+  --provider-text: var(--text-primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 1 1 8rem;
-  min-height: 2.6rem;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid var(--glass-border);
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--provider-border);
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.025);
-  color: var(--text-secondary);
-  font-size: 0.82rem;
-  font-weight: 700;
+  background: var(--provider-bg);
+  color: var(--provider-text);
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0;
   text-decoration: none;
-  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+  white-space: nowrap;
+  transition: transform 160ms ease, box-shadow 160ms ease, filter 160ms ease, border-color 160ms ease;
 }
 
 .auth-provider-link:hover {
-  border-color: var(--glass-border-strong);
-  background: var(--tag-bg);
-  color: var(--text-primary);
+  transform: translateY(-1px);
+  filter: brightness(1.12);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.32);
 }
 
+.auth-provider-link:focus-visible {
+  outline: 2px solid var(--focus-outline, var(--accent-1));
+  outline-offset: 2px;
+}
+
+.auth-provider-logo {
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: 0 0 auto;
+}
+
+.auth-provider-logo svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Google Identity dark theme: #131314 fill, #8E918F stroke, #E3E3E3 text. */
+.auth-provider-link--google {
+  --provider-bg: #131314;
+  --provider-border: #8e918f;
+  --provider-text: #e3e3e3;
+}
+
+/* Microsoft identity platform dark theme: #2F2F2F fill, white text. */
+.auth-provider-link--microsoft {
+  --provider-bg: #2f2f2f;
+  --provider-border: #5e5e5e;
+  --provider-text: #ffffff;
+}
+
+.auth-provider-link--github {
+  --provider-bg: #24292f;
+  --provider-border: #57606a;
+  --provider-text: #ffffff;
+}
+
+/* Discord Blurple with the white Clyde mark. */
+.auth-provider-link--discord {
+  --provider-bg: #5865f2;
+  --provider-border: #5865f2;
+  --provider-text: #ffffff;
+}
+
+.auth-hint {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.45;
+}
+
+.auth-toggle-row {
+  margin-bottom: 1rem;
+}
+
+.auth-actions--split {
+  justify-content: flex-end;
+}
+
+.auth-actions--split .glass-button {
+  flex: 1 1 8rem;
+}
+
+/* Sudo mode (and future) modal dialogs: always centred, responsive, scroll-safe. */
+.auth-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  background: rgba(2, 8, 14, 0.62);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: auth-modal-fade 180ms ease-out both;
+}
+
+.auth-modal {
+  width: min(100%, 26rem);
+  margin: auto;
+  animation: auth-modal-rise 280ms cubic-bezier(0.2, 0.9, 0.25, 1.08) both;
+}
+
+@keyframes auth-modal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes auth-modal-rise {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
 .auth-divider {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

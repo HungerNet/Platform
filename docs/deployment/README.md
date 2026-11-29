@@ -1,0 +1,31 @@
+# Deployment
+
+| Piece | How | Doc |
+| --- | --- | --- |
+| Backend API (option A) | Docker Compose on a VPS (Postgres, Redis, API, Caddy), deployed by `.github/workflows/deploy-api.yml` | [backend-vps.md](backend-vps.md) |
+| Backend API (option B) | Calagopus / Pterodactyl panel with the HungerNet egg | [calagopus.md](calagopus.md) |
+| Frontends | Cloudflare (Workers with static assets), one project per app | below |
+
+## Release checklist (backend)
+
+1. Back up the database.
+2. Deploy the new code; **migrations run automatically** (Compose: one-shot `migrate` service; egg: on every start). A failed migration stops the release.
+3. The API bootstraps system roles and the superuser on start (idempotent).
+4. Check `GET /api/v1/health/ready`.
+
+Changes to allowed origins or callbacks (`backend/app/core/config.py`) need an API redeploy before the matching frontend goes live.
+
+## Frontends (Cloudflare)
+
+Unchanged by the November 2026 pass. Each app builds independently and deploys with its `wrangler.jsonc` (static assets + Worker that proxies `/api/v1` to `HUNGERNET_API_ORIGIN`). No build-time URLs are needed — see [../routing.md](../routing.md).
+
+| App | Build command | Output |
+| --- | --- | --- |
+| account | `pnpm --filter @hungernet/account build` | `apps/account/dist` |
+| admin | `pnpm --filter @hungernet/admin build` | `apps/admin/dist` |
+| hungernet | `pnpm --filter @hungernet/hungernet-site build` | `apps/hungernet/dist` |
+| hungersmp | `pnpm --filter @hungernet/hungersmp build` | `apps/hungersmp/dist` |
+| ifamished | `pnpm --filter @hungernet/ifamished build` | `apps/ifamished/dist` |
+| optifineforfabric | `pnpm --filter @hungernet/optifineforfabric build` | `apps/optifineforfabric/dist` |
+
+Run from the repository root. Frontends contain no secrets.

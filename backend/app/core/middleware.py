@@ -56,11 +56,17 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("X-Frame-Options", "DENY")
         response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        response.headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'")
+        response.headers.setdefault(
+            "Permissions-Policy", "camera=(), microphone=(), geolocation=()"
+        )
+        response.headers.setdefault(
+            "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+        )
         response.headers.setdefault("Cache-Control", "no-store")
         if request.url.scheme == "https":
-            response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+            response.headers.setdefault(
+                "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
+            )
         if "Server" in response.headers:
             del response.headers["Server"]
         return response
@@ -77,12 +83,13 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
             "/api/v1/auth/login",
             "/api/v1/auth/mfa/setup",
             "/api/v1/auth/mfa/verify",
+            "/api/v1/auth/sudo",
         }:
             return f"auth:{path}"
+        if path == "/api/v1/users/me/presence/heartbeat":
+            return "presence-heartbeat"
         if method in {"POST", "PATCH", "PUT", "DELETE"} and path.startswith("/api/v1/users/me"):
             return "user-mutations"
-        if method in {"POST", "PATCH", "PUT", "DELETE"} and path.startswith("/api/v1/announcements"):
-            return "announcement-mutations"
         if path.startswith("/api/v1/admin/"):
             return "admin"
         return None
@@ -100,7 +107,10 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
             logger.error("rate_limit_redis_unavailable", extra={"path": request.url.path})
             return JSONResponse(
                 status_code=503,
-                content={"code": "rate_limit_unavailable", "message": "Request protection is unavailable"},
+                content={
+                    "code": "rate_limit_unavailable",
+                    "message": "Request protection is unavailable",
+                },
             )
 
         client_ip = request.client.host if request.client else "unknown"
@@ -121,7 +131,10 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
             logger.exception("rate_limit_redis_error", extra={"path": request.url.path})
             return JSONResponse(
                 status_code=503,
-                content={"code": "rate_limit_unavailable", "message": "Request protection is unavailable"},
+                content={
+                    "code": "rate_limit_unavailable",
+                    "message": "Request protection is unavailable",
+                },
             )
 
         if int(count) == 0:

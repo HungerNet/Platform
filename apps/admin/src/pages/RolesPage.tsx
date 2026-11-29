@@ -19,8 +19,8 @@ const api = createApiClient({ clientId: "admin" });
 
 export function RolesPage() {
   const { user } = useAuth();
-  const canCreate = user?.permissions?.includes("roles.create") ?? false;
-  const canManage = user?.permissions?.includes("platform.admin.roles.manage") ?? false;
+  const canCreate = user?.permissions?.includes("admin.roles.create") ?? false;
+  const canManage = user?.permissions?.includes("admin.roles.manage") ?? false;
   const [roles, setRoles] = useState<RoleRecord[]>([]);
   const [availablePermissions, setAvailablePermissions] = useState<string[]>([]);
   const [showForm, setShowForm] = useState(false);

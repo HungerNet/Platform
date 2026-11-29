@@ -1,3 +1,9 @@
 # @hungernet/auth
 
-Shared React authentication package scaffold. The initial entry point defines session state contracts only. Add the provider, hooks, sign-in/out behavior, and route guards after the backend session endpoint exists. Production authentication is planned around secure HttpOnly cookies, not browser storage.
+- `AuthProvider` / `useAuth` — session/app-token state, sign-out, `updateUser`, and the presence heartbeat with activity detection.
+- `ProfileButton` (`FloatingAuthButton`) — the `[P]` profile control: Profile · Settings · Admin (only with `admin.access`) · Sign out, or Sign in.
+- `OAuthSignIn`, `SsoProviderButtons`, `useEnabledProviders` — sign-in/sign-up UI showing only enabled providers with official branding.
+- `SudoProvider` / `useSudo().withSudo` — reusable Sudo Mode ([docs/sudo-mode.md](../../docs/sudo-mode.md)).
+- `HungerNetAuthButtons`, `HungerNetAuthCallback`, `RequireAuth`, `RequirePermission`, `canAccessAdmin`.
+
+Flows: [docs/authentication.md](../../docs/authentication.md).

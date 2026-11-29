@@ -1,9 +1,18 @@
 import { useEffect, useState } from "react";
-import { createApiClient } from "@hungernet/api-client";
+import {
+  PROVIDER_LABELS,
+  ProviderIcon,
+  SudoCancelledError,
+  SSO_PROVIDERS,
+  useAuth,
+  useEnabledProviders,
+  useSudo,
+  type SsoProvider,
+} from "@hungernet/auth";
 import { GlassButton, GlassCard } from "@hungernet/ui/components";
 import { SettingsLayout } from "../components/SettingsLayout";
 
-type Provider = "google" | "github" | "discord" | "microsoft";
+type Provider = SsoProvider;
 interface IdentityRecord {
   provider: Provider;
   linked_at: string;
@@ -16,10 +25,10 @@ interface AccountSecurity {
   mfa_required: boolean;
 }
 
-const providers: Provider[] = ["google", "github", "discord", "microsoft"];
-const api = createApiClient();
-
 export function SecurityPage() {
+  const { client: api } = useAuth();
+  const { withSudo } = useSudo();
+  const enabledProviders = useEnabledProviders();
   const [identities, setIdentities] = useState<IdentityRecord[]>([]);
   const [account, setAccount] = useState<AccountSecurity | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,10 +66,12 @@ export function SecurityPage() {
     setBusyProvider(provider);
     setError("");
     try {
-      const result = await api.post<{ authorization_url: string }>(`/users/me/identities/${provider}/start`, {});
+      const result = await withSudo(() =>
+        api.post<{ authorization_url: string }>(`/users/me/identities/${provider}/start`, {}),
+      );
       window.location.assign(result.authorization_url);
-    } catch {
-      setError(`Could not start ${provider} linking.`);
+    } catch (cause) {
+      if (!(cause instanceof SudoCancelledError)) setError(`Could not start ${PROVIDER_LABELS[provider]} linking.`);
       setBusyProvider(null);
     }
   }
@@ -69,10 +80,11 @@ export function SecurityPage() {
     setBusyProvider(provider);
     setError("");
     try {
-      await api.delete(`/users/me/identities/${provider}`);
+      await withSudo(() => api.delete(`/users/me/identities/${provider}`));
       await loadSecurity();
-    } catch {
-      setError(`Could not disconnect ${provider}. Keep at least one sign-in identity linked.`);
+    } catch (cause) {
+      if (!(cause instanceof SudoCancelledError))
+        setError(`Could not disconnect ${PROVIDER_LABELS[provider]}. Keep at least one way to sign in.`);
     } finally {
       setBusyProvider(null);
     }
@@ -235,19 +247,28 @@ export function SecurityPage() {
             <h2 id="linked-identities-heading">Linked identities</h2>
             <p className="muted">Connect providers for convenient sign-in. Keep at least one identity available.</p>
           </div>
-          {providers.map((provider) => {
+          {SSO_PROVIDERS.filter(
+            (provider) => enabledProviders.includes(provider) || identities.some((item) => item.provider === provider),
+          ).length === 0 && <p className="muted">No sign-in providers are enabled yet.</p>}
+          {SSO_PROVIDERS.filter(
+            (provider) => enabledProviders.includes(provider) || identities.some((item) => item.provider === provider),
+          ).map((provider) => {
             const identity = identities.find((item) => item.provider === provider);
+            const canConnect = enabledProviders.includes(provider);
             return (
               <GlassCard key={provider} className="account-security-card">
                 <div className="account-identity-row">
                   <div>
-                    <h3>{provider[0].toUpperCase() + provider.slice(1)}</h3>
+                    <h3 className="account-identity-name">
+                      <span className="auth-provider-logo"><ProviderIcon provider={provider} /></span>
+                      {PROVIDER_LABELS[provider]}
+                    </h3>
                     <p className="muted">{identity?.provider_email ?? (identity ? "Connected" : "Not connected")}</p>
                   </div>
                   <GlassButton
                     variant={identity ? "secondary" : "primary"}
                     size="sm"
-                    disabled={loading || busyProvider !== null}
+                    disabled={loading || busyProvider !== null || (!identity && !canConnect)}
                     onClick={() => void (identity ? disconnect(provider) : connect(provider))}
                   >
                     {busyProvider === provider ? "Working…" : identity ? "Disconnect" : "Connect"}

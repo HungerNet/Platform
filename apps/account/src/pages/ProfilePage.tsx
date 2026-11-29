@@ -1,162 +1,190 @@
 import { useEffect, useState } from "react";
 import { FileUpload, GlassButton, GlassCard, InputBox } from "@hungernet/ui/components";
-import { ApiClientError, createApiClient } from "@hungernet/api-client";
+import { ApiClientError, profileUrl } from "@hungernet/api-client";
+import { SudoCancelledError, useAuth, useSudo } from "@hungernet/auth";
+import type { ProfileGradient } from "@hungernet/types";
 import { SettingsLayout } from "../components/SettingsLayout";
+import { PresenceSettings } from "../components/PresenceSettings";
+import { ProfileAppearance } from "../components/ProfileAppearance";
 
-interface ProfileRecord {
+export interface ProfileRecord {
   username: string;
   email: string | null;
   display_name: string;
   bio: string | null;
   avatar_url: string | null;
+  profile_background_url: string | null;
+  profile_gradient: ProfileGradient | null;
 }
 
-const api = createApiClient();
-
 export function ProfilePage() {
+  const { client, updateUser } = useAuth();
+  const { withSudo } = useSudo();
+  const [record, setRecord] = useState<ProfileRecord | null>(null);
   const [username, setUsername] = useState("");
-  const [savedUsername, setSavedUsername] = useState("");
   const [email, setEmail] = useState("");
   const [bio, setBio] = useState("");
   const [displayName, setDisplayName] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [usernameNotice, setUsernameNotice] = useState("");
-  const [saved, setSaved] = useState(false);
+  const [notice, setNotice] = useState("");
+
+  const apply = (profile: ProfileRecord) => {
+    setRecord(profile);
+    setUsername(profile.username);
+    setEmail(profile.email ?? "");
+    setDisplayName(profile.display_name);
+    setBio(profile.bio ?? "");
+    updateUser({
+      username: profile.username,
+      displayName: profile.display_name,
+      avatarUrl: profile.avatar_url,
+    });
+  };
 
   useEffect(() => {
-    void api.get<ProfileRecord>("/users/me")
-      .then((profile) => {
-        setUsername(profile.username);
-        setSavedUsername(profile.username);
-        setEmail(profile.email ?? "");
-        setDisplayName(profile.display_name);
-        setBio(profile.bio ?? "");
-        setAvatarUrl(profile.avatar_url ?? "");
-      })
+    void client
+      .get<ProfileRecord>("/users/me")
+      .then(apply)
       .catch(() => setError("Could not load your profile."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [client]);
+
+  const savedUsername = record?.username ?? "";
+  const usernameChanged = username !== savedUsername;
+  const emailChanged = (email.trim().toLowerCase() || null) !== (record?.email ?? null);
+  const usernameError =
+    usernameChanged && !/^[a-z0-9_]{1,64}$/.test(username)
+      ? "Use lowercase letters, numbers, and underscores only."
+      : "";
 
   async function saveProfile() {
     setSaving(true);
-    setSaved(false);
+    setNotice("");
     setError("");
-    setUsernameNotice("");
     try {
-      const requestedUsername = username;
-      const updates: Record<string, string | null> = {
-        ...(email.trim() ? { email: email.trim() } : {}),
-        display_name: displayName,
-        bio: bio || null,
-      };
-      if (username !== savedUsername) updates.username = username;
-      const profile = await api.patch<ProfileRecord>("/users/me", updates);
-      setUsername(profile.username);
-      setSavedUsername(profile.username);
-      setEmail(profile.email ?? "");
-      setDisplayName(profile.display_name);
-      setBio(profile.bio ?? "");
-      setAvatarUrl(profile.avatar_url ?? "");
-      if (username !== savedUsername && profile.username !== requestedUsername) {
-        setUsernameNotice(`That username is already in use. Assigned ${profile.username} instead.`);
-      }
-      setSaved(true);
-    } catch (cause) {
-      setError(
-        cause instanceof ApiClientError && cause.status === 409
-          ? "That username or email is already in use."
-          : cause instanceof ApiClientError
-            ? cause.message
-            : "Could not save your profile.",
+      const updates: Record<string, string | null> = { display_name: displayName, bio: bio || null };
+      if (usernameChanged) updates.username = username;
+      if (emailChanged && email.trim()) updates.email = email.trim();
+      const profile = await withSudo(
+        () => client.patch<ProfileRecord>("/users/me", updates),
+        "Changing your email address is a sensitive action.",
       );
+      apply(profile);
+      setNotice(
+        usernameChanged && profile.username !== username
+          ? `That username is taken, so you are @${profile.username}.`
+          : "Profile saved.",
+      );
+    } catch (cause) {
+      if (cause instanceof SudoCancelledError) setError("Email change cancelled. Other changes were not saved.");
+      else
+        setError(
+          cause instanceof ApiClientError && cause.status === 409
+            ? "That username or email is already in use."
+            : cause instanceof Error
+              ? cause.message
+              : "Could not save your profile.",
+        );
     } finally {
       setSaving(false);
     }
   }
 
-  const usernameChanged = username !== savedUsername;
-  const reservedBase = savedUsername.match(/^([a-z0-9_]+)#\d{4}$/)?.[1];
-  const usernameError = !usernameChanged
-    ? ""
-    : !/^[a-z0-9_]{1,64}$/.test(username)
-      ? "Use lowercase letters, numbers, and underscores only."
-      : username === reservedBase
-        ? "The base of your generated username is reserved."
-        : "";
-
   async function uploadAvatar(file: File, onProgress: (percent: number) => void) {
-    setSaving(true);
-    setSaved(false);
-    setError("");
-    try {
-      const result = await api.request<{ avatar_url: string }>("/users/me/avatar", {
-        method: "POST",
-        body: file,
-        headers: { "Content-Type": file.type },
-        onUploadProgress: onProgress,
-      });
-      setAvatarUrl(result.avatar_url);
-      setSaved(true);
-    } finally {
-      setSaving(false);
-    }
+    const result = await client.request<{ avatar_url: string }>("/users/me/avatar", {
+      method: "POST",
+      body: file,
+      headers: { "Content-Type": file.type },
+      onUploadProgress: onProgress,
+    });
+    setRecord((current) => current && { ...current, avatar_url: result.avatar_url });
+    updateUser({ avatarUrl: result.avatar_url });
+    setNotice("Profile picture updated.");
   }
 
   return (
-    <SettingsLayout title="Profile settings" actions={<GlassButton variant="primary" size="sm" onClick={() => void saveProfile()} disabled={loading || saving || Boolean(usernameError)}>{saving ? "Saving…" : "Save profile"}</GlassButton>}>
-      <div style={{ display: "grid", gap: "1rem" }}>
+    <SettingsLayout
+      title="Profile settings"
+      actions={
+        <div className="settings-layout-actions">
+          {record && (
+            <GlassButton href={profileUrl(record.username)} variant="ghost" size="sm">
+              View public profile
+            </GlassButton>
+          )}
+          <GlassButton
+            variant="primary"
+            size="sm"
+            onClick={() => void saveProfile()}
+            disabled={loading || saving || Boolean(usernameError)}
+          >
+            {saving ? "Saving…" : "Save profile"}
+          </GlassButton>
+        </div>
+      }
+    >
+      <div className="settings-stack">
         {loading && <p role="status">Loading profile…</p>}
         {error && <p role="alert" className="site-error">{error}</p>}
-        {saved && <p role="status">Profile saved.</p>}
-        {usernameNotice && <p role="status">{usernameNotice}</p>}
-        <GlassCard style={{ padding: "1rem" }}>
+        {notice && <p role="status" className="account-security-notice">{notice}</p>}
+
+        <GlassCard className="settings-card">
           <div className="input-row">
             <div className="input-field">
-              <label htmlFor="profile-username">Username</label>
-              <InputBox id="profile-username" value={username} onChange={(value) => {
-                if (value.includes("#")) {
-                  setUsernameNotice("The discriminator is generated automatically.");
-                  return;
-                }
-                setUsernameNotice("");
-                setUsername(value);
-              }} placeholder="username" maxLength={64} pattern="[a-z0-9_]+" autoComplete="username" autoCapitalize="none" spellCheck={false} aria-invalid={Boolean(usernameError)} />
-              {usernameError && <span className="site-error" role="alert">{usernameError}</span>}
+              <label htmlFor="profile-display-name">Display name</label>
+              <InputBox id="profile-display-name" value={displayName} onChange={setDisplayName} placeholder="Display name" maxLength={120} />
             </div>
             <div className="input-field">
-              <label htmlFor="profile-display-name">Display name</label>
-              <InputBox id="profile-display-name" value={displayName} onChange={setDisplayName} placeholder="Display name" />
+              <label htmlFor="profile-username">Username</label>
+              <InputBox
+                id="profile-username"
+                value={username}
+                onChange={(value) => setUsername(value.toLowerCase())}
+                placeholder="username"
+                maxLength={64}
+                pattern="[a-z0-9_]+"
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={Boolean(usernameError)}
+              />
+              {usernameError ? (
+                <span className="site-error" role="alert">{usernameError}</span>
+              ) : (
+                <span className="site-meta">If it is taken, a number is added (e.g. {username || "name"}2).</span>
+              )}
             </div>
             <div className="input-field">
               <label htmlFor="profile-email">Email address</label>
               <InputBox id="profile-email" type="email" autoComplete="email" value={email} onChange={setEmail} placeholder="you@example.com" />
-              <span className="site-meta">Changing your email requires a recent sign-in.</span>
+              <span className="site-meta">Changing your email asks you to confirm your identity (sudo mode).</span>
             </div>
           </div>
         </GlassCard>
 
-        <GlassCard style={{ padding: "1rem" }}>
-          <div style={{ display: "grid", gap: "1rem" }}>
+        <GlassCard className="settings-card">
+          <div className="settings-card-grid">
             <div className="input-field">
               <label htmlFor="profile-bio">Bio</label>
               <textarea
                 id="profile-bio"
                 className="input-box"
                 value={bio}
+                maxLength={500}
                 onChange={(event) => setBio(event.target.value)}
                 rows={6}
-                style={{ resize: "vertical" }}
               />
             </div>
             <div className="input-field">
               <label htmlFor="profile-avatar">Profile picture</label>
               <div className="profile-avatar-upload">
-                {avatarUrl
-                  ? <img src={avatarUrl} alt="Your current profile avatar" />
-                  : <span aria-hidden="true">{displayName.slice(0, 1).toUpperCase() || "?"}</span>}
+                {record?.avatar_url ? (
+                  <img src={record.avatar_url} alt="Your current profile avatar" />
+                ) : (
+                  <span aria-hidden="true">{displayName.slice(0, 1).toUpperCase() || "?"}</span>
+                )}
                 <FileUpload
                   id="profile-avatar"
                   accept="image/png,image/jpeg,image/webp,image/gif"
@@ -169,6 +197,16 @@ export function ProfilePage() {
             </div>
           </div>
         </GlassCard>
+
+        <PresenceSettings />
+
+        {record && (
+          <ProfileAppearance
+            backgroundUrl={record.profile_background_url}
+            gradient={record.profile_gradient}
+            onChange={(patch) => setRecord((current) => current && { ...current, ...patch })}
+          />
+        )}
       </div>
     </SettingsLayout>
   );

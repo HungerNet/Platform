@@ -22,7 +22,6 @@ interface AdminUserRecord {
   identities: IdentityRecord[];
   sessions: SessionRecord[];
   permissions: string[];
-  project_count: number;
   storage: {
     avatar_filename: string | null;
     avatar_exists: boolean;
@@ -63,7 +62,7 @@ export function UserDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user: viewer } = useAuth();
-  const canManageRoles = viewer?.permissions?.includes("platform.admin.roles.manage") ?? false;
+  const canManageRoles = viewer?.permissions?.includes("admin.roles.manage") ?? false;
   const [user, setUser] = useState<AdminUserRecord | null>(null);
   const [usernameDraft, setUsernameDraft] = useState("");
   const [roles, setRoles] = useState<RoleRecord[]>([]);
@@ -281,7 +280,7 @@ export function UserDetailPage() {
           </div>
           <label className="admin-toggle">
             <input type="checkbox" checked={user.is_superuser} onChange={(event) => setUser({ ...user, is_superuser: event.target.checked })} />
-            <span>Platform superuser</span>
+            <span>Superuser (all permission nodes)</span>
           </label>
           <div className="admin-account-actions">
             <span className="muted">Multi-factor authentication: {user.totp_enabled ? "enabled" : "not enabled"}</span>
@@ -329,7 +328,6 @@ export function UserDetailPage() {
             <div><dt>Created</dt><dd><time dateTime={user.created_at}>{new Date(user.created_at).toLocaleString()}</time></dd></div>
             <div><dt>Last updated</dt><dd><time dateTime={user.updated_at}>{new Date(user.updated_at).toLocaleString()}</time></dd></div>
             <div><dt>Linked identities</dt><dd>{user.identities.length}</dd></div>
-            <div><dt>Projects</dt><dd>{user.project_count}</dd></div>
           </dl>
         </GlassCard>
 

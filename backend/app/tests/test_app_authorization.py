@@ -25,7 +25,7 @@ from app.api.v1.endpoints.auth import (
     issue_csrf_token,
     refresh_application_token,
 )
-from app.core.deps import get_current_user_id
+from app.core.deps import get_current_session
 from app.core.security import hash_token
 from app.db import models  # noqa: F401
 from app.db.base import Base
@@ -78,12 +78,12 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
     async with session_factory() as db:
         user = User(username="member_one", email="member@example.test", display_name="Member One")
         admin_permission = Permission(
-            key="platform.admin.users.read",
-            description="Read platform admin users",
+            key="admin.users.read",
+            description="View user accounts",
         )
         admin_role = Role(
-            key="platform.admin",
-            name="Platform Admin",
+            key="moderator",
+            name="Moderator",
             is_system=True,
             permissions=[admin_permission],
         )
@@ -116,7 +116,9 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
             await authorization_details("hungernet", "https://attacker.example/callback", "profile")
         assert redirect_error.value.status_code == 400
         with pytest.raises(HTTPException) as worker_path_error:
-            await authorization_details("hungernet", "https://hungernet.millered001.workers.dev/other", "profile")
+            await authorization_details(
+                "hungernet", "https://hungernet.millered001.workers.dev/other", "profile"
+            )
         assert worker_path_error.value.status_code == 400
 
         verifier = "v" * 64
@@ -231,18 +233,23 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
 
         access_token = token_result["access_token"]
         assert token_result["scope"] == "profile"
-        assert await get_current_user_id(
+        current_session = await get_current_session(
             _request(),
             HTTPAuthorizationCredentials(scheme="Bearer", credentials=access_token),
             db,
-        ) == user.id
-        info = await authorized_user_info(HTTPAuthorizationCredentials(scheme="Bearer", credentials=access_token), db)
+        )
+        assert current_session.user_id == user.id
+        info = await authorized_user_info(
+            HTTPAuthorizationCredentials(scheme="Bearer", credentials=access_token), db
+        )
         assert info == {
             "id": user.id,
             "username": "member_one",
             "display_name": "Member One",
             "avatar_url": None,
-            "permissions": ["platform.admin.users.read"],
+            "permissions": ["admin.users.read"],
+            "presence": "online",
+            "custom_status": None,
         }
         session = await get_session_status(
             _request(),
@@ -282,7 +289,7 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
             )
         assert rotated_token_error.value.status_code == 401
         with pytest.raises(HTTPException) as revoked_access_error:
-            await get_current_user_id(
+            await get_current_session(
                 _request(),
                 HTTPAuthorizationCredentials(
                     scheme="Bearer",

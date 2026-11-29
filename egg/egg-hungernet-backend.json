@@ -1,179 +1,223 @@
 {
-  "_comment": "HungerNet Backend",
-  "meta": {
-    "version": "PTDL_v2",
-    "update_url": null
-  },
-  "name": "HungerNet Backend",
-  "author": "support@hungernet.dev",
-  "description": "FastAPI backend for the HungerNet Platform.",
-  "features": null,
-  "docker_images": {
-    "Python 3.13": "ghcr.io/ptero-eggs/yolks:python_3.13",
-    "Python 3.12": "ghcr.io/ptero-eggs/yolks:python_3.12"
-  },
-  "file_denylist": [],
-  "startup": "cd /home/container/backend && export PATH=\"/home/container/.local/bin:$PATH\" && uv run uvicorn app.main:app --host 0.0.0.0 --port {{SERVER_PORT}} --proxy-headers --forwarded-allow-ips '*'",
-  "config": {
-    "files": "{}",
-    "startup": "{\r\n    \"done\": \"Uvicorn running on\"\r\n}",
-    "logs": "{}",
-    "stop": "^C"
-  },
-  "scripts": {
-    "installation": {
-      "container": "python:3.12-bookworm",
-      "entrypoint": "bash",
-      "script": "#!/bin/bash\nset -e\n\napt update\napt install -y git curl\n\nmkdir -p /mnt/server\ncd /mnt/server\n\nrm -rf source\n\ngit clone https://github.com/HungerNet/Platform.git source\n\ncp -r source/* .\ncp -r source/.[!.]* . 2>/dev/null || true\n\nrm -rf source\n\ncd backend\n\nexport HOME=/mnt/server\n\ncurl -LsSf https://astral.sh/uv/install.sh | sh\nexport PATH=\"$HOME/.local/bin:$PATH\"\n\nuv sync\nuv run alembic upgrade head\n\necho \"Install complete\"\nexit 0"
-    }
-  },
-  "variables": [
-    {
-      "name": "Database URL",
-      "description": "PostgreSQL connection string.",
-      "env_variable": "DATABASE_URL",
-      "default_value": "postgresql+asyncpg://hungernet:local-development-only@localhost:5432/hungernet",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|string",
-      "field_type": "text"
+    "_comment": "HungerNet Backend - Calagopus / Pterodactyl egg (PTDL_v2). Docs: docs/deployment/calagopus.md",
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
     },
-    {
-      "name": "JWT Secret",
-      "description": "JWT secret.",
-      "env_variable": "JWT_SECRET",
-      "default_value": "",
-      "user_viewable": false,
-      "user_editable": true,
-      "rules": "required|string|min:32",
-      "field_type": "text"
+    "exported_at": "2026-11-05T00:00:00+00:00",
+    "name": "HungerNet Backend",
+    "author": "support@hungernet.dev",
+    "description": "FastAPI backend (API) for the HungerNet platform. Installs from Git with uv, applies database migrations and bootstraps the superuser on every start, and optionally auto-updates from the configured branch. Requires PostgreSQL and (unless rate limiting is disabled) Redis. Frontends are deployed separately on Cloudflare.",
+    "features": null,
+    "docker_images": {
+        "Python 3.12": "ghcr.io/ptero-eggs/yolks:python_3.12",
+        "Python 3.13": "ghcr.io/ptero-eggs/yolks:python_3.13"
     },
-    {
-      "name": "JWT Algorithm",
-      "description": "JWT algorithm.",
-      "env_variable": "JWT_ALGORITHM",
-      "default_value": "HS256",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|string",
-      "field_type": "text"
+    "file_denylist": [],
+    "startup": "bash /home/container/.hungernet/start.sh",
+    "config": {
+        "files": "{}",
+        "startup": "{\r\n    \"done\": \"Application startup complete\"\r\n}",
+        "logs": "{}",
+        "stop": "^C"
     },
-    {
-      "name": "Access Token Expiry Minutes",
-      "description": "Access token lifetime.",
-      "env_variable": "ACCESS_TOKEN_EXPIRY_MINUTES",
-      "default_value": "15",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|integer",
-      "field_type": "text"
+    "scripts": {
+        "installation": {
+            "container": "ghcr.io/ptero-eggs/installers:debian",
+            "entrypoint": "bash",
+            "script": "#!/bin/bash\n# HungerNet Backend installer. Server files: /mnt/server (= /home/container at runtime).\nset -euo pipefail\n\napt-get update -qq\napt-get install -y -qq git curl ca-certificates >/dev/null\n\nmkdir -p /mnt/server\ncd /mnt/server\n# The panel later chowns files to the runtime user; let git operate regardless of owner.\ngit config --global --add safe.directory /mnt/server\n\nREPO=\"${GIT_ADDRESS:-https://github.com/HungerNet/Platform.git}\"\n[[ \"${REPO}\" == *.git ]] || REPO=\"${REPO}.git\"\nif [ -n \"${GIT_USERNAME:-}\" ] && [ -n \"${GIT_ACCESS_TOKEN:-}\" ]; then\n  REPO=\"https://${GIT_USERNAME}:${GIT_ACCESS_TOKEN}@$(echo \"${REPO}\" | cut -d/ -f3-)\"\nfi\nBRANCH=\"${GIT_BRANCH:-master}\"\n\nif [ -d .git ]; then\n  echo \"[install] Existing checkout found - updating ${BRANCH}\"\n  git remote set-url origin \"${REPO}\"\n  git fetch --depth 1 origin \"${BRANCH}\"\n  git checkout -B \"${BRANCH}\" FETCH_HEAD\n  git reset --hard FETCH_HEAD\nelif [ -z \"$(ls -A /mnt/server)\" ]; then\n  echo \"[install] Cloning ${BRANCH}\"\n  git clone --depth 1 --branch \"${BRANCH}\" \"${REPO}\" .\nelse\n  echo \"[install] /mnt/server is not empty and is not a git checkout; refusing to overwrite it.\" >&2\n  exit 10\nfi\n# Never keep credentials in the stored remote URL.\ngit remote set-url origin \"${GIT_ADDRESS:-https://github.com/HungerNet/Platform.git}\"\n# Runtime files live next to the checkout; keep them out of git so updates stay fast-forward.\nprintf '%s\\n' .local/ .cache/ .venv/ .config/ .gitconfig .hungernet/ data/ >> .git/info/exclude\n\n# uv is a static binary, so the copy installed here also runs inside the runtime image.\nexport HOME=/mnt/server\ncurl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/mnt/server/.local/bin INSTALLER_NO_MODIFY_PATH=1 sh\n\nmkdir -p /mnt/server/.hungernet /mnt/server/data/media\ncat > /mnt/server/.hungernet/start.sh <<'START'\n#!/bin/bash\n# Generated by the HungerNet egg installer. Reinstall the server to regenerate.\nset -euo pipefail\ncd /home/container\ngit config --global --add safe.directory /home/container 2>/dev/null || true\nexport PATH=\"/home/container/.local/bin:${PATH}\"\nexport UV_CACHE_DIR=/home/container/.cache/uv\nexport UV_PYTHON_DOWNLOADS=never\nexport UV_PROJECT_ENVIRONMENT=/home/container/.venv\n\nif [ \"${AUTO_UPDATE:-0}\" = \"1\" ] && [ -d .git ]; then\n  echo \"[start] Auto-update: pulling ${GIT_BRANCH:-master}\"\n  if ! git pull --ff-only origin \"${GIT_BRANCH:-master}\"; then\n    echo \"[start] git pull failed - starting the current checkout\" >&2\n  fi\nfi\n\ncd backend\necho \"[start] Syncing Python dependencies with uv\"\nuv sync --frozen --no-dev --python \"$(command -v python3)\"\n\necho \"[start] Applying database migrations\"\nuv run --no-sync alembic upgrade head\n\nif [ \"${SUPERUSER_ROTATE_ON_START:-0}\" = \"1\" ]; then\n  echo \"[start] Rotating superuser password and authenticator seed (set 'Rotate superuser on start' back to 0 afterwards)\"\n  uv run --no-sync python -m app.cli setup-superuser\nfi\n\necho \"[start] Starting API on port ${SERVER_PORT}\"\nexec uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port \"${SERVER_PORT}\" --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-*}\"\nSTART\nchmod +x /mnt/server/.hungernet/start.sh\n\necho \"[install] Complete. Configure DATABASE_URL, REDIS_URL, JWT_SECRET and SUPERUSER_PASSWORD, then start the server.\"\n"
+        }
     },
-    {
-      "name": "Session Expiry Days",
-      "description": "Session lifetime.",
-      "env_variable": "SESSION_EXPIRY_DAYS",
-      "default_value": "90",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|integer",
-      "field_type": "text"
-    },
-    {
-      "name": "Redis URL",
-      "description": "Redis connection string.",
-      "env_variable": "REDIS_URL",
-      "default_value": "redis://localhost:6379/0",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|string",
-      "field_type": "text"
-    },
-    {
-      "name": "Vite API Proxy Target",
-      "description": "Frontend API proxy target.",
-      "env_variable": "VITE_API_PROXY_TARGET",
-      "default_value": "http://localhost:8000",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "nullable|string",
-      "field_type": "text"
-    },
-    {
-      "name": "Avatar Storage Directory",
-      "description": "Avatar storage path.",
-      "env_variable": "AVATAR_STORAGE_DIR",
-      "default_value": "media",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|string",
-      "field_type": "text"
-    },
-    {
-      "name": "Avatar Public Base URL",
-      "description": "Avatar public URL base.",
-      "env_variable": "AVATAR_PUBLIC_BASE_URL",
-      "default_value": "https://api.hungernet.dev",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "nullable|string",
-      "field_type": "text"
-    },
-    {
-      "name": "Superuser ID",
-      "description": "Superuser ID.",
-      "env_variable": "SUPERUSER_ID",
-      "default_value": "hungernet",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|string",
-      "field_type": "text"
-    },
-    {
-      "name": "Superuser Username",
-      "description": "Superuser username.",
-      "env_variable": "SUPERUSER_USERNAME",
-      "default_value": "HungerNet",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "required|string",
-      "field_type": "text"
-    },
-    {
-      "name": "Superuser Password",
-      "description": "Used when running setup-superuser manually.",
-      "env_variable": "SUPERUSER_PASSWORD",
-      "default_value": "",
-      "user_viewable": false,
-      "user_editable": true,
-      "rules": "nullable|string",
-      "field_type": "text"
-    },
-    {
-      "name": "Postgres Database",
-      "env_variable": "POSTGRES_DB",
-      "default_value": "hungernet",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "nullable|string",
-      "field_type": "text"
-    },
-    {
-      "name": "Postgres User",
-      "env_variable": "POSTGRES_USER",
-      "default_value": "hungernet",
-      "user_viewable": true,
-      "user_editable": true,
-      "rules": "nullable|string",
-      "field_type": "text"
-    },
-    {
-      "name": "Postgres Password",
-      "env_variable": "POSTGRES_PASSWORD",
-      "default_value": "",
-      "user_viewable": false,
-      "user_editable": true,
-      "rules": "nullable|string",
-      "field_type": "text"
-    }
-  ]
+    "variables": [
+        {
+            "name": "Git Repository",
+            "description": "HTTPS address of the HungerNet platform repository.",
+            "env_variable": "GIT_ADDRESS",
+            "default_value": "https://github.com/HungerNet/Platform.git",
+            "user_viewable": true,
+            "user_editable": false,
+            "rules": "required|string|max:500",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Branch",
+            "description": "Branch to install and (with auto-update) follow.",
+            "env_variable": "GIT_BRANCH",
+            "default_value": "master",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:120",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Username",
+            "description": "Only for private repositories. Used during installation, never stored in the remote URL.",
+            "env_variable": "GIT_USERNAME",
+            "default_value": "",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "nullable|string|max:120",
+            "field_type": "text"
+        },
+        {
+            "name": "Git Access Token",
+            "description": "Only for private repositories (fine-grained, read-only token).",
+            "env_variable": "GIT_ACCESS_TOKEN",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": true,
+            "rules": "nullable|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "Auto Update",
+            "description": "1 = fast-forward pull the branch on every start (migrations run automatically afterwards). Private repositories need a credential helper or should use 0 and reinstall to update.",
+            "env_variable": "AUTO_UPDATE",
+            "default_value": "1",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Database URL",
+            "description": "PostgreSQL connection string using the asyncpg driver, e.g. postgresql+asyncpg://user:password@host:5432/hungernet",
+            "env_variable": "DATABASE_URL",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": true,
+            "rules": "required|string|starts_with:postgresql+asyncpg://",
+            "field_type": "text"
+        },
+        {
+            "name": "Redis URL",
+            "description": "Redis used for rate limiting, e.g. redis://host:6379/0. Required unless rate limiting is disabled.",
+            "env_variable": "REDIS_URL",
+            "default_value": "redis://127.0.0.1:6379/0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Rate Limiting",
+            "description": "true = enforce request limits via Redis (recommended). false = run without Redis.",
+            "env_variable": "RATE_LIMIT_ENABLED",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:true,false",
+            "field_type": "text"
+        },
+        {
+            "name": "JWT Secret",
+            "description": "At least 32 random characters. Also encrypts stored SSO secrets and authenticator seeds - keep it stable.",
+            "env_variable": "JWT_SECRET",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": true,
+            "rules": "required|string|min:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Superuser Username",
+            "description": "Canonical top-level account (lowercase letters, numbers, underscores). Created automatically on start if missing.",
+            "env_variable": "SUPERUSER_USERNAME",
+            "default_value": "hungernet",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|regex:/^[a-z0-9_]{1,64}$/",
+            "field_type": "text"
+        },
+        {
+            "name": "Superuser Display Name",
+            "description": "Display name shown for the superuser.",
+            "env_variable": "SUPERUSER_DISPLAYNAME",
+            "default_value": "HungerNet",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:120",
+            "field_type": "text"
+        },
+        {
+            "name": "Superuser Password",
+            "description": "Initial password (12+ characters incl. a symbol). Only used to create the account, or when rotating.",
+            "env_variable": "SUPERUSER_PASSWORD",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": true,
+            "rules": "nullable|string|min:12|max:128",
+            "field_type": "text"
+        },
+        {
+            "name": "Rotate Superuser On Start",
+            "description": "1 = reset the superuser password to the value above and print a new authenticator seed in the console on the next start. Set back to 0 afterwards.",
+            "env_variable": "SUPERUSER_ROTATE_ON_START",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|boolean",
+            "field_type": "text"
+        },
+        {
+            "name": "Media Storage Directory",
+            "description": "Where avatars and profile backgrounds are stored (persistent server storage).",
+            "env_variable": "AVATAR_STORAGE_DIR",
+            "default_value": "/home/container/data/media",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Media Public Base URL",
+            "description": "Public origin of this API; uploaded images are served from <url>/media/...",
+            "env_variable": "AVATAR_PUBLIC_BASE_URL",
+            "default_value": "https://api.hungernet.dev",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|url",
+            "field_type": "text"
+        },
+        {
+            "name": "Session Expiry Days",
+            "description": "Lifetime of HungerNet sign-in sessions.",
+            "env_variable": "SESSION_EXPIRY_DAYS",
+            "default_value": "90",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:1,365",
+            "field_type": "text"
+        },
+        {
+            "name": "Sudo Window Minutes",
+            "description": "How long Sudo Mode (re-confirmed identity for sensitive actions) stays active.",
+            "env_variable": "SUDO_WINDOW_MINUTES",
+            "default_value": "5",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:1,60",
+            "field_type": "text"
+        },
+        {
+            "name": "Trusted Proxy IPs",
+            "description": "Value for uvicorn --forwarded-allow-ips. Narrow this to your reverse proxy address when possible.",
+            "env_variable": "FORWARDED_ALLOW_IPS",
+            "default_value": "*",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|string|max:255",
+            "field_type": "text"
+        },
+        {
+            "name": "Log Level",
+            "description": "DEBUG, INFO, WARNING or ERROR.",
+            "env_variable": "LOG_LEVEL",
+            "default_value": "INFO",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:DEBUG,INFO,WARNING,ERROR",
+            "field_type": "text"
+        }
+    ]
 }

@@ -1,9 +1,75 @@
 from collections.abc import Collection
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+@dataclass(frozen=True)
+class ApplicationDefinition:
+    """A first-party HungerNet application that can request account authorization."""
+
+    name: str
+    callbacks: tuple[str, ...]
+    supports_projects: bool = False
+
+
+# Single source of truth for first-party applications. Add a new app here (and to
+# packages/api-client/src/sites.ts on the frontend). Set ``supports_projects`` to make the
+# app a publication target in the admin project manager.
+APPLICATIONS: dict[str, ApplicationDefinition] = {
+    "admin": ApplicationDefinition(
+        name="HungerNet Admin",
+        callbacks=(
+            "https://admin.hungernet.dev/auth/callback",
+            "https://admin.millered001.workers.dev/auth/callback",
+            "http://localhost:4173/auth/callback",
+        ),
+    ),
+    "hungernet": ApplicationDefinition(
+        name="HungerNet",
+        callbacks=(
+            "https://hungernet.dev/auth/callback",
+            "https://hungernet.millered001.workers.dev/auth/callback",
+            "http://localhost:4181/auth/callback",
+        ),
+        supports_projects=True,
+    ),
+    "hungersmp": ApplicationDefinition(
+        name="Hunger SMP",
+        callbacks=(
+            "https://hungersmp.com/auth/callback",
+            "https://hungersmp.millered001.workers.dev/auth/callback",
+            "http://localhost:4182/auth/callback",
+        ),
+    ),
+    "ifamished": ApplicationDefinition(
+        name="iFamished",
+        callbacks=(
+            "https://ifamished.com/auth/callback",
+            "https://ifamished.millered001.workers.dev/auth/callback",
+            "http://localhost:4180/auth/callback",
+        ),
+        supports_projects=True,
+    ),
+    "optifineforfabric": ApplicationDefinition(
+        name="OptiFine for Fabric",
+        callbacks=(
+            "https://optifineforfabric.com/auth/callback",
+            "https://optifineforfabric.millered001.workers.dev/auth/callback",
+            "http://localhost:4183/auth/callback",
+        ),
+    ),
+}
+APP_CALLBACKS: dict[str, list[str]] = {
+    client_id: list(app.callbacks) for client_id, app in APPLICATIONS.items()
+}
+APP_NAMES: dict[str, str] = {client_id: app.name for client_id, app in APPLICATIONS.items()}
+PROJECT_SITES: dict[str, str] = {
+    client_id: app.name for client_id, app in APPLICATIONS.items() if app.supports_projects
+}
 
 WORKERS_DEV_ACCOUNT_ORIGIN = "https://account.millered001.workers.dev"
 NORMAL_ALLOWED_ORIGINS = (
@@ -26,35 +92,13 @@ LOCAL_DEV_ALLOWED_ORIGINS = tuple(
     f"http://localhost:{port}" for port in (4173, 4174, 4180, 4181, 4182, 4183)
 )
 CORS_ORIGINS = NORMAL_ALLOWED_ORIGINS + WORKERS_DEV_ALLOWED_ORIGINS + LOCAL_DEV_ALLOWED_ORIGINS
+ACCOUNT_ORIGINS = (
+    "https://account.hungernet.dev",
+    WORKERS_DEV_ACCOUNT_ORIGIN,
+    "http://localhost:4174",
+)
 RETURN_ORIGINS = CORS_ORIGINS
 OAUTH_CALLBACK_ENDPOINT = "https://api.hungernet.dev/api/v1"
-APP_CALLBACKS = {
-    "admin": [
-        "https://admin.hungernet.dev/auth/callback",
-        "https://admin.millered001.workers.dev/auth/callback",
-        "http://localhost:4173/auth/callback",
-    ],
-    "hungernet": [
-        "https://hungernet.dev/auth/callback",
-        "https://hungernet.millered001.workers.dev/auth/callback",
-        "http://localhost:4181/auth/callback",
-    ],
-    "hungersmp": [
-        "https://hungersmp.com/auth/callback",
-        "https://hungersmp.millered001.workers.dev/auth/callback",
-        "http://localhost:4182/auth/callback",
-    ],
-    "ifamished": [
-        "https://ifamished.com/auth/callback",
-        "https://ifamished.millered001.workers.dev/auth/callback",
-        "http://localhost:4180/auth/callback",
-    ],
-    "optifineforfabric": [
-        "https://optifineforfabric.com/auth/callback",
-        "https://optifineforfabric.millered001.workers.dev/auth/callback",
-        "http://localhost:4183/auth/callback",
-    ],
-}
 NORMAL_SHARED_COOKIE_DOMAIN = ".hungernet.dev"
 API_ROUTE_PREFIX = "/api/v1"
 
@@ -84,18 +128,21 @@ def is_allowed_origin(origin: str, allowed_origins: Collection[str]) -> bool:
 
 class Settings(BaseSettings):
     app_name: str = "HungerNet Platform API"
-    database_url: str = "postgresql+asyncpg://hungernet:local-development-only@localhost:5432/hungernet"
+    database_url: str = (
+        "postgresql+asyncpg://hungernet:local-development-only@localhost:5432/hungernet"
+    )
     jwt_secret: str = ""
     jwt_algorithm: str = "HS256"
     access_token_expiry_minutes: int = Field(default=15, ge=1, le=60)
     session_expiry_days: int = Field(default=90, ge=1, le=365)
-    recent_auth_window_minutes: int = Field(default=10, ge=1, le=60)
+    sudo_window_minutes: int = Field(default=5, ge=1, le=60)
     allowed_oauth_providers: list[str] = Field(
         default_factory=lambda: ["google", "github", "discord", "microsoft"]
     )
-    superuser_id: str | None = None
-    superuser_username: str | None = None
+    superuser_username: str = "hungernet"
+    superuser_displayname: str = "HungerNet"
     superuser_password: SecretStr | None = None
+    superuser_bootstrap_enabled: bool = True
     session_cookie_name: str = "hungernet_session"
     csrf_cookie_name: str = "hungernet_csrf"
     session_cookie_secure: bool = True

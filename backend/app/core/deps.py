@@ -1,5 +1,5 @@
 from collections.abc import AsyncGenerator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -26,25 +26,34 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
-async def get_current_user_id(
+async def get_current_session(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
-) -> str:
+) -> Session:
+    """Resolve the platform session behind a session cookie or an app profile token."""
     cookie_token = request.cookies.get(settings.session_cookie_name)
-    bearer_token = credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else None
+    bearer_token = (
+        credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else None
+    )
     token = cookie_token or bearer_token
     if not token:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required"
+        )
 
     payload = verify_session_token(token)
     if payload is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token"
+        )
 
     user_id = payload.get("sub")
     session_id = payload.get("sid")
     if not isinstance(user_id, str) or not user_id or not isinstance(session_id, str):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload"
+        )
 
     now = datetime.now(UTC)
     session_query = select(Session).where(
@@ -57,15 +66,21 @@ async def get_current_user_id(
     if token_scope == "session":
         session_query = session_query.where(Session.token_hash == hash_token(token))
     elif token_scope != "profile" or payload.get("aud") not in APP_CALLBACKS:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token"
+        )
 
     db_session = await db.scalar(session_query)
     if db_session is None:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session is revoked or expired")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Session is revoked or expired"
+        )
 
     user = await db.get(User, user_id)
     if user is None or not user.is_active:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account is unavailable")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Account is unavailable"
+        )
 
     last_seen_at = db_session.last_seen_at
     if last_seen_at.tzinfo is None:
@@ -73,7 +88,11 @@ async def get_current_user_id(
     if (now - last_seen_at).total_seconds() >= 60:
         db_session.last_seen_at = now
         await db.commit()
-    return user_id
+    return db_session
+
+
+async def get_current_user_id(session: Session = Depends(get_current_session)) -> str:
+    return session.user_id
 
 
 async def get_current_user(
@@ -83,10 +102,14 @@ async def get_current_user(
     user = await db.scalar(
         select(User)
         .where(User.id == user_id)
-        .options(selectinload(User.roles).selectinload(Role.permissions), selectinload(User.permissions))
+        .options(
+            selectinload(User.roles).selectinload(Role.permissions), selectinload(User.permissions)
+        )
     )
     if user is None or not user.is_active:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Account is unavailable")
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Account is unavailable"
+        )
     return user
 
 
@@ -103,8 +126,7 @@ def require_permission(permission: str):
 
 async def require_csrf(request: Request) -> None:
     has_refresh_cookie = any(
-        cookie_name.startswith("hungernet_refresh_")
-        for cookie_name in request.cookies
+        cookie_name.startswith("hungernet_refresh_") for cookie_name in request.cookies
     )
     has_bearer_token = request.headers.get("authorization", "").lower().startswith("bearer ")
     if (
@@ -128,31 +150,66 @@ async def require_csrf(request: Request) -> None:
         client_id = claims.get("aud") if claims else None
         if claims and claims.get("scope") == "profile" and client_id in APP_CALLBACKS:
             csrf_cookie_name = app_csrf_cookie_name(client_id)
-    csrf_cookie = request.cookies.get(csrf_cookie_name)
     csrf_header = request.headers.get("x-csrf-token")
     if origin is None or not is_allowed_origin(origin, CORS_ORIGINS):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Untrusted request origin")
-    if not csrf_cookie or not csrf_header or not secrets_compare(csrf_cookie, csrf_header):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Untrusted request origin"
+        )
+    # Double-submit check. The expected cookie comes first; any other CSRF cookie we issued
+    # is also accepted, because an app may be signed in through the shared session cookie
+    # (no app refresh cookie yet) while its client holds the app-scoped CSRF cookie.
+    candidates = [request.cookies.get(csrf_cookie_name)] + [
+        request.cookies.get(name)
+        for name in [
+            settings.csrf_cookie_name,
+            *(app_csrf_cookie_name(client) for client in APP_CALLBACKS),
+        ]
+        if name != csrf_cookie_name
+    ]
+    if not csrf_header or not any(
+        cookie and secrets_compare(cookie, csrf_header) for cookie in candidates
+    ):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF validation failed")
 
 
-async def require_recent_auth(
-    request: Request,
-    user_id: str = Depends(get_current_user_id),
-) -> None:
-    token = request.cookies.get(settings.session_cookie_name)
-    if not token:
-        credentials = request.headers.get("authorization", "").split(maxsplit=1)
-        if len(credentials) == 2 and credentials[0].lower() == "bearer":
-            token = credentials[1]
-    claims = verify_session_token(token) if token else None
-    if claims is None or claims.get("sub") != user_id:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+SUDO_REQUIRED_DETAIL = {
+    "code": "sudo_required",
+    "message": "Confirm your identity to continue",
+}
 
-    issued_at = datetime.fromtimestamp(claims["iat"], UTC)
-    age = datetime.now(UTC) - issued_at
-    if age < -timedelta(seconds=30) or age > timedelta(minutes=settings.recent_auth_window_minutes):
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Recent authentication required")
+
+def sudo_active(session: Session, *, now: datetime | None = None) -> bool:
+    expires_at = session.sudo_expires_at
+    if expires_at is None:
+        return False
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    return expires_at > (now or datetime.now(UTC))
+
+
+async def require_sudo(session: Session = Depends(get_current_session)) -> Session:
+    """Guard for sensitive actions: requires a sudo grant on the current session.
+
+    Use as ``dependencies=[Depends(require_sudo)]`` on any route, or call
+    ``ensure_sudo(session)`` for conditional checks inside a handler. Clients receive
+    ``403 {"code": "sudo_required"}`` and can retry after ``POST /auth/sudo``.
+    """
+    ensure_sudo(session)
+    return session
+
+
+def ensure_sudo(session: Session) -> None:
+    if not sudo_active(session):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=SUDO_REQUIRED_DETAIL)
+
+
+async def require_admin_access(user: User = Depends(get_current_user)) -> User:
+    """Router-level gate for the admin API (mirrors the admin app's ``admin.access`` check)."""
+    from app.services.permission_service import ADMIN_ACCESS_PERMISSION, PermissionService
+
+    if not PermissionService.has_permission(user, ADMIN_ACCESS_PERMISSION):
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
+    return user
 
 
 def secrets_compare(first: str, second: str) -> bool:

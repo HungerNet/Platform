@@ -147,21 +147,260 @@
   color: var(--text-muted);
 }
 
-.authorization-page {
+/* ------------------------------------------------------------------ */
+/* Settings building blocks                                            */
+/* ------------------------------------------------------------------ */
+
+.settings-stack {
   display: grid;
-  place-items: center;
-  width: min(100% - 2rem, 64rem);
+  gap: 1rem;
+}
+
+.settings-card {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 1.4rem);
+}
+
+.settings-card-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.settings-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.settings-card-heading h2 {
+  font-size: 1.25rem;
+}
+
+.settings-layout-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.input-field select.input-box,
+.input-field input.input-box,
+.input-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.input-field textarea {
+  resize: vertical;
+}
+
+/* Presence picker (Discord order: Online, Idle, Do Not Disturb, Invisible) */
+.presence-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.6rem;
+}
+
+.presence-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
+  text-align: left;
+  transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
+}
+
+.presence-option .presence-indicator {
+  margin-top: 0.2rem;
+}
+
+.presence-option span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.presence-option strong {
+  font-size: 0.9rem;
+}
+
+.presence-option small {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.presence-option:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--glass-border-strong);
+}
+
+.presence-option.is-selected {
+  border-color: var(--accent-1);
+  background: var(--tag-bg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-1) 40%, transparent) inset;
+}
+
+.presence-settings-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  text-transform: none;
+}
+
+.presence-custom-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.presence-custom-row input {
+  flex: 1 1 auto;
+}
+
+/* Segmented control */
+.segmented {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 0.25rem;
+  width: fit-content;
+  padding: 0.25rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: rgba(3, 11, 19, 0.48);
+}
+
+.segmented-option {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.segmented-option.is-active {
+  border-color: var(--glass-border);
+  background: var(--glass-bg-strong);
+  color: var(--text-primary);
+}
+
+/* Profile background preview mirrors the public profile hero cover. */
+.profile-appearance-preview {
+  position: relative;
+  height: 8.5rem;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(110deg, rgba(7, 25, 35, 0.94), rgba(13, 43, 55, 0.56) 54%, rgba(20, 53, 73, 0.78)),
+    repeating-linear-gradient(135deg, transparent 0 34px, rgba(164, 232, 235, 0.045) 35px 36px);
+  background-position: center;
+  background-size: cover;
+  transition: background 260ms ease;
+}
+
+.profile-appearance-preview::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 40%, rgba(5, 12, 20, 0.55));
+  content: "";
+}
+
+.profile-appearance-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.profile-appearance-controls .file-dropzone {
+  flex: 1 1 18rem;
+}
+
+.color-field {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.color-field-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem 0.35rem 0.35rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg);
+}
+
+.color-field-input input[type="color"] {
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  cursor: pointer;
+}
+
+.account-identity-name {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* Authorization page: centred card that stays centred at every size.  */
+/* Flex column + auto margins centre the card and degrade to top-      */
+/* aligned scrolling (never clipped) when it is taller than the screen.*/
+/* ------------------------------------------------------------------ */
+
+.authorization-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
   min-height: 100vh;
-  margin-inline: auto;
-  padding-block: 2rem;
+  min-height: 100dvh;
+  padding: clamp(0.75rem, 4vw, 2rem);
 }
 
 .authorization-card {
   display: grid;
   gap: 1.5rem;
-  width: 100%;
-  max-width: 38rem;
-  padding: 2rem;
+  width: min(100%, 38rem);
+  margin: auto;
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.authorization-card:hover {
+  transform: none;
+}
+
+.authorization-login {
+  display: grid;
+  gap: 1.25rem;
 }
 
 .authorization-brand,
@@ -195,7 +434,7 @@
 }
 
 .authorization-copy h1 {
-  font-size: 1.8rem;
+  font-size: clamp(1.45rem, 4vw, 1.8rem);
 }
 
 .authorization-copy p,
@@ -255,6 +494,20 @@
   flex-wrap: wrap;
 }
 
+/* The sign-in panel nests inside the card: drop its own frame there. */
+.authorization-card .auth-shell {
+  width: 100%;
+}
+
+.authorization-card .auth-panel {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 .authorization-progress {
   display: grid;
   justify-items: center;
@@ -272,8 +525,24 @@
   animation: authorization-spin 800ms linear infinite;
 }
 
-.auth-error {
-  color: #ff9b9b;
+@keyframes authorization-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ------------------------------------------------------------------ */
+/* Account shell motion (previously trapped in the 520px media query,  */
+/* so it only ran on phones)                                           */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-site="account"] .settings-layout-content > * {
+    animation: account-panel-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+@keyframes account-panel-enter {
+  from { opacity: 0; transform: translateY(0.75rem); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @media (max-width: 768px) {
@@ -282,16 +551,26 @@
   }
 }
 
-@keyframes authorization-spin {
-  to { transform: rotate(360deg); }
+@media (max-width: 680px) {
+  .settings-layout-heading {
+    align-items: stretch;
+  }
+
+  .settings-layout-actions,
+  .settings-layout-actions > * {
+    width: 100%;
+  }
+
+  .profile-avatar-upload {
+    align-items: flex-start;
+  }
+
+  .presence-custom-row {
+    flex-wrap: wrap;
+  }
 }
 
 @media (max-width: 520px) {
-  .authorization-page {
-    width: min(100% - 1rem, 64rem);
-    padding-block: 0.5rem;
-  }
-
   .settings-layout,
   .settings-layout-content,
   .settings-layout-content > * {
@@ -310,83 +589,6 @@
   :root[data-site="account"] .navbar-link {
     justify-content: flex-start;
     text-align: left;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .account-security-card {
-      animation: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    :root[data-site="account"] .settings-layout-content > * {
-      animation: account-panel-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-    }
-
-    :root[data-site="account"] .glass-card {
-      position: relative;
-      overflow: hidden;
-      transition:
-        transform 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
-        border-color 220ms ease,
-        box-shadow 220ms ease;
-    }
-
-    :root[data-site="account"] .glass-card::after {
-      position: absolute;
-      top: -55%;
-      left: -65%;
-      width: 42%;
-      height: 210%;
-      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.09), transparent);
-      content: "";
-      opacity: 0;
-      pointer-events: none;
-      transform: rotate(18deg);
-    }
-
-    :root[data-site="account"] .glass-card:hover {
-      transform: translateY(-3px);
-      border-color: var(--glass-border-strong);
-      box-shadow: var(--glass-shadow), 0 18px 38px var(--hover-glow);
-    }
-
-    :root[data-site="account"] .glass-card:hover::after {
-      animation: account-card-glint 900ms ease-out;
-    }
-  }
-
-  @keyframes account-panel-enter {
-    from { opacity: 0; transform: translateY(0.75rem); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  @keyframes account-card-glint {
-    0% { left: -65%; opacity: 0; }
-    20% { opacity: 1; }
-    100% { left: 130%; opacity: 0; }
-  }
-
-  @media (max-width: 680px) {
-    .settings-layout-heading {
-      align-items: stretch;
-    }
-
-    .settings-layout-heading > button {
-      width: 100%;
-    }
-
-    .profile-avatar-upload {
-      align-items: flex-start;
-    }
-  }
-
-  .authorization-card {
-    padding: 1.25rem;
-  }
-
-  .authorization-copy h1 {
-    font-size: 1.5rem;
   }
 
   .authorization-actions > button {

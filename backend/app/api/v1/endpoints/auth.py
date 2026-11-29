@@ -19,6 +19,7 @@ from sqlalchemy.orm import selectinload
 from app.core.config import (
     API_ROUTE_PREFIX,
     APP_CALLBACKS,
+    APP_NAMES,
     CORS_ORIGINS,
     NORMAL_SHARED_COOKIE_DOMAIN,
     OAUTH_CALLBACK_ENDPOINT,
@@ -28,7 +29,14 @@ from app.core.config import (
     is_workers_dev_origin,
     settings,
 )
-from app.core.deps import bearer_scheme, get_current_user_id, get_db, require_csrf
+from app.core.deps import (
+    bearer_scheme,
+    get_current_session,
+    get_current_user_id,
+    get_db,
+    require_csrf,
+    sudo_active,
+)
 from app.core.security import (
     decrypt_totp_secret,
     encrypt_totp_secret,
@@ -40,7 +48,7 @@ from app.core.security import (
     verify_session_token,
     verify_totp,
 )
-from app.db.models import AppRefreshToken, OAuthTransaction, Role, Session, User
+from app.db.models import AppRefreshToken, AuditEvent, OAuthTransaction, Role, Session, User
 from app.integrations.oauth import (
     OAuthProviderError,
     authorization_url,
@@ -56,19 +64,14 @@ from app.schemas.auth import (
     RegisterRequest,
     SessionStatusResponse,
     SessionUserResponse,
+    SudoRequest,
+    SudoStatusResponse,
 )
 from app.services.auth_service import AuthFlowError, AuthService
-from app.services.permission_service import PermissionService
+from app.services.permission_service import PermissionService, requires_mfa
+from app.services.presence_service import selected_status
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-
-APP_NAMES = {
-    "admin": "HungerNet Admin",
-    "hungernet": "HungerNet",
-    "hungersmp": "Hunger SMP",
-    "ifamished": "iFamished",
-    "optifineforfabric": "OptiFine for Fabric",
-}
 
 
 class AppAuthorizationRequest(BaseModel):
@@ -105,20 +108,20 @@ async def _local_user(db: AsyncSession, identifier: str) -> User | None:
     normalized = identifier.strip().lower()
     return await db.scalar(
         select(User)
-        .where(
-            (func.lower(User.email) == normalized) | (func.lower(User.username) == normalized)
-        )
+        .where((func.lower(User.email) == normalized) | (func.lower(User.username) == normalized))
         .options(selectinload(User.roles))
     )
 
 
 def _requires_mfa(user: User) -> bool:
-    return user.is_superuser or any(role.requires_mfa for role in user.roles)
+    return requires_mfa(user)
 
 
 def _totp_uri(email: str, secret: str) -> str:
     label = quote(f"HungerNet:{email}", safe="")
-    return f"otpauth://totp/{label}?secret={secret}&issuer=HungerNet&algorithm=SHA1&digits=6&period=30"
+    return (
+        f"otpauth://totp/{label}?secret={secret}&issuer=HungerNet&algorithm=SHA1&digits=6&period=30"
+    )
 
 
 def _mfa_challenge_return_url(return_to: str, challenge: str, *, setup_required: bool) -> str:
@@ -164,6 +167,22 @@ def _auth_cookie_policy(
     elif origin and urlsplit(origin).hostname in {"localhost", "127.0.0.1"}:
         cookie_domain = None
     return cookie_domain, cookie_same_site
+
+
+def _request_origin(request: Request) -> str | None:
+    """``Origin`` header, falling back to the ``Referer`` origin.
+
+    Browsers omit ``Origin`` on same-origin GET requests. The Workers proxy always sets it,
+    but other same-origin proxies (e.g. the Vite dev server) do not.
+    """
+    origin = request.headers.get("origin")
+    if origin:
+        return origin
+    referer = request.headers.get("referer")
+    if not referer:
+        return None
+    parsed = urlsplit(referer)
+    return f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else None
 
 
 def _refresh_cookie_name(client_id: str) -> str:
@@ -529,17 +548,11 @@ async def authorized_user_info(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str | None | list[str]]:
     token = (
-        credentials.credentials
-        if credentials and credentials.scheme.lower() == "bearer"
-        else None
+        credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else None
     )
     claims = verify_session_token(token) if token else None
     client_id = claims.get("aud") if claims else None
-    if (
-        claims is None
-        or claims.get("scope") != "profile"
-        or client_id not in APP_CALLBACKS
-    ):
+    if claims is None or claims.get("scope") != "profile" or client_id not in APP_CALLBACKS:
         raise HTTPException(status_code=401, detail="A profile access token is required")
     session = await db.scalar(
         select(Session).where(
@@ -565,6 +578,8 @@ async def authorized_user_info(
         "display_name": user.display_name,
         "avatar_url": user.avatar_url,
         "permissions": PermissionService.effective_permissions(user),
+        "presence": selected_status(user),
+        "custom_status": user.custom_status,
     }
 
 
@@ -579,10 +594,9 @@ async def register(
     if response is None:
         response = Response()
     try:
-        user, _ = await AuthService.register_local_user(
+        user = await AuthService.register_local_user(
             db,
             email=payload.email,
-            username=payload.username,
             display_name=payload.display_name,
             password=payload.password,
         )
@@ -590,9 +604,7 @@ async def register(
         raise HTTPException(status_code=error.status_code, detail=error.message) from error
     except IntegrityError as error:
         await db.rollback()
-        raise HTTPException(
-            status_code=409, detail="Email is already registered"
-        ) from error
+        raise HTTPException(status_code=409, detail="Email is already registered") from error
     return await _create_login_response(request, response, db, user)
 
 
@@ -610,9 +622,7 @@ async def setup_mfa(
         or not verify_password(payload.password, user.password_hash)
     ):
         raise HTTPException(status_code=401, detail="Invalid email, username, or password")
-    user = await db.scalar(
-        select(User).where(User.id == user.id).with_for_update()
-    )
+    user = await db.scalar(select(User).where(User.id == user.id).with_for_update())
     if user is None:
         raise HTTPException(status_code=401, detail="Invalid email, username, or password")
     if user.totp_enabled and user.totp_secret:
@@ -657,9 +667,9 @@ async def verify_mfa(
         raise HTTPException(status_code=401, detail="Credentials or authenticator code are invalid")
     secret = decrypt_totp_secret(user.totp_secret)
     if (
-        (user.totp_secret_hash and not secrets.compare_digest(user.totp_secret_hash, hash_totp_secret(secret)))
-        or not verify_totp(secret, payload.code)
-    ):
+        user.totp_secret_hash
+        and not secrets.compare_digest(user.totp_secret_hash, hash_totp_secret(secret))
+    ) or not verify_totp(secret, payload.code):
         raise HTTPException(status_code=401, detail="Credentials or authenticator code are invalid")
     if not user.totp_enabled:
         user.totp_enabled = True
@@ -711,9 +721,7 @@ async def setup_mfa_challenge(
     )
     if transaction is None or not transaction.user_id:
         raise HTTPException(status_code=401, detail="MFA setup request is invalid or expired")
-    user = await db.scalar(
-        select(User).where(User.id == transaction.user_id).with_for_update()
-    )
+    user = await db.scalar(select(User).where(User.id == transaction.user_id).with_for_update())
     if user is None or not user.is_active or user.totp_enabled:
         raise HTTPException(status_code=401, detail="MFA setup request is invalid or expired")
 
@@ -765,9 +773,9 @@ async def verify_mfa_challenge(
         raise HTTPException(status_code=401, detail="MFA request is invalid or expired")
     secret = decrypt_totp_secret(user.totp_secret)
     if (
-        (user.totp_secret_hash and not secrets.compare_digest(user.totp_secret_hash, hash_totp_secret(secret)))
-        or not verify_totp(secret, payload.code)
-    ):
+        user.totp_secret_hash
+        and not secrets.compare_digest(user.totp_secret_hash, hash_totp_secret(secret))
+    ) or not verify_totp(secret, payload.code):
         raise HTTPException(status_code=401, detail="Authenticator code is invalid")
     if transaction.purpose == "mfa_setup":
         user.totp_enabled = True
@@ -807,7 +815,9 @@ async def get_session_status(
     user = await db.scalar(
         select(User)
         .where(User.id == session.user_id, User.is_active.is_(True))
-        .options(selectinload(User.roles).selectinload(Role.permissions), selectinload(User.permissions))
+        .options(
+            selectinload(User.roles).selectinload(Role.permissions), selectinload(User.permissions)
+        )
     )
     if user is None:
         return SessionStatusResponse()
@@ -819,9 +829,95 @@ async def get_session_status(
             display_name=user.display_name,
             avatar_url=user.avatar_url,
             permissions=PermissionService.effective_permissions(user),
+            presence=selected_status(user),
+            custom_status=user.custom_status,
         ),
         expires_at=session.expires_at.isoformat(),
     )
+
+
+def _sudo_status(session: Session, user: User) -> SudoStatusResponse:
+    active = sudo_active(session)
+    expires_at = session.sudo_expires_at if active else None
+    if expires_at is not None and expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=UTC)
+    return SudoStatusResponse(
+        active=active,
+        expires_at=expires_at,
+        mfa_required=bool(user.totp_enabled and user.totp_secret),
+    )
+
+
+@router.get("/sudo", response_model=SudoStatusResponse)
+async def get_sudo_status(
+    session: Session = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> SudoStatusResponse:
+    user = await db.get(User, session.user_id)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Account is unavailable")
+    return _sudo_status(session, user)
+
+
+@router.post("/sudo", response_model=SudoStatusResponse, dependencies=[Depends(require_csrf)])
+async def enter_sudo_mode(
+    payload: SudoRequest,
+    session: Session = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> SudoStatusResponse:
+    """Grant sudo mode for ``SUDO_WINDOW_MINUTES`` after re-verifying the user.
+
+    Step 1 sends the password. If the account has an authenticator, the response is
+    ``{"active": false, "mfa_required": true}`` and step 2 repeats the call with ``code``.
+    """
+    user = await db.get(User, session.user_id)
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=401, detail="Account is unavailable")
+    if not user.password_hash:
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "sudo_password_required",
+                "message": "Set a password for this account before using sudo mode",
+            },
+        )
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Password is incorrect")
+    mfa_enabled = bool(user.totp_enabled and user.totp_secret)
+    if mfa_enabled:
+        if payload.code is None:
+            return SudoStatusResponse(active=False, mfa_required=True)
+        secret = decrypt_totp_secret(user.totp_secret)
+        if (
+            user.totp_secret_hash
+            and not secrets.compare_digest(user.totp_secret_hash, hash_totp_secret(secret))
+        ) or not verify_totp(secret, payload.code):
+            raise HTTPException(status_code=401, detail="Authenticator code is invalid")
+    session.sudo_expires_at = datetime.now(UTC) + timedelta(minutes=settings.sudo_window_minutes)
+    db.add(
+        AuditEvent(
+            actor_user_id=user.id,
+            action="sudo.granted",
+            target_type="session",
+            target_id=session.id,
+            details=f"Sudo mode granted for {settings.sudo_window_minutes} minutes",
+        )
+    )
+    await db.commit()
+    return _sudo_status(session, user)
+
+
+@router.delete("/sudo", response_model=SudoStatusResponse, dependencies=[Depends(require_csrf)])
+async def exit_sudo_mode(
+    session: Session = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> SudoStatusResponse:
+    session.sudo_expires_at = None
+    await db.commit()
+    user = await db.get(User, session.user_id)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Account is unavailable")
+    return _sudo_status(session, user)
 
 
 @router.get("/csrf")
@@ -833,9 +929,9 @@ async def issue_csrf_token(
     if client_id:
         if client_id not in APP_CALLBACKS:
             raise HTTPException(status_code=400, detail="Unknown HungerNet application")
-        _require_app_origin(client_id, request.headers.get("origin"))
+        _require_app_origin(client_id, _request_origin(request))
     token = secrets.token_urlsafe(32)
-    cookie_domain, cookie_same_site = _refresh_cookie_policy(request.headers.get("origin"))
+    cookie_domain, cookie_same_site = _refresh_cookie_policy(_request_origin(request))
     response.set_cookie(
         app_csrf_cookie_name(client_id) if client_id else settings.csrf_cookie_name,
         token,
@@ -858,12 +954,18 @@ async def oauth_start(
 ) -> RedirectResponse:
     provider = provider.lower()
     if provider not in {item.lower() for item in settings.allowed_oauth_providers}:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider"
+        )
     if provider not in await configured_oauth_providers_from_db(db):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider"
+        )
     provider_settings = await load_provider_config(provider, db)
     if provider_settings is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider"
+        )
     fallback = RETURN_ORIGINS[0]
     destination = redirect_to or f"{fallback}/profile"
     parsed = urlsplit(destination)
@@ -922,22 +1024,38 @@ async def oauth_callback(
 ) -> RedirectResponse:
     provider = provider.lower()
     if provider not in {item.lower() for item in settings.allowed_oauth_providers}:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider"
+        )
     if provider not in await configured_oauth_providers_from_db(db):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider"
+        )
     provider_settings = await load_provider_config(provider, db)
     if provider_settings is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider")
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail="Unsupported OAuth provider"
+        )
     cookie_name = f"{settings.csrf_cookie_name}_oauth"
     cookie_state = request.cookies.get(cookie_name)
-    if error or not code or not state or not cookie_state or not secrets.compare_digest(state, cookie_state):
+    if (
+        error
+        or not code
+        or not state
+        or not cookie_state
+        or not secrets.compare_digest(state, cookie_state)
+    ):
         raise HTTPException(status_code=400, detail="OAuth callback validation failed")
 
     try:
-        transaction = await AuthService.consume_oauth_transaction(db, provider=provider, state=state)
+        transaction = await AuthService.consume_oauth_transaction(
+            db, provider=provider, state=state
+        )
         if transaction.purpose == "link":
             if not transaction.session_id or not transaction.user_id:
-                raise AuthFlowError("link_session_required", "Identity link requires an active session", 401)
+                raise AuthFlowError(
+                    "link_session_required", "Identity link requires an active session", 401
+                )
             original_session = await db.scalar(
                 select(Session).where(
                     Session.id == transaction.session_id,
@@ -947,7 +1065,9 @@ async def oauth_callback(
                 )
             )
             if original_session is None:
-                raise AuthFlowError("link_session_expired", "Sign in again before linking an identity", 401)
+                raise AuthFlowError(
+                    "link_session_expired", "Sign in again before linking an identity", 401
+                )
         identity = await fetch_identity(
             provider,
             code=code,
@@ -969,16 +1089,24 @@ async def oauth_callback(
         if user is None or not user.is_active:
             raise AuthFlowError("user_unavailable", "Account is unavailable", 401)
     except AuthFlowError as exception:
-        raise HTTPException(status_code=exception.status_code, detail=exception.message) from exception
+        raise HTTPException(
+            status_code=exception.status_code, detail=exception.message
+        ) from exception
     except OAuthProviderError as exception:
-        raise HTTPException(status_code=400, detail="Provider identity could not be verified") from exception
+        raise HTTPException(
+            status_code=400, detail="Provider identity could not be verified"
+        ) from exception
 
     response = RedirectResponse(transaction.return_to, status_code=303)
-    return_origin = f"{urlsplit(transaction.return_to).scheme}://{urlsplit(transaction.return_to).netloc}"
+    return_origin = (
+        f"{urlsplit(transaction.return_to).scheme}://{urlsplit(transaction.return_to).netloc}"
+    )
     cookie_domain, _ = _auth_cookie_policy(return_origin, same_site="lax")
     if transaction.purpose == "login" and _requires_mfa(user):
         challenge = secrets.token_urlsafe(32)
-        challenge_purpose = "mfa_challenge" if user.totp_enabled and user.totp_secret else "mfa_setup"
+        challenge_purpose = (
+            "mfa_challenge" if user.totp_enabled and user.totp_secret else "mfa_setup"
+        )
         db.add(
             OAuthTransaction(
                 state_hash=hash_token(challenge),

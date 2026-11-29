@@ -18,7 +18,7 @@ from app.core.security import (
 from app.db.models import AuditEvent, Identity, OAuthTransaction, Session, User, UserRole
 from app.integrations.oauth import OAuthIdentity
 from app.services.permission_service import PermissionService
-from app.services.username_service import resolve_new_username
+from app.services.username_service import generate_username
 
 
 class AuthFlowError(Exception):
@@ -37,14 +37,13 @@ class AuthService:
         email: str,
         display_name: str,
         password: str,
-        username: str | None = None,
-    ) -> tuple[User, str | None]:
+    ) -> User:
         validate_password(password)
         existing = await db.scalar(select(User).where(func.lower(User.email) == email))
         if existing is not None:
             raise AuthFlowError("account_exists", "Email is already registered", 409)
 
-        username = await resolve_new_username(db, username, display_name)
+        username = await generate_username(db, display_name)
         user = User(
             id=str(uuid4()),
             username=username,
@@ -70,7 +69,7 @@ class AuthService:
         )
         await db.commit()
         await db.refresh(user)
-        return user, None
+        return user
 
     @staticmethod
     async def begin_oauth(
@@ -145,12 +144,16 @@ class AuthService:
 
         if purpose == "link":
             if not linking_user_id:
-                raise AuthFlowError("link_session_required", "Sign in before linking an identity", 401)
+                raise AuthFlowError(
+                    "link_session_required", "Sign in before linking an identity", 401
+                )
             user = await db.get(User, linking_user_id)
             if user is None or not user.is_active:
                 raise AuthFlowError("user_unavailable", "Account is unavailable", 401)
             if identity and identity.user_id != user.id:
-                raise AuthFlowError("identity_already_linked", "This identity belongs to another account", 409)
+                raise AuthFlowError(
+                    "identity_already_linked", "This identity belongs to another account", 409
+                )
             if identity is None:
                 identity_id = str(uuid4())
                 db.add(
@@ -199,7 +202,7 @@ class AuthService:
                     409,
                 )
 
-        username = await resolve_new_username(db, None, identity_data.display_name)
+        username = await generate_username(db, identity_data.display_name)
 
         user = User(
             id=str(uuid4()),

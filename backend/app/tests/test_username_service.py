@@ -1,114 +1,88 @@
-import re
-
 import pytest
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.db import models  # noqa: F401
 from app.db.base import Base
 from app.db.models import User
+from app.schemas.auth import RegisterRequest
 from app.services.auth_service import AuthService
-from app.services.username_service import (
-    ReservedUsernameError,
-    generate_username,
-    resolve_edited_username,
-    resolve_new_username,
-    username_base,
-)
+from app.services.username_service import generate_username, slugify_username, unique_username
 
 PASSWORD = "cobalt river lantern! 82"
 
 
-def test_username_base_normalizes_display_name() -> None:
-    assert username_base("CoolPlayer") == "coolplayer"
-    assert username_base("My User1") == "myuser1"
-    assert username_base("✨Epic-Gamer✨") == "epic_gamer"
-
-
-@pytest.mark.asyncio
-async def test_signup_collision_suffix_and_reserved_base(monkeypatch: pytest.MonkeyPatch) -> None:
+async def _session_factory():
     engine = create_async_engine("sqlite+aiosqlite://")
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
-    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    return engine, async_sessionmaker(engine, expire_on_commit=False)
 
-    monkeypatch.setattr("app.services.username_service.secrets.randbelow", lambda _limit: 1938)
+
+def test_slugify_display_names() -> None:
+    assert slugify_username("John Smith") == "johnsmith"
+    assert slugify_username("CoolPlayer") == "coolplayer"
+    assert slugify_username("My User1") == "myuser1"
+    assert slugify_username("✨Epic-Gamer✨") == "epic_gamer"
+    assert slugify_username("Zoë Ångström") == "zoeangstrom"
+    assert slugify_username("\U0001f680\U0001f680") == "user"
+
+
+def test_register_request_has_no_username_field() -> None:
+    assert "username" not in RegisterRequest.model_fields
+    payload = RegisterRequest(
+        email="A@Example.test", display_name="  John Smith ", password=PASSWORD
+    )
+    assert payload.display_name == "  John Smith "  # display names keep their spacing
+
+
+@pytest.mark.asyncio
+async def test_signup_generates_numeric_suffixes_for_collisions() -> None:
+    engine, session_factory = await _session_factory()
     async with session_factory() as db:
-        first, _ = await AuthService.register_local_user(
-            db,
-            email="first@example.test",
-            display_name="✨Epic-Gamer✨",
-            password=PASSWORD,
-        )
-        second, _ = await AuthService.register_local_user(
-            db,
-            email="second@example.test",
-            display_name="✨Epic-Gamer✨",
-            password=PASSWORD,
-        )
-
-        assert first.username == "epic_gamer"
-        assert second.username == "epic_gamer#1938"
-        assert second.display_name == "✨Epic-Gamer✨"
-        assert await db.scalar(select(User.id).where(User.username == second.username))
-
-        with pytest.raises(ReservedUsernameError):
-            await resolve_edited_username(
-                db,
-                "epic_gamer",
-                current_username=second.username,
-                user_id=second.id,
+        users = [
+            await AuthService.register_local_user(
+                db, email=f"john{index}@example.test", display_name="John Smith", password=PASSWORD
             )
+            for index in range(3)
+        ]
+        assert [user.username for user in users] == ["johnsmith", "johnsmith2", "johnsmith3"]
+        assert all(user.display_name == "John Smith" for user in users)
+    await engine.dispose()
 
-        assert await resolve_edited_username(
-            db,
-            "renamed_user",
-            current_username=second.username,
-            user_id=second.id,
-        ) == "renamed_user"
 
+@pytest.mark.asyncio
+async def test_unique_username_fills_gaps_and_ignores_own_account() -> None:
+    engine, session_factory = await _session_factory()
+    async with session_factory() as db:
+        owner = User(username="taken", display_name="Owner")
+        db.add_all([owner, User(username="taken3", display_name="Three")])
+        await db.flush()
+        assert await unique_username(db, "taken") == "taken2"
+        assert await unique_username(db, "taken", exclude_user_id=owner.id) == "taken"
+        assert await unique_username(db, "fresh") == "fresh"
+        with pytest.raises(ValueError):
+            await unique_username(db, "Bad Name")
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_long_usernames_are_trimmed_before_suffixing() -> None:
+    engine, session_factory = await _session_factory()
+    async with session_factory() as db:
         long_name = "a" * 64
-        db.add(User(username=long_name, display_name="Long name"))
+        db.add(User(username=long_name, display_name="Long"))
         await db.flush()
-        generated_long_name = await resolve_edited_username(
-            db,
-            long_name,
-            current_username=second.username,
-            user_id=second.id,
-        )
-        assert len(generated_long_name) == 69
-        assert generated_long_name.startswith(f"{long_name}#")
-        assert re.fullmatch(r"[a-z0-9_]+#\d{4}", second.username)
-
+        generated = await unique_username(db, long_name)
+        assert generated == "a" * 63 + "2"
+        assert len(generated) == 64
     await engine.dispose()
 
 
 @pytest.mark.asyncio
-async def test_signup_reserves_generated_username_base(monkeypatch: pytest.MonkeyPatch) -> None:
-    engine = create_async_engine("sqlite+aiosqlite://")
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-    session_factory = async_sessionmaker(engine, expire_on_commit=False)
-
-    monkeypatch.setattr("app.services.username_service.secrets.randbelow", lambda _limit: 42)
+async def test_underscores_are_literal_when_matching_existing_names() -> None:
+    engine, session_factory = await _session_factory()
     async with session_factory() as db:
-        db.add(User(username="taken#0001", display_name="Taken"))
-        await db.flush()
-        assert await resolve_new_username(db, "taken", "Ignored") == "taken#0042"
-
-    await engine.dispose()
-
-
-@pytest.mark.asyncio
-async def test_underscores_are_literal_when_checking_reserved_username_bases() -> None:
-    engine = create_async_engine("sqlite+aiosqlite://")
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
-    session_factory = async_sessionmaker(engine, expire_on_commit=False)
-
-    async with session_factory() as db:
-        db.add(User(username="teamxfoo#1234", display_name="Team X Foo"))
+        db.add(User(username="teamxfoo", display_name="Team X Foo"))
         await db.flush()
         assert await generate_username(db, "Team_Foo") == "team_foo"
-
     await engine.dispose()

@@ -57,16 +57,15 @@ async def test_initial_roles_and_permission_sets() -> None:
     async with session_factory() as db:
         member = await PermissionService.seed_member_role(db)
         superuser = await db.scalar(
-            select(Role)
-            .where(Role.key == "superuser")
-            .options(selectinload(Role.permissions))
+            select(Role).where(Role.key == "superuser").options(selectinload(Role.permissions))
         )
         assert superuser is not None
         assert member.key == "member"
         assert member.permissions == []
         assert role_identifier(member) == "member"
         assert {permission.key for permission in superuser.permissions} == PERMISSION_REGISTRY
-        assert "roles.create" in PERMISSION_REGISTRY
+        assert {"admin.access", "admin.roles.create"} <= PERMISSION_REGISTRY
+        assert not any(node.startswith("platform.admin") for node in PERMISSION_REGISTRY)
         superuser_user = User(
             username="new",
             display_name="New",
@@ -133,7 +132,13 @@ async def test_public_profile_includes_roles_and_session_presence() -> None:
 
     async with session_factory() as db:
         role = Role(key="helper", name="Helper", color="#12AB34")
-        user = User(username="profile_user", display_name="Profile User", roles=[role])
+        user = User(
+            username="profile_user",
+            display_name="Profile User",
+            roles=[role],
+            last_active_at=datetime.now(UTC),
+            custom_status="\U0001f680 Working on HungerNet",
+        )
         db.add(user)
         await db.flush()
         now = datetime.now(UTC)
@@ -148,7 +153,8 @@ async def test_public_profile_includes_roles_and_session_presence() -> None:
         await db.commit()
 
         profile = await public_profile("profile_user", db)
-        assert profile.is_online
+        assert profile.presence == "online"
+        assert profile.custom_status == "\U0001f680 Working on HungerNet"
         assert profile.roles[0].id == "helper"
         assert profile.roles[0].color == "#12AB34"
 

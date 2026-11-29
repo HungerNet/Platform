@@ -1,3 +1,4 @@
+import type { ProjectSummary } from "@hungernet/types";
 import {
   NORMAL_DOMAINS,
   usesFirstPartyApi,
@@ -19,11 +20,15 @@ interface AppAccessToken {
 
 const appAccessTokens = new Map<string, AppAccessToken>();
 const appRefreshRequests = new Map<string, Promise<string | null>>();
+/** Back off after a failed refresh (e.g. signed in via the shared session cookie only). */
+const appRefreshFailures = new Map<string, number>();
+const REFRESH_RETRY_AFTER_MS = 60_000;
 const csrfTokens = new Map<string, string>();
 const csrfRequests = new Map<string, Promise<string>>();
 
 export function clearAppAccessToken(clientId: string) {
   appAccessTokens.delete(clientId);
+  appRefreshFailures.delete(clientId);
 }
 
 export function resolveApiBaseUrl(
@@ -163,6 +168,8 @@ export function createApiClient({
     const current = appAccessTokens.get(clientId);
     if (!force && current && current.expiresAt > Date.now() + 30_000)
       return current.token;
+    const failedAt = appRefreshFailures.get(clientId);
+    if (!force && failedAt && Date.now() - failedAt < REFRESH_RETRY_AFTER_MS) return null;
 
     const pending = appRefreshRequests.get(clientId);
     if (pending) return pending;
@@ -185,8 +192,10 @@ export function createApiClient({
         );
         if (!response.ok) {
           appAccessTokens.delete(clientId);
+          appRefreshFailures.set(clientId, Date.now());
           return null;
         }
+        appRefreshFailures.delete(clientId);
         const payload = (await response.json()) as {
           access_token?: unknown;
           expires_in?: unknown;
@@ -359,6 +368,12 @@ export function createApiClient({
   };
 }
 
+/** Projects published to a project-supported site, in that site's order. */
+export async function fetchSiteProjects(site: string, signal?: AbortSignal) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<ProjectSummary[]>(`/projects?site=${encodeURIComponent(site)}`, { signal });
+}
+
 export async function getCurrentSession<T = unknown>() {
   const client = createApiClient({ credentials: "same-origin" });
   return client.get<T>("/auth/session");
@@ -370,10 +385,18 @@ export async function getCurrentUser<T = unknown>() {
 }
 
 export {
+  adminUrl,
+  getDeploymentMode,
   getDomainConfig,
+  LOCAL_DOMAINS,
   NORMAL_DOMAINS,
+  profileUrl,
+  settingsUrl,
   WORKERS_DEV_DOMAINS,
 } from "./domains";
+export type { DeploymentMode, DomainConfig } from "./domains";
+export { applySiteTheme, applyTheme, isSiteId, SITES, siteTheme, THEMES } from "./sites";
+export type { SiteId, ThemeName } from "./sites";
 export {
   fetchModrinthProjectVersion,
   fetchModrinthProjectVersions,

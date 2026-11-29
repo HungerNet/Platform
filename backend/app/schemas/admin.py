@@ -94,7 +94,6 @@ class AdminUserDetailResponse(AdminUserResponse):
     identities: list[AdminUserIdentityResponse] = Field(default_factory=list)
     sessions: list[AdminUserSessionResponse] = Field(default_factory=list)
     permissions: list[str] = Field(default_factory=list)
-    project_count: int = 0
     storage: AdminUserStorageResponse = Field(default_factory=AdminUserStorageResponse)
 
 
@@ -144,14 +143,28 @@ class UserStatusUpdateRequest(BaseModel):
     reason: str | None = Field(default=None, max_length=255)
 
 
-class OAuthProviderConfigRequest(BaseModel):
+class OAuthProviderTestRequest(BaseModel):
     provider: str = Field(pattern="^(google|github|discord|microsoft)$")
     client_id: str = Field(min_length=1, max_length=255)
-    client_secret: str = Field(min_length=1, max_length=4096)
+    # Optional: when omitted the stored secret is used.
+    client_secret: str | None = Field(default=None, max_length=4096)
+    tenant_id: str | None = Field(default=None, max_length=128)
+
+
+class OAuthProviderConfigRequest(BaseModel):
+    enabled: bool = True
+    client_id: str = Field(min_length=1, max_length=255)
+    # Optional on update: omit to keep the stored (encrypted) secret.
+    client_secret: str | None = Field(default=None, max_length=4096)
+    # Microsoft only: tenant GUID / verified domain, or common, organizations, consumers.
+    tenant_id: str | None = Field(default=None, max_length=128)
 
 
 class OAuthProviderConfigResponse(BaseModel):
     provider: str
     enabled: bool
+    configured: bool = False
     client_id: str | None = None
+    has_secret: bool = False
+    tenant_id: str | None = None
     updated_at: datetime | None = None

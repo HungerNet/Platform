@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { GlassButton as Button, GlassCard } from "@hungernet/ui/components";
 import { OAuthSignIn, useAuth } from "@hungernet/auth";
-import { createApiClient, resolveApiBaseUrl } from "@hungernet/api-client";
+import { applyTheme, isSiteId, resolveApiBaseUrl, SITES, siteTheme } from "@hungernet/api-client";
 import { useLocation, useSearchParams } from "react-router-dom";
 
 interface AuthorizationDetails {
@@ -9,8 +9,20 @@ interface AuthorizationDetails {
   scope: string;
 }
 
+/**
+ * Inherit the requesting site's theme (hungernet -> hungernet theme, admin -> admin theme,
+ * ...) via the shared site registry; restores the Account theme when leaving the page.
+ */
+function useRequestingSiteTheme(clientId: string) {
+  useEffect(() => {
+    if (!isSiteId(clientId)) return;
+    applyTheme(siteTheme(clientId));
+    return () => applyTheme(SITES.account.theme);
+  }, [clientId]);
+}
+
 export function AuthorizationPage() {
-  const { status, user } = useAuth();
+  const { status, user, client } = useAuth();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const clientId = searchParams.get("client_id") ?? "";
@@ -23,21 +35,23 @@ export function AuthorizationPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const apiUrl = resolveApiBaseUrl();
+  useRequestingSiteTheme(clientId);
 
   useEffect(() => {
     let active = true;
     if (!/^[A-Za-z0-9_-]{32,128}$/.test(state) || !/^[A-Za-z0-9_-]{43}$/.test(codeChallenge)) {
       setError("The authorization request is incomplete or invalid.");
       setLoading(false);
-      return () => { active = false; };
+      return () => {
+        active = false;
+      };
     }
     const params = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, scope: "profile" });
     fetch(`${apiUrl}/auth/authorize?${params}`, { credentials: "include" })
       .then(async (response) => {
-        const payload = await response.json() as AuthorizationDetails & { message?: string };
+        const payload = (await response.json()) as AuthorizationDetails & { message?: string };
         if (!response.ok) throw new Error(payload.message ?? "This application could not be verified.");
-        if (!active) return;
-        setDetails(payload);
+        if (active) setDetails(payload);
       })
       .catch((cause: unknown) => {
         if (active) setError(cause instanceof Error ? cause.message : "This application could not be verified.");
@@ -48,13 +62,12 @@ export function AuthorizationPage() {
     return () => {
       active = false;
     };
-  }, [apiUrl, clientId, redirectUri]);
+  }, [apiUrl, clientId, redirectUri, state, codeChallenge]);
 
   const approve = async () => {
     setBusy(true);
     setError("");
     try {
-      const client = createApiClient({ credentials: "include" });
       const payload = await client.post<{ redirect_to: string }>("/auth/authorize", {
         client_id: clientId,
         redirect_uri: redirectUri,
@@ -77,11 +90,16 @@ export function AuthorizationPage() {
 
   return (
     <main className="authorization-page">
-      <div className="accent-grid" aria-hidden="true" />
       <GlassCard className="authorization-card">
-        <div className="authorization-brand"><span className="authorization-mark">H</span><span>HungerNet</span></div>
+        <div className="authorization-brand">
+          <span className="authorization-mark">H</span>
+          <span>HungerNet</span>
+        </div>
         {loading || status === "loading" ? (
-          <div className="authorization-progress" role="status"><div className="loading-orb" aria-hidden="true" /><p>Checking this app…</p></div>
+          <div className="authorization-progress" role="status">
+            <div className="loading-orb" aria-hidden="true" />
+            <p>Checking this app…</p>
+          </div>
         ) : !details ? (
           <div className="authorization-copy">
             <span className="section-label">Request blocked</span>
@@ -93,7 +111,10 @@ export function AuthorizationPage() {
             <div className="authorization-copy">
               <span className="section-label">Continue with HungerNet</span>
               <h1>Sign in to continue</h1>
-              <p>{details.app_name} is requesting access to your HungerNet profile. Sign in or create an account to review the request.</p>
+              <p>
+                {details.app_name} is requesting access to your HungerNet profile. Sign in or create an account to review
+                the request.
+              </p>
             </div>
             <OAuthSignIn
               returnPath={`${location.pathname}${location.search}`}
@@ -105,21 +126,41 @@ export function AuthorizationPage() {
             <div className="authorization-copy">
               <span className="section-label">Permission request</span>
               <h1>Authorize this app to use HungerNet</h1>
-              <p><strong>{details.app_name}</strong> would like permission to access your account.</p>
+              <p>
+                <strong>{details.app_name}</strong> would like permission to access your account.
+              </p>
             </div>
             <div className="authorization-account">
-              {user.avatarUrl ? <img src={user.avatarUrl} alt="" /> : <span aria-hidden="true">{user.displayName.slice(0, 1).toUpperCase()}</span>}
-              <div><strong>{user.displayName}</strong><small>Signed in to HungerNet</small></div>
+              {user.avatarUrl ? (
+                <img src={user.avatarUrl} alt="" />
+              ) : (
+                <span aria-hidden="true">{user.displayName.slice(0, 1).toUpperCase()}</span>
+              )}
+              <div>
+                <strong>{user.displayName}</strong>
+                <small>Signed in as @{user.username}</small>
+              </div>
             </div>
             <div className="authorization-scope">
               <span className="scope-icon" aria-hidden="true">01</span>
-              <div><strong>View your public profile</strong><p>Username, display name, and profile picture</p></div>
+              <div>
+                <strong>View your public profile</strong>
+                <p>Username, display name, and profile picture</p>
+              </div>
             </div>
             <p className="authorization-note">Your password and authenticator code are never shared with this app.</p>
-            {error && <p className="auth-error" role="alert">{error}</p>}
+            {error && (
+              <p className="auth-error" role="alert">
+                {error}
+              </p>
+            )}
             <div className="authorization-actions">
-              <Button onClick={cancel} disabled={busy} variant="secondary">Cancel</Button>
-              <Button onClick={() => void approve()} disabled={busy} variant="primary">{busy ? "Authorizing…" : "Authorize app"}</Button>
+              <Button onClick={cancel} disabled={busy} variant="secondary">
+                Cancel
+              </Button>
+              <Button onClick={() => void approve()} disabled={busy} variant="primary">
+                {busy ? "Authorizing…" : "Authorize app"}
+              </Button>
             </div>
           </>
         )}

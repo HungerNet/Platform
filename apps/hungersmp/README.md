@@ -1,30 +1,5 @@
-# Hunger SMP Site
+# Hunger SMP site (@hungernet/hungersmp)
 
-This app wraps the public Hunger SMP experience and can call the shared platform API for project and announcement data.
+Public Hunger SMP site: home, info, FAQ, rules. (The former Projects and Announcements pages and the announcement system were removed in November 2026.) `/auth/callback` completes the shared sign-in. Page-specific styles: `src/styles/overrides.css`.
 
-The `/auth/callback` route completes the shared OAuth flow for the `hungersmp` client. Global colors, glass surfaces, responsive spacing, and reduced-motion behavior come from `packages/styles/src/sites/platform.css`; page-specific rules stay in `src/styles/overrides.css`.
-
-## Local development
-
-```bash
-cd /Core
-pnpm install
-pnpm --filter @hungernet/hungersmp dev
-```
-
-## Build
-
-```bash
-cd /Core
-pnpm --filter @hungernet/hungersmp build
-```
-
-## Cloudflare Pages configuration
-
-- Root directory: `.`
-- Build command: `pnpm --filter @hungernet/hungersmp build`
-- Output directory: `apps/hungersmp/dist`
-
-The API and Account hosts are selected from the current origin using hardcoded domain constants; no build-time URL setting is required.
-
-Do not expose private API keys or session data in the frontend build.
+Build, deploy, and local URLs: [docs/deployment](../../docs/deployment/README.md), [docs/development.md](../../docs/development.md).

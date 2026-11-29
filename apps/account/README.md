@@ -1,39 +1,8 @@
-# HungerNet Account Dashboard
+# Account (@hungernet/account)
 
-This app is the platform account dashboard for profile editing, session/device management, and linked identity flows.
+HungerNet's identity app: sign-in / sign-up, the `/authorize` consent page used by every other app (inherits the requesting app's theme), and settings — profile, status & presence, profile background, security (password, MFA, linked providers), and sessions. Sensitive changes use Sudo Mode.
 
-## Included flows
+- Auth & app authorization: [docs/authentication.md](../../docs/authentication.md)
+- Profiles & presence: [docs/profiles-and-presence.md](../../docs/profiles-and-presence.md) · Sudo Mode: [docs/sudo-mode.md](../../docs/sudo-mode.md)
 
-- Profile read/update for username, email, and bio
-- Avatar uploads through `POST /users/me/avatar` (PNG, JPEG, WebP, or GIF, up to 5 MB)
-- OAuth provider linking for Google, GitHub, Discord, and Microsoft
-- Authenticator MFA enrollment/removal and password changes
-- Session/device listing and revocation
-- Authenticated route handling via the shared `@hungernet/auth` package
-
-The profile page keeps its existing settings layout. Avatar changes are uploaded as image bytes and stored by the backend; avatar URLs cannot be edited in the profile form.
-
-## Local development
-
-```bash
-cd /Core
-pnpm install
-pnpm --filter @hungernet/account dev
-```
-
-## Build
-
-```bash
-cd /Core
-pnpm --filter @hungernet/account build
-```
-
-## Cloudflare Pages configuration
-
-- Root directory: `.`
-- Build command: `pnpm --filter @hungernet/account build`
-- Output directory: `apps/account/dist`
-
-The API and Account hosts are selected from the current origin using hardcoded domain constants; no build-time URL setting is required.
-
-No secrets belong in this app or in the repository. Keep all OAuth credentials in the backend deployment environment or a secret manager.
+Build, deploy, and local URLs: [docs/deployment](../../docs/deployment/README.md), [docs/development.md](../../docs/development.md).

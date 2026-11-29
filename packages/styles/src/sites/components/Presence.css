@@ -1,0 +1,45 @@
+/* Shared presence glyph (PresenceIndicator). Colours follow Discord's conventions. */
+:root {
+  --presence-online: #23a55a;
+  --presence-idle: #f0b232;
+  --presence-dnd: #f23f43;
+  --presence-offline: #80848e;
+}
+
+.presence-indicator {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--presence-size, 12px);
+  height: var(--presence-size, 12px);
+  border-radius: 50%;
+  line-height: 0;
+  transition: color 220ms var(--ease, ease), transform 220ms var(--ease, ease);
+}
+
+.presence-indicator svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.presence-indicator--online { color: var(--presence-online); }
+.presence-indicator--idle { color: var(--presence-idle); }
+.presence-indicator--dnd { color: var(--presence-dnd); }
+.presence-indicator--invisible,
+.presence-indicator--offline { color: var(--presence-offline); }
+
+/* Cut-out ring when overlapping an avatar. --presence-cutout matches the surface below. */
+.presence-indicator--ring {
+  box-sizing: content-box;
+  padding: max(2px, calc(var(--presence-size, 12px) * 0.18));
+  background: var(--presence-cutout, #0d1924);
+}
+
+.presence-indicator--online.presence-indicator--ring {
+  box-shadow: 0 0 0.7rem color-mix(in srgb, var(--presence-online) 45%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .presence-indicator { transition: none; }
+}

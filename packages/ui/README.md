@@ -1,3 +1,3 @@
 # @hungernet/ui
 
-Shared accessible React component package. The initial `Button` is a native semantic scaffold; build out the documented primitives, variants, tests, and theme integration in the design-system phase. Keep product-specific copy, navigation, and branding in consuming apps.
+Shared React components. Import from `@hungernet/ui/components`: `GlassCard`, `GlassButton`, `Navbar`, `Footer`, `InputBox`, `FileUpload`, `ProjectCard`, `ProjectGrid`, `PresenceIndicator` (+ `PRESENCE_OPTIONS`), and more. Keep product copy and routes in the apps. Styles live in `@hungernet/styles`.

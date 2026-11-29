@@ -1,0 +1,58 @@
+# Backend on Calagopus (egg)
+
+`egg/egg-hungernet-backend.json` is a PTDL_v2 egg, importable in Calagopus and Pterodactyl. It deploys **only the API**; frontends stay on Cloudflare.
+
+## What it does
+
+**Install** (`ghcr.io/ptero-eggs/installers:debian`): clones `GIT_ADDRESS` at `GIT_BRANCH` (shallow), or updates an existing checkout on reinstall; installs the static `uv` binary to `~/.local/bin`; writes `~/.hungernet/start.sh`; excludes runtime files (`.venv/`, `.cache/`, `data/`, …) from git so updates stay fast-forward. Credentials for private repositories are used for the clone only and never stored in the remote URL.
+
+**Start** (`ghcr.io/ptero-eggs/yolks:python_3.12` or `python_3.13`), on every boot:
+
+1. `AUTO_UPDATE=1` → `git pull --ff-only` (a failed pull is logged and the current checkout starts).
+2. `uv sync --frozen --no-dev` against the runtime image's Python (the virtualenv is built in the runtime container, so switching the image between 3.12 and 3.13 just rebuilds it).
+3. `alembic upgrade head`.
+4. Optional superuser rotation (`SUPERUSER_ROTATE_ON_START=1`).
+5. `uvicorn` on the allocated port with proxy headers. The panel marks the server online at `Application startup complete`; `^C` stops it gracefully.
+
+The API itself then seeds system roles and creates the superuser if it doesn't exist.
+
+## Setup
+
+1. Provision PostgreSQL and Redis reachable from the node (Redis can be skipped with `RATE_LIMIT_ENABLED=false`, not recommended).
+2. Import the egg, create a server with one port allocation.
+3. Set the required variables: `DATABASE_URL` (`postgresql+asyncpg://…`), `JWT_SECRET` (32+ chars, keep stable), `SUPERUSER_PASSWORD`, `AVATAR_PUBLIC_BASE_URL` (the public API URL). Review `REDIS_URL`, `SUPERUSER_USERNAME`, `SUPERUSER_DISPLAYNAME`, `AVATAR_STORAGE_DIR` (default `/home/container/data/media`).
+4. Start the server. Put a TLS reverse proxy in front (the CORS/callback allowlists expect `https://api.hungernet.dev`) and narrow `FORWARDED_ALLOW_IPS` to the proxy address.
+5. Sign in at the Account app as the superuser and enroll an authenticator.
+
+## Variables
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `GIT_ADDRESS` | `https://github.com/HungerNet/Platform.git` | Source repository (admin-only) |
+| `GIT_BRANCH` | `master` | Branch to install/follow |
+| `GIT_USERNAME`, `GIT_ACCESS_TOKEN` | empty | Private repositories (install only) |
+| `AUTO_UPDATE` | `1` | Pull on every start |
+| `DATABASE_URL`, `REDIS_URL`, `RATE_LIMIT_ENABLED` | | Data stores |
+| `JWT_SECRET` | | Required secret |
+| `SUPERUSER_USERNAME`, `SUPERUSER_DISPLAYNAME`, `SUPERUSER_PASSWORD` | `hungernet`, `HungerNet`, empty | Superuser |
+| `SUPERUSER_ROTATE_ON_START` | `0` | `1` = reset password + print new TOTP seed on next start |
+| `AVATAR_STORAGE_DIR`, `AVATAR_PUBLIC_BASE_URL` | `/home/container/data/media`, `https://api.hungernet.dev` | Media |
+| `SESSION_EXPIRY_DAYS`, `SUDO_WINDOW_MINUTES` | `90`, `5` | Session tuning |
+| `FORWARDED_ALLOW_IPS`, `LOG_LEVEL` | `*`, `INFO` | Runtime |
+
+## Updating
+
+- **Auto-update on** (default): restart the server; it pulls, syncs dependencies, migrates, and starts.
+- **Auto-update off** or private repo: use *Reinstall* (keeps `data/`, updates the checkout in place), then start.
+- **Egg changes** (start script, variables): re-import the egg, then *Reinstall* to regenerate `~/.hungernet/start.sh`.
+- Rollback: set `GIT_BRANCH` to a release branch/tag-tracking branch and reinstall. Migrations are forward-only; restore the database backup if a schema change must be undone.
+
+## Operations
+
+- Logs are the panel console (JSON request logs from the API).
+- Back up the database and `data/media`.
+- Health: `GET /api/v1/health/ready`.
+
+## Verified
+
+The install script and start script were run in the real images (`installers:debian`, `yolks:python_3.13`) as the panel runtime user: fresh install, reinstall over an existing checkout, startup migrations, superuser creation, health check, and an auto-update fast-forward pull.

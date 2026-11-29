@@ -9,6 +9,7 @@
   "dependencies": {
     "@hungernet/api-client": "workspace:*",
     "@hungernet/types": "workspace:*",
+    "@hungernet/ui": "workspace:*",
     "react": "^19.0.0"
   },
   "devDependencies": {

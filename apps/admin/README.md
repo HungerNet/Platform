@@ -1,39 +1,7 @@
-# HungerNet Admin Dashboard
+# Admin (@hungernet/admin)
 
-This app provides the platform administration surface for user management, role/permission review, audits, and project posting workflows.
+Platform management: users, projects (catalog, per-site ordering, tags/creators/statuses), roles, audit log, and SSO providers. Requires the `admin.access` node; each section needs its own node.
 
-## Included flows
+- [docs/admin.md](../../docs/admin.md) · [docs/projects.md](../../docs/projects.md) · [docs/sso.md](../../docs/sso.md)
 
-- User search and status management
-- Role creation and editing with lowercase alphanumeric IDs, configurable colors, and permission nodes
-- Role assignment and revocation from user details (system roles are protected)
-- Project posting and moderation actions
-- Audit log review and access control checks
-- Shared auth guards from `@hungernet/auth`
-
-The built-in `Member` role has no permission nodes. `Superuser` receives every registered permission node, including `roles.create`. Role colors are six-digit hexadecimal values.
-
-## Local development
-
-```bash
-cd /Core
-pnpm install
-pnpm --filter @hungernet/admin dev
-```
-
-## Build
-
-```bash
-cd /Core
-pnpm --filter @hungernet/admin build
-```
-
-## Cloudflare Pages configuration
-
-- Root directory: `.`
-- Build command: `pnpm --filter @hungernet/admin build`
-- Output directory: `apps/admin/dist`
-
-The API and Account hosts are selected from the current origin using hardcoded domain constants; no build-time URL setting is required.
-
-This app should only consume the authenticated platform API; do not add credentials or private tokens to the frontend bundle.
+Build, deploy, and local URLs: [docs/deployment](../../docs/deployment/README.md), [docs/development.md](../../docs/development.md).

@@ -43,10 +43,13 @@ def test_environment_example_loads_superuser_values() -> None:
         jwt_secret="production-secret-that-is-long-enough-123456",
     )
 
-    assert configured.superuser_id == "hungernet"
-    assert configured.superuser_username == "HungerNet"
-    assert configured.superuser_password is not None
-    assert configured.superuser_password.get_secret_value() == "HungerAdmin#8456123"
+    assert configured.superuser_username == "hungernet"
+    assert configured.superuser_displayname == "HungerNet"
+    assert (
+        configured.superuser_password is None
+        or not configured.superuser_password.get_secret_value()
+    )
+    assert not hasattr(configured, "superuser_id")
 
 
 @pytest.mark.parametrize(
@@ -107,3 +110,53 @@ def test_password_hash_and_totp_validation() -> None:
     assert len(new_totp_secret()) == 32
     assert verify_totp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "287082", at_time=59)
     assert not verify_totp("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", "000000", at_time=59)
+
+
+def test_request_origin_falls_back_to_referer_for_same_origin_get() -> None:
+    from starlette.requests import Request
+
+    from app.api.v1.endpoints.auth import _request_origin
+
+    def request(headers: list[tuple[bytes, bytes]]) -> Request:
+        return Request(
+            {"type": "http", "method": "GET", "path": "/", "headers": headers, "query_string": b""}
+        )
+
+    assert (
+        _request_origin(request([(b"origin", b"https://admin.hungernet.dev")]))
+        == "https://admin.hungernet.dev"
+    )
+    assert (
+        _request_origin(request([(b"referer", b"http://localhost:4173/projects?x=1")]))
+        == "http://localhost:4173"
+    )
+    assert _request_origin(request([])) is None
+
+
+@pytest.mark.asyncio
+async def test_csrf_accepts_app_cookie_when_signed_in_through_shared_session() -> None:
+    from fastapi import HTTPException
+    from starlette.requests import Request
+
+    from app.core.deps import require_csrf
+
+    def request(cookie: str, header: str) -> Request:
+        return Request(
+            {
+                "type": "http",
+                "method": "POST",
+                "path": "/api/v1/admin/projects",
+                "query_string": b"",
+                "headers": [
+                    (b"origin", b"https://admin.hungernet.dev"),
+                    (b"cookie", cookie.encode()),
+                    (b"x-csrf-token", header.encode()),
+                ],
+            }
+        )
+
+    cookies = "hungernet_session=session-token; hungernet_csrf_admin=app-token"
+    assert await require_csrf(request(cookies, "app-token")) is None
+    with pytest.raises(HTTPException) as mismatch:
+        await require_csrf(request(cookies, "forged"))
+    assert mismatch.value.status_code == 403

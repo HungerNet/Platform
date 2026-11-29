@@ -79,10 +79,7 @@ def generate_session_token(
         "iat": int(now.timestamp()),
         "exp": int(
             (
-                now
-                + timedelta(
-                    minutes=expires_minutes or settings.access_token_expiry_minutes
-                )
+                now + timedelta(minutes=expires_minutes or settings.access_token_expiry_minutes)
             ).timestamp()
         ),
     }
@@ -189,9 +186,7 @@ def decrypt_secret(value: str) -> str:
     if not value.startswith(_ENCRYPTED_SECRET_PREFIX):
         return value
     try:
-        plaintext = _totp_fernet().decrypt(
-            value[len(_ENCRYPTED_SECRET_PREFIX) :].encode("ascii")
-        )
+        plaintext = _totp_fernet().decrypt(value[len(_ENCRYPTED_SECRET_PREFIX) :].encode("ascii"))
     except (InvalidToken, ValueError) as error:
         raise ValueError("Stored secret could not be decrypted") from error
     return plaintext.decode("utf-8")

@@ -45,3 +45,70 @@
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: var(--space-3);
 }
+
+/* Header, owner and status badge (shared ProjectCard) */
+.project-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+}
+
+.project-owner {
+  font-size: 0.75rem;
+  font-family: "JetBrains Mono", "Fira Code", monospace;
+  letter-spacing: 0.06em;
+  color: var(--accent-1);
+  opacity: 0.9;
+  position: relative;
+  top: -10px;
+}
+
+.project-status {
+  display: inline-flex;
+  width: auto;
+  max-width: max-content;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-family: var(--mono);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--accent-1);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: var(--space-2);
+}
+
+.project-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent-1);
+  box-shadow: 0 0 8px var(--accent-glow-1);
+  animation: glowPulse 2.5s ease-in-out infinite;
+}
+
+/* Loading / empty states for ProjectGrid */
+.projects-grid-message {
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.project-card--skeleton {
+  min-height: 18rem;
+  background: linear-gradient(110deg, var(--glass-bg) 30%, var(--glass-bg-strong) 50%, var(--glass-bg) 70%);
+  background-size: 220% 100%;
+  animation: project-skeleton 1.4s ease-in-out infinite;
+}
+
+.project-card--skeleton:hover {
+  transform: none;
+}
+
+@keyframes project-skeleton {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}

@@ -36,10 +36,45 @@ class ProviderConfig:
     token_url: str
     user_url: str
     scopes: tuple[str, ...]
+    tenant_id: str | None = None
 
 
-def provider_config_metadata(provider: str) -> ProviderConfig:
+SUPPORTED_PROVIDERS = ("google", "github", "discord", "microsoft")
+MICROSOFT_DEFAULT_TENANT = "common"
+MICROSOFT_TENANT_ALIASES = {"common", "organizations", "consumers"}
+# Personal Microsoft accounts are issued by this fixed tenant.
+MICROSOFT_CONSUMER_TENANT_ID = "9188040d-6c67-4c5b-b112-36a304b66dad"
+_GUID = re.compile(r"[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}")
+_TENANT_DOMAIN = re.compile(
+    r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+"
+)
+
+
+def normalize_tenant(tenant_id: str | None) -> str | None:
+    """Validate a Microsoft Entra tenant: GUID, verified domain, or a multi-tenant alias."""
+    if tenant_id is None or not tenant_id.strip():
+        return None
+    value = tenant_id.strip().lower()
+    if (
+        value in MICROSOFT_TENANT_ALIASES
+        or _GUID.fullmatch(value)
+        or _TENANT_DOMAIN.fullmatch(value)
+    ):
+        return value
+    raise OAuthProviderError(
+        "Tenant ID must be a GUID, a verified domain, or common/organizations/consumers"
+    )
+
+
+def _microsoft_urls(tenant_id: str | None) -> tuple[str, str]:
+    tenant = tenant_id or MICROSOFT_DEFAULT_TENANT
+    base = f"https://login.microsoftonline.com/{tenant}/oauth2/v2.0"
+    return f"{base}/authorize", f"{base}/token"
+
+
+def provider_config_metadata(provider: str, *, tenant_id: str | None = None) -> ProviderConfig:
     provider = provider.lower()
+    microsoft_authorize, microsoft_token = _microsoft_urls(tenant_id)
     urls: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
         "google": (
             "https://accounts.google.com/o/oauth2/v2/auth",
@@ -60,8 +95,8 @@ def provider_config_metadata(provider: str) -> ProviderConfig:
             ("identify", "email"),
         ),
         "microsoft": (
-            "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
-            "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+            microsoft_authorize,
+            microsoft_token,
             "https://graph.microsoft.com/oidc/userinfo",
             ("openid", "profile", "email"),
         ),
@@ -70,17 +105,26 @@ def provider_config_metadata(provider: str) -> ProviderConfig:
     if values is None:
         raise OAuthProviderError("Unsupported OAuth provider")
     authorize, token, user, scopes = values
-    return ProviderConfig("unused", "unused", authorize, token, user, scopes)
+    return ProviderConfig(
+        "unused",
+        "unused",
+        authorize,
+        token,
+        user,
+        scopes,
+        tenant_id=tenant_id if provider == "microsoft" else None,
+    )
 
 
 async def load_provider_config(provider: str, db: AsyncSession) -> ProviderConfig | None:
+    """Return usable credentials only for providers that are configured *and* enabled."""
     provider = provider.lower()
     stored = await db.get(OAuthProviderConfig, provider)
     if stored is None:
         return None
     if not stored.enabled or not stored.client_id or not stored.encrypted_client_secret:
         return None
-    metadata = provider_config_metadata(provider)
+    metadata = provider_config_metadata(provider, tenant_id=stored.tenant_id)
     return ProviderConfig(
         client_id=stored.client_id,
         client_secret=decrypt_secret(stored.encrypted_client_secret),
@@ -88,6 +132,7 @@ async def load_provider_config(provider: str, db: AsyncSession) -> ProviderConfi
         token_url=metadata.token_url,
         user_url=metadata.user_url,
         scopes=metadata.scopes,
+        tenant_id=metadata.tenant_id,
     )
 
 
@@ -104,12 +149,41 @@ async def verify_provider_credentials(
     client_id: str,
     client_secret: str,
     *,
+    tenant_id: str | None = None,
     client: httpx.AsyncClient | None = None,
 ) -> None:
-    metadata = provider_config_metadata(provider)
+    metadata = provider_config_metadata(provider, tenant_id=tenant_id)
     callback = f"{OAUTH_CALLBACK_ENDPOINT.rstrip('/')}/auth/oauth/{provider}/callback"
     owns_client = client is None
     http = client or httpx.AsyncClient(timeout=httpx.Timeout(10.0, connect=5.0))
+    if provider == "microsoft" and tenant_id and tenant_id not in MICROSOFT_TENANT_ALIASES:
+        # Entra ID rejects a dummy authorization code before validating the client, so the
+        # code probe below cannot prove anything. With a concrete tenant, a client-credentials
+        # token request only succeeds for a real app registration + secret in that tenant.
+        try:
+            response = await http.post(
+                metadata.token_url,
+                data={
+                    "client_id": client_id,
+                    "client_secret": client_secret,
+                    "grant_type": "client_credentials",
+                    "scope": "https://graph.microsoft.com/.default",
+                },
+                headers={"Accept": "application/json"},
+            )
+            payload = response.json()
+        except (httpx.HTTPError, ValueError) as error:
+            raise OAuthProviderError("Provider configuration test failed") from error
+        finally:
+            if owns_client:
+                await http.aclose()
+        if (
+            response.status_code != 200
+            or not isinstance(payload, dict)
+            or "access_token" not in payload
+        ):
+            raise OAuthProviderError("Provider rejected the client configuration")
+        return
     try:
         response = await http.post(
             metadata.token_url,
@@ -220,7 +294,7 @@ async def fetch_identity(
             id_token = token_payload.get("id_token")
             if not isinstance(id_token, str):
                 raise OAuthProviderError("Microsoft did not return an OIDC ID token")
-            signing_key, issuer = await _microsoft_signing_key(http, id_token)
+            signing_key, issuer = await _microsoft_signing_key(http, id_token, config.tenant_id)
             claims = jwt.decode(
                 id_token,
                 signing_key,
@@ -299,6 +373,7 @@ async def _google_signing_key(http: httpx.AsyncClient, id_token: str) -> Any:
 async def _microsoft_signing_key(
     http: httpx.AsyncClient,
     id_token: str,
+    configured_tenant: str | None = None,
 ) -> tuple[Any, str]:
     try:
         header = jwt.get_unverified_header(id_token)
@@ -316,8 +391,24 @@ async def _microsoft_signing_key(
             tenant_id,
         ):
             raise OAuthProviderError("Microsoft ID token is missing a valid tenant")
+        tenant_id = tenant_id.lower()
+        # A single-tenant configuration (GUID) only accepts tokens from that tenant; the
+        # "consumers" alias only accepts personal Microsoft accounts.
+        if (
+            configured_tenant
+            and _GUID.fullmatch(configured_tenant)
+            and tenant_id != configured_tenant
+        ):
+            raise OAuthProviderError("Microsoft ID token was issued by an unexpected tenant")
+        if configured_tenant == "consumers" and tenant_id != MICROSOFT_CONSUMER_TENANT_ID:
+            raise OAuthProviderError("Only personal Microsoft accounts are allowed")
+        if configured_tenant == "organizations" and tenant_id == MICROSOFT_CONSUMER_TENANT_ID:
+            raise OAuthProviderError("Only work or school Microsoft accounts are allowed")
         issuer = f"https://login.microsoftonline.com/{tenant_id}/v2.0"
-        response = await http.get("https://login.microsoftonline.com/common/discovery/v2.0/keys")
+        keys_tenant = configured_tenant or MICROSOFT_DEFAULT_TENANT
+        response = await http.get(
+            f"https://login.microsoftonline.com/{keys_tenant}/discovery/v2.0/keys"
+        )
         response.raise_for_status()
         key = next(
             item
