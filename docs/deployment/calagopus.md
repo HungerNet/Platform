@@ -4,7 +4,9 @@
 
 ## What it does
 
-**Install** (`ghcr.io/ptero-eggs/installers:debian`): clones `GIT_ADDRESS` at `GIT_BRANCH` (shallow), or updates an existing checkout on reinstall; installs the static `uv` binary to `~/.local/bin`; writes `~/.hungernet/start.sh`; excludes runtime files (`.venv/`, `.cache/`, `data/`, …) from git so updates stay fast-forward. Credentials for private repositories are used for the clone only and never stored in the remote URL.
+**Install** (`ghcr.io/ptero-eggs/installers:debian`): clones `GIT_ADDRESS` at `GIT_BRANCH` (shallow), or updates an existing checkout on reinstall; installs the static `uv` binary to `~/.local/bin`; excludes runtime files (`.venv/`, `.cache/`, `data/`, …) from git so updates stay fast-forward. Credentials for private repositories are used for the clone only and never stored in the remote URL.
+
+The egg startup command runs the checked-in `egg/start-hungernet-backend.sh`, so it does not depend on a generated startup file being present.
 
 **Start** (`ghcr.io/ptero-eggs/yolks:python_3.12` or `python_3.13`), on every boot:
 
@@ -44,7 +46,7 @@ The API itself then seeds system roles and creates the superuser if it doesn't e
 
 - **Auto-update on** (default): restart the server; it pulls, syncs dependencies, migrates, and starts.
 - **Auto-update off** or private repo: use *Reinstall* (keeps `data/`, updates the checkout in place), then start.
-- **Egg changes** (start script, variables): re-import the egg, then *Reinstall* to regenerate `~/.hungernet/start.sh`.
+- **Egg changes** (startup command, variables): re-import the egg, then *Reinstall* so the server checkout contains the updated startup script.
 - Rollback: set `GIT_BRANCH` to a release branch/tag-tracking branch and reinstall. Migrations are forward-only; restore the database backup if a schema change must be undone.
 
 ## Operations
@@ -55,4 +57,4 @@ The API itself then seeds system roles and creates the superuser if it doesn't e
 
 ## Verified
 
-The install script and start script were run in the real images (`installers:debian`, `yolks:python_3.13`) as the panel runtime user: fresh install, reinstall over an existing checkout, startup migrations, superuser creation, health check, and an auto-update fast-forward pull.
+The install and startup scripts were run in the real images (`installers:debian`, `yolks:python_3.13`) as the panel runtime user: fresh install, reinstall over an existing checkout, startup migrations, superuser creation, health check, and an auto-update fast-forward pull.

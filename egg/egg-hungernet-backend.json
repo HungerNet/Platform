@@ -14,7 +14,7 @@
         "Python 3.13": "ghcr.io/ptero-eggs/yolks:python_3.13"
     },
     "file_denylist": [],
-    "startup": "bash /home/container/.hungernet/start.sh",
+    "startup": "bash /home/container/egg/start-hungernet-backend.sh",
     "config": {
         "files": "{}",
         "startup": "{\r\n    \"done\": \"Application startup complete\"\r\n}",
