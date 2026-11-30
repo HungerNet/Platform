@@ -4,9 +4,9 @@
 
 ## What it does
 
-**Install** (`ghcr.io/ptero-eggs/installers:debian`): clones `GIT_ADDRESS` at `GIT_BRANCH` (shallow), or updates an existing checkout on reinstall; installs the static `uv` binary to `~/.local/bin`; writes `~/.hungernet/start.sh`; excludes runtime files (`.venv/`, `.cache/`, `data/`, …) from git so updates stay fast-forward. Credentials for private repositories are used for the clone only and never stored in the remote URL.
+**Install** (`ghcr.io/ptero-eggs/installers:debian`): clones `GIT_ADDRESS` at `GIT_BRANCH` (shallow), or updates an existing checkout on reinstall; installs the static `uv` binary to `~/.local/bin`; writes `~/.hungernet/start.sh`; excludes runtime files (`.venv/`, `.cache/`, `data/`, …) from git so updates stay fast-forward. If `/home/container` already has files but is not a Git checkout, the repository is placed in `/home/container/platform` to preserve those files. Credentials for private repositories are used for the clone only and never stored in the remote URL.
 
-The egg's configured startup command runs migrations inline before Uvicorn, so it does not depend on the generated startup file being present.
+The egg's configured startup command finds the checkout at `/home/container` or `/home/container/platform` and runs migrations before Uvicorn, so it does not depend on the generated startup file being present.
 
 **Start** (`ghcr.io/ptero-eggs/yolks:python_3.12` or `python_3.13`), on every boot:
 
