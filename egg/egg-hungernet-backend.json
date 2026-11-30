@@ -14,7 +14,7 @@
         "Python 3.13": "ghcr.io/ptero-eggs/yolks:python_3.13"
     },
     "file_denylist": [],
-    "startup": "bash /home/container/egg/start-hungernet-backend.sh",
+    "startup": "cd /home/container && export PATH=\"/home/container/.local/bin:$PATH\" && if [[ \"${AUTO_UPDATE:-0}\" == \"1\" ]] && [[ -d .git ]]; then git pull --ff-only origin \"${GIT_BRANCH:-master}\" || echo '[start] git pull failed - starting the current checkout' >&2; fi && cd backend && uv sync --frozen --no-dev --python \"$(command -v python3)\" && uv run --no-sync alembic upgrade head && if [[ \"${SUPERUSER_ROTATE_ON_START:-0}\" == \"1\" ]]; then uv run --no-sync python -m app.cli setup-superuser; fi && exec uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port \"${SERVER_PORT}\" --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-*}\"",
     "config": {
         "files": "{}",
         "startup": "{\r\n    \"done\": \"Application startup complete\"\r\n}",
