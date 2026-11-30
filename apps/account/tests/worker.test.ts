@@ -35,6 +35,16 @@ describe("Account Workers API proxy", () => {
     expect(proxiedRequest.url).toBe("https://api.hacklets.dev/api/v1/auth/session?source=test");
     expect(proxiedRequest.headers.get("origin")).toBe("https://account.millered001.workers.dev");
 
+    const productionResponse = await accountWorker.fetch(
+      new Request("https://account.hungernet.dev/api/v1/auth/session"),
+      { ASSETS: { fetch: assetFetch }, HUNGERNET_API_ORIGIN: "https://api.hacklets.dev" },
+    );
+    const productionRequest = upstreamFetch.mock.calls[1]?.[0] as Request;
+
+    expect(productionResponse.status).toBe(200);
+    expect(productionRequest.url).toBe("https://api.hungernet.dev/api/v1/auth/session");
+    expect(productionRequest.headers.get("origin")).toBe("https://account.hungernet.dev");
+
     const assetResponse = await accountWorker.fetch(
       new Request("https://account.millered001.workers.dev/profile"),
       environment,

@@ -6,6 +6,7 @@ interface ApiProxyEnvironment {
 }
 
 const DEFAULT_API_ORIGIN = "https://api.hacklets.dev";
+const NORMAL_API_ORIGIN = "https://api.hungernet.dev";
 
 export default {
   async fetch(request: Request, env: ApiProxyEnvironment): Promise<Response> {
@@ -17,9 +18,12 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
+    const apiOrigin = incomingUrl.hostname.endsWith(".workers.dev")
+      ? (env.HUNGERNET_API_ORIGIN ?? DEFAULT_API_ORIGIN)
+      : NORMAL_API_ORIGIN;
     const upstreamUrl = new URL(
       `${incomingUrl.pathname}${incomingUrl.search}`,
-      env.HUNGERNET_API_ORIGIN ?? DEFAULT_API_ORIGIN,
+      apiOrigin,
     );
     const headers = new Headers(request.headers);
     headers.set("Origin", incomingUrl.origin);
