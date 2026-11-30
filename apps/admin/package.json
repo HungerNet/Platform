@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 4173",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "deploy": "node scripts/deploy.mjs",
     "lint": "eslint .",
     "typecheck": "tsc -b --pretty",
     "test": "vitest run --passWithNoTests"
@@ -29,6 +30,7 @@
     "@vitejs/plugin-react": "^4.4.1",
     "typescript": "^5.8.2",
     "vite": "^6.2.2",
-    "vitest": "^3.0.8"
+    "vitest": "^3.0.8",
+    "wrangler": "4.169.1"
   }
 }

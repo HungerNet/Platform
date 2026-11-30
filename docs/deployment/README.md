@@ -28,4 +28,9 @@ Unchanged by the November 2026 pass. Each app builds independently and deploys w
 | ifamished | `pnpm --filter @hungernet/ifamished build` | `apps/ifamished/dist` |
 | optifineforfabric | `pnpm --filter @hungernet/optifineforfabric build` | `apps/optifineforfabric/dist` |
 
+For the admin project, use `pnpm --filter @hungernet/admin run deploy` as the deploy command. This invokes the version of Wrangler pinned in the workspace and requires these encrypted build variables; do not use browser OAuth in CI:
+
+- `CLOUDFLARE_API_TOKEN`: an API token with permission to deploy Workers and edit Worker assets for the project.
+- `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID shown on the account overview.
+
 Run from the repository root. Frontends contain no secrets.
