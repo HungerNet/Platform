@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { FileUpload, GlassButton, GlassCard, InputBox } from "@hungernet/ui/components";
+import { GlassButton, GlassCard, InputBox } from "@hungernet/ui/components";
 import { ApiClientError, profileUrl } from "@hungernet/api-client";
 import { SudoCancelledError, useAuth, useSudo } from "@hungernet/auth";
 import type { ProfileGradient } from "@hungernet/types";
 import { SettingsLayout } from "../components/SettingsLayout";
 import { PresenceSettings } from "../components/PresenceSettings";
 import { ProfileAppearance } from "../components/ProfileAppearance";
+import { AvatarUpload } from "../components/AvatarUpload";
 
 export interface ProfileRecord {
   username: string;
@@ -185,14 +186,7 @@ export function ProfilePage() {
                 ) : (
                   <span aria-hidden="true">{displayName.slice(0, 1).toUpperCase() || "?"}</span>
                 )}
-                <FileUpload
-                  id="profile-avatar"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
-                  disabled={loading || saving}
-                  maxSizeBytes={5 * 1024 * 1024}
-                  hint="PNG, JPEG, WebP, or GIF · up to 5 MB"
-                  onUpload={uploadAvatar}
-                />
+                <AvatarUpload disabled={loading || saving} onUpload={uploadAvatar} />
               </div>
             </div>
           </div>

@@ -37,3 +37,69 @@
   font: inherit;
   font-size: 0.84rem;
 }
+
+.avatar-upload-control {
+  display: grid;
+  justify-items: start;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.avatar-upload-input {
+  display: none;
+}
+
+.avatar-crop {
+  display: grid;
+  justify-items: start;
+  gap: 0.8rem;
+  width: min(100%, 22rem);
+  margin-top: 0.4rem;
+}
+
+.avatar-crop-frame {
+  position: relative;
+  width: min(100%, 18rem);
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: 2px solid var(--glass-border-strong);
+  border-radius: 50%;
+  background: var(--bg-2);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.avatar-crop-frame:active {
+  cursor: grabbing;
+}
+
+.avatar-crop-frame img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  max-width: none;
+  pointer-events: none;
+}
+
+.avatar-crop-zoom {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.8rem;
+  width: 100%;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.avatar-crop-zoom input {
+  width: 100%;
+  accent-color: var(--accent-1);
+}
+
+.avatar-crop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  width: 100%;
+}
