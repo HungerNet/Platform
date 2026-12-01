@@ -50,24 +50,28 @@ export interface ApiErrorResponse {
   code: ApiErrorCode | string;
   message: string;
   requestId?: string;
+  fields?: Array<{ field: string; message: string }>;
 }
 
 export class ApiClientError extends Error {
   public readonly status: number;
   public readonly code: string;
   public readonly requestId?: string;
+  public readonly fields?: Array<{ field: string; message: string }>;
 
   constructor(
     message: string,
     status: number,
     code: string,
     requestId?: string,
+    fields?: Array<{ field: string; message: string }>,
   ) {
     super(message);
     this.name = "ApiClientError";
     this.status = status;
     this.code = code;
     this.requestId = requestId;
+    this.fields = fields;
   }
 }
 
@@ -102,6 +106,7 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
       errorPayload?.requestId ??
         response.headers.get("X-Request-ID") ??
         undefined,
+      errorPayload?.fields,
     );
   }
 

@@ -1,4 +1,5 @@
 import pytest
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.db import models  # noqa: F401
@@ -33,6 +34,26 @@ def test_register_request_has_no_username_field() -> None:
         email="A@Example.test", display_name="  John Smith ", password=PASSWORD
     )
     assert payload.display_name == "  John Smith "  # display names keep their spacing
+
+
+def test_register_request_reports_field_validation_errors() -> None:
+    with pytest.raises(ValidationError) as error:
+        RegisterRequest(email="invalid", display_name="", password="short")
+
+    fields = {issue["loc"][0]: issue["msg"] for issue in error.value.errors()}
+    assert fields["email"] == "Value error, Enter a valid email address"
+    assert fields["display_name"] == "Value error, Display name cannot be empty"
+    assert fields["password"] == "Value error, Password must be at least 12 characters"
+
+
+def test_register_request_reports_field_validation_errors() -> None:
+    with pytest.raises(ValidationError) as error:
+        RegisterRequest(email="invalid", display_name="", password="short")
+
+    fields = {issue["loc"][0]: issue["msg"] for issue in error.value.errors()}
+    assert fields["email"] == "Value error, Enter a valid email address"
+    assert fields["display_name"] == "Value error, Display name cannot be empty"
+    assert fields["password"] == "Value error, Password must be at least 12 characters"
 
 
 @pytest.mark.asyncio

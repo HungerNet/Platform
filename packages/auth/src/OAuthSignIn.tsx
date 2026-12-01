@@ -164,9 +164,28 @@ export function OAuthSignIn({
         setCode("");
       }
     } catch (cause) {
-      setError(
-        cause instanceof ApiClientError || cause instanceof Error ? cause.message : "Authentication failed",
-      );
+      if (cause instanceof ApiClientError && cause.fields?.length) {
+        setError(
+          cause.fields
+            .map(({ field, message }) => {
+              const fieldName = field.split(".").pop() ?? field;
+              const labels: Record<string, string> = {
+                email: "Email",
+                display_name: "Display name",
+                password: "Password",
+              };
+              const label = labels[fieldName] ?? fieldName;
+              return `${label}: ${message.replace(/^Value error,\s*/, "")}`;
+            })
+            .join(" "),
+        );
+      } else {
+        setError(
+          cause instanceof ApiClientError || cause instanceof Error
+            ? cause.message
+            : "Authentication failed",
+        );
+      }
     } finally {
       setBusy(false);
     }
