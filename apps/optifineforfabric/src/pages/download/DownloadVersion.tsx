@@ -27,7 +27,7 @@ export default function DownloadVersion() {
     />
   )
 
-  usePageTitle(`Download ${decodedVersion}`)
+  usePageTitle(data ? `Download ${data.version_number}` : "Download")
 
   useEffect(() => {
     async function load() {
