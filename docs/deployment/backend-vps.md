@@ -17,7 +17,7 @@
 
 ## Deploys and updates
 
-The workflow (push to `main` or manual dispatch) lints and tests the backend, builds and pushes `ghcr.io/<owner>/<repo>/api:<sha>`, copies the Compose/Caddy files to the VPS, pulls the image, runs `migrate`, restarts the API and waits for its health check. A failed migration aborts before the API restarts. Note the repository's default branch is `master`; trigger the workflow manually or align the branch filter.
+The workflow (push to `master` or manual dispatch) lints and tests the backend, builds and pushes `ghcr.io/<owner>/<repo>/api:<sha>`, copies the Compose/Caddy files to the VPS, pulls the image, runs `migrate`, restarts the API and waits for its health check. A failed migration aborts before the API restarts.
 
 Manual update on the host:
 

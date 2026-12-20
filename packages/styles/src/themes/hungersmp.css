@@ -1,0 +1,38 @@
+/*
+ * Hunger SMP — night server. Moonlit violet over deep indigo night.
+ * (Shifted from periwinkle #a9b7ff toward violet so it no longer collides with Vigil's
+ * iris #8fa8ff; the night-sky identity is unchanged.)
+ */
+@layer theme {
+  [data-theme="hungersmp"] {
+    color-scheme: dark;
+    --bg: #0a0914;
+    --bg-subtle: #0e0c1b;
+    --surface: #13112a;
+    --surface-raised: #1a1735;
+    --surface-sunken: #0c0b18;
+    --surface-hover: #211d40;
+    --overlay: #17142f;
+    --border: #282448;
+    --border-strong: #3a345f;
+    --text: #efedff;
+    --text-muted: #aca7d0;
+    --text-subtle: #7a74a3;
+    --primary: #b9a6ff;
+    --primary-hover: #cbbcff;
+    --primary-fg: #120d2b;
+    --accent: #b9a6ff;
+    --accent-hover: #cbbcff;
+    --accent-fg: #120d2b;
+    --accent-soft: rgb(185 166 255 / 0.14);
+    --accent-text: #cbbcff;
+    --link: #cbbcff;
+    --focus-ring: #b9a6ff;
+    --selection: rgb(185 166 255 / 0.3);
+    --radius-md: 10px;
+    --radius-lg: 14px;
+    --radius-xl: 20px;
+    --header-bg: color-mix(in srgb, #0a0914 70%, transparent);
+    --header-border: rgb(185 166 255 / 0.12);
+  }
+}

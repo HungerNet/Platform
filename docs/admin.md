@@ -13,7 +13,8 @@ The admin app (and every `/admin/*` API route, via `require_admin_access`) requi
 | `admin.roles.create` | create roles |
 | `admin.audit.read` | Audit log |
 | `admin.sso.manage` | SSO providers ([sso.md](sso.md)) |
-| `admin.projects.manage` | Projects ([projects.md](projects.md)) |
+| `admin.projects.manage` | Project moderation, collections, taxonomy ([projects.md](projects.md)) |
+| `projects.create` / `projects.publish` | Not admin nodes: create / publish your own projects on hungernet.dev |
 
 Registry: `PERMISSIONS` in `backend/app/services/permission_service.py`. Unknown nodes are never granted.
 
@@ -23,8 +24,19 @@ Registry: `PERMISSIONS` in `backend/app/services/permission_service.py`. Unknown
 - `superuser` (system, requires MFA): every node. The [superuser account](authentication.md#the-superuser) holds it.
 - Custom roles: lowercase alphanumeric key, colour, optional `requires_mfa`, any registered nodes. Grant admin areas by combining `admin.access` with the section nodes (e.g. a "Curator" role = `admin.access` + `admin.projects.manage`).
 
-Safeguards: system roles can't be edited; you can't remove your own superuser role, disable or delete yourself, or remove/disable/delete the last active superuser. All changes are audited.
+Safeguards:
+
+- **Grant ceiling.** Only superusers can grant anything. Everyone else can only create, edit, assign or revoke roles whose nodes they hold themselves, and never the `superuser` role. The role editor disables nodes you don't hold, and the API enforces it (`permission_service`).
+- **Protected superusers.** Non-superusers can't edit, suspend, delete, reset or change the roles of a superuser account.
+- System roles can't be edited. You can't remove your own superuser role, disable or delete yourself, or remove, disable or delete the last active superuser.
+- **Sudo Mode** is required for: user suspend/restore/delete, sign-out-everywhere, 2FA reset, role assignment changes, role create/edit/delete, provider changes, project owner transfer and project deletion ([sudo-mode.md](sudo-mode.md)).
+- Everything is written to the audit log (actor, target, action, request id; never secrets).
 
 ## Sections
 
-Users · Projects · Roles · Audit · SSO. SSO changes require [Sudo Mode](sudo-mode.md).
+- **Overview:** counters, projects waiting for review, recent audit events.
+- **Users:** server-side search, status and role filters, pagination (state in the URL). User detail: profile edit, roles, sessions, activity; actions menu for suspend/restore, sign out everywhere, reset 2FA, delete (typed confirmation).
+- **Roles:** list, permission matrix, editor with grouped nodes, colour, requires-MFA.
+- **Projects:** moderation (state, owner transfer, delete), featured collections (drag to order), tags/credits/statuses. Editing happens on hungernet.dev.
+- **Audit:** search, actor, action, target and date-range filters.
+- **Sign-in providers:** configure, test and remove SSO providers ([sso.md](sso.md)). `/sso` still works as an alias.

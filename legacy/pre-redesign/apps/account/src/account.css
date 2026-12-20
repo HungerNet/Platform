@@ -1,0 +1,597 @@
+.settings-layout {
+  display: grid;
+  gap: 1.4rem;
+}
+
+.settings-layout-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--glass-border);
+}
+
+.settings-layout-heading h2 {
+  margin-top: 0.25rem;
+}
+
+.settings-layout-content {
+  min-width: 0;
+}
+
+.input-field {
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.input-field label {
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.input-field .inputbox {
+  justify-content: stretch;
+  margin: 0;
+}
+
+.input-field .inputbox input {
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  animation: none;
+}
+
+.input-field textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.input-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1rem;
+}
+
+.site-error {
+  color: #ff9b9b;
+}
+
+.account-security-stack,
+.account-security-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.account-security-card {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 1.4rem);
+  animation: account-security-enter 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.account-security-card:nth-child(2) { animation-delay: 55ms; }
+.account-security-card:nth-child(3) { animation-delay: 110ms; }
+
+.account-security-form label {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.account-security-form input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.account-security-form input:focus-visible {
+  outline: 2px solid var(--accent-1);
+  outline-offset: 2px;
+}
+
+.account-mfa-secret {
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  color: var(--accent-1);
+  overflow-wrap: anywhere;
+}
+
+.account-identity-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.account-security-notice {
+  color: var(--accent-1);
+}
+
+.account-security-form > button {
+  justify-self: start;
+}
+
+@keyframes account-security-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.site-meta {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.muted {
+  color: var(--text-muted);
+}
+
+/* ------------------------------------------------------------------ */
+/* Settings building blocks                                            */
+/* ------------------------------------------------------------------ */
+
+.settings-stack {
+  display: grid;
+  gap: 1rem;
+}
+
+.settings-card {
+  display: grid;
+  gap: 1rem;
+  padding: clamp(1rem, 2.5vw, 1.4rem);
+}
+
+.settings-card-grid {
+  display: grid;
+  gap: 1rem;
+}
+
+.settings-card-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.settings-card-heading h2 {
+  font-size: 1.25rem;
+}
+
+.settings-layout-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.input-field select.input-box,
+.input-field input.input-box,
+.input-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg);
+  color: var(--text-primary);
+  font: inherit;
+}
+
+.input-field textarea {
+  resize: vertical;
+}
+
+/* Presence picker (Discord order: Online, Idle, Do Not Disturb, Invisible) */
+.presence-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: 0.6rem;
+}
+
+.presence-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-primary);
+  text-align: left;
+  transition: border-color 180ms ease, background 180ms ease, transform 180ms ease;
+}
+
+.presence-option .presence-indicator {
+  margin-top: 0.2rem;
+}
+
+.presence-option span {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.presence-option strong {
+  font-size: 0.9rem;
+}
+
+.presence-option small {
+  color: var(--text-muted);
+  font-size: 0.76rem;
+}
+
+.presence-option:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--glass-border-strong);
+}
+
+.presence-option.is-selected {
+  border-color: var(--accent-1);
+  background: var(--tag-bg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-1) 40%, transparent) inset;
+}
+
+.presence-settings-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  text-transform: none;
+}
+
+.presence-custom-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.presence-custom-row input {
+  flex: 1 1 auto;
+}
+
+/* Segmented control */
+.segmented {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 0.25rem;
+  width: fit-content;
+  padding: 0.25rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: rgba(3, 11, 19, 0.48);
+}
+
+.segmented-option {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.segmented-option.is-active {
+  border-color: var(--glass-border);
+  background: var(--glass-bg-strong);
+  color: var(--text-primary);
+}
+
+/* Profile background preview mirrors the public profile hero cover. */
+.profile-appearance-preview {
+  position: relative;
+  height: 8.5rem;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background:
+    linear-gradient(110deg, rgba(7, 25, 35, 0.94), rgba(13, 43, 55, 0.56) 54%, rgba(20, 53, 73, 0.78)),
+    repeating-linear-gradient(135deg, transparent 0 34px, rgba(164, 232, 235, 0.045) 35px 36px);
+  background-position: center;
+  background-size: cover;
+  transition: background 260ms ease;
+}
+
+.profile-appearance-preview::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 40%, rgba(5, 12, 20, 0.55));
+  content: "";
+}
+
+.profile-appearance-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.profile-appearance-controls .file-dropzone {
+  flex: 1 1 18rem;
+}
+
+.color-field {
+  display: grid;
+  gap: 0.4rem;
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+
+.color-field-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0.6rem 0.35rem 0.35rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg);
+}
+
+.color-field-input input[type="color"] {
+  width: 2.2rem;
+  height: 2.2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: none;
+  cursor: pointer;
+}
+
+.account-identity-name {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* Authorization page: centred card that stays centred at every size.  */
+/* Flex column + auto margins centre the card and degrade to top-      */
+/* aligned scrolling (never clipped) when it is taller than the screen.*/
+/* ------------------------------------------------------------------ */
+
+.authorization-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(0.75rem, 4vw, 2rem);
+}
+
+.authorization-card {
+  display: grid;
+  gap: 1.5rem;
+  width: min(100%, 38rem);
+  margin: auto;
+  padding: clamp(1.25rem, 4vw, 2rem);
+}
+
+.authorization-card:hover {
+  transform: none;
+}
+
+.authorization-login {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.authorization-brand,
+.authorization-account,
+.authorization-scope,
+.authorization-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.authorization-brand {
+  color: var(--text-primary);
+  font-weight: 750;
+}
+
+.authorization-mark {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  aspect-ratio: 1;
+  border: 1px solid var(--glass-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--tag-bg);
+  color: var(--accent-1);
+}
+
+.authorization-copy {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.authorization-copy h1 {
+  font-size: clamp(1.45rem, 4vw, 1.8rem);
+}
+
+.authorization-copy p,
+.authorization-note,
+.authorization-scope p {
+  color: var(--text-secondary);
+}
+
+.authorization-account,
+.authorization-scope {
+  padding: 0.9rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.authorization-account > img,
+.authorization-account > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 2.8rem;
+  flex: 0 0 auto;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--tag-bg);
+  color: var(--accent-1);
+  object-fit: cover;
+}
+
+.authorization-account > div,
+.authorization-scope > div {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.authorization-account small {
+  color: var(--text-muted);
+}
+
+.scope-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--tag-bg);
+  color: var(--accent-1);
+  font-family: var(--mono);
+  font-size: 0.72rem;
+}
+
+.authorization-actions {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+/* The sign-in panel nests inside the card: drop its own frame there. */
+.authorization-card .auth-shell {
+  width: 100%;
+}
+
+.authorization-card .auth-panel {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.authorization-progress {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+  padding-block: 2rem;
+  color: var(--text-secondary);
+}
+
+.loading-orb {
+  width: 1.4rem;
+  aspect-ratio: 1;
+  border: 2px solid var(--glass-border);
+  border-top-color: var(--accent-1);
+  border-radius: 50%;
+  animation: authorization-spin 800ms linear infinite;
+}
+
+@keyframes authorization-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ------------------------------------------------------------------ */
+/* Account shell motion (previously trapped in the 520px media query,  */
+/* so it only ran on phones)                                           */
+/* ------------------------------------------------------------------ */
+
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-site="account"] .settings-layout-content > * {
+    animation: account-panel-enter 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+@keyframes account-panel-enter {
+  from { opacity: 0; transform: translateY(0.75rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 768px) {
+  :root[data-site="account"] .navbar-toggle {
+    margin-left: auto;
+  }
+}
+
+@media (max-width: 680px) {
+  .settings-layout-heading {
+    align-items: stretch;
+  }
+
+  .settings-layout-actions,
+  .settings-layout-actions > * {
+    width: 100%;
+  }
+
+  .profile-avatar-upload {
+    align-items: flex-start;
+  }
+
+  .presence-custom-row {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 520px) {
+  .settings-layout,
+  .settings-layout-content,
+  .settings-layout-content > * {
+    min-width: 0;
+  }
+
+  .settings-layout-content > div {
+    width: 100%;
+  }
+
+  .account-security-form > button,
+  .account-identity-row > button {
+    width: 100%;
+  }
+
+  :root[data-site="account"] .navbar-link {
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .authorization-actions > button {
+    flex: 1 1 9rem;
+  }
+}

@@ -1,0 +1,157 @@
+import { beginAuthorization, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
+import type { ProjectDetail } from "@hungernet/types";
+import {
+  Badge,
+  Button,
+  DataTable,
+  EmptyState,
+  ErrorState,
+  PageHeader,
+  ProjectIcon,
+  SegmentedControl,
+  usePageTitle,
+} from "@hungernet/ui";
+import { FolderPlus, LogIn, Plus } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { canCreateProjects, formatDate } from "../lib";
+import { STATE_LABELS, STATE_TONES } from "./ProjectEditor";
+
+type Filter = "all" | "live" | "drafts" | "archived";
+
+export function MyProjects() {
+  const { status, user, client } = useAuth();
+  const navigate = useNavigate();
+  const [projects, setProjects] = useState<ProjectDetail[] | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [filter, setFilter] = useState<Filter>("all");
+  usePageTitle("Your projects", "HungerNet");
+
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    setError(null);
+    client.get<ProjectDetail[]>("/projects/mine").then(setProjects).catch(setError);
+  }, [status, client, attempt]);
+
+  if (status !== "loading" && !user) {
+    return (
+      <EmptyState
+        page
+        icon={<LogIn />}
+        title="Sign in to see your projects"
+        actions={
+          <Button variant="primary" onClick={() => void beginAuthorization("hungernet", "HungerNet", resolveAccountBaseUrl())}>
+            Sign in
+          </Button>
+        }
+      />
+    );
+  }
+
+  const canCreate = canCreateProjects(user);
+  const visible = (projects ?? []).filter((project) => {
+    if (filter === "live") return project.state === "published" || project.state === "unlisted";
+    if (filter === "drafts") return project.state === "draft" || project.state === "pending";
+    if (filter === "archived") return project.state === "archived";
+    return true;
+  });
+
+  return (
+    <div className="hn-container hub-page">
+      <PageHeader
+        title="Your projects"
+        description="Projects you own or maintain."
+        actions={
+          canCreate && (
+            <Button asChild variant="primary" leadingIcon={<Plus />}>
+              <Link to="/new">New project</Link>
+            </Button>
+          )
+        }
+      />
+      {error ? (
+        <ErrorState bordered error={error} onRetry={() => setAttempt((n) => n + 1)} />
+      ) : projects && projects.length === 0 ? (
+        <EmptyState
+          bordered
+          icon={<FolderPlus />}
+          title="No projects yet"
+          description={
+            canCreate
+              ? "Create a project to give it a page in the HungerNet directory."
+              : "You'll see projects here once you create one or someone adds you as a maintainer. Creating projects needs permission from a HungerNet admin."
+          }
+          actions={
+            canCreate && (
+              <Button asChild variant="primary" leadingIcon={<Plus />}>
+                <Link to="/new">New project</Link>
+              </Button>
+            )
+          }
+        />
+      ) : (
+        <div className="hn-stack" style={{ gap: "var(--space-4)" }}>
+          <SegmentedControl
+            aria-label="Filter"
+            value={filter}
+            onValueChange={setFilter}
+            options={[
+              { value: "all", label: "All" },
+              { value: "live", label: "Live" },
+              { value: "drafts", label: "Drafts" },
+              { value: "archived", label: "Archived" },
+            ]}
+          />
+          <DataTable
+            caption="Your projects"
+            rows={visible}
+            loading={!projects}
+            rowKey={(project) => project.id}
+            onRowClick={(project) => navigate(`/p/${project.slug}/edit`)}
+            empty={<EmptyState title="Nothing here" />}
+            columns={[
+              {
+                key: "project",
+                header: "Project",
+                cell: (project) => (
+                  <span className="hn-table-person">
+                    <ProjectIcon project={project} size={32} />
+                    <span className="hn-table-person-text">
+                      <Link to={`/p/${project.slug}/edit`} onClick={(event) => event.stopPropagation()}>
+                        {project.title}
+                      </Link>
+                      <span>/p/{project.slug}</span>
+                    </span>
+                  </span>
+                ),
+              },
+              {
+                key: "state",
+                header: "State",
+                cell: (project) => (
+                  <Badge tone={STATE_TONES[project.state]} dot>
+                    {STATE_LABELS[project.state]}
+                  </Badge>
+                ),
+              },
+              {
+                key: "role",
+                header: "Role",
+                hideBelow: 720,
+                cell: (project) =>
+                  project.viewer_role === "owner" ? "Owner" : project.viewer_role === "maintainer" ? "Maintainer" : "Moderator",
+              },
+              {
+                key: "updated",
+                header: "Updated",
+                hideBelow: 720,
+                cell: (project) => <span className="hn-muted">{formatDate(project.updated_at)}</span>,
+              },
+            ]}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

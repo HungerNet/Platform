@@ -1,17 +1,24 @@
 {
   "name": "@hungernet/styles",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "sideEffects": ["./src/sites/**/*.css"],
+  "sideEffects": [
+    "./src/**/*.css"
+  ],
   "types": "./src/index.d.ts",
   "exports": {
     ".": {
       "types": "./src/index.d.ts",
-      "default": "./src/sites/index.css"
-    }
+      "default": "./src/index.css"
+    },
+    "./*": "./src/*"
   },
   "scripts": {
     "build": "node -e \"console.log('CSS package: source is consumed by Vite')\""
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1"
   }
 }

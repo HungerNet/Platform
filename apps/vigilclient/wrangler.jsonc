@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vigilclient",
+  "main": "./worker.ts",
+  "compatibility_date": "2026-06-20",
+  "observability": {
+    "enabled": true
+  },
+  // Production only: the app is served on its custom domain. workers.dev and preview URLs
+  // are disabled (the preview routing mode was removed; see docs/routing.md).
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "vigilclient.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // The Worker proxies /api/v1 same-origin to api.hungernet.dev (fixed in worker.ts).
+    "run_worker_first": ["/api/v1", "/api/v1/*"],
+    "not_found_handling": "single-page-application"
+  },
+  "compatibility_flags": [
+    "nodejs_compat"
+  ]
+}

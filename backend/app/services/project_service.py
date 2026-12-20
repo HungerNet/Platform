@@ -1,32 +1,42 @@
-"""Project catalog business logic shared by the public and admin project endpoints."""
+"""Project directory business logic shared by the public, owner and moderation endpoints."""
 
 from __future__ import annotations
 
 import re
 import unicodedata
+from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import PROJECT_SITES
 from app.db.models import (
     PROJECT_LINK_TYPES,
+    PUBLIC_STATES,
     Project,
+    ProjectCollection,
+    ProjectCollectionItem,
     ProjectCreator,
-    ProjectPublication,
+    ProjectMember,
     ProjectStatus,
     ProjectTag,
     ProjectTagLink,
+    User,
 )
 from app.schemas.project import (
-    NamedRecord,
-    ProjectAdminResponse,
+    ExtraLink,
+    ProjectDetailResponse,
     ProjectLinks,
-    ProjectPublicationResponse,
+    ProjectPerson,
     ProjectPublicResponse,
     ProjectWriteRequest,
 )
+from app.services.permission_service import PermissionService
+
+MODERATE = "admin.projects.manage"
+CREATE = "projects.create"
+PUBLISH = "projects.publish"
 
 TAXONOMY_MODELS = {
     "tags": (ProjectTag, 40),
@@ -41,76 +51,249 @@ def slugify(value: str) -> str:
     return slug[:120] or "project"
 
 
-def require_site(site: str) -> str:
-    if site not in PROJECT_SITES:
-        raise HTTPException(status_code=404, detail="Site does not support projects")
-    return site
+# Permissions ------------------------------------------------------------------------------
 
 
-def _links(project: Project) -> ProjectLinks:
+@dataclass(frozen=True)
+class Viewer:
+    """Snapshot of the acting user (id + effective permissions), taken once per request.
+
+    Project reloads refresh member ``User`` rows, which would discard the actor's eagerly
+    loaded roles; checks therefore run against this snapshot, never the live ORM object.
+    """
+
+    id: str
+    permissions: frozenset[str]
+
+    @classmethod
+    def of(cls, user: User | Viewer | None) -> Viewer | None:
+        if user is None or isinstance(user, Viewer):
+            return user
+        return cls(user.id, frozenset(PermissionService.effective_permissions(user)))
+
+
+def _has(user: User | Viewer | None, node: str) -> bool:
+    viewer = Viewer.of(user)
+    return viewer is not None and node in viewer.permissions
+
+
+def can_moderate(user: User | Viewer | None) -> bool:
+    return _has(user, MODERATE)
+
+
+def can_create(user: User | Viewer | None) -> bool:
+    return can_moderate(user) or _has(user, CREATE)
+
+
+def can_publish(user: User | Viewer | None) -> bool:
+    return can_moderate(user) or _has(user, PUBLISH)
+
+
+def member_role(project: Project, user: User | Viewer | None) -> str | None:
+    if user is None:
+        return None
+    return next((m.role for m in project.members if m.user_id == user.id), None)
+
+
+def ensure_can_edit(project: Project, user: User | Viewer) -> None:
+    if can_moderate(user):
+        return
+    # Membership is granted only by the owner or a moderator, so it is sufficient.
+    if member_role(project, user) is None:
+        raise HTTPException(status_code=403, detail="You cannot edit this project")
+
+
+def ensure_owner(project: Project, user: User | Viewer) -> None:
+    if can_moderate(user):
+        return
+    if member_role(project, user) != "owner":
+        raise HTTPException(status_code=403, detail="Only the project owner can do that")
+
+
+# Serialisation ----------------------------------------------------------------------------
+
+
+def _owners(project: Project) -> list[ProjectPerson]:
+    people = [
+        ProjectPerson(
+            username=member.user.username,
+            display_name=member.user.display_name,
+            avatar_url=member.user.avatar_url,
+            role=member.role,
+        )
+        for member in project.members
+        if member.user is not None
+    ]
+    return sorted(people, key=lambda person: (person.role != "owner", person.display_name))
+
+
+def attribution(project: Project) -> str | None:
+    if project.creator:
+        return project.creator.name
+    owner = next((m for m in project.members if m.role == "owner" and m.user), None)
+    return owner.user.display_name if owner else None
+
+
+def _public_fields(project: Project) -> dict[str, object]:
+    return {
+        "id": project.id,
+        "slug": project.slug,
+        "title": project.title,
+        "description": project.description,
+        "tagline": project.tagline,
+        "body": project.body,
+        "category": project.category,
+        "state": project.state,
+        "icon_url": project.icon_url,
+        "banner_url": project.banner_url,
+        "tags": [tag.name for tag in project.tags],
+        "bullets": list(project.bullets or []),
+        "links": {
+            kind: url for kind in PROJECT_LINK_TYPES if (url := getattr(project, f"{kind}_url"))
+        },
+        "extra_links": [ExtraLink(**link) for link in project.extra_links or []],
+        "creator": attribution(project),
+        "credit": project.creator.name if project.creator else None,
+        "status": project.status.name if project.status else None,
+        "owners": _owners(project),
+        "published_at": project.published_at,
+        "updated_at": project.updated_at,
+    }
+
+
+def to_public(project: Project) -> ProjectPublicResponse:
+    return ProjectPublicResponse(**_public_fields(project))
+
+
+def to_detail(
+    project: Project, viewer: User | Viewer | None, collections: list[str] | None = None
+) -> ProjectDetailResponse:
+    return ProjectDetailResponse(
+        **_public_fields(project),
+        tag_ids=[link.tag_id for link in project.tag_links],
+        credit_id=project.creator_id,
+        status_id=project.status_id,
+        collections=collections or [],
+        can_publish=can_publish(viewer),
+        viewer_role=member_role(project, viewer) or ("moderator" if can_moderate(viewer) else None),
+        created_at=project.created_at,
+    )
+
+
+def links_of(project: Project) -> ProjectLinks:
     return ProjectLinks.model_construct(
         **{kind: getattr(project, f"{kind}_url") for kind in PROJECT_LINK_TYPES}
     )
 
 
-def to_public(project: Project) -> ProjectPublicResponse:
-    links = _links(project)
-    return ProjectPublicResponse(
-        id=project.id,
-        slug=project.slug,
-        title=project.title,
-        description=project.description,
-        tags=[tag.name for tag in project.tags],
-        bullets=list(project.bullets or []),
-        links={kind: url for kind in PROJECT_LINK_TYPES if (url := getattr(links, kind))},
-        creator=project.creator.name if project.creator else None,
-        status=project.status.name if project.status else None,
+# Queries ----------------------------------------------------------------------------------
+
+
+async def load_project(db: AsyncSession, project_id: str) -> Project:
+    project = await db.scalar(
+        select(Project)
+        .where((Project.id == project_id) | (Project.slug == project_id))
+        .execution_options(populate_existing=True)
     )
+    if project is None:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return project
 
 
-def to_admin(project: Project) -> ProjectAdminResponse:
-    return ProjectAdminResponse(
-        id=project.id,
-        slug=project.slug,
-        title=project.title,
-        description=project.description,
-        tags=[NamedRecord(id=tag.id, name=tag.name) for tag in project.tags],
-        bullets=list(project.bullets or []),
-        links=_links(project),
-        creator=NamedRecord(id=project.creator.id, name=project.creator.name)
-        if project.creator
-        else None,
-        status=NamedRecord(id=project.status.id, name=project.status.name)
-        if project.status
-        else None,
-        publications=sorted(
-            (
-                ProjectPublicationResponse(site=item.site, position=item.position)
-                for item in project.publications
-            ),
-            key=lambda item: item.site,
-        ),
-        created_at=project.created_at,
-        updated_at=project.updated_at,
+async def collection_keys(db: AsyncSession, project_id: str) -> list[str]:
+    rows = await db.scalars(
+        select(ProjectCollection.key)
+        .join(ProjectCollectionItem, ProjectCollectionItem.collection_id == ProjectCollection.id)
+        .where(ProjectCollectionItem.project_id == project_id)
+        .order_by(ProjectCollection.key)
     )
+    return list(rows.all())
 
 
-async def published_projects(db: AsyncSession, site: str) -> list[Project]:
-    return list(
-        (
-            await db.scalars(
-                select(Project)
-                .join(ProjectPublication, ProjectPublication.project_id == Project.id)
-                .where(ProjectPublication.site == site)
-                .order_by(ProjectPublication.position, Project.title)
+async def get_collection(db: AsyncSession, key: str) -> ProjectCollection:
+    collection = await db.scalar(
+        select(ProjectCollection)
+        .where(ProjectCollection.key == key)
+        .execution_options(populate_existing=True)
+    )
+    if collection is None:
+        raise HTTPException(status_code=404, detail="Collection not found")
+    return collection
+
+
+async def collection_projects(
+    db: AsyncSession, key: str, *, public_only: bool = True
+) -> list[Project]:
+    """Projects of a collection in curated order.
+
+    Collections are explicit curation, so they include ``unlisted`` projects (listed in a
+    collection but not in the public directory); drafts, pending and archived never show.
+    """
+    collection = await get_collection(db, key)
+    query = (
+        select(Project)
+        .join(ProjectCollectionItem, ProjectCollectionItem.project_id == Project.id)
+        .where(ProjectCollectionItem.collection_id == collection.id)
+        .order_by(ProjectCollectionItem.position, Project.title)
+    )
+    if public_only:
+        query = query.where(Project.state.in_(PUBLIC_STATES))
+    return list((await db.scalars(query)).unique().all())
+
+
+async def search_projects(
+    db: AsyncSession,
+    *,
+    q: str | None = None,
+    category: str | None = None,
+    tag: str | None = None,
+    owner: str | None = None,
+    credit: str | None = None,
+    sort: str = "updated",
+    states: tuple[str, ...] = ("published",),
+) -> list[Project]:
+    query = select(Project).where(Project.state.in_(states))
+    if q and q.strip():
+        needle = f"%{q.strip().lower()}%"
+        query = query.where(
+            or_(
+                func.lower(Project.title).like(needle),
+                func.lower(Project.description).like(needle),
+                func.lower(func.coalesce(Project.tagline, "")).like(needle),
+                Project.tag_links.any(
+                    ProjectTagLink.tag.has(func.lower(ProjectTag.name).like(needle))
+                ),
             )
         )
-        .unique()
-        .all()
-    )
+    if category:
+        query = query.where(Project.category == category)
+    if tag:
+        query = query.where(
+            Project.tag_links.any(
+                ProjectTagLink.tag.has(func.lower(ProjectTag.name) == tag.lower())
+            )
+        )
+    if owner:
+        query = query.where(
+            Project.members.any(ProjectMember.user.has(User.username == owner.lower()))
+        )
+    if credit:
+        query = query.where(Project.creator.has(func.lower(ProjectCreator.name) == credit.lower()))
+    if sort == "title":
+        query = query.order_by(func.lower(Project.title))
+    elif sort == "new":
+        query = query.order_by(
+            func.coalesce(Project.published_at, Project.created_at).desc(), Project.title
+        )
+    else:
+        query = query.order_by(Project.updated_at.desc(), Project.title)
+    return list((await db.scalars(query)).unique().all())
 
 
-async def _unique_slug(db: AsyncSession, base: str, *, exclude_id: str | None = None) -> str:
+# Writes -----------------------------------------------------------------------------------
+
+
+async def unique_slug(db: AsyncSession, base: str, *, exclude_id: str | None = None) -> str:
     candidate, suffix = base, 2
     while True:
         query = select(Project.id).where(Project.slug == candidate)
@@ -122,31 +305,25 @@ async def _unique_slug(db: AsyncSession, base: str, *, exclude_id: str | None = 
         suffix += 1
 
 
-async def _next_position(db: AsyncSession, site: str) -> int:
-    current = await db.scalar(
-        select(func.max(ProjectPublication.position)).where(ProjectPublication.site == site)
-    )
-    return 0 if current is None else current + 1
-
-
 async def apply_write(db: AsyncSession, project: Project, payload: ProjectWriteRequest) -> None:
-    """Apply a full create/update payload to ``project`` (already added to the session)."""
-    unknown_sites = [site for site in payload.sites if site not in PROJECT_SITES]
-    if unknown_sites:
-        raise HTTPException(status_code=422, detail=f"Unsupported site: {unknown_sites[0]}")
-
+    """Apply a create/update payload to ``project`` (content only, never its state)."""
     project.title = payload.title
     project.description = payload.description
+    project.tagline = payload.tagline
+    project.body = payload.body
+    project.category = payload.category
     project.bullets = payload.bullets
+    project.extra_links = [link.model_dump() for link in payload.extra_links]
     requested_slug = payload.slug or (project.slug if project.slug else slugify(payload.title))
-    project.slug = await _unique_slug(db, requested_slug, exclude_id=project.id)
+    project.slug = await unique_slug(db, requested_slug, exclude_id=project.id)
     for kind in PROJECT_LINK_TYPES:
         setattr(project, f"{kind}_url", getattr(payload.links, kind))
 
     for field, model in (("creator_id", ProjectCreator), ("status_id", ProjectStatus)):
         value = getattr(payload, field)
         if value is not None and await db.get(model, value) is None:
-            raise HTTPException(status_code=422, detail=f"Unknown {field.removesuffix('_id')}")
+            label = "credit" if field == "creator_id" else "status"
+            raise HTTPException(status_code=422, detail=f"Unknown {label}")
         setattr(project, field, value)
 
     tag_ids = list(dict.fromkeys(payload.tag_ids))
@@ -154,8 +331,7 @@ async def apply_write(db: AsyncSession, project: Project, payload: ProjectWriteR
         found = set(
             (await db.scalars(select(ProjectTag.id).where(ProjectTag.id.in_(tag_ids)))).all()
         )
-        missing = [tag_id for tag_id in tag_ids if tag_id not in found]
-        if missing:
+        if any(tag_id not in found for tag_id in tag_ids):
             raise HTTPException(status_code=422, detail="Unknown tag")
     current_links = {link.tag_id: link for link in project.tag_links}
     links: list[ProjectTagLink] = []
@@ -165,32 +341,39 @@ async def apply_write(db: AsyncSession, project: Project, payload: ProjectWriteR
         links.append(link)
     project.tag_links = links
 
-    current_publications = {item.site: item for item in project.publications}
-    publications: list[ProjectPublication] = []
-    for site in dict.fromkeys(payload.sites):
-        publication = current_publications.get(site)
-        if publication is None:
-            # Newly published projects go to the end of that site's order.
-            publication = ProjectPublication(site=site, position=await _next_position(db, site))
-        publications.append(publication)
-    project.publications = publications
+
+def apply_state(project: Project, requested: str, actor: User | Viewer) -> str:
+    """Move ``project`` to ``requested`` within the actor's authority.
+
+    Owners without ``projects.publish`` who ask to publish are moved to ``pending`` (submitted
+    for review); a moderator later publishes it. Returns the resulting state.
+    """
+    if requested in PUBLIC_STATES and not can_publish(actor):
+        requested = "pending"
+    if requested == "pending" and can_publish(actor):
+        requested = "published"
+    project.state = requested
+    if requested == "published" and project.published_at is None:
+        project.published_at = datetime.now(UTC)
+    return requested
 
 
-async def reorder_site(db: AsyncSession, site: str, project_ids: list[str]) -> None:
-    publications = {
-        item.project_id: item
-        for item in (
-            await db.scalars(select(ProjectPublication).where(ProjectPublication.site == site))
-        ).all()
-    }
+async def set_collection_order(
+    db: AsyncSession, collection: ProjectCollection, project_ids: list[str]
+) -> None:
+    """Replace a collection's items with ``project_ids`` (in order)."""
     ordered = list(dict.fromkeys(project_ids))
-    if set(ordered) != set(publications):
-        raise HTTPException(
-            status_code=409,
-            detail="The order must list exactly the projects published to this site",
-        )
+    if ordered:
+        found = set((await db.scalars(select(Project.id).where(Project.id.in_(ordered)))).all())
+        if any(project_id not in found for project_id in ordered):
+            raise HTTPException(status_code=422, detail="Unknown project")
+    current = {item.project_id: item for item in collection.items}
+    items: list[ProjectCollectionItem] = []
     for position, project_id in enumerate(ordered):
-        publications[project_id].position = position
+        item = current.get(project_id) or ProjectCollectionItem(project_id=project_id)
+        item.position = position
+        items.append(item)
+    collection.items = items
 
 
 async def taxonomy_usage(db: AsyncSession, kind: str) -> dict[str, int]:

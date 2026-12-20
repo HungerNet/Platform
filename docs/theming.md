@@ -1,44 +1,47 @@
-# Themes and the glass design system
+# Design system and themes
+
+Everything visual comes from `@hungernet/styles` (CSS) and `@hungernet/ui` (React). Apps import `@hungernet/styles` once, then their own stylesheet.
+
+## Layers
+
+`packages/styles/src/index.css` declares `@layer reset, tokens, base, components, theme`:
+
+| File | Contents |
+| --- | --- |
+| `foundations.css` | reset, tokens (spacing, type scale, radii, motion, z-index), base element styles, layout utilities (`hn-container`, `hn-stack`, `hn-cluster`, `hn-grid`, text helpers) |
+| `components.css` | every shared component (`hn-btn`, `hn-input`, `hn-select-*`, `hn-dialog`, `hn-menu`, `hn-table`, `hn-tabs-*`, `hn-state`, `hn-toast`, header, footer, shell/sidebar, project card, …) |
+| `marketing.css` | product-site primitives: `hn-hero`, `hn-band`, `hn-features`, `hn-steps`, `hn-cta`, `hn-live-stats` |
+| `themes/*.css` | colour tokens per theme |
+
+App stylesheets are **unlayered**, so they win over the system without specificity fights. Rule of thumb: apps compose layouts, backgrounds and imagery freely, but restyle shared components only through tokens.
+
+Fonts: Inter (variable, optical sizes, which give Inter Display at large sizes) and JetBrains Mono, self-hosted through `@fontsource-variable`.
 
 ## Themes
 
-Token sets live in `packages/styles/src/sites/themes/*.css`, each scoped to `:root[data-theme="<name>"]` (`default`, `amber`, `brightred`, `cyan`, `deepred`, `fire`, `periwinkle`). Site → theme assignments live in **one** place, `SITES` in `packages/api-client/src/sites.ts`:
+`<html data-site data-theme data-mode>`; the theme for each app is `theme` in `packages/api-client/src/apps.json`:
 
-| Site | Theme |
-| --- | --- |
-| account, admin, hungernet | brightred |
-| hungersmp | periwinkle |
-| ifamished | cyan |
-| optifineforfabric | amber |
+| Theme | Apps | Modes |
+| --- | --- | --- |
+| `platform` (Ink neutral, blue accent) | account, admin, hungernet | light + dark |
+| `hungersmp` (indigo night, violet) | hungersmp | dark |
+| `optifineforfabric` (warm charcoal, amber) | optifineforfabric | dark |
+| `ifamished` (near-black, cyan) | ifamished | dark |
+| `vigil` (Midnight, iris; from Vigil's brand) | vigilclient | dark |
 
-### Why themes now apply reliably
+Every `index.html` ships the right `data-site`/`data-theme` so the first paint is correct; `applySiteTheme(site)` re-asserts it, and `apps/account/tests/routing.test.ts` fails if an `index.html` drifts from the registry.
 
-Previously each app picked its theme at boot by reading a `--site-theme` CSS variable with `getComputedStyle`, which depended on stylesheet timing, and Account/Admin hardcoded a value that contradicted the CSS mapping. Now:
+### Light and dark (platform apps)
 
-1. Every `index.html` ships `<html data-site="…" data-theme="…">`, so the very first paint is themed (no JS, no flash).
-2. `applySiteTheme(site)` in each `main.tsx` re-asserts the same values from `SITES`.
-3. A unit test (`apps/account/tests/routing.test.ts`) fails if an `index.html` drifts from `SITES`.
+- Preference `system | light | dark`, default `system`, chosen with `ThemeToggle` (header) or Account → Appearance.
+- Stored in the `hn_theme` cookie on `.hungernet.dev` (shared by account, admin and the hub) and in `localStorage`; managed by `packages/api-client/src/theme-mode.ts`.
+- **No flash:** an inline script at the top of each platform `index.html` reads the preference and sets `data-mode` before the stylesheet loads. Keep it in sync with `theme-mode.ts` if the storage changes.
+- Product sites are dark-first and don't offer a toggle.
 
-The Account `/authorize` page calls `applyTheme(siteTheme(client_id))`, so authorization looks like the site that sent the user, and restores the Account theme on exit.
+To add a theme: create `themes/<name>.css` with a `[data-theme="<name>"]` block that sets the colour tokens, import it in `index.css`, and reference it from `apps.json`.
 
-To add a theme: create `themes/<name>.css`, import it in `platform.css`, add the name to `THEMES` in `sites.ts`.
+## Components
 
-## Glass system
+Built on Radix primitives (`radix-ui`): dialogs, menus, selects, checkboxes, switches, radio cards, tabs, segmented controls, tooltips, toasts, accordions, sliders. No native `<select>`, colour pickers or browser `confirm()` dialogs: use `Select`, `useConfirm()` / `ConfirmDialog` (with optional type-to-confirm) and `useToast()` from `UIProvider`. Shared states: `LoadingState`, `EmptyState`, `ErrorState`, `NotFoundState`, `Skeleton`.
 
-One recipe, defined by tokens in `packages/styles/src/sites/platform.css`, shared by cards, the navbar, menus and panels:
-
-| Token | Role |
-| --- | --- |
-| `--glass-tint` / `--glass-tint-deep` | translucent body gradient |
-| `--glass-sheen` | soft top-left light |
-| `--glass-blur` | `blur(22px) saturate(150%)` |
-| `--glass-edge-light` / `--glass-edge-soft` | specular top edge and inner highlight |
-| `--glass-depth` / `--glass-depth-raised` | inner highlight + contact shadow + ambient shadow (rest / hover) |
-| `--glass-glint` | hover sweep colour |
-
-Rules:
-
-- `.glass-card` uses the full recipe and lifts 2 px on hover. Large form panels (`settings-card`, `project-editor-form`, `entity-editor`, …) don't lift, to avoid jitter while typing.
-- **Glint** (a single light sweep on hover) is reserved for interactive cards: project, overview, role and SSO provider cards. The previous per-app glints (admin on all cards; account only on phones because the rule was nested in a mobile media query) were removed.
-- Floating controls (profile control trigger + menu) share one surface (`--profile-surface`) so the expanded pill and dropdown read as one object.
-- Browsers without `backdrop-filter` fall back to `--glass-bg-strong`; `prefers-reduced-motion` disables motion globally.
+Brand: `HungerNetMark` / `HungerNetLogo` (`mono`, `ember`, `labs` variants) in `packages/ui/src/Brand.tsx`, drawn from the 1024 px source icons in the repo root.

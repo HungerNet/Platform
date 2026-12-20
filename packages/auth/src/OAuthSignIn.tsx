@@ -1,5 +1,6 @@
-import { useEffect, useState, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ApiClientError, createApiClient, resolveApiBaseUrl } from "@hungernet/api-client";
+import { Button, Callout, CopyField, Field, Input, SegmentedControl } from "@hungernet/ui";
 import { isSsoProvider, PROVIDER_LABELS, ProviderIcon, type SsoProvider } from "./providers";
 
 type Mode = "signin" | "register" | "setup" | "mfa";
@@ -28,53 +29,48 @@ export function useEnabledProviders(): SsoProvider[] {
   return providers;
 }
 
-export function AuthField({
-  id,
-  label,
-  hint,
-  ...input
-}: { id: string; label: string; hint?: string } & ComponentProps<"input">) {
-  return (
-    <div className="auth-field">
-      <label htmlFor={id}>{label}</label>
-      <input id={id} {...input} />
-      {hint && <span className="auth-hint">{hint}</span>}
-    </div>
-  );
-}
-
 export function SsoProviderButtons({ returnTo }: { returnTo: string }) {
   const apiUrl = resolveApiBaseUrl();
   const providers = useEnabledProviders();
   if (providers.length === 0) return null;
   return (
-    <>
-      <div className="auth-divider">Or continue with</div>
-      <div className={`auth-provider-list auth-provider-list--count-${providers.length}`}>
+    <div className="hn-stack" style={{ gap: "var(--space-3)" }}>
+      <div className="hn-auth-divider">
+        <span>or continue with</span>
+      </div>
+      <div className="hn-auth-providers" data-count={providers.length}>
         {providers.map((provider) => (
-          <a
+          <Button
             key={provider}
-            className={`auth-provider-link auth-provider-link--${provider}`}
-            href={`${apiUrl}/auth/oauth/${provider}/start?redirect_to=${encodeURIComponent(returnTo)}`}
+            asChild
+            variant="secondary"
+            block
           >
-            <span className="auth-provider-logo">
-              <ProviderIcon provider={provider} />
-            </span>
-            <span>Continue with {PROVIDER_LABELS[provider]}</span>
-          </a>
+            <a href={`${apiUrl}/auth/oauth/${provider}/start?redirect_to=${encodeURIComponent(returnTo)}`}>
+              <span className="hn-auth-provider-logo" aria-hidden="true">
+                <ProviderIcon provider={provider} />
+              </span>
+              <span>{PROVIDER_LABELS[provider]}</span>
+            </a>
+          </Button>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
-export function OAuthSignIn({
-  returnPath = "/",
-  initialMode = "signin",
-}: {
+export interface OAuthSignInProps {
   returnPath?: string;
   initialMode?: "signin" | "register";
-}) {
+  /** Small context line above the title, e.g. a product chip ("Continue to Hunger SMP"). */
+  context?: ReactNode;
+}
+
+/**
+ * Account's sign-in / registration form (password, SSO providers, MFA challenge and
+ * first-time authenticator enrollment). After success it navigates to `returnPath`.
+ */
+export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context }: OAuthSignInProps) {
   const returnTo = new URL(returnPath, window.location.origin).toString();
   const [oauthChallenge] = useState(
     () => new URLSearchParams(window.location.search).get("mfa_challenge") ?? "",
@@ -191,177 +187,173 @@ export function OAuthSignIn({
     }
   };
 
-  const panelTitle = setupSecret
+  const title = setupSecret
     ? "Set up your authenticator"
     : mode === "register"
-      ? "Create your account"
+      ? "Create your HungerNet account"
       : mode === "setup"
-        ? "Add MFA protection"
+        ? "Set up two-factor authentication"
         : mode === "mfa"
-          ? "Verify your identity"
-          : "Welcome back";
+          ? "Two-factor authentication"
+          : "Sign in to HungerNet";
+
+  const subtitle = setupSecret
+    ? "Add this key to your authenticator app, then enter the six-digit code it shows."
+    : mode === "mfa"
+      ? "Enter the six-digit code from your authenticator app."
+      : mode === "register"
+        ? "One account for every HungerNet app."
+        : mode === "setup"
+          ? "Confirm your password to generate an authenticator key."
+          : "Use your email or username.";
+
+  const backToSignIn = () => {
+    setError("");
+    setMode("signin");
+    setSetupSecret("");
+    setCode("");
+  };
 
   return (
-    <div className="auth-shell">
-      <div className="auth-panel">
-        {setupSecret || mode === "mfa" ? (
-          <form onSubmit={handleSubmit} className="auth-form">
-            <div className="auth-header">
-              <span className="auth-badge">Secure sign-in</span>
-              <h3 className="auth-title">{panelTitle}</h3>
-              <p className="auth-subtitle">
-                {setupSecret
-                  ? "Add this key to your authenticator app, then confirm the six-digit code below."
-                  : "Your password is verified. Enter the current six-digit authenticator code to continue."}
-              </p>
-            </div>
-            {setupSecret && <code className="auth-token">{setupSecret}</code>}
-            <AuthField
+    <div className="hn-auth-card">
+      <div className="hn-stack" style={{ gap: "var(--space-2)" }}>
+        {context}
+        <h1 className="hn-auth-title">{title}</h1>
+        <p className="hn-muted" style={{ fontSize: "var(--text-sm)" }}>
+          {subtitle}
+        </p>
+      </div>
+
+      {setupSecret || mode === "mfa" ? (
+        <form onSubmit={handleSubmit} className="hn-stack">
+          {setupSecret && (
+            <CopyField label="authenticator key" value={setupSecret} />
+          )}
+          <Field label="Authenticator code">
+            <Input
               id="auth-code"
-              label="Authenticator code"
+              mono
+              size="lg"
               autoComplete="one-time-code"
               inputMode="numeric"
+              pattern="[0-9]{6}"
               maxLength={6}
               required
+              autoFocus
               value={code}
-              onChange={(event) => setCode(event.target.value)}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
             />
-            <button className="glass-button glass-button--primary glass-button--md" disabled={busy} type="submit">
-              Verify and continue
-            </button>
-            {!oauthChallenge && (
-              <button
-                className="glass-button glass-button--secondary glass-button--md"
-                disabled={busy}
-                type="button"
-                onClick={() => {
-                  setError("");
-                  setMode("signin");
-                  setSetupSecret("");
-                  setCode("");
-                }}
-              >
-                Back to sign in
-              </button>
-            )}
-          </form>
-        ) : (
-          <>
-            <div className="auth-header">
-              <span className="auth-badge">HungerNet</span>
-              <h3 className="auth-title">{panelTitle}</h3>
-              <p className="auth-subtitle">
-                {mode === "register"
-                  ? "Create a first-party account and secure it with an authenticator app."
-                  : mode === "setup"
-                    ? "Verify your existing password and generate an MFA secret."
-                    : "Use your email, username, or one of the supported sign-in providers."}
-              </p>
-            </div>
-
-            <div className="auth-toggle-row">
-              {(["signin", "register"] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  className={`auth-toggle ${mode === option ? "is-active" : ""}`}
-                  aria-pressed={mode === option}
-                  onClick={() => {
-                    setError("");
-                    setMode(option);
-                  }}
-                >
-                  {option === "signin" ? "Sign in" : "Create account"}
-                </button>
-              ))}
-            </div>
-
-            <form onSubmit={handleSubmit} className="auth-form">
-              {mode === "register" ? (
-                <>
-                  <AuthField
+          </Field>
+          {error && <Callout tone="danger">{error}</Callout>}
+          <Button type="submit" variant="primary" size="lg" block loading={busy}>
+            Verify and continue
+          </Button>
+          {!oauthChallenge && (
+            <Button variant="ghost" block disabled={busy} onClick={backToSignIn}>
+              Back to sign in
+            </Button>
+          )}
+        </form>
+      ) : (
+        <>
+          {mode !== "setup" && (
+            <SegmentedControl
+              aria-label="Sign in or create an account"
+              className="hn-auth-modes"
+              value={mode === "register" ? "register" : "signin"}
+              onValueChange={(next) => {
+                setError("");
+                setMode(next);
+              }}
+              options={[
+                { value: "signin", label: "Sign in" },
+                { value: "register", label: "Create account" },
+              ]}
+            />
+          )}
+          <form onSubmit={handleSubmit} className="hn-stack">
+            {mode === "register" ? (
+              <>
+                <Field label="Email">
+                  <Input
                     id="auth-email"
-                    label="Email"
+                    type="email"
                     autoComplete="email"
                     required
-                    type="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
                   />
-                  <AuthField
+                </Field>
+                <Field
+                  label="Display name"
+                  hint="Your username is created from this; you can change it later."
+                >
+                  <Input
                     id="auth-display-name"
-                    label="Display name"
                     autoComplete="name"
                     maxLength={120}
                     required
                     value={displayName}
                     onChange={(event) => setDisplayName(event.target.value)}
-                    hint="Your username is created from this name; you can change it later in settings."
                   />
-                </>
-              ) : (
-                <AuthField
+                </Field>
+              </>
+            ) : (
+              <Field label="Email or username">
+                <Input
                   id="auth-identifier"
-                  label="Email or username"
                   autoComplete="username"
                   required
+                  autoFocus
                   value={identifier}
                   onChange={(event) => setIdentifier(event.target.value)}
                 />
-              )}
-
-              <AuthField
+              </Field>
+            )}
+            <Field
+              label="Password"
+              hint={mode === "register" ? "At least 12 characters, including a symbol." : undefined}
+            >
+              <Input
                 id="auth-password"
-                label="Password"
+                type="password"
                 autoComplete={mode === "register" ? "new-password" : "current-password"}
                 minLength={mode === "register" ? 12 : undefined}
                 maxLength={128}
                 required
-                type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                hint={mode === "register" ? "At least 12 characters and one symbol; no case or number rules." : undefined}
               />
-
-              <div className="auth-actions">
-                <button className="glass-button glass-button--primary glass-button--md" disabled={busy} type="submit">
-                  {mode === "register" ? "Create account" : mode === "setup" ? "Continue" : "Sign in"}
-                </button>
-                {mode === "signin" ? (
-                  <button
-                    className="glass-button glass-button--secondary glass-button--md"
-                    onClick={() => {
-                      setError("");
-                      setMode("setup");
-                    }}
-                    type="button"
-                  >
-                    Set up MFA
-                  </button>
-                ) : (
-                  <button
-                    className="glass-button glass-button--secondary glass-button--md"
-                    onClick={() => {
-                      setError("");
-                      setMode("signin");
-                    }}
-                    type="button"
-                  >
-                    Back to sign in
-                  </button>
-                )}
-              </div>
-            </form>
-
-            <SsoProviderButtons returnTo={returnTo} />
-          </>
-        )}
-        {error && (
-          <p className="auth-error" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
+            </Field>
+            {error && <Callout tone="danger">{error}</Callout>}
+            <Button type="submit" variant="primary" size="lg" block loading={busy}>
+              {mode === "register" ? "Create account" : mode === "setup" ? "Continue" : "Sign in"}
+            </Button>
+            {mode === "setup" && (
+              <Button variant="ghost" block disabled={busy} onClick={backToSignIn}>
+                Back to sign in
+              </Button>
+            )}
+          </form>
+          {mode !== "setup" && <SsoProviderButtons returnTo={returnTo} />}
+          {mode === "signin" && (
+            <p className="hn-subtle" style={{ fontSize: "var(--text-xs)", textAlign: "center" }}>
+              Need to add an authenticator first?{" "}
+              <button
+                type="button"
+                className="hn-btn hn-btn--link"
+                style={{ fontSize: "inherit" }}
+                onClick={() => {
+                  setError("");
+                  setMode("setup");
+                }}
+              >
+                Set up two-factor authentication
+              </button>
+            </p>
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -1,0 +1,40 @@
+/*
+ * Vigil — from the Vigil brand (docs/BRAND.md in HungerNet/Vigil): Midnight ink surfaces,
+ * Ink text, a single Iris accent, Vigil gold for rare warmth, and the severity scale
+ * reserved for confidence.
+ */
+@layer theme {
+  [data-theme="vigil"] {
+    color-scheme: dark;
+    --bg: #0b0d12;
+    --bg-subtle: #0e1117;
+    --surface: #131722;
+    --surface-raised: #191e2b;
+    --surface-sunken: #0b0e14;
+    --surface-hover: #1e2433;
+    --overlay: #161b27;
+    --border: #232a3a;
+    --border-strong: #323b51;
+    --text: #e8ecf3;
+    --text-muted: #a3acbe;
+    --text-subtle: #6f7a90;
+    --primary: #e8ecf3;
+    --primary-hover: #ffffff;
+    --primary-fg: #0e1117;
+    --accent: #8fa8ff;
+    --accent-hover: #a9bcff;
+    --accent-fg: #0e1117;
+    --accent-soft: rgb(143 168 255 / 0.13);
+    --accent-text: #a9bcff;
+    --link: #a9bcff;
+    --focus-ring: #8fa8ff;
+    --selection: rgb(143 168 255 / 0.28);
+    --vigil-gold: #e2b866;
+    --severity-clear: #5cc8b2;
+    --severity-notice: #e8b35a;
+    --severity-alert: #f0766a;
+    --severity-critical: #e5484d;
+    --tracking-caps: 0.12em;
+    --header-border: #1a2030;
+  }
+}

@@ -4,17 +4,18 @@
 
 ```text
 apps/
-  account/            Sign-in, /authorize (app consent), profile & security settings
-  admin/              Users, projects, roles, audit log, SSO configuration
-  hungernet/          Public site + public profiles (/user/:username) + projects
-  ifamished/          Public site + projects
-  hungersmp/          Public site
-  optifineforfabric/  Public site (Modrinth downloads)
+  account/            Sign-in, /authorize, profile, appearance, security, sessions, connected apps
+  admin/              Overview, users, roles, project moderation, audit log, sign-in providers
+  hungernet/          Project directory, project pages + editor, public profiles, tools
+  ifamished/          Creator portfolio (directory collection)
+  hungersmp/          Server site (live status via mcsrvstat.us)
+  optifineforfabric/  Modpack site (live Modrinth data)
+  vigilclient/        Vigil site (GitHub releases), no sign-in
 packages/
   api-client/         fetch wrapper, CSRF + app-token handling, domains, site registry
-  auth/               AuthProvider, ProfileButton, OAuthSignIn, SudoProvider, PKCE helpers
-  ui/                 Shared React components (GlassCard, ProjectCard, PresenceIndicator…)
-  styles/             CSS: reset, components, themes, glass system (no JS)
+  auth/               AuthProvider, AccountMenu, OAuthSignIn, SudoProvider, PKCE helpers
+  ui/                 Design system components on Radix (Button, Dialog, Select, DataTable, AppShell, …)
+  styles/             CSS: foundations, components, marketing primitives, themes (no JS)
   types/              Frontend-safe API/domain types
   config-typescript/, config-eslint/
 backend/              FastAPI + SQLAlchemy (async) + Alembic
@@ -29,8 +30,9 @@ Package dependencies point one way: `types` ← `api-client` ← `ui`/`auth` ←
 
 - **Frontends** are static Vite builds served by Cloudflare. Each app's Worker (`apps/*/worker.ts` → `packages/api-client/src/worker.ts`) serves the SPA and proxies `/api/v1/*` to the API from the same origin, so browsers always talk to `<site>/api/v1`.
 - **Account** (`account.*`) is the identity provider for every app: it hosts sign-in/sign-up and the `/authorize` consent page of a PKCE flow. Other apps receive an app-scoped profile token plus a refresh cookie. See [authentication.md](authentication.md).
-- **API** (`api.hungernet.dev`, `api.hacklets.dev` for workers previews) is one FastAPI service backed by PostgreSQL and Redis (rate limiting).
-- **Deployment modes**: normal (custom domains), workers (`*.millered001.workers.dev`), local (Vite dev servers). All URL decisions go through `packages/api-client/src/domains.ts`; see [routing.md](routing.md).
+- **API** (`api.hungernet.dev`) is one FastAPI service backed by PostgreSQL and Redis (rate limiting).
+- **Deployment modes**: normal (custom domains) and local (Vite dev servers). All URL decisions go through `packages/api-client/src/domains.ts`; see [routing.md](routing.md).
+- `legacy/pre-redesign/` is a read-only snapshot of the code before the December 2026 redesign; it is not built. See [`../legacy/README.md`](../legacy/README.md).
 
 ## Backend layout
 
@@ -46,4 +48,4 @@ Errors are returned as `{"code", "message", "requestId"}`; raise `HTTPException(
 - Identities are keyed by the provider's immutable subject, never by e-mail; accounts are never auto-merged by e-mail.
 - Return paths and callbacks are exact allowlists; OAuth state and app authorization codes are single-use and short-lived.
 - Every security-relevant change writes an `admin_audit_events` row.
-- Schema changes go through Alembic only. History was squashed on 2026-11-04 into `20261104_baseline` (+ `20261104_seed_projects`); there is no upgrade path from older databases.
+- Schema changes go through Alembic only. History was squashed on 2026-11-04 into `20261104_baseline` (+ `20261104_seed_projects`); `20261219_project_directory` adds the project directory ([deployment/redesign-release.md](deployment/redesign-release.md)).

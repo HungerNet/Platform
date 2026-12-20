@@ -46,16 +46,6 @@ def test_register_request_reports_field_validation_errors() -> None:
     assert fields["password"] == "Value error, Password must be at least 12 characters"
 
 
-def test_register_request_reports_field_validation_errors() -> None:
-    with pytest.raises(ValidationError) as error:
-        RegisterRequest(email="invalid", display_name="", password="short")
-
-    fields = {issue["loc"][0]: issue["msg"] for issue in error.value.errors()}
-    assert fields["email"] == "Value error, Enter a valid email address"
-    assert fields["display_name"] == "Value error, Display name cannot be empty"
-    assert fields["password"] == "Value error, Password must be at least 12 characters"
-
-
 @pytest.mark.asyncio
 async def test_signup_generates_numeric_suffixes_for_collisions() -> None:
     engine, session_factory = await _session_factory()

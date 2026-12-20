@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { resolveApiBaseUrl } from "@hungernet/api-client";
+import { Button, Callout, ErrorState, LoadingState } from "@hungernet/ui";
+import { LogIn } from "lucide-react";
 import { beginAuthorization, requestKey, resolveAccountBaseUrl } from "./authorization";
 
 export function HungerNetAuthButtons({
@@ -23,15 +25,11 @@ export function HungerNetAuthButtons({
   };
 
   return (
-    <div className="auth-redirect-actions">
-      <button className="glass-button glass-button--primary glass-button--md" onClick={() => void startAuthorization()} type="button">
+    <div className="hn-stack" style={{ gap: "var(--space-3)" }}>
+      <Button variant="primary" leadingIcon={<LogIn />} onClick={() => void startAuthorization()}>
         Continue with HungerNet
-      </button>
-      {error && (
-        <p className="auth-error" role="alert">
-          {error}
-        </p>
-      )}
+      </Button>
+      {error && <Callout tone="danger">{error}</Callout>}
     </div>
   );
 }
@@ -86,10 +84,21 @@ export function HungerNetAuthCallback({ clientId }: { clientId: string }) {
   }, [clientId]);
 
   return (
-    <main className="auth-callback-shell">
-      <div className="loading-orb" aria-hidden="true" />
-      <h1>{error ? "Authorization needs attention" : "Connecting to HungerNet"}</h1>
-      <p role={error ? "alert" : "status"}>{error || "Finishing your secure sign-in…"}</p>
+    <main id="main" className="hn-container hn-container--narrow" style={{ flex: 1, display: "flex" }}>
+      {error ? (
+        <ErrorState
+          page
+          title="Sign-in didn't finish"
+          description={error}
+          actions={
+            <Button asChild variant="primary">
+              <a href="/">Back to the site</a>
+            </Button>
+          }
+        />
+      ) : (
+        <LoadingState page label="Finishing sign-in…" />
+      )}
     </main>
   );
 }

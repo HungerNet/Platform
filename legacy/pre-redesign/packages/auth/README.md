@@ -1,0 +1,9 @@
+# @hungernet/auth
+
+- `AuthProvider` / `useAuth` — session/app-token state, sign-out, `updateUser`, and the presence heartbeat with activity detection.
+- `ProfileButton` (`FloatingAuthButton`) — the `[P]` profile control: Profile · Settings · Admin (only with `admin.access`) · Sign out, or Sign in.
+- `OAuthSignIn`, `SsoProviderButtons`, `useEnabledProviders` — sign-in/sign-up UI showing only enabled providers with official branding.
+- `SudoProvider` / `useSudo().withSudo` — reusable Sudo Mode ([docs/sudo-mode.md](../../docs/sudo-mode.md)).
+- `HungerNetAuthButtons`, `HungerNetAuthCallback`, `RequireAuth`, `RequirePermission`, `canAccessAdmin`.
+
+Flows: [docs/authentication.md](../../docs/authentication.md).

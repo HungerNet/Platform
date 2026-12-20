@@ -3,12 +3,13 @@
 Monorepo for the HungerNet sites, the shared Account (sign-in) and Admin apps, shared frontend packages, and the FastAPI backend.
 
 ```text
-apps/       account · admin · hungernet · ifamished · hungersmp · optifineforfabric
+apps/       account · admin · hungernet · ifamished · hungersmp · optifineforfabric · vigilclient
 packages/   api-client · auth · ui · styles · types · config-*
 backend/    FastAPI API (PostgreSQL, Redis)
 infra/      Docker Compose + Caddy for VPS deployment
 egg/        Calagopus / Pterodactyl egg for the backend
 docs/       Documentation (start at docs/README.md)
+legacy/     Read-only snapshot from before the Dec 2026 redesign (not built; see legacy/README.md)
 ```
 
 ## Quickstart
@@ -31,7 +32,7 @@ cd backend && uv run ruff check . && uv run pytest
 
 ## Documentation
 
-Everything else — architecture, routing (normal / workers / local), authentication, Sudo Mode, SSO, profiles & presence, projects, admin, theming, environment variables, deployment (VPS and Calagopus) — is in **[docs/](docs/README.md)**.
+Everything else — architecture, routing (normal / local), authentication, Sudo Mode, SSO, profiles & presence, projects, admin, theming, environment variables, deployment (VPS and Calagopus) — is in **[docs/](docs/README.md)**.
 
 ## Security basics
 

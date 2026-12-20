@@ -1,1 +1,29 @@
-node_modules
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+coverage/
+*.tsbuildinfo
+.turbo/
+.wrangler/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+backend/media/
+
+# Environment and local state
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Editors / OS
+.DS_Store
+Thumbs.db

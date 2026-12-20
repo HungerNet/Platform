@@ -13,11 +13,10 @@ from sqlalchemy.orm import selectinload
 from app.core.config import (
     ACCOUNT_ORIGINS,
     API_ROUTE_PREFIX,
-    NORMAL_SHARED_COOKIE_DOMAIN,
     OAUTH_CALLBACK_ENDPOINT,
     RETURN_ORIGINS,
-    is_workers_dev_origin,
     settings,
+    shared_cookie_domain,
 )
 from app.core.deps import (
     ensure_sudo,
@@ -455,11 +454,7 @@ async def start_identity_link(
         secure=settings.session_cookie_secure,
         httponly=True,
         samesite="lax",
-        domain=(
-            None
-            if is_workers_dev_origin(request.headers.get("origin", ""))
-            else NORMAL_SHARED_COOKIE_DOMAIN
-        ),
+        domain=shared_cookie_domain(request.headers.get("origin")),
         path=f"{API_ROUTE_PREFIX}/auth/oauth/{provider}/callback",
     )
     return {"authorization_url": url}
@@ -542,11 +537,7 @@ async def revoke_session(
     current_token = request.cookies.get(settings.session_cookie_name)
     current_claims = verify_session_token(current_token) if current_token else None
     if current_claims and current_claims.get("sid") == session_id:
-        cookie_domain = (
-            None
-            if is_workers_dev_origin(request.headers.get("origin", ""))
-            else NORMAL_SHARED_COOKIE_DOMAIN
-        )
+        cookie_domain = shared_cookie_domain(request.headers.get("origin"))
         response.delete_cookie(settings.session_cookie_name, domain=cookie_domain, path="/")
     return response
 

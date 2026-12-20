@@ -1,16 +1,16 @@
 # Sudo Mode
 
-Sudo Mode is short-lived elevated authorization for sensitive actions. The user re-enters their password (and authenticator code if MFA is enabled); the grant lasts `SUDO_WINDOW_MINUTES` (default **5 minutes**) or until revoked.
+Sudo Mode is short-lived elevated authorization for sensitive actions. The user re-enters their password (and authenticator code if MFA is enabled). Accounts without a password (OAuth-only) that have an authenticator confirm with the code alone; the grant lasts `SUDO_WINDOW_MINUTES` (default **5 minutes**) or until revoked.
 
 ## Flow
 
 1. A guarded API call returns `403 {"code": "sudo_required"}`.
-2. The frontend opens the Sudo dialog (styled with the sign-in components) and posts the password to `POST /auth/sudo`.
+2. The frontend opens the Sudo dialog. It first calls `GET /auth/sudo`: if a grant is already active it retries immediately; if the account has no password it asks only for the code. Otherwise it posts the password to `POST /auth/sudo`.
 3. With MFA enabled the API answers `{"active": false, "mfa_required": true}`; the dialog asks for the six-digit code and repeats the call with `code`.
 4. The API stores `sessions.sudo_expires_at = now + window` and writes a `sudo.granted` audit event.
 5. The original action is retried automatically.
 
-`GET /auth/sudo` reports `{active, expires_at, mfa_required}`; `DELETE /auth/sudo` ends it early. The grant belongs to the **session**, so it covers the Account app (cookie) and other apps using that session's app token.
+`GET /auth/sudo` reports `{active, expires_at, mfa_required, password_required}`; `DELETE /auth/sudo` ends it early. The grant belongs to the **session**, so it covers the Account app (cookie) and other apps using that session's app token.
 
 ## Protecting a new action
 
@@ -49,7 +49,10 @@ Cancelling rejects with `SudoCancelledError`.
 | Change account e-mail | `PATCH /users/me` (only when `email` changes) |
 | Link / unlink a sign-in provider | `POST /users/me/identities/{provider}/start`, `DELETE /users/me/identities/{provider}` |
 | Save / remove SSO provider credentials | `PUT` / `DELETE /admin/sso/providers/{provider}` |
+| Edit a user (profile, MFA reset) · suspend/restore · delete · sign out everywhere | `PATCH /admin/users/{id}`, `PATCH …/status`, `DELETE /admin/users/{id}`, `DELETE …/sessions` |
+| Create / edit / delete roles · assign / revoke roles | `POST /admin/roles`, `PATCH` / `DELETE /admin/roles/{id}`, `POST` / `DELETE /admin/users/{id}/roles/{role_id}` |
+| Transfer project ownership · delete any project (moderation) | `POST /admin/projects/{id}/owner`, `DELETE /admin/projects/{id}` |
 
 ## Limitations
 
-Accounts without a password (OAuth-only) can't enter Sudo Mode yet (`409 sudo_password_required`), because there is no "set a password" flow for passwordless accounts.
+Accounts with neither a password nor an authenticator can't enter Sudo Mode (`409 sudo_password_required`); they need to set up an authenticator first (Account → Sign-in & security).

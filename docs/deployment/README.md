@@ -17,7 +17,7 @@ Changes to allowed origins or callbacks (`backend/app/core/config.py`) need an A
 
 ## Frontends (Cloudflare)
 
-Unchanged by the November 2026 pass. Each app builds independently and deploys with its `wrangler.jsonc` (static assets + Worker that proxies `/api/v1` to `HUNGERNET_API_ORIGIN`). No build-time URLs are needed — see [../routing.md](../routing.md).
+Each app builds independently and deploys with its `wrangler.jsonc` (static assets + a Worker that proxies `/api/v1` to the fixed upstream `https://api.hungernet.dev`). Workers are production-only: `workers_dev` and `preview_urls` are off. No build-time URLs are needed; see [../routing.md](../routing.md). Releasing the December 2026 redesign: [redesign-release.md](redesign-release.md).
 
 | App | Build command | Output |
 | --- | --- | --- |
@@ -27,6 +27,7 @@ Unchanged by the November 2026 pass. Each app builds independently and deploys w
 | hungersmp | `pnpm --filter @hungernet/hungersmp build` | `apps/hungersmp/dist` |
 | ifamished | `pnpm --filter @hungernet/ifamished build` | `apps/ifamished/dist` |
 | optifineforfabric | `pnpm --filter @hungernet/optifineforfabric build` | `apps/optifineforfabric/dist` |
+| vigilclient | `pnpm --filter @hungernet/vigilclient build` | `apps/vigilclient/dist` |
 
 For the admin project, use `pnpm --filter @hungernet/admin run deploy` as the deploy command. This invokes the version of Wrangler pinned in the workspace and requires these encrypted build variables; do not use browser OAuth in CI:
 

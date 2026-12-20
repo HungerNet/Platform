@@ -1,0 +1,34 @@
+/* OptiFine for Fabric — performance tooling. Amber on warm charcoal, tight and technical. */
+@layer theme {
+  [data-theme="optifineforfabric"] {
+    color-scheme: dark;
+    --bg: #0f0d0b;
+    --bg-subtle: #14110e;
+    --surface: #191512;
+    --surface-raised: #211c17;
+    --surface-sunken: #0c0a08;
+    --surface-hover: #29231d;
+    --overlay: #1d1814;
+    --border: #2e2720;
+    --border-strong: #43392f;
+    --text: #f6efe6;
+    --text-muted: #b9ab9a;
+    --text-subtle: #85786a;
+    --primary: #f5b15d;
+    --primary-hover: #ffc276;
+    --primary-fg: #1d1206;
+    --accent: #f5b15d;
+    --accent-hover: #ffc276;
+    --accent-fg: #1d1206;
+    --accent-soft: rgb(245 177 93 / 0.13);
+    --accent-text: #ffc77f;
+    --link: #ffc77f;
+    --focus-ring: #f5b15d;
+    --selection: rgb(245 177 93 / 0.28);
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 12px;
+    --header-border: #2a241e;
+  }
+}

@@ -17,7 +17,7 @@ The backend reads settings from the process environment and, for local developme
 | `SUPERUSER_DISPLAYNAME` | `HungerNet` | Applied on every start. |
 | `SUPERUSER_PASSWORD` | empty | Used only to *create* the superuser on first start (or when rotating via the CLI). Empty = do not create. |
 | `SUPERUSER_BOOTSTRAP_ENABLED` | `true` | Set `false` to skip the startup bootstrap entirely. |
-| `AVATAR_STORAGE_DIR` | `media` | Persistent directory for avatars and profile backgrounds (`avatars/`, `backgrounds/`). |
+| `AVATAR_STORAGE_DIR` | `media` | Persistent directory for uploads: avatars, profile backgrounds and project media (`avatars/`, `backgrounds/`, `projects/`). |
 | `AVATAR_PUBLIC_BASE_URL` | `https://api.hungernet.dev` | Public API origin; images are served at `<url>/media/...`. |
 | `RATE_LIMIT_ENABLED` | `true` | `false` runs without Redis. |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | `60` / `60` | Per-IP, per-bucket sliding window. |

@@ -1,0 +1,157 @@
+import { hubUrl, settingsUrl } from "@hungernet/api-client";
+import { AccountMenu, beginAuthorization, canAccessAdmin, HungerNetAuthCallback, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
+import {
+  AppShell,
+  Button,
+  HungerNetLogo,
+  HungerNetMark,
+  LoadingState,
+  NotFoundState,
+  ScrollToTop,
+  ThemeToggle,
+  type SidebarSection,
+} from "@hungernet/ui";
+import {
+  ArrowUpRight,
+  FolderKanban,
+  KeyRound,
+  LayoutDashboard,
+  LogIn,
+  ScrollText,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+import type { ReactNode } from "react";
+import { Route, Routes, useLocation } from "react-router-dom";
+import { useHasPermission } from "./lib";
+import { AuditPage } from "./pages/AuditPage";
+import { OverviewPage } from "./pages/OverviewPage";
+import { ProjectsPage } from "./pages/ProjectsPage";
+import { RolesPage } from "./pages/RolesPage";
+import { SignInProvidersPage } from "./pages/SignInProvidersPage";
+import { UserDetailPage } from "./pages/UserDetailPage";
+import { UsersPage } from "./pages/UsersPage";
+
+function AdminShell() {
+  const can = useHasPermission();
+  const sections: SidebarSection[] = [
+    { items: [{ to: "/", end: true, label: "Overview", icon: <LayoutDashboard /> }] },
+    {
+      label: "People",
+      items: [
+        ...(can("admin.users.read") ? [{ to: "/users", label: "Users", icon: <Users /> }] : []),
+        ...(can("admin.users.read") ? [{ to: "/roles", label: "Roles & permissions", icon: <ShieldCheck /> }] : []),
+      ],
+    },
+    {
+      label: "Content",
+      items: can("admin.projects.manage") ? [{ to: "/projects", label: "Projects", icon: <FolderKanban /> }] : [],
+    },
+    {
+      label: "Security",
+      items: [
+        ...(can("admin.audit.read") ? [{ to: "/audit", label: "Audit log", icon: <ScrollText /> }] : []),
+        ...(can("admin.sso.manage") ? [{ to: "/sign-in", label: "Sign-in providers", icon: <KeyRound /> }] : []),
+      ],
+    },
+  ].filter((section) => section.items.length > 0);
+
+  return (
+    <AppShell
+      brand={<HungerNetLogo size={15} suffix="Admin" />}
+      sections={sections}
+      topbarActions={
+        <>
+          <ThemeToggle />
+          <AccountMenu clientId="admin" appName="HungerNet Admin" compact />
+        </>
+      }
+      sidebarFooter={
+        <div className="hn-sidebar-section">
+          <a className="hn-sidebar-link" href={hubUrl("/")}>
+            <ArrowUpRight />
+            <span>hungernet.dev</span>
+          </a>
+          <a className="hn-sidebar-link" href={settingsUrl("profile")}>
+            <ArrowUpRight />
+            <span>Your account</span>
+          </a>
+        </div>
+      }
+    >
+      <ScrollToTop />
+      <Routes>
+        <Route path="/" element={<OverviewPage />} />
+        {can("admin.users.read") && <Route path="/users" element={<UsersPage />} />}
+        {can("admin.users.read") && <Route path="/users/:id/*" element={<UserDetailPage />} />}
+        {can("admin.users.read") && <Route path="/roles" element={<RolesPage />} />}
+        {can("admin.projects.manage") && <Route path="/projects/*" element={<ProjectsPage />} />}
+        {can("admin.audit.read") && <Route path="/audit" element={<AuditPage />} />}
+        {can("admin.sso.manage") && <Route path="/sign-in" element={<SignInProvidersPage />} />}
+        {can("admin.sso.manage") && <Route path="/sso" element={<SignInProvidersPage />} />}
+        <Route path="*" element={<NotFoundState title="Not found or not permitted" homeLabel="Back to overview" />} />
+      </Routes>
+    </AppShell>
+  );
+}
+
+function Gate({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
+  return (
+    <main id="main" className="admin-gate">
+      <div className="admin-gate-card">
+        <HungerNetMark size={40} variant="ember" />
+        <div className="hn-stack" style={{ gap: "var(--space-2)", alignItems: "center" }}>
+          <h1>{title}</h1>
+          <p className="hn-muted">{description}</p>
+        </div>
+        {action}
+      </div>
+    </main>
+  );
+}
+
+export function App() {
+  const { status, user } = useAuth();
+  const location = useLocation();
+
+  if (location.pathname === "/auth/callback") return <HungerNetAuthCallback clientId="admin" />;
+  if (status === "loading") return <LoadingState page label="Loading admin session…" />;
+
+  if (!user) {
+    return (
+      <Gate
+        title="HungerNet Admin"
+        description="Sign in with an authorized HungerNet account to continue."
+        action={
+          <Button
+            variant="primary"
+            size="lg"
+            leadingIcon={<LogIn />}
+            onClick={() => void beginAuthorization("admin", "HungerNet Admin", resolveAccountBaseUrl())}
+          >
+            Sign in with HungerNet
+          </Button>
+        }
+      />
+    );
+  }
+
+  if (!canAccessAdmin(user)) {
+    return (
+      <Gate
+        title="Admin access required"
+        description={`@${user.username} doesn't have permission to open the admin app.`}
+        action={
+          <div className="hn-cluster" style={{ justifyContent: "center" }}>
+            <Button asChild>
+              <a href={hubUrl("/")}>Go to hungernet.dev</a>
+            </Button>
+            <AccountMenu clientId="admin" appName="HungerNet Admin" />
+          </div>
+        }
+      />
+    );
+  }
+
+  return <AdminShell />;
+}

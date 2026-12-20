@@ -1,39 +1,409 @@
+"""Project directory: public reads and owner publishing (hungernet.dev).
+
+Public
+  GET  /projects                    published projects (filters) or a collection (?collection=)
+  GET  /projects?site=<id>          compatibility alias for ?collection=<id>
+  GET  /projects/meta               categories, tags, credits, statuses, collections
+  GET  /projects/{slug}             a published or unlisted project
+  GET  /collections/{key}           a curated collection (published projects, in order)
+
+Owners and maintainers (``projects.create`` to create; membership to edit)
+  GET    /projects/mine             projects you own or maintain (every state)
+  POST   /projects                  create a draft (you become the owner)
+  GET    /projects/{id}/edit        editable detail
+  PUT    /projects/{id}             update content
+  POST   /projects/{id}/state       draft | published | unlisted | archived (pending w/o publish)
+  POST   /projects/{id}/media/{kind}   upload icon or banner (raw image body)
+  DELETE /projects/{id}/media/{kind}
+  POST   /projects/{id}/members     add a maintainer (owner only)
+  DELETE /projects/{id}/members/{username}
+  DELETE /projects/{id}             delete (owner)
+"""
+
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_db
-from app.db.models import Project, ProjectPublication
-from app.schemas.project import ProjectPublicResponse
-from app.services.project_service import published_projects, require_site, to_public
+from app.core.deps import get_current_user, get_db, require_csrf
+from app.db.models import (
+    PROJECT_CATEGORIES,
+    PUBLIC_STATES,
+    AuditEvent,
+    Project,
+    ProjectCollection,
+    ProjectCreator,
+    ProjectMember,
+    ProjectStatus,
+    ProjectTag,
+    User,
+)
+from app.schemas.project import (
+    CategoryCount,
+    CollectionPublicResponse,
+    CollectionResponse,
+    DirectoryMetaResponse,
+    ProjectDetailResponse,
+    ProjectMemberRequest,
+    ProjectPublicResponse,
+    ProjectStateRequest,
+    ProjectWriteRequest,
+    TaxonomyResponse,
+)
+from app.services.media_service import delete_image, read_upload, write_image
+from app.services.project_service import (
+    Viewer,
+    apply_state,
+    apply_write,
+    can_create,
+    collection_keys,
+    collection_projects,
+    ensure_can_edit,
+    ensure_owner,
+    get_collection,
+    load_project,
+    search_projects,
+    taxonomy_usage,
+    to_detail,
+    to_public,
+)
 
-router = APIRouter(prefix="/projects", tags=["projects"])
+router = APIRouter(tags=["projects"])
+mutation = [Depends(require_csrf)]
 
 
-@router.get("", response_model=list[ProjectPublicResponse])
+def _audit(
+    db: AsyncSession, actor: User | Viewer, action: str, project: Project, details: str
+) -> None:
+    db.add(
+        AuditEvent(
+            actor_user_id=actor.id,
+            action=action,
+            target_type="project",
+            target_id=project.id,
+            details=details[:2000],
+        )
+    )
+
+
+@router.get("/projects", response_model=list[ProjectPublicResponse])
 async def list_projects(
-    site: str = Query(min_length=1, max_length=48),
+    site: Annotated[str | None, Query(max_length=48)] = None,
+    collection: Annotated[str | None, Query(max_length=48)] = None,
+    q: Annotated[str | None, Query(max_length=120)] = None,
+    category: Annotated[str | None, Query(max_length=24)] = None,
+    tag: Annotated[str | None, Query(max_length=40)] = None,
+    owner: Annotated[str | None, Query(max_length=69)] = None,
+    credit: Annotated[str | None, Query(max_length=80)] = None,
+    sort: Literal["updated", "title", "new"] = "updated",
     db: AsyncSession = Depends(get_db),
 ) -> list[ProjectPublicResponse]:
-    """Projects published to ``site``, in that site's order."""
-    require_site(site)
-    return [to_public(project) for project in await published_projects(db, site)]
+    key = collection or site
+    if key:
+        return [to_public(project) for project in await collection_projects(db, key)]
+    projects = await search_projects(
+        db, q=q, category=category, tag=tag, owner=owner, credit=credit, sort=sort
+    )
+    return [to_public(project) for project in projects]
 
 
-@router.get("/{slug}", response_model=ProjectPublicResponse)
+@router.get("/projects/meta", response_model=DirectoryMetaResponse)
+async def directory_meta(db: AsyncSession = Depends(get_db)) -> DirectoryMetaResponse:
+    published = Project.state == "published"
+    category_rows = await db.execute(
+        select(Project.category, func.count())
+        .where(published, Project.category.is_not(None))
+        .group_by(Project.category)
+    )
+    counts = dict(category_rows.all())
+
+    async def taxonomy(kind: str, model: type) -> list[TaxonomyResponse]:
+        usage = await taxonomy_usage(db, kind)
+        rows = (await db.scalars(select(model).order_by(func.lower(model.name)))).all()
+        return [
+            TaxonomyResponse(id=row.id, name=row.name, project_count=usage.get(row.id, 0))
+            for row in rows
+        ]
+
+    collections = (
+        await db.scalars(select(ProjectCollection).order_by(ProjectCollection.key))
+    ).all()
+    return DirectoryMetaResponse(
+        categories=[CategoryCount(key=key, count=counts.get(key, 0)) for key in PROJECT_CATEGORIES],
+        tags=await taxonomy("tags", ProjectTag),
+        credits=await taxonomy("creators", ProjectCreator),
+        statuses=await taxonomy("statuses", ProjectStatus),
+        collections=[
+            CollectionResponse(
+                id=item.id,
+                key=item.key,
+                name=item.name,
+                description=item.description,
+                project_ids=[entry.project_id for entry in item.items],
+            )
+            for item in collections
+        ],
+        total=await db.scalar(select(func.count()).select_from(Project).where(published)) or 0,
+    )
+
+
+@router.get("/projects/mine", response_model=list[ProjectDetailResponse])
+async def my_projects(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> list[ProjectDetailResponse]:
+    user = Viewer.of(user)  # type: ignore[assignment]
+    projects = (
+        await db.scalars(
+            select(Project)
+            .where(Project.members.any(ProjectMember.user_id == user.id))
+            .order_by(Project.updated_at.desc())
+        )
+    ).unique()
+    return [to_detail(project, user) for project in projects]
+
+
+@router.post(
+    "/projects",
+    response_model=ProjectDetailResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=mutation,
+)
+async def create_project(
+    payload: ProjectWriteRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    user = Viewer.of(user)  # type: ignore[assignment]
+    if not can_create(user):
+        raise HTTPException(status_code=403, detail="You cannot create projects yet")
+    project = Project(
+        title=payload.title,
+        description=payload.description,
+        slug="",
+        state="draft",
+        tag_links=[],
+        members=[],
+        collection_items=[],
+        extra_links=[],
+    )
+    await apply_write(db, project, payload)
+    project.members = [ProjectMember(user_id=user.id, role="owner")]
+    db.add(project)
+    await db.flush()
+    _audit(db, user, "project.created", project, f"Created {project.title} (draft)")
+    await db.commit()
+    return to_detail(await load_project(db, project.id), user)
+
+
+@router.get("/projects/{project_id}/edit", response_model=ProjectDetailResponse)
+async def edit_project(
+    project_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    user = Viewer.of(user)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    ensure_can_edit(project, user)
+    return to_detail(project, user, await collection_keys(db, project.id))
+
+
+@router.put("/projects/{project_id}", response_model=ProjectDetailResponse, dependencies=mutation)
+async def update_project(
+    project_id: str,
+    payload: ProjectWriteRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    user = Viewer.of(user)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    ensure_can_edit(project, user)
+    await apply_write(db, project, payload)
+    _audit(db, user, "project.updated", project, f"Updated {project.title}")
+    await db.commit()
+    return to_detail(
+        await load_project(db, project.id), user, await collection_keys(db, project.id)
+    )
+
+
+@router.post(
+    "/projects/{project_id}/state", response_model=ProjectDetailResponse, dependencies=mutation
+)
+async def change_project_state(
+    project_id: str,
+    payload: ProjectStateRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    user = Viewer.of(user)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    ensure_can_edit(project, user)
+    previous = project.state
+    result = apply_state(project, payload.state, user)
+    if result != previous:
+        _audit(db, user, "project.state_changed", project, f"{previous} -> {result}")
+    await db.commit()
+    return to_detail(
+        await load_project(db, project.id), user, await collection_keys(db, project.id)
+    )
+
+
+@router.post(
+    "/projects/{project_id}/media/{kind}",
+    response_model=ProjectDetailResponse,
+    dependencies=mutation,
+)
+async def upload_project_media(
+    project_id: str,
+    kind: Literal["icon", "banner"],
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    user = Viewer.of(user)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    ensure_can_edit(project, user)
+    content, extension = await read_upload(request.stream(), "projects")
+    _, url = write_image(content, extension, "projects")
+    attribute = f"{kind}_url"
+    previous = getattr(project, attribute)
+    setattr(project, attribute, url)
+    _audit(db, user, "project.media_updated", project, f"Updated {kind}")
+    await db.commit()
+    delete_image(previous, "projects")
+    return to_detail(
+        await load_project(db, project.id), user, await collection_keys(db, project.id)
+    )
+
+
+@router.delete(
+    "/projects/{project_id}/media/{kind}",
+    response_model=ProjectDetailResponse,
+    dependencies=mutation,
+)
+async def remove_project_media(
+    project_id: str,
+    kind: Literal["icon", "banner"],
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    user = Viewer.of(user)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    ensure_can_edit(project, user)
+    attribute = f"{kind}_url"
+    previous = getattr(project, attribute)
+    setattr(project, attribute, None)
+    await db.commit()
+    delete_image(previous, "projects")
+    return to_detail(
+        await load_project(db, project.id), user, await collection_keys(db, project.id)
+    )
+
+
+@router.post(
+    "/projects/{project_id}/members",
+    response_model=ProjectDetailResponse,
+    dependencies=mutation,
+)
+async def add_project_member(
+    project_id: str,
+    payload: ProjectMemberRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    user = Viewer.of(user)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    ensure_owner(project, user)
+    if payload.role != "maintainer":
+        raise HTTPException(status_code=422, detail="Ownership is transferred by a moderator")
+    member = await db.scalar(
+        select(User).where(User.username == payload.username.lower(), User.is_active.is_(True))
+    )
+    if member is None:
+        raise HTTPException(status_code=404, detail="No active account has that username")
+    if any(existing.user_id == member.id for existing in project.members):
+        raise HTTPException(status_code=409, detail="That person is already a member")
+    project.members.append(ProjectMember(user_id=member.id, role="maintainer"))
+    _audit(db, user, "project.member_added", project, f"Added @{member.username} as maintainer")
+    await db.commit()
+    return to_detail(
+        await load_project(db, project.id), user, await collection_keys(db, project.id)
+    )
+
+
+@router.delete(
+    "/projects/{project_id}/members/{username}",
+    response_model=ProjectDetailResponse,
+    dependencies=mutation,
+)
+async def remove_project_member(
+    project_id: str,
+    username: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    user = Viewer.of(user)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    member = next((m for m in project.members if m.user.username == username.lower()), None)
+    if member is None:
+        raise HTTPException(status_code=404, detail="Not a member of this project")
+    # Maintainers may remove themselves; otherwise the owner (or a moderator) decides.
+    if member.user_id != user.id:
+        ensure_owner(project, user)
+    if member.role == "owner":
+        raise HTTPException(status_code=409, detail="Transfer ownership before removing the owner")
+    project.members.remove(member)
+    _audit(db, user, "project.member_removed", project, f"Removed @{username.lower()}")
+    await db.commit()
+    return to_detail(
+        await load_project(db, project.id), user, await collection_keys(db, project.id)
+    )
+
+
+@router.delete("/projects/{project_id}", status_code=204, dependencies=mutation)
+async def delete_project(
+    project_id: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    user = Viewer.of(user)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    ensure_owner(project, user)
+    icon, banner = project.icon_url, project.banner_url
+    _audit(db, user, "project.deleted", project, f"Deleted {project.title}")
+    await db.delete(project)
+    await db.commit()
+    delete_image(icon, "projects")
+    delete_image(banner, "projects")
+
+
+@router.get("/projects/{slug}", response_model=ProjectPublicResponse)
 async def get_project(
     slug: str,
-    site: str = Query(min_length=1, max_length=48),
+    site: Annotated[str | None, Query(max_length=48)] = None,
     db: AsyncSession = Depends(get_db),
 ) -> ProjectPublicResponse:
-    require_site(site)
     project = await db.scalar(
-        select(Project)
-        .join(ProjectPublication, ProjectPublication.project_id == Project.id)
-        .where(Project.slug == slug, ProjectPublication.site == site)
+        select(Project).where(Project.slug == slug, Project.state.in_(PUBLIC_STATES))
     )
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found")
+    if site and site not in await collection_keys(db, project.id):
+        raise HTTPException(status_code=404, detail="Project not found")
     return to_public(project)
+
+
+@router.get("/collections/{key}", response_model=CollectionPublicResponse)
+async def get_public_collection(
+    key: str, db: AsyncSession = Depends(get_db)
+) -> CollectionPublicResponse:
+    collection = await get_collection(db, key)
+    return CollectionPublicResponse(
+        key=collection.key,
+        name=collection.name,
+        description=collection.description,
+        projects=[to_public(project) for project in await collection_projects(db, key)],
+    )

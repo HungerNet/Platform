@@ -103,7 +103,7 @@ async def test_optional_mfa_enrollment_and_sequential_login(
     monkeypatch.setattr(settings, "session_cookie_secure", True)
     monkeypatch.setattr(settings, "session_cookie_same_site", "lax")
     engine, session_factory = await _database()
-    origin = "https://account.millered001.workers.dev"
+    origin = "https://account.hungernet.dev"
 
     async with session_factory() as db:
         created = await register(
@@ -295,17 +295,23 @@ async def test_inactive_accounts_cannot_login_or_start_mfa_setup() -> None:
 
 
 @pytest.mark.asyncio
-async def test_workers_origin_gets_cross_site_csrf_cookie(
+async def test_csrf_cookie_scope_follows_the_requesting_domain(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(settings, "session_cookie_secure", True)
     monkeypatch.setattr(settings, "session_cookie_same_site", "lax")
-    response = Response()
 
-    await issue_csrf_token(_request("https://account.millered001.workers.dev"), response)
+    platform = Response()
+    await issue_csrf_token(_request("https://account.hungernet.dev"), platform)
+    platform_cookie = platform.headers["set-cookie"].lower()
+    assert "domain=.hungernet.dev" in platform_cookie
+    assert "samesite=lax" in platform_cookie
 
-    set_cookie = response.headers["set-cookie"].lower()
-    assert "hungernet_csrf=" in set_cookie
-    assert "domain=" not in set_cookie
-    assert "samesite=none" in set_cookie
-    assert "; secure" in set_cookie
+    # Product domains receive host-only cookies through the same-origin Worker proxy.
+    product = Response()
+    await issue_csrf_token(_request("https://vigilclient.com"), product, "vigilclient")
+    product_cookie = product.headers["set-cookie"].lower()
+    assert "hungernet_csrf_vigilclient=" in product_cookie
+    assert "domain=" not in product_cookie
+    assert "samesite=lax" in product_cookie
+    assert "; secure" in product_cookie

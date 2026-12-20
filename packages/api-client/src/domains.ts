@@ -1,83 +1,79 @@
 /**
- * URL resolution for the three deployment modes. Source of truth: docs/routing.md.
+ * URL resolution for the two deployment modes. Source of truth: `apps.json` and
+ * docs/routing.md.
  *
- * - normal:  custom domains (hungernet.dev, ifamished.com, ...)
- * - workers: Cloudflare `*.millered001.workers.dev` previews (API on api.hacklets.dev)
- * - local:   Vite dev servers on localhost ports (API proxied at /api/v1)
+ * - normal: custom domains (hungernet.dev, ifamished.com, ...), API proxied same-origin at
+ *           `/api/v1` by each app's Cloudflare Worker
+ * - local:  Vite dev servers on localhost ports (API proxied at `/api/v1` by Vite)
  */
-export const NORMAL_DOMAINS = {
-  api: "https://api.hungernet.dev/api/v1",
-  account: "https://account.hungernet.dev",
-  hungernet: "https://hungernet.dev",
-  admin: "https://admin.hungernet.dev",
-  ifamished: "https://ifamished.com",
-  optifineforfabric: "https://optifineforfabric.com",
-  hungersmp: "https://hungersmp.com",
-} as const;
+import registry from "./apps.json";
 
-export const WORKERS_DEV_DOMAINS = {
-  api: "https://api.hacklets.dev/api/v1",
-  account: "https://account.millered001.workers.dev",
-  hungernet: "https://hungernet.millered001.workers.dev",
-  admin: "https://admin.millered001.workers.dev",
-  ifamished: "https://ifamished.millered001.workers.dev",
-  optifineforfabric: "https://optifineforfabric.millered001.workers.dev",
-  hungersmp: "https://hungersmp.millered001.workers.dev",
-} as const;
+export type AppKind = "platform" | "product" | "creator";
 
-export const LOCAL_DOMAINS = {
-  api: "http://localhost:8000/api/v1",
-  account: "http://localhost:4174",
-  hungernet: "http://localhost:4181",
-  admin: "http://localhost:4173",
-  ifamished: "http://localhost:4180",
-  optifineforfabric: "http://localhost:4183",
-  hungersmp: "http://localhost:4182",
-} as const;
+export interface AppDefinition {
+  id: string;
+  name: string;
+  kind: AppKind;
+  origin: string;
+  localPort: number;
+  oauthClient: boolean;
+  theme: string;
+}
 
-export type DomainConfig = {
-  readonly [Key in keyof typeof NORMAL_DOMAINS]: string;
-};
-export type DeploymentMode = "normal" | "workers" | "local";
+export const APPS = registry.apps as readonly AppDefinition[];
+export type AppId =
+  | "account"
+  | "admin"
+  | "hungernet"
+  | "hungersmp"
+  | "ifamished"
+  | "optifineforfabric"
+  | "vigilclient";
 
-const APP_HOSTS = new Set(
-  Object.entries(NORMAL_DOMAINS)
-    .filter(([name]) => name !== "api")
-    .map(([, domain]) => new URL(domain).hostname.toLowerCase()),
-);
+type DomainMap = { readonly api: string } & { readonly [Key in AppId]: string };
 
-const LOCAL_APP_ORIGINS = new Set<string>(
-  Object.entries(LOCAL_DOMAINS)
-    .filter(([name]) => name !== "api")
-    .map(([, domain]) => domain),
-);
+function buildDomains(local: boolean): DomainMap {
+  const entries = APPS.map((app) => [
+    app.id,
+    local ? `http://localhost:${app.localPort}` : app.origin,
+  ]);
+  return Object.freeze({
+    api: `${local ? registry.api.localOrigin : registry.api.origin}/api/v1`,
+    ...Object.fromEntries(entries),
+  }) as DomainMap;
+}
+
+export const NORMAL_DOMAINS = buildDomains(false);
+export const LOCAL_DOMAINS = buildDomains(true);
+
+export type DomainConfig = DomainMap;
+export type DeploymentMode = "normal" | "local";
+
+const APP_HOSTS = new Set(APPS.map((app) => new URL(app.origin).hostname.toLowerCase()));
+const LOCAL_APP_ORIGINS = new Set<string>(APPS.map((app) => `http://localhost:${app.localPort}`));
 
 function currentOrigin(): string | undefined {
   return typeof window === "undefined" ? undefined : window.location.origin;
 }
 
+/** Origins whose Worker (or Vite dev server) proxies `/api/v1` to the API first-party. */
 export function usesFirstPartyApi(origin: string): boolean {
   const url = new URL(origin);
-  const hostname = url.hostname.toLowerCase();
-  return (
-    hostname.endsWith(".workers.dev") ||
-    APP_HOSTS.has(hostname) ||
-    LOCAL_APP_ORIGINS.has(url.origin)
-  );
+  return APP_HOSTS.has(url.hostname.toLowerCase()) || LOCAL_APP_ORIGINS.has(url.origin);
 }
 
 export function getDeploymentMode(origin = currentOrigin()): DeploymentMode {
   if (!origin) return "normal";
-  const url = new URL(origin);
-  const hostname = url.hostname.toLowerCase();
-  if (hostname.endsWith(".workers.dev")) return "workers";
-  if (hostname === "localhost" || hostname === "127.0.0.1") return "local";
-  return "normal";
+  const hostname = new URL(origin).hostname.toLowerCase();
+  return hostname === "localhost" || hostname === "127.0.0.1" ? "local" : "normal";
 }
 
 export function getDomainConfig(origin = currentOrigin()): DomainConfig {
-  const mode = getDeploymentMode(origin);
-  return mode === "workers" ? WORKERS_DEV_DOMAINS : mode === "local" ? LOCAL_DOMAINS : NORMAL_DOMAINS;
+  return getDeploymentMode(origin) === "local" ? LOCAL_DOMAINS : NORMAL_DOMAINS;
+}
+
+export function getApp(id: string): AppDefinition | undefined {
+  return APPS.find((app) => app.id === id);
 }
 
 /** Public profile page: `<hungernet>/user/{username}`. */
@@ -85,12 +81,22 @@ export function profileUrl(username: string, origin = currentOrigin()): string {
   return new URL(`/user/${encodeURIComponent(username)}`, getDomainConfig(origin).hungernet).toString();
 }
 
-/** Account settings: `<account>/profile`. */
-export function settingsUrl(origin = currentOrigin()): string {
-  return new URL("/profile", getDomainConfig(origin).account).toString();
+/** Account settings: `<account>/{section}`. */
+export function settingsUrl(section = "profile", origin = currentOrigin()): string {
+  return new URL(`/${section.replace(/^\/+/, "")}`, getDomainConfig(origin).account).toString();
 }
 
 /** Admin application root: `<admin>/`. */
 export function adminUrl(path = "/", origin = currentOrigin()): string {
   return new URL(path, getDomainConfig(origin).admin).toString();
+}
+
+/** A page on hungernet.dev (projects directory, project pages, editor). */
+export function hubUrl(path = "/", origin = currentOrigin()): string {
+  return new URL(path, getDomainConfig(origin).hungernet).toString();
+}
+
+/** A project's canonical page on hungernet.dev. */
+export function projectUrl(slug: string, origin = currentOrigin()): string {
+  return hubUrl(`/p/${encodeURIComponent(slug)}`, origin);
 }

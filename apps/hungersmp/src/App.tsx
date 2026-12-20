@@ -1,0 +1,69 @@
+import { AccountMenu, HungerNetAuthCallback } from "@hungernet/auth";
+import { DiscordIcon, EcosystemFooter, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
+import { Route, Routes, useLocation } from "react-router-dom";
+import { CopyIpButton } from "./components/CopyIp";
+import { DISCORD_URL } from "./server";
+import { Faq } from "./pages/Faq";
+import { Home } from "./pages/Home";
+import { Info } from "./pages/Info";
+import { Rules } from "./pages/Rules";
+
+const NAV = [
+  { to: "/", label: "Home", end: true },
+  { to: "/info", label: "Info" },
+  { to: "/rules", label: "Rules" },
+  { to: "/faq", label: "FAQ" },
+];
+
+function Brand() {
+  return (
+    <span className="smp-brand">
+      <span className="smp-brand-moon" aria-hidden="true" />
+      Hunger SMP
+    </span>
+  );
+}
+
+export function App() {
+  const location = useLocation();
+  if (location.pathname === "/auth/callback") return <HungerNetAuthCallback clientId="hungersmp" />;
+
+  return (
+    <div className="hn-site smp-site">
+      <SiteHeader
+        brand={<Brand />}
+        brandLabel="Hunger SMP home"
+        nav={NAV}
+        actions={
+          <>
+            <span className="smp-header-copy">
+              <CopyIpButton size="sm" />
+            </span>
+            <AccountMenu clientId="hungersmp" appName="Hunger SMP" compact />
+          </>
+        }
+      />
+      <ScrollToTop />
+      <main id="main" className="hn-site-main">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/info" element={<Info />} />
+          <Route path="/rules" element={<Rules />} />
+          <Route path="/faq" element={<Faq />} />
+          <Route path="*" element={<NotFoundState homeLabel="Back to Hunger SMP" />} />
+        </Routes>
+      </main>
+      <EcosystemFooter
+        current="hungersmp"
+        note={
+          <>
+            <a href={DISCORD_URL} className="smp-footer-discord">
+              <DiscordIcon size={14} /> Discord
+            </a>
+            {" · "}Not affiliated with Mojang or Microsoft.
+          </>
+        }
+      />
+    </div>
+  );
+}

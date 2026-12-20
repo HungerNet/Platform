@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from fastapi.responses import RedirectResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
+from sqlalchemy import delete as sa_delete
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,14 +21,14 @@ from app.core.config import (
     API_ROUTE_PREFIX,
     APP_CALLBACKS,
     APP_NAMES,
+    APP_ORIGINS,
     CORS_ORIGINS,
-    NORMAL_SHARED_COOKIE_DOMAIN,
     OAUTH_CALLBACK_ENDPOINT,
     RETURN_ORIGINS,
     app_csrf_cookie_name,
     is_allowed_origin,
-    is_workers_dev_origin,
     settings,
+    shared_cookie_domain,
 )
 from app.core.deps import (
     bearer_scheme,
@@ -48,7 +49,15 @@ from app.core.security import (
     verify_session_token,
     verify_totp,
 )
-from app.db.models import AppRefreshToken, AuditEvent, OAuthTransaction, Role, Session, User
+from app.db.models import (
+    AppGrant,
+    AppRefreshToken,
+    AuditEvent,
+    OAuthTransaction,
+    Role,
+    Session,
+    User,
+)
 from app.integrations.oauth import (
     OAuthProviderError,
     authorization_url,
@@ -158,15 +167,8 @@ def _auth_cookie_policy(
     *,
     same_site: str | None = None,
 ) -> tuple[str | None, str]:
-    cookie_domain = NORMAL_SHARED_COOKIE_DOMAIN
-    cookie_same_site = same_site or settings.session_cookie_same_site
-    if origin and is_workers_dev_origin(origin):
-        cookie_domain = None
-        if same_site is None and settings.session_cookie_secure:
-            cookie_same_site = "none"
-    elif origin and urlsplit(origin).hostname in {"localhost", "127.0.0.1"}:
-        cookie_domain = None
-    return cookie_domain, cookie_same_site
+    """Session cookies are shared on ``.hungernet.dev`` (host-only for local development)."""
+    return shared_cookie_domain(origin), same_site or settings.session_cookie_same_site
 
 
 def _request_origin(request: Request) -> str | None:
@@ -282,14 +284,22 @@ async def authorization_details(
     client_id: str = Query(min_length=1, max_length=48),
     redirect_uri: str = Query(min_length=1, max_length=500),
     scope: str = Query(default="profile", max_length=64),
-) -> dict[str, str]:
+) -> dict[str, str | bool]:
+    """Describe an authorization request for the account app's sign-in screen.
+
+    Every registered application is first-party, so the account app signs the user in to it
+    without a consent prompt (``first_party``); the grant is recorded and can be revoked in
+    Account -> Connected apps.
+    """
     if scope != "profile":
         raise HTTPException(status_code=400, detail="Unsupported authorization scope")
     return {
         "client_id": client_id,
         "app_name": _registered_app(client_id, redirect_uri),
+        "app_origin": APP_ORIGINS.get(client_id, ""),
         "redirect_uri": redirect_uri,
         "scope": scope,
+        "first_party": True,
     }
 
 
@@ -329,6 +339,13 @@ async def authorize_application(
     )
     if session is None:
         raise HTTPException(status_code=401, detail="HungerNet session is no longer active")
+
+    now = datetime.now(UTC)
+    grant = await db.get(AppGrant, (user_id, payload.client_id))
+    if grant is None:
+        db.add(AppGrant(user_id=user_id, client_id=payload.client_id, scope="profile"))
+    else:
+        grant.last_used_at = now
 
     code = secrets.token_urlsafe(32)
     db.add(
@@ -581,6 +598,74 @@ async def authorized_user_info(
         "presence": selected_status(user),
         "custom_status": user.custom_status,
     }
+
+
+@router.get("/grants")
+async def list_app_grants(
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> list[dict[str, object]]:
+    """Connected apps: applications this account has signed in to."""
+    grants = (
+        await db.scalars(
+            select(AppGrant)
+            .where(AppGrant.user_id == user_id)
+            .order_by(AppGrant.last_used_at.desc())
+        )
+    ).all()
+    now = datetime.now(UTC)
+    active_rows = await db.execute(
+        select(AppRefreshToken.client_id, func.count())
+        .where(
+            AppRefreshToken.user_id == user_id,
+            AppRefreshToken.revoked_at.is_(None),
+            AppRefreshToken.expires_at > now,
+        )
+        .group_by(AppRefreshToken.client_id)
+    )
+    active = dict(active_rows.all())
+    return [
+        {
+            "client_id": grant.client_id,
+            "name": APP_NAMES.get(grant.client_id, grant.client_id),
+            "origin": APP_ORIGINS.get(grant.client_id),
+            "scope": grant.scope,
+            "created_at": grant.created_at,
+            "last_used_at": grant.last_used_at,
+            "active_sessions": active.get(grant.client_id, 0),
+        }
+        for grant in grants
+    ]
+
+
+@router.delete("/grants/{client_id}", status_code=204, dependencies=[Depends(require_csrf)])
+async def revoke_app_grant(
+    client_id: str,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Disconnect an app: forget the grant and sign the app out everywhere."""
+    grant = await db.get(AppGrant, (user_id, client_id))
+    # Delete (not revoke) the app's refresh tokens: a revoked token presented later would
+    # trip reuse detection and end the user's whole platform session.
+    await db.execute(
+        sa_delete(AppRefreshToken).where(
+            AppRefreshToken.user_id == user_id, AppRefreshToken.client_id == client_id
+        )
+    )
+    if grant is not None:
+        await db.delete(grant)
+    db.add(
+        AuditEvent(
+            actor_user_id=user_id,
+            action="app.disconnected",
+            target_type="application",
+            target_id=client_id[:36],
+            details=f"Disconnected {APP_NAMES.get(client_id, client_id)}",
+        )
+    )
+    await db.commit()
+    return Response(status_code=204)
 
 
 @router.post("/register", status_code=status.HTTP_201_CREATED)
@@ -845,6 +930,7 @@ def _sudo_status(session: Session, user: User) -> SudoStatusResponse:
         active=active,
         expires_at=expires_at,
         mfa_required=bool(user.totp_enabled and user.totp_secret),
+        password_required=bool(user.password_hash),
     )
 
 
@@ -873,20 +959,23 @@ async def enter_sudo_mode(
     user = await db.get(User, session.user_id)
     if user is None or not user.is_active:
         raise HTTPException(status_code=401, detail="Account is unavailable")
-    if not user.password_hash:
+    mfa_enabled = bool(user.totp_enabled and user.totp_secret)
+    if not user.password_hash and not mfa_enabled:
         raise HTTPException(
             status_code=409,
             detail={
                 "code": "sudo_password_required",
-                "message": "Set a password for this account before using sudo mode",
+                "message": "Set a password or an authenticator before using sudo mode",
             },
         )
-    if not verify_password(payload.password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Password is incorrect")
-    mfa_enabled = bool(user.totp_enabled and user.totp_secret)
+    if user.password_hash:
+        if not payload.password or not verify_password(payload.password, user.password_hash):
+            raise HTTPException(status_code=401, detail="Password is incorrect")
     if mfa_enabled:
         if payload.code is None:
-            return SudoStatusResponse(active=False, mfa_required=True)
+            return SudoStatusResponse(
+                active=False, mfa_required=True, password_required=bool(user.password_hash)
+            )
         secret = decrypt_totp_secret(user.totp_secret)
         if (
             user.totp_secret_hash

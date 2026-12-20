@@ -39,6 +39,7 @@ pnpm --filter @hungernet/account dev          # one app
 | hungernet | <http://localhost:4181> |
 | hungersmp | <http://localhost:4182> |
 | optifineforfabric | <http://localhost:4183> |
+| vigilclient | <http://localhost:4184> |
 
 Each Vite server proxies `/api/v1` to `VITE_API_PROXY_TARGET` (default `http://localhost:8000`). Cross-app links resolve to these local URLs (local mode, [routing.md](routing.md)). Cookies aren't port-scoped, so one Account sign-in signs you in everywhere locally.
 

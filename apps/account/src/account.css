@@ -1,0 +1,217 @@
+/* Account-specific layout. Shared components come from @hungernet/styles. */
+
+/* Sign-in screen */
+.account-auth {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.account-auth-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-5) clamp(var(--space-4), 4vw, var(--space-8));
+}
+.account-auth-header a {
+  text-decoration: none;
+}
+.account-auth-main {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: clamp(var(--space-6), 8vh, var(--space-20)) var(--space-4) var(--space-12);
+}
+
+/* Rows used for sessions, apps, providers */
+.account-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.account-list--divided {
+  gap: 0;
+}
+.account-list--divided > li + li {
+  border-top: 1px solid var(--border);
+}
+.account-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.account-row--padded {
+  padding: var(--space-4) var(--space-5);
+}
+.account-row-icon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.account-row-icon svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.account-row-icon.is-on {
+  background: var(--success-soft);
+  color: var(--success-text);
+  box-shadow: none;
+}
+.account-row-icon--provider svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--text);
+}
+.account-row-icon--letter {
+  font-weight: var(--weight-semibold);
+  color: var(--text);
+}
+.account-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+.account-row-text > strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-medium);
+}
+.account-row-text > span {
+  color: var(--text-subtle);
+  font-size: var(--text-xs);
+}
+.account-row-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.account-row-link:hover {
+  text-decoration: underline;
+}
+
+/* Avatar crop */
+.account-crop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+}
+.account-crop-frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--surface-sunken);
+  cursor: grab;
+  touch-action: none;
+  max-width: 100%;
+}
+.account-crop-frame:active {
+  cursor: grabbing;
+}
+.account-crop-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 999px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+.account-crop-frame img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  max-width: none;
+  user-select: none;
+}
+.account-crop-zoom {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: 280px;
+  color: var(--text-subtle);
+}
+.account-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  height: 20px;
+  touch-action: none;
+  user-select: none;
+}
+.account-slider-track {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--surface-raised);
+}
+.account-slider-range {
+  position: absolute;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--text);
+}
+.account-slider-thumb {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: var(--shadow-sm);
+}
+.account-slider-thumb:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Banner */
+.account-banner-preview {
+  height: 8.5rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background-color: var(--surface-raised);
+  background-image: linear-gradient(120deg, var(--surface-raised), var(--surface-hover));
+  background-size: cover;
+  background-position: center;
+}
+.account-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.account-swatch {
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-sm);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+.account-swatch[aria-pressed="true"] {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+.account-swatch--inline {
+  display: block;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 4px;
+}

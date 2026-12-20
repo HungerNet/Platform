@@ -1,49 +1,73 @@
 # Projects
 
-Projects are **global** records managed in **Admin → Projects** (`admin.projects.manage`) and **published** to one or more project-supported sites, each with its own order. A project shown on two sites is one row — editing it updates both.
+HungerNet.dev is the **canonical project directory**. Every project is one record with an owner, optional maintainers and a lifecycle state. Product sites don't keep their own lists; they show **collections** of directory projects (iFamished shows the `ifamished` collection; the hub's Featured row is the `hungernet` collection).
 
-## Project-supported sites
+- **Creators** create and edit projects on hungernet.dev (`/new`, `/p/<slug>/edit`, `/me/projects`).
+- **Moderators** (`admin.projects.manage`) use Admin → Projects for moderation only: state changes, ownership transfer, deletion, collections and the shared taxonomy. Full editing for moderators also happens on the hub (the editor accepts moderators).
 
-An app is project-supported when `supports_projects=True` in `APPLICATIONS` (`backend/app/core/config.py`) — today **hungernet** and **ifamished** — mirrored by `supportsProjects` in `packages/api-client/src/sites.ts`. To add a site: flip the flag in both places, then render the catalog:
+## Permissions
 
-```tsx
-const load = useCallback((signal: AbortSignal) => fetchSiteProjects("<site>", signal), []);
-return <ProjectGrid load={load} />;
-```
+| Node | Lets you |
+| --- | --- |
+| `projects.create` | create projects (as drafts) and edit your own |
+| `projects.publish` | publish or unlist your own projects without review |
+| `admin.projects.manage` | moderate every project, collections and taxonomy |
 
-`ProjectGrid` / `ProjectCard` (`@hungernet/ui`) reproduce the original card markup and classes; card styles live in `packages/styles/src/sites/components/subcomponents/Projects.css`.
+The `member` role has no nodes, so creating projects needs a role that grants `projects.create`. Without `projects.publish`, "Publish" moves a project to **pending** (submitted for review); a moderator publishes it.
+
+## States
+
+| State | Listed in directory/search | Page reachable | Who sees it |
+| --- | --- | --- | --- |
+| `draft` | no | no | owner, maintainers, moderators |
+| `pending` | no | no | same; waiting for a moderator |
+| `published` | yes | yes | everyone |
+| `unlisted` | no (still shown in collections it belongs to) | yes | everyone with the link |
+| `archived` | no | no | owner, maintainers, moderators |
+
+## People
+
+One **owner** and any number of **maintainers** (`project_members`). Maintainers edit everything except people and deletion. Only the owner (or a moderator) adds/removes maintainers or deletes the project; ownership transfer is moderator-only (Admin → Projects, requires [Sudo Mode](sudo-mode.md)).
 
 ## Data model
 
 | Table | Purpose |
 | --- | --- |
-| `projects` | `slug`, `title`*, `description`*, `bullets` (JSON list), `website_url`, `github_url`, `modrinth_url`, `pypi_url`, `creator_id`, `status_id` |
-| `project_tags` + `project_tag_links(position)` | shared tags; link order = chip order on the card |
-| `project_creators` | creator dropdown values |
-| `project_statuses` | status badge values (e.g. NEW, INDEV) |
-| `project_publications(project_id, site, position)` | publish targets + per-site order |
+| `projects` | slug, title, description, tagline, body (Markdown), category, state, icon/banner URLs, bullets, fixed links (website, GitHub, Modrinth, PyPI), `extra_links`, credit (`creator_id`), status label, `published_at` |
+| `project_members(project_id, user_id, role)` | owner / maintainers |
+| `project_tags` + `project_tag_links(position)` | curated tags |
+| `project_creators` | credit labels (team or studio shown as the author) |
+| `project_statuses` | status badges (NEW, INDEV, …) |
+| `project_collections` + `project_collection_items(position)` | curated, ordered collections (replaced `project_publications`) |
 
-\* required. Link types are a closed set (website, GitHub, Modrinth, PyPI); only populated links render. The seed migration `20261104_seed_projects` loads the projects the sites used to hardcode, preserving each site's previous order.
+Bodies are rendered by the safe `Markdown` component in `@hungernet/ui` (React nodes only, no `innerHTML`; links limited to http(s), mailto and relative URLs).
 
 ## API
 
-Public: `GET /projects?site=<site>` (published, in that site's order) and `GET /projects/{slug}?site=<site>`.
+Public (anonymous, cacheable):
 
-Admin (`/admin`, all require `admin.access` + `admin.projects.manage`, mutations need CSRF):
-
-| Method & path | Does |
+| Request | Returns |
 | --- | --- |
-| `GET /project-sites` | project-supported sites |
-| `GET /projects` · `POST /projects` · `PUT /projects/{id}` · `DELETE /projects/{id}` | catalog CRUD; payload includes `tag_ids`, `bullets`, `links`, `creator_id`, `status_id`, `sites` |
-| `GET` / `PUT /projects/order/{site}` | read / replace that site's order (`project_ids` must list exactly the published projects) |
-| `GET` / `POST /project-taxonomy/{tags\|creators\|statuses}`, `PATCH` / `DELETE …/{id}` | manage lookup values (deleting a tag unlinks it; deleting a creator/status clears it on projects) |
+| `GET /projects?q&category&tag&owner&credit&sort=updated\|title\|new` | published projects |
+| `GET /projects?collection=<key>` (alias `?site=<key>`, kept for compatibility) | a collection in its order (published + unlisted) |
+| `GET /projects/meta` | categories with counts, tags, credits, statuses, collections, total |
+| `GET /projects/{slug}` (`?site=` still accepted) | one published or unlisted project |
+| `GET /collections/{key}` | collection metadata |
 
-Newly published projects go to the end of that site's order. Slugs are generated from the title and made unique (`-2`, `-3`, …).
+Signed in (mutations need CSRF):
 
-## Admin UI
+| Request | Who |
+| --- | --- |
+| `GET /projects/mine` | your projects (owner or maintainer) |
+| `POST /projects` | `projects.create` or moderator; created as `draft` |
+| `GET /projects/{id}/edit` · `PUT /projects/{id}` | owner, maintainer, moderator |
+| `POST /projects/{id}/state {state}` | owner/maintainer (publish becomes `pending` without `projects.publish`), moderator |
+| `POST` / `DELETE /projects/{id}/media/{icon\|banner}` | owner, maintainer, moderator |
+| `POST /projects/{id}/members {username}` · `DELETE /projects/{id}/members/{username}` | owner, moderator (a maintainer may remove themselves) |
+| `DELETE /projects/{id}` | owner, moderator |
 
-- **Catalog**: search + site filter, list with publication chips, editor with live `ProjectCard` preview, inline tag creation, bullet editor (Enter adds, Alt+↑/↓ reorders), fixed link fields, creator/status dropdowns, publish-to toggles.
-- **Site order**: per-site drag-and-drop (`@dnd-kit`; pointer, touch, keyboard — focus the handle, Space, arrows, Space) plus ↑/↓ buttons; saves automatically.
-- **Tags, creators & statuses**: inline create, click-to-rename, delete with usage counts.
+Admin (`/admin`, `admin.access` + `admin.projects.manage`): `GET /projects`, `POST /projects/{id}/state`, `POST /projects/{id}/owner` (sudo), `DELETE /projects/{id}` (sudo), collections CRUD and `PUT /collections/{key}/projects` (order), `…/project-taxonomy/{tags|creators|statuses}`.
 
-Reusable components live in `apps/admin/src/components/projects/` (`SortableList`, `TagPicker`, `BulletListEditor`, `EntityListEditor`, `ProjectEditor`).
+## Migration from the per-site catalog
+
+`20261219_project_directory` converts the old data losslessly (the downgrade reverses it): each site with publications becomes a collection with the same key and order; projects published to `hungernet` become `published`, projects published only elsewhere become `unlisted` (still shown on their site), unpublished ones become `draft`; the earliest superuser becomes owner of existing projects; creator labels are kept as credits. See [deployment/redesign-release.md](deployment/redesign-release.md).

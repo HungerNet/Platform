@@ -1,0 +1,414 @@
+.auth-redirect-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* ------------------------------------------------------------------ */
+/* Profile control: [P] circle -> [P][TEXT] pill + [U] action menu     */
+/* Trigger and menu share one glass surface so they read as one object.*/
+/* ------------------------------------------------------------------ */
+
+.profile-control {
+  --profile-surface: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--glass-bg-strong) 92%, transparent),
+    color-mix(in srgb, var(--bg-1) 82%, transparent)
+  );
+  --profile-blur: blur(18px) saturate(140%);
+  --profile-open-ease: cubic-bezier(0.2, 0.9, 0.25, 1.08);
+  --profile-close-ease: cubic-bezier(0.4, 0, 1, 1);
+  --presence-cutout: color-mix(in srgb, var(--bg-1) 92%, #000);
+  position: relative;
+  z-index: 110;
+  width: fit-content;
+}
+
+.profile-control--floating {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+}
+
+.profile-control-trigger {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: 3.5rem;
+  height: 3.5rem;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  background: var(--profile-surface);
+  color: var(--text-primary);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), var(--glass-shadow);
+  backdrop-filter: var(--profile-blur);
+  -webkit-backdrop-filter: var(--profile-blur);
+  cursor: pointer;
+  transition:
+    width 360ms var(--profile-open-ease),
+    padding 360ms var(--profile-open-ease),
+    border-radius 360ms var(--profile-open-ease),
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    transform 220ms ease;
+}
+
+.profile-control--inline .profile-control-trigger {
+  width: 2.7rem;
+  height: 2.7rem;
+}
+
+.profile-control-trigger:hover {
+  transform: translateY(-2px);
+  border-color: var(--glass-border-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09), 0 0 1.2rem var(--accent-glow-1), var(--glass-shadow);
+}
+
+.profile-control-trigger:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.profile-control-trigger:focus-visible {
+  outline: 2px solid var(--accent-1);
+  outline-offset: 3px;
+}
+
+.profile-control-trigger:disabled {
+  cursor: progress;
+  opacity: 0.72;
+}
+
+.profile-control-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: 0 0 auto;
+}
+
+.profile-control-avatar > svg,
+.profile-control-avatar > img {
+  width: 1.4rem;
+  height: 1.4rem;
+}
+
+.is-authenticated .profile-control-avatar > img {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+.profile-control-avatar > img {
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profile-control-presence {
+  position: absolute;
+  right: -0.18rem;
+  bottom: -0.18rem;
+}
+
+.profile-control-trigger-label {
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: max-width 300ms var(--profile-open-ease), opacity 180ms ease;
+}
+
+.profile-control.is-open .profile-control-trigger {
+  justify-content: flex-start;
+  gap: 0.65rem;
+  width: 13.5rem;
+  padding: 0 1rem 0 0.8rem;
+  border-color: var(--glass-border-strong);
+  border-radius: 1.1rem;
+}
+
+.profile-control--inline.is-open .profile-control-trigger {
+  width: min(13.5rem, calc(100vw - 2rem));
+}
+
+.profile-control.is-open .profile-control-trigger-label {
+  max-width: 9.5rem;
+  opacity: 1;
+  transition-delay: 60ms;
+}
+
+.profile-control-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.6rem);
+  display: grid;
+  gap: 0.15rem;
+  width: 13.5rem;
+  padding: 0.45rem;
+  border: 1px solid var(--glass-border-strong);
+  border-radius: 1.1rem;
+  background: var(--profile-surface);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), var(--glass-shadow);
+  backdrop-filter: var(--profile-blur);
+  -webkit-backdrop-filter: var(--profile-blur);
+  opacity: 0;
+  filter: blur(3px);
+  transform: translateY(0.6rem) scale(0.94);
+  transform-origin: bottom right;
+  visibility: hidden;
+  pointer-events: none;
+  /* Exit: quick and without stagger. */
+  transition:
+    opacity 150ms var(--profile-close-ease),
+    filter 150ms var(--profile-close-ease),
+    transform 170ms var(--profile-close-ease),
+    visibility 0s linear 170ms;
+}
+
+.profile-control--inline .profile-control-menu {
+  top: calc(100% + 0.5rem);
+  bottom: auto;
+  transform: translateY(-0.6rem) scale(0.94);
+  transform-origin: top right;
+}
+
+.profile-control.is-open .profile-control-menu {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0) scale(1);
+  visibility: visible;
+  pointer-events: auto;
+  /* Entry: springy with a slight overshoot. */
+  transition:
+    opacity 200ms ease-out,
+    filter 220ms ease-out,
+    transform 320ms var(--profile-open-ease),
+    visibility 0s;
+}
+
+.profile-control-status {
+  overflow: hidden;
+  margin: 0 0 0.2rem;
+  padding: 0.5rem 0.7rem 0.6rem;
+  border-bottom: 1px solid var(--glass-border);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.profile-control-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: 100%;
+  overflow: hidden;
+  padding: 0.62rem 0.7rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(0.3rem);
+  transition:
+    opacity 120ms ease,
+    transform 160ms ease,
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.profile-control.is-open .profile-control-item {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 220ms ease-out calc(70ms + var(--item-index, 0) * 35ms),
+    transform 320ms var(--profile-open-ease) calc(70ms + var(--item-index, 0) * 35ms),
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.profile-control-item-icon {
+  width: 1.05rem;
+  height: 1.05rem;
+  flex: 0 0 auto;
+  color: var(--text-secondary);
+  transition: color 180ms ease, transform 220ms var(--profile-open-ease);
+}
+
+.profile-control-item::before {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent-1) 16%, transparent), transparent 85%);
+  content: "";
+  opacity: 0;
+  transform: translateX(-30%);
+  transition: opacity 200ms ease, transform 260ms var(--profile-open-ease);
+  pointer-events: none;
+}
+
+.profile-control-item:hover,
+.profile-control-item:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--glass-bg-strong) 70%, transparent);
+}
+
+.profile-control-item:hover::before,
+.profile-control-item:focus-visible::before {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.profile-control-item:hover .profile-control-item-icon,
+.profile-control-item:focus-visible .profile-control-item-icon {
+  color: var(--accent-1);
+  transform: translateX(2px) scale(1.08);
+}
+
+.profile-control-item:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--focus-outline, var(--accent-1));
+}
+
+.profile-control-item:active {
+  transform: scale(0.98);
+}
+
+.profile-control-item--danger:hover,
+.profile-control-item--danger:focus-visible {
+  color: #ff9b9b;
+}
+
+.profile-control-item--danger::before {
+  background: linear-gradient(90deg, rgba(255, 110, 110, 0.14), transparent 85%);
+}
+
+.profile-control-item--danger:hover .profile-control-item-icon,
+.profile-control-item--danger:focus-visible .profile-control-item-icon {
+  color: #ff9b9b;
+}
+
+.profile-control--inline ~ .floating-auth-error,
+.profile-control-error {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.6rem);
+  width: min(17rem, calc(100vw - 2rem));
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--bg-1) 96%, transparent);
+  color: #ff8585;
+  font-size: 0.82rem;
+}
+
+.floating-auth-error {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.7rem);
+  width: min(17rem, calc(100vw - 2rem));
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--bg-1) 94%, transparent);
+  color: #ff8585;
+  font-size: 0.82rem;
+}
+
+/* ------------------------------------------------------------------ */
+/* Redirect buttons + callback page                                    */
+/* ------------------------------------------------------------------ */
+
+.auth-redirect-actions .glass-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: 0.55rem 0.8rem;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-bg);
+  color: var(--text-primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 180ms var(--ease), background 180ms var(--ease), border-color 180ms var(--ease);
+}
+
+.auth-redirect-actions .glass-button:hover {
+  transform: translateY(-1px);
+  background: var(--glass-bg-strong);
+  border-color: var(--accent-1);
+}
+
+.auth-redirect-actions .glass-button--primary {
+  background: linear-gradient(135deg, var(--btn-primary-start), var(--btn-primary-end));
+  border-color: var(--btn-border);
+}
+
+.auth-error {
+  flex-basis: 100%;
+  color: #ff8585;
+  font-size: 0.82rem;
+}
+
+.auth-callback-shell {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--space-2);
+  min-height: 70vh;
+  padding: var(--space-4);
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.auth-callback-shell h1 {
+  font-size: 1.5rem;
+}
+
+.auth-callback-shell p {
+  max-width: 36rem;
+  color: var(--text-secondary);
+}
+
+.auth-callback-shell .loading-orb {
+  width: 2.5rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent-1), var(--accent-2));
+  box-shadow: 0 0 1.5rem var(--accent-glow-1);
+  animation: glowPulse 1.8s ease-in-out infinite alternate;
+}
+
+@media (max-width: 768px) {
+  .profile-control--floating {
+    right: 0.85rem;
+    bottom: 0.85rem;
+  }
+
+  .auth-redirect-actions {
+    justify-content: flex-start;
+  }
+
+  .auth-redirect-actions .glass-button {
+    flex: 1 1 9rem;
+    white-space: normal;
+  }
+}

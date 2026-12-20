@@ -30,12 +30,12 @@ Every authenticated request resolves to a row in `sessions` (`get_current_sessio
 
 ## App authorization (PKCE)
 
-1. An app's profile control (or `HungerNetAuthButtons`) calls `beginAuthorization`: random verifier + S256 challenge + state saved in `sessionStorage`, then navigates to `<account>/authorize?client_id=…&redirect_uri=…&state=…&code_challenge=…`.
-2. Account validates the client and callback (`GET /auth/authorize`), shows sign-in if needed, then the consent card. The page **inherits the requesting app's theme** (`client_id` → `SITES[client].theme`).
+1. An app's `AccountMenu` (header) calls `beginAuthorization`: random verifier + S256 challenge + state saved in `sessionStorage`, then navigates to `<account>/authorize?client_id=…&redirect_uri=…&state=…&code_challenge=…`.
+2. Account validates the client and callback (`GET /auth/authorize`) and shows sign-in if needed, with a chip naming the requesting app. **First-party apps are approved automatically** once you're signed in (`first_party` in the response): there's no consent prompt between HungerNet's own apps. Each app you sign in to is recorded (`app_grants`) and listed in Account → Connected apps, where you can disconnect it (this deletes its refresh tokens).
 3. Approve → one-time code (5 min) → `<app>/auth/callback` → `POST /auth/token` with the verifier → app token + refresh cookie.
 4. Sign-out (`POST /auth/logout`) revokes the session and every app refresh token for it.
 
-Callbacks and CORS origins are exact allowlists in `backend/app/core/config.py`. Workers previews use host-only cookies; see [routing.md](routing.md).
+Callbacks and CORS origins are exact allowlists in `backend/app/core/config.py`; see [routing.md](routing.md).
 
 ## CSRF
 

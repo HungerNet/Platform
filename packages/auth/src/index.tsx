@@ -12,10 +12,12 @@ export type {
   AuthState,
   AuthStatus,
 } from "./AuthProvider";
-export { resolveAccountBaseUrl } from "./authorization";
+export { beginAuthorization, resolveAccountBaseUrl } from "./authorization";
 export { HungerNetAuthButtons, HungerNetAuthCallback } from "./AuthCallback";
-export { AuthField, OAuthSignIn, SsoProviderButtons, useEnabledProviders } from "./OAuthSignIn";
-export { FloatingAuthButton, ProfileButton } from "./ProfileButton";
+export { OAuthSignIn, SsoProviderButtons, useEnabledProviders } from "./OAuthSignIn";
+export type { OAuthSignInProps } from "./OAuthSignIn";
+export { AccountMenu } from "./AccountMenu";
+export type { AccountMenuProps } from "./AccountMenu";
 export { isSsoProvider, PROVIDER_LABELS, ProviderIcon, SSO_PROVIDERS } from "./providers";
 export type { SsoProvider } from "./providers";
 export { startPresenceHeartbeat } from "./presence";

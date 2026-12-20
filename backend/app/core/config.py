@@ -9,117 +9,85 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 @dataclass(frozen=True)
 class ApplicationDefinition:
-    """A first-party HungerNet application that can request account authorization."""
+    """A first-party HungerNet application.
+
+    ``oauth_client`` apps can request account authorization (PKCE) and receive app-scoped
+    profile tokens. The account app itself is the identity provider, not a client.
+    """
 
     name: str
-    callbacks: tuple[str, ...]
-    supports_projects: bool = False
+    origin: str
+    local_port: int
+    oauth_client: bool = True
+
+    @property
+    def callbacks(self) -> tuple[str, ...]:
+        if not self.oauth_client:
+            return ()
+        return (
+            f"{self.origin}/auth/callback",
+            f"http://localhost:{self.local_port}/auth/callback",
+        )
+
+    @property
+    def origins(self) -> tuple[str, ...]:
+        return (self.origin, f"http://localhost:{self.local_port}")
 
 
-# Single source of truth for first-party applications. Add a new app here (and to
-# packages/api-client/src/sites.ts on the frontend). Set ``supports_projects`` to make the
-# app a publication target in the admin project manager.
+# Single source of truth on the backend for first-party applications. It mirrors
+# packages/api-client/src/apps.json (the frontend registry); app/tests/test_app_registry.py
+# fails if the two disagree. Adding an app: add it to apps.json and here.
 APPLICATIONS: dict[str, ApplicationDefinition] = {
+    "account": ApplicationDefinition(
+        name="HungerNet Account",
+        origin="https://account.hungernet.dev",
+        local_port=4174,
+        oauth_client=False,
+    ),
     "admin": ApplicationDefinition(
-        name="HungerNet Admin",
-        callbacks=(
-            "https://admin.hungernet.dev/auth/callback",
-            "https://admin.millered001.workers.dev/auth/callback",
-            "http://localhost:4173/auth/callback",
-        ),
+        name="HungerNet Admin", origin="https://admin.hungernet.dev", local_port=4173
     ),
     "hungernet": ApplicationDefinition(
-        name="HungerNet",
-        callbacks=(
-            "https://hungernet.dev/auth/callback",
-            "https://hungernet.millered001.workers.dev/auth/callback",
-            "http://localhost:4181/auth/callback",
-        ),
-        supports_projects=True,
+        name="HungerNet", origin="https://hungernet.dev", local_port=4181
     ),
     "hungersmp": ApplicationDefinition(
-        name="Hunger SMP",
-        callbacks=(
-            "https://hungersmp.com/auth/callback",
-            "https://hungersmp.millered001.workers.dev/auth/callback",
-            "http://localhost:4182/auth/callback",
-        ),
+        name="Hunger SMP", origin="https://hungersmp.com", local_port=4182
     ),
     "ifamished": ApplicationDefinition(
-        name="iFamished",
-        callbacks=(
-            "https://ifamished.com/auth/callback",
-            "https://ifamished.millered001.workers.dev/auth/callback",
-            "http://localhost:4180/auth/callback",
-        ),
-        supports_projects=True,
+        name="iFamished", origin="https://ifamished.com", local_port=4180
     ),
     "optifineforfabric": ApplicationDefinition(
-        name="OptiFine for Fabric",
-        callbacks=(
-            "https://optifineforfabric.com/auth/callback",
-            "https://optifineforfabric.millered001.workers.dev/auth/callback",
-            "http://localhost:4183/auth/callback",
-        ),
+        name="OptiFine for Fabric", origin="https://optifineforfabric.com", local_port=4183
+    ),
+    "vigilclient": ApplicationDefinition(
+        name="Vigil", origin="https://vigilclient.com", local_port=4184
     ),
 }
 APP_CALLBACKS: dict[str, list[str]] = {
-    client_id: list(app.callbacks) for client_id, app in APPLICATIONS.items()
+    client_id: list(app.callbacks) for client_id, app in APPLICATIONS.items() if app.oauth_client
 }
-APP_NAMES: dict[str, str] = {client_id: app.name for client_id, app in APPLICATIONS.items()}
-PROJECT_SITES: dict[str, str] = {
-    client_id: app.name for client_id, app in APPLICATIONS.items() if app.supports_projects
+APP_NAMES: dict[str, str] = {
+    client_id: app.name for client_id, app in APPLICATIONS.items() if app.oauth_client
 }
+APP_ORIGINS: dict[str, str] = {client_id: app.origin for client_id, app in APPLICATIONS.items()}
 
-WORKERS_DEV_ACCOUNT_ORIGIN = "https://account.millered001.workers.dev"
-NORMAL_ALLOWED_ORIGINS = (
-    "https://account.hungernet.dev",
-    "https://hungernet.dev",
-    "https://admin.hungernet.dev",
-    "https://ifamished.com",
-    "https://optifineforfabric.com",
-    "https://hungersmp.com",
-)
-WORKERS_DEV_ALLOWED_ORIGINS = (
-    WORKERS_DEV_ACCOUNT_ORIGIN,
-    "https://hungernet.millered001.workers.dev",
-    "https://admin.millered001.workers.dev",
-    "https://ifamished.millered001.workers.dev",
-    "https://optifineforfabric.millered001.workers.dev",
-    "https://hungersmp.millered001.workers.dev",
-)
+NORMAL_ALLOWED_ORIGINS = tuple(app.origin for app in APPLICATIONS.values())
 LOCAL_DEV_ALLOWED_ORIGINS = tuple(
-    f"http://localhost:{port}" for port in (4173, 4174, 4180, 4181, 4182, 4183)
+    f"http://localhost:{app.local_port}" for app in APPLICATIONS.values()
 )
-CORS_ORIGINS = NORMAL_ALLOWED_ORIGINS + WORKERS_DEV_ALLOWED_ORIGINS + LOCAL_DEV_ALLOWED_ORIGINS
-ACCOUNT_ORIGINS = (
-    "https://account.hungernet.dev",
-    WORKERS_DEV_ACCOUNT_ORIGIN,
-    "http://localhost:4174",
-)
+CORS_ORIGINS = NORMAL_ALLOWED_ORIGINS + LOCAL_DEV_ALLOWED_ORIGINS
+ACCOUNT_ORIGINS = APPLICATIONS["account"].origins
 RETURN_ORIGINS = CORS_ORIGINS
 OAUTH_CALLBACK_ENDPOINT = "https://api.hungernet.dev/api/v1"
 NORMAL_SHARED_COOKIE_DOMAIN = ".hungernet.dev"
 API_ROUTE_PREFIX = "/api/v1"
 
 
-def is_workers_dev_origin(origin: str) -> bool:
-    try:
-        parsed = urlsplit(origin)
-        return (
-            parsed.scheme == "https"
-            and bool(parsed.hostname)
-            and parsed.hostname.lower().endswith(".workers.dev")
-            and parsed.hostname.count(".") >= 2
-            and parsed.port is None
-            and parsed.username is None
-            and parsed.password is None
-            and parsed.path in {"", "/"}
-            and not parsed.query
-            and not parsed.fragment
-        )
-    except ValueError:
-        return False
+def shared_cookie_domain(origin: str | None) -> str | None:
+    """Cookie domain for platform cookies: ``.hungernet.dev``, host-only for local dev."""
+    if origin and urlsplit(origin).hostname in {"localhost", "127.0.0.1"}:
+        return None
+    return NORMAL_SHARED_COOKIE_DOMAIN
 
 
 def is_allowed_origin(origin: str, allowed_origins: Collection[str]) -> bool:

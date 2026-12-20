@@ -1,0 +1,73 @@
+import { AccountMenu, HungerNetAuthCallback, useAuth } from "@hungernet/auth";
+import { Button, EcosystemFooter, HungerNetLogo, NotFoundState, ScrollToTop, SiteHeader, ThemeToggle } from "@hungernet/ui";
+import { Plus } from "lucide-react";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
+import { canCreateProjects } from "./lib";
+import { Directory } from "./pages/Directory";
+import { Home } from "./pages/Home";
+import { Hosting } from "./pages/Hosting";
+import { MyProjects } from "./pages/MyProjects";
+import { ProjectEditorPage } from "./pages/ProjectEditor";
+import { ProjectPage } from "./pages/ProjectPage";
+import { Tools } from "./pages/Tools";
+import { EmailGuide } from "./pages/tools/EmailGuide";
+import { SrvGenerator } from "./pages/tools/SrvGenerator";
+import { UserProfile } from "./pages/UserProfile";
+
+const NAV = [
+  { to: "/projects", label: "Projects" },
+  { to: "/tools", label: "Tools" },
+];
+
+export function App() {
+  const location = useLocation();
+  const { user } = useAuth();
+  if (location.pathname === "/auth/callback") return <HungerNetAuthCallback clientId="hungernet" />;
+
+  return (
+    <>
+      <SiteHeader
+        brand={<HungerNetLogo size={16} />}
+        brandLabel="HungerNet home"
+        nav={NAV}
+        actions={
+          <>
+            {canCreateProjects(user) && (
+              <Button asChild variant="ghost" leadingIcon={<Plus />} className="hub-new-button">
+                <Link to="/new">New project</Link>
+              </Button>
+            )}
+            <ThemeToggle />
+            <AccountMenu clientId="hungernet" appName="HungerNet" showPresence />
+          </>
+        }
+      />
+      <ScrollToTop />
+      <main id="main" className="hub-main">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/projects" element={<Directory />} />
+          <Route path="/p/:slug" element={<ProjectPage />} />
+          <Route path="/p/:slug/edit" element={<ProjectEditorPage />} />
+          <Route path="/new" element={<ProjectEditorPage />} />
+          <Route path="/me/projects" element={<MyProjects />} />
+          <Route path="/user/:username" element={<UserProfile />} />
+          <Route path="/tools" element={<Tools />} />
+          <Route path="/tools/srv-generator" element={<SrvGenerator />} />
+          <Route path="/tools/email" element={<EmailGuide />} />
+          <Route path="/hosting" element={<Hosting />} />
+          <Route path="*" element={<NotFoundState homeLabel="Back to HungerNet" />} />
+        </Routes>
+      </main>
+      <EcosystemFooter
+        current="hungernet"
+        note={
+          <span className="hn-cluster" style={{ gap: "var(--space-4)" }}>
+            <Link to="/hosting">Server hosting</Link>
+            <a href="https://discord.gg/KQHZcWMFtf">Discord</a>
+          </span>
+        }
+      />
+    </>
+  );
+}

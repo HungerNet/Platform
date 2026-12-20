@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+import re
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.db.models import Permission, Role, RolePermission, User
+
+# Canonical permission registry: node -> description. Default deny; only these nodes are
+# ever granted. ``admin.access`` is the gate for the admin application itself; the other
+# ``admin.*`` nodes scope individual admin capabilities. Superusers implicitly hold all.
+PERMISSIONS: dict[str, str] = {
+    "admin.access": "Open the admin application",
+    "admin.users.read": "View user accounts",
+    "admin.users.update": "Edit, suspend, and delete user accounts",
+    "admin.roles.create": "Create roles",
+    "admin.roles.manage": "Edit roles and assign them to users",
+    "admin.audit.read": "Read the audit log",
+    "admin.sso.manage": "Configure single sign-on providers",
+    "admin.projects.manage": "Manage the project catalog and its publication",
+}
+PERMISSION_REGISTRY = frozenset(PERMISSIONS)
+ADMIN_ACCESS_PERMISSION = "admin.access"
+
+MEMBER_ROLE_KEY = "member"
+SUPERUSER_ROLE_KEY = "superuser"
+
+
+def role_identifier(role: Role) -> str:
+    if re.fullmatch(r"[a-z0-9]+", role.key):
+        return role.key
+    slug = re.sub(r"[^a-z0-9]", "", role.key.lower()) or "role"
+    suffix = re.sub(r"[^a-z0-9]", "", role.id.lower())[:8]
+    return f"{slug}{suffix}"
+
+
+def is_superuser(user: User) -> bool:
+    return user.is_superuser or any(role.key == SUPERUSER_ROLE_KEY for role in user.roles)
+
+
+def requires_mfa(user: User) -> bool:
+    return is_superuser(user) or any(role.requires_mfa for role in user.roles)
+
+
+class PermissionService:
+    @staticmethod
+    def effective_permissions(user: User | None) -> list[str]:
+        if user is None or not user.is_active:
+            return []
+        if is_superuser(user):
+            return sorted(PERMISSION_REGISTRY)
+
+        permissions: set[str] = set()
+        for role in user.roles:
+            for permission in role.permissions:
+                if permission.key in PERMISSION_REGISTRY:
+                    permissions.add(permission.key)
+
+        now = datetime.now(UTC)
+        for user_permission in user.permissions:
+            expires_at = user_permission.expires_at
+            if expires_at is not None and expires_at.tzinfo is None:
+                expires_at = expires_at.replace(tzinfo=UTC)
+            if user_permission.permission in PERMISSION_REGISTRY and (
+                expires_at is None or expires_at > now
+            ):
+                permissions.add(user_permission.permission)
+
+        return sorted(permissions)
+
+    @staticmethod
+    def has_permission(user: User | None, node: str) -> bool:
+        return node in PermissionService.effective_permissions(user)
+
+    @staticmethod
+    async def ensure_permission_rows(db: AsyncSession) -> list[Permission]:
+        rows = list((await db.scalars(select(Permission))).all())
+        by_key = {row.key: row for row in rows}
+        for key, description in PERMISSIONS.items():
+            if key in by_key:
+                by_key[key].description = description
+                continue
+            permission = Permission(key=key, description=description)
+            db.add(permission)
+            by_key[key] = permission
+        await db.flush()
+        return [by_key[key] for key in PERMISSIONS]
+
+    @staticmethod
+    async def seed_system_roles(db: AsyncSession) -> tuple[Role, Role]:
+        """Idempotently create the ``member`` and ``superuser`` system roles."""
+        member = await db.scalar(
+            select(Role).where(Role.key == MEMBER_ROLE_KEY).options(selectinload(Role.permissions))
+        )
+        if member is None:
+            member = Role(
+                key=MEMBER_ROLE_KEY,
+                name="Member",
+                description="Standard HungerNet account",
+                color="#7ef9d2",
+                is_system=True,
+                permissions=[],
+            )
+            db.add(member)
+            await db.flush()
+
+        superuser = await db.scalar(
+            select(Role)
+            .where(Role.key == SUPERUSER_ROLE_KEY)
+            .options(selectinload(Role.permissions))
+        )
+        if superuser is None:
+            superuser = Role(
+                key=SUPERUSER_ROLE_KEY,
+                name="Superuser",
+                description="Top-level account with every permission node",
+                color="#ffbf69",
+                is_system=True,
+                requires_mfa=True,
+                permissions=[],
+            )
+            db.add(superuser)
+            await db.flush()
+        superuser.requires_mfa = True
+
+        permissions = await PermissionService.ensure_permission_rows(db)
+        assigned = {
+            row.permission_id
+            for row in (
+                await db.scalars(
+                    select(RolePermission).where(RolePermission.role_id == superuser.id)
+                )
+            ).all()
+        }
+        for permission in permissions:
+            if permission.id not in assigned:
+                superuser.permissions.append(permission)
+        await db.flush()
+        return member, superuser
+
+    @staticmethod
+    async def seed_member_role(db: AsyncSession) -> Role:
+        member, _ = await PermissionService.seed_system_roles(db)
+        return member

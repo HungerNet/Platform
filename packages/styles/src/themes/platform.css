@@ -1,0 +1,60 @@
+/*
+ * Platform theme — "Ink". Used by hungernet.dev, Account and Admin.
+ *
+ * Untinted neutrals; the primary action uses the text colour; one cool blue is reserved for
+ * links, focus and selection; red only ever means danger. Identity comes from typography
+ * and the HungerNet mark, not from a hue.
+ *
+ * Dark is the token default (foundations.css). Light applies with data-mode="light",
+ * set before first paint by the boot script in each platform index.html.
+ */
+@layer theme {
+  [data-theme="platform"] {
+    --header-bg: color-mix(in srgb, var(--bg) 80%, transparent);
+  }
+
+  [data-theme="platform"][data-mode="light"] {
+    color-scheme: light;
+    --bg: #fafaf9;
+    --bg-subtle: #f5f5f4;
+    --surface: #ffffff;
+    --surface-raised: #f4f4f3;
+    --surface-sunken: #ffffff;
+    --surface-hover: #efefed;
+    --overlay: #ffffff;
+    --border: #e5e5e3;
+    --border-strong: #d4d4d0;
+    --text: #18181b;
+    --text-muted: #5f5f66;
+    --text-subtle: #84848c;
+    --primary: #18181b;
+    --primary-hover: #2d2d32;
+    --primary-fg: #ffffff;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-fg: #ffffff;
+    --accent-soft: rgb(37 99 235 / 0.09);
+    --accent-text: #1d4ed8;
+    --link: #1d4ed8;
+    --focus-ring: #2563eb;
+    --danger: #dc2626;
+    --danger-hover: #b91c1c;
+    --danger-fg: #ffffff;
+    --danger-soft: rgb(220 38 38 / 0.08);
+    --danger-text: #b91c1c;
+    --success: #15803d;
+    --success-soft: rgb(21 128 61 / 0.09);
+    --success-text: #15803d;
+    --warning: #b45309;
+    --warning-soft: rgb(217 119 6 / 0.1);
+    --warning-text: #a16207;
+    --info-soft: rgb(37 99 235 / 0.07);
+    --scrim: rgb(24 24 27 / 0.32);
+    --shadow-sm: 0 1px 2px rgb(24 24 27 / 0.06);
+    --shadow-md: 0 6px 20px -8px rgb(24 24 27 / 0.18), 0 0 0 1px rgb(24 24 27 / 0.04);
+    --shadow-lg: 0 24px 56px -16px rgb(24 24 27 / 0.25), 0 0 0 1px rgb(24 24 27 / 0.05);
+    --selection: rgb(37 99 235 / 0.18);
+    --skeleton: rgb(24 24 27 / 0.06);
+    --skeleton-shine: rgb(24 24 27 / 0.04);
+  }
+}

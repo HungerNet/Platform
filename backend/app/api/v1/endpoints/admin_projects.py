@@ -1,54 +1,75 @@
-"""Admin project catalog management (``admin.projects.manage``)."""
+"""Project moderation and maintenance (``admin.projects.manage``).
+
+Admin is not a second project editor: content is edited on hungernet.dev (moderators may
+edit any project there). Admin owns what only moderators do: reviewing every project and
+its state, transferring ownership, curating collections, and the shared taxonomy.
+"""
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import PROJECT_SITES
-from app.core.deps import get_db, require_admin_access, require_csrf, require_permission
-from app.db.models import AuditEvent, Project, User
+from app.core.deps import (
+    get_db,
+    require_admin_access,
+    require_csrf,
+    require_permission,
+    require_sudo,
+)
+from app.db.models import (
+    PROJECT_STATES,
+    AuditEvent,
+    Project,
+    ProjectCollection,
+    ProjectMember,
+    User,
+)
 from app.schemas.project import (
-    ProjectAdminResponse,
+    CollectionResponse,
+    CollectionWriteRequest,
+    ProjectDetailResponse,
     ProjectOrderRequest,
-    ProjectSiteResponse,
-    ProjectWriteRequest,
+    ProjectOwnerTransferRequest,
+    ProjectStateRequest,
     TaxonomyResponse,
     TaxonomyWriteRequest,
 )
+from app.services.media_service import delete_image
 from app.services.project_service import (
+    MODERATE,
     TAXONOMY_MODELS,
-    apply_write,
-    published_projects,
-    reorder_site,
-    require_site,
+    Viewer,
+    collection_keys,
+    get_collection,
+    load_project,
+    set_collection_order,
     taxonomy_usage,
-    to_admin,
+    to_detail,
 )
 
-MANAGE = "admin.projects.manage"
 router = APIRouter(
     prefix="/admin",
     tags=["admin-projects"],
-    dependencies=[Depends(require_admin_access), Depends(require_permission(MANAGE))],
+    dependencies=[Depends(require_admin_access), Depends(require_permission(MODERATE))],
 )
 mutation = [Depends(require_csrf)]
-
-
-async def _load(db: AsyncSession, project_id: str) -> Project:
-    project = await db.scalar(
-        select(Project).where(Project.id == project_id).execution_options(populate_existing=True)
-    )
-    if project is None:
-        raise HTTPException(status_code=404, detail="Project not found")
-    return project
+# Irreversible or ownership-changing moderation also needs a fresh Sudo Mode grant.
+sensitive = [Depends(require_csrf), Depends(require_sudo)]
 
 
 def _audit(
-    db: AsyncSession, actor: User, action: str, target_type: str, target_id: str, details: str
-):
+    db: AsyncSession,
+    actor: User | Viewer,
+    action: str,
+    target_type: str,
+    target_id: str,
+    details: str,
+) -> None:
     db.add(
         AuditEvent(
             actor_user_id=actor.id,
@@ -60,96 +81,208 @@ def _audit(
     )
 
 
-@router.get("/project-sites", response_model=list[ProjectSiteResponse])
-async def list_project_sites() -> list[ProjectSiteResponse]:
-    return [ProjectSiteResponse(id=site, name=name) for site, name in PROJECT_SITES.items()]
+def _collection_response(collection: ProjectCollection) -> CollectionResponse:
+    return CollectionResponse(
+        id=collection.id,
+        key=collection.key,
+        name=collection.name,
+        description=collection.description,
+        project_ids=[item.project_id for item in collection.items],
+    )
 
 
-@router.get("/projects", response_model=list[ProjectAdminResponse])
-async def list_admin_projects(db: AsyncSession = Depends(get_db)) -> list[ProjectAdminResponse]:
-    projects = (await db.scalars(select(Project).order_by(Project.title))).unique().all()
-    return [to_admin(project) for project in projects]
+@router.get("/projects", response_model=list[ProjectDetailResponse])
+async def list_admin_projects(
+    state: Annotated[str | None, Query(max_length=16)] = None,
+    q: Annotated[str | None, Query(max_length=120)] = None,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> list[ProjectDetailResponse]:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    query = select(Project).order_by(func.lower(Project.title))
+    if state:
+        if state not in PROJECT_STATES:
+            raise HTTPException(status_code=422, detail="Unknown state")
+        query = query.where(Project.state == state)
+    if q and q.strip():
+        needle = f"%{q.strip().lower()}%"
+        query = query.where(
+            func.lower(Project.title).like(needle) | func.lower(Project.slug).like(needle)
+        )
+    projects = (await db.scalars(query)).unique().all()
+    return [
+        to_detail(project, actor, await collection_keys(db, project.id)) for project in projects
+    ]
 
 
 @router.post(
-    "/projects",
-    response_model=ProjectAdminResponse,
-    status_code=status.HTTP_201_CREATED,
-    dependencies=mutation,
+    "/projects/{project_id}/state", response_model=ProjectDetailResponse, dependencies=mutation
 )
-async def create_project(
-    payload: ProjectWriteRequest,
-    actor: User = Depends(require_permission(MANAGE)),
+async def moderate_project_state(
+    project_id: str,
+    payload: ProjectStateRequest,
+    actor: User = Depends(require_permission(MODERATE)),
     db: AsyncSession = Depends(get_db),
-) -> ProjectAdminResponse:
-    # Initialise collections so apply_write never lazy-loads on a pending object.
-    project = Project(
-        title=payload.title, description=payload.description, slug="", tag_links=[], publications=[]
+) -> ProjectDetailResponse:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    from datetime import UTC, datetime
+
+    project = await load_project(db, project_id)
+    previous = project.state
+    project.state = payload.state
+    if payload.state == "published" and project.published_at is None:
+        project.published_at = datetime.now(UTC)
+    _audit(db, actor, "project.moderated", "project", project.id, f"{previous} -> {payload.state}")
+    await db.commit()
+    return to_detail(
+        await load_project(db, project.id), actor, await collection_keys(db, project.id)
     )
-    # Validate and populate before adding, so a rejected payload never leaves a pending row.
-    await apply_write(db, project, payload)
-    db.add(project)
-    await db.flush()
-    _audit(db, actor, "project.created", "project", project.id, f"Created {project.title}")
-    await db.commit()
-    return to_admin(await _load(db, project.id))
 
 
-@router.put("/projects/{project_id}", response_model=ProjectAdminResponse, dependencies=mutation)
-async def update_project(
-    project_id: str,
-    payload: ProjectWriteRequest,
-    actor: User = Depends(require_permission(MANAGE)),
-    db: AsyncSession = Depends(get_db),
-) -> ProjectAdminResponse:
-    project = await _load(db, project_id)
-    await apply_write(db, project, payload)
-    _audit(db, actor, "project.updated", "project", project.id, f"Updated {project.title}")
-    await db.commit()
-    return to_admin(await _load(db, project.id))
-
-
-@router.delete("/projects/{project_id}", status_code=204, dependencies=mutation)
-async def delete_project(
-    project_id: str,
-    actor: User = Depends(require_permission(MANAGE)),
-    db: AsyncSession = Depends(get_db),
-) -> None:
-    project = await _load(db, project_id)
-    _audit(db, actor, "project.deleted", "project", project.id, f"Deleted {project.title}")
-    await db.delete(project)
-    await db.commit()
-
-
-@router.get("/projects/order/{site}", response_model=list[ProjectAdminResponse])
-async def get_site_order(
-    site: str, db: AsyncSession = Depends(get_db)
-) -> list[ProjectAdminResponse]:
-    require_site(site)
-    return [to_admin(project) for project in await published_projects(db, site)]
-
-
-@router.put(
-    "/projects/order/{site}", response_model=list[ProjectAdminResponse], dependencies=mutation
+@router.post(
+    "/projects/{project_id}/owner", response_model=ProjectDetailResponse, dependencies=sensitive
 )
-async def set_site_order(
-    site: str,
-    payload: ProjectOrderRequest,
-    actor: User = Depends(require_permission(MANAGE)),
+async def transfer_project_owner(
+    project_id: str,
+    payload: ProjectOwnerTransferRequest,
+    actor: User = Depends(require_permission(MODERATE)),
     db: AsyncSession = Depends(get_db),
-) -> list[ProjectAdminResponse]:
-    require_site(site)
-    await reorder_site(db, site, payload.project_ids)
+) -> ProjectDetailResponse:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    owner = await db.scalar(
+        select(User).where(User.username == payload.username.lower(), User.is_active.is_(True))
+    )
+    if owner is None:
+        raise HTTPException(status_code=404, detail="No active account has that username")
+    previous = next((m for m in project.members if m.role == "owner"), None)
+    for member in project.members:
+        if member.role == "owner":
+            member.role = "maintainer"
+    existing = next((m for m in project.members if m.user_id == owner.id), None)
+    if existing is None:
+        project.members.append(ProjectMember(user_id=owner.id, role="owner"))
+    else:
+        existing.role = "owner"
     _audit(
         db,
         actor,
-        "project.reordered",
-        "site",
-        site,
-        f"Reordered {len(payload.project_ids)} projects",
+        "project.owner_transferred",
+        "project",
+        project.id,
+        f"Owner: @{previous.user.username if previous and previous.user else 'none'}"
+        f" -> @{owner.username}",
     )
     await db.commit()
-    return [to_admin(project) for project in await published_projects(db, site)]
+    return to_detail(
+        await load_project(db, project.id), actor, await collection_keys(db, project.id)
+    )
+
+
+@router.delete("/projects/{project_id}", status_code=204, dependencies=sensitive)
+async def delete_project(
+    project_id: str,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    icon, banner = project.icon_url, project.banner_url
+    _audit(db, actor, "project.deleted", "project", project.id, f"Deleted {project.title}")
+    await db.delete(project)
+    await db.commit()
+    delete_image(icon, "projects")
+    delete_image(banner, "projects")
+
+
+# Collections ------------------------------------------------------------------------------
+
+
+@router.get("/collections", response_model=list[CollectionResponse])
+async def list_collections(db: AsyncSession = Depends(get_db)) -> list[CollectionResponse]:
+    rows = (await db.scalars(select(ProjectCollection).order_by(ProjectCollection.key))).all()
+    return [_collection_response(row) for row in rows]
+
+
+@router.post(
+    "/collections",
+    response_model=CollectionResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=mutation,
+)
+async def create_collection(
+    payload: CollectionWriteRequest,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> CollectionResponse:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    if await db.scalar(select(ProjectCollection.id).where(ProjectCollection.key == payload.key)):
+        raise HTTPException(status_code=409, detail="A collection with that key exists")
+    collection = ProjectCollection(
+        key=payload.key, name=payload.name, description=payload.description, items=[]
+    )
+    db.add(collection)
+    await db.flush()
+    _audit(db, actor, "collection.created", "collection", collection.id, payload.key)
+    await db.commit()
+    return _collection_response(await get_collection(db, payload.key))
+
+
+@router.patch("/collections/{key}", response_model=CollectionResponse, dependencies=mutation)
+async def update_collection(
+    key: str,
+    payload: CollectionWriteRequest,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> CollectionResponse:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    collection = await get_collection(db, key)
+    if payload.key != key:
+        raise HTTPException(status_code=409, detail="Collection keys cannot be changed")
+    collection.name = payload.name
+    collection.description = payload.description
+    _audit(db, actor, "collection.updated", "collection", collection.id, key)
+    await db.commit()
+    return _collection_response(await get_collection(db, key))
+
+
+@router.put("/collections/{key}/projects", response_model=CollectionResponse, dependencies=mutation)
+async def set_collection_projects(
+    key: str,
+    payload: ProjectOrderRequest,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> CollectionResponse:
+    """Replace a collection's projects (adds, removes and orders in one call)."""
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    collection = await get_collection(db, key)
+    await set_collection_order(db, collection, payload.project_ids)
+    _audit(
+        db,
+        actor,
+        "collection.reordered",
+        "collection",
+        collection.id,
+        f"{key}: {len(payload.project_ids)} projects",
+    )
+    await db.commit()
+    return _collection_response(await get_collection(db, key))
+
+
+@router.delete("/collections/{key}", status_code=204, dependencies=mutation)
+async def delete_collection(
+    key: str,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    collection = await get_collection(db, key)
+    _audit(db, actor, "collection.deleted", "collection", collection.id, key)
+    await db.delete(collection)
+    await db.commit()
+
+
+# Taxonomy ---------------------------------------------------------------------------------
 
 
 def _taxonomy(kind: str):
@@ -178,9 +311,10 @@ async def list_taxonomy(kind: str, db: AsyncSession = Depends(get_db)) -> list[T
 async def create_taxonomy(
     kind: str,
     payload: TaxonomyWriteRequest,
-    actor: User = Depends(require_permission(MANAGE)),
+    actor: User = Depends(require_permission(MODERATE)),
     db: AsyncSession = Depends(get_db),
 ) -> TaxonomyResponse:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
     model, max_length = _taxonomy(kind)
     if len(payload.name) > max_length:
         raise HTTPException(
@@ -207,9 +341,10 @@ async def rename_taxonomy(
     kind: str,
     item_id: str,
     payload: TaxonomyWriteRequest,
-    actor: User = Depends(require_permission(MANAGE)),
+    actor: User = Depends(require_permission(MODERATE)),
     db: AsyncSession = Depends(get_db),
 ) -> TaxonomyResponse:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
     model, max_length = _taxonomy(kind)
     row = await db.get(model, item_id)
     if row is None:
@@ -234,9 +369,10 @@ async def rename_taxonomy(
 async def delete_taxonomy(
     kind: str,
     item_id: str,
-    actor: User = Depends(require_permission(MANAGE)),
+    actor: User = Depends(require_permission(MODERATE)),
     db: AsyncSession = Depends(get_db),
 ) -> None:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
     model, _ = _taxonomy(kind)
     row = await db.get(model, item_id)
     if row is None:

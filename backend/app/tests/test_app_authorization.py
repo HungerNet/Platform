@@ -23,7 +23,9 @@ from app.api.v1.endpoints.auth import (
     exchange_authorization_code,
     get_session_status,
     issue_csrf_token,
+    list_app_grants,
     refresh_application_token,
+    revoke_app_grant,
 )
 from app.core.deps import get_current_session
 from app.core.security import hash_token
@@ -100,9 +102,11 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
 
         details = await authorization_details("hungernet", callback, "profile")
         assert details["app_name"] == "HungerNet"
-        worker_callback = "https://hungernet.millered001.workers.dev/auth/callback"
-        worker_details = await authorization_details("hungernet", worker_callback, "profile")
-        assert worker_details["app_name"] == "HungerNet"
+        production_callback = "https://hungernet.dev/auth/callback"
+        production_details = await authorization_details(
+            "hungernet", production_callback, "profile"
+        )
+        assert production_details["app_name"] == "HungerNet"
         external_csrf_response = Response()
         await issue_csrf_token(
             _request(origin="https://ifamished.com"),
@@ -115,17 +119,15 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
         with pytest.raises(HTTPException) as redirect_error:
             await authorization_details("hungernet", "https://attacker.example/callback", "profile")
         assert redirect_error.value.status_code == 400
-        with pytest.raises(HTTPException) as worker_path_error:
-            await authorization_details(
-                "hungernet", "https://hungernet.millered001.workers.dev/other", "profile"
-            )
-        assert worker_path_error.value.status_code == 400
+        with pytest.raises(HTTPException) as path_error:
+            await authorization_details("hungernet", "https://hungernet.dev/other", "profile")
+        assert path_error.value.status_code == 400
 
         verifier = "v" * 64
         state = "s" * 64
         request_payload = AppAuthorizationRequest(
             client_id="hungernet",
-            redirect_uri=worker_callback,
+            redirect_uri=production_callback,
             state=state,
             code_challenge=_challenge(verifier),
         )
@@ -138,6 +140,10 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
         query = parse_qs(urlsplit(approved["redirect_to"]).query)
         code = query["code"][0]
         assert query["state"] == [state]
+        # First-party authorization is remembered as a connected app.
+        grants = await list_app_grants(user.id, db)
+        assert [grant["client_id"] for grant in grants] == ["hungernet"]
+        assert grants[0]["name"] == "HungerNet"
 
         with pytest.raises(HTTPException) as verifier_error:
             await exchange_authorization_code(
@@ -151,12 +157,12 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
             )
         assert verifier_error.value.status_code == 400
 
-        worker_origin = "https://hungernet.millered001.workers.dev"
+        production_origin = "https://hungernet.dev"
         with pytest.raises(HTTPException) as origin_error:
             await exchange_authorization_code(
                 AppTokenRequest(
                     client_id="hungernet",
-                    redirect_uri=worker_callback,
+                    redirect_uri=production_callback,
                     code=code,
                     code_verifier=verifier,
                 ),
@@ -170,12 +176,12 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
         token_result = await exchange_authorization_code(
             AppTokenRequest(
                 client_id="hungernet",
-                redirect_uri=worker_callback,
+                redirect_uri=production_callback,
                 code=code,
                 code_verifier=verifier,
             ),
             db,
-            request=_request(origin=worker_origin),
+            request=_request(origin=production_origin),
             response=exchange_response,
         )
         issued_cookies = SimpleCookie()
@@ -183,8 +189,9 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
         refresh_cookie_name = "hungernet_refresh_hungernet"
         refresh_token = issued_cookies[refresh_cookie_name].value
         assert issued_cookies[refresh_cookie_name]["httponly"]
-        assert issued_cookies[refresh_cookie_name]["samesite"].lower() == "none"
-        assert not issued_cookies[refresh_cookie_name]["domain"]
+        # Production platform domain: first-party, shared across *.hungernet.dev.
+        assert issued_cookies[refresh_cookie_name]["samesite"].lower() == "lax"
+        assert issued_cookies[refresh_cookie_name]["domain"] == ".hungernet.dev"
 
         refresh_payload = AppRefreshRequest(client_id="hungernet")
         with pytest.raises(HTTPException) as csrf_error:
@@ -192,7 +199,7 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
                 refresh_payload,
                 _request(
                     f"{refresh_cookie_name}={refresh_token}",
-                    origin=worker_origin,
+                    origin=production_origin,
                 ),
                 Response(),
                 db,
@@ -205,7 +212,7 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
             refresh_payload,
             _request(
                 f"{refresh_cookie_name}={refresh_token}; hungernet_csrf_hungernet={csrf_token}",
-                origin=worker_origin,
+                origin=production_origin,
                 csrf_header=csrf_token,
             ),
             refresh_response,
@@ -222,7 +229,7 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
             refresh_payload,
             _request(
                 f"{refresh_cookie_name}={refresh_token}; hungernet_csrf_hungernet={csrf_token}",
-                origin=worker_origin,
+                origin=production_origin,
                 csrf_header=csrf_token,
             ),
             concurrent_response,
@@ -262,7 +269,7 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
             await exchange_authorization_code(
                 AppTokenRequest(
                     client_id="hungernet",
-                    redirect_uri=worker_callback,
+                    redirect_uri=production_callback,
                     code=code,
                     code_verifier=verifier,
                 ),
@@ -281,7 +288,7 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
                 refresh_payload,
                 _request(
                     f"{refresh_cookie_name}={refresh_token}; hungernet_csrf_hungernet={csrf_token}",
-                    origin=worker_origin,
+                    origin=production_origin,
                     csrf_header=csrf_token,
                 ),
                 Response(),
@@ -300,3 +307,37 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
         assert revoked_access_error.value.status_code == 401
 
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_disconnecting_an_app_signs_it_out_without_ending_the_session(db) -> None:
+    from app.db.models import AppGrant
+    from app.services.auth_service import AuthService
+
+    user = User(username="connected", display_name="Connected")
+    db.add(user)
+    await db.flush()
+    _, session = await AuthService.issue_session(db, user=user)
+    db.add_all(
+        [
+            AppGrant(user_id=user.id, client_id="ifamished"),
+            AppGrant(user_id=user.id, client_id="hungernet"),
+            AppRefreshToken(
+                session_id=session.id,
+                user_id=user.id,
+                client_id="ifamished",
+                token_hash="ifamished-refresh",
+                expires_at=datetime.now(UTC) + timedelta(days=1),
+            ),
+        ]
+    )
+    await db.commit()
+    assert {g["client_id"] for g in await list_app_grants(user.id, db)} == {
+        "ifamished",
+        "hungernet",
+    }
+    await revoke_app_grant("ifamished", user.id, db)
+    assert [g["client_id"] for g in await list_app_grants(user.id, db)] == ["hungernet"]
+    assert await db.scalar(select(AppRefreshToken.id)) is None
+    await db.refresh(session)
+    assert session.revoked_at is None

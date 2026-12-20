@@ -1,9 +1,15 @@
-"""Centralized project catalog.
+"""Canonical project directory (published on hungernet.dev).
 
-A project is a single global entity. It is *published* to zero or more project-supported
-sites (see ``PROJECT_SITES`` in ``app.core.config``); each publication carries its own
-position so ordering is site-specific. Tags, creators and statuses are admin-managed
-lookup tables shared by every site.
+A project is a single global record with:
+
+* a lifecycle ``state``: ``draft`` → (``pending`` →) ``published`` | ``unlisted`` → ``archived``
+* ownership through ``project_members`` (``owner`` / ``maintainer``)
+* a ``category`` (closed set, below), ordered tags, and optional credit / status labels
+* curated, ordered ``collections`` that sites query (``hungernet`` featured, ``ifamished``)
+
+Product and creator sites never own project data: they read published projects (or a
+collection) from this directory. ``GET /projects?site=<id>`` remains as a compatibility
+alias for the collection of the same key.
 """
 
 from __future__ import annotations
@@ -11,13 +17,27 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
 
 # Supported link types. Deliberately closed: new types require a schema change.
 PROJECT_LINK_TYPES = ("website", "github", "modrinth", "pypi")
+PROJECT_STATES = ("draft", "pending", "published", "unlisted", "archived")
+# States visible to the public by slug; only ``published`` is listed in the directory.
+PUBLIC_STATES = ("published", "unlisted")
+PROJECT_CATEGORIES = (
+    "mod",
+    "client",
+    "server",
+    "library",
+    "tool",
+    "infrastructure",
+    "website",
+    "other",
+)
+MEMBER_ROLES = ("owner", "maintainer")
 
 
 def _now() -> datetime:
@@ -25,6 +45,8 @@ def _now() -> datetime:
 
 
 class ProjectCreator(Base):
+    """Attribution label shown on a project (``credit``), e.g. a person without an account."""
+
     __tablename__ = "project_creators"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
@@ -35,6 +57,8 @@ class ProjectCreator(Base):
 
 
 class ProjectStatus(Base):
+    """Development status badge (NEW, INDEV, ...)."""
+
     __tablename__ = "project_statuses"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
@@ -70,18 +94,56 @@ class ProjectTagLink(Base):
     tag: Mapped[ProjectTag] = relationship(lazy="joined")
 
 
-class ProjectPublication(Base):
-    """Publishes a project to one site at a site-specific position."""
+class ProjectMember(Base):
+    """A user who can edit a project. Exactly one ``owner``; any number of maintainers."""
 
-    __tablename__ = "project_publications"
-    __table_args__ = (UniqueConstraint("site", "project_id", name="uq_project_publication_site"),)
+    __tablename__ = "project_members"
 
     project_id: Mapped[str] = mapped_column(
         ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
     )
-    site: Mapped[str] = mapped_column(String(48), primary_key=True, index=True)
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    role: Mapped[str] = mapped_column(String(16), default="maintainer", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+
+    user = relationship("User", lazy="joined")
+
+
+class ProjectCollection(Base):
+    """A curated, ordered list of projects (featured lists, a creator's portfolio)."""
+
+    __tablename__ = "project_collections"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    key: Mapped[str] = mapped_column(String(48), unique=True, index=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+
+    items: Mapped[list[ProjectCollectionItem]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="ProjectCollectionItem.position",
+        lazy="selectin",
+    )
+
+
+class ProjectCollectionItem(Base):
+    __tablename__ = "project_collection_items"
+
+    collection_id: Mapped[str] = mapped_column(
+        ForeignKey("project_collections.id", ondelete="CASCADE"), primary_key=True
+    )
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
     position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    published_at: Mapped[datetime] = mapped_column(
+    added_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, nullable=False
     )
 
@@ -92,8 +154,16 @@ class Project(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     slug: Mapped[str] = mapped_column(String(120), unique=True, index=True, nullable=False)
     title: Mapped[str] = mapped_column(String(160), nullable=False)
+    # Short summary shown on cards (historically "description").
     description: Mapped[str] = mapped_column(Text, nullable=False)
+    tagline: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Long-form Markdown shown on the project page.
+    body: Mapped[str | None] = mapped_column(Text, nullable=True)
     bullets: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    state: Mapped[str] = mapped_column(String(16), default="draft", nullable=False, index=True)
+    category: Mapped[str | None] = mapped_column(String(24), nullable=True, index=True)
+    icon_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    banner_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     website_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     github_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     modrinth_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -104,6 +174,7 @@ class Project(Base):
     status_id: Mapped[str | None] = mapped_column(
         ForeignKey("project_statuses.id", ondelete="SET NULL"), nullable=True
     )
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, nullable=False
     )
@@ -118,10 +189,17 @@ class Project(Base):
         order_by=ProjectTagLink.position,
         lazy="selectin",
     )
-    publications: Mapped[list[ProjectPublication]] = relationship(
+    members: Mapped[list[ProjectMember]] = relationship(
         cascade="all, delete-orphan",
         lazy="selectin",
     )
+    collection_items: Mapped[list[ProjectCollectionItem]] = relationship(
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        overlaps="items",
+    )
+    # Extra flexible links (label + URL) beyond the closed set, e.g. documentation.
+    extra_links: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list, nullable=False)
 
     @property
     def tags(self) -> list[ProjectTag]:

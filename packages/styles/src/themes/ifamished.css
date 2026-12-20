@@ -1,0 +1,31 @@
+/* iFamished — a creator's portfolio. Editorial near-black with a single cyan signature. */
+@layer theme {
+  [data-theme="ifamished"] {
+    color-scheme: dark;
+    --bg: #070809;
+    --bg-subtle: #0b0d0f;
+    --surface: #0f1215;
+    --surface-raised: #151a1e;
+    --surface-sunken: #08090b;
+    --surface-hover: #1a2026;
+    --overlay: #12161a;
+    --border: #1e252b;
+    --border-strong: #2c363e;
+    --text: #eef6f8;
+    --text-muted: #9fb0b7;
+    --text-subtle: #6b7c84;
+    --primary: #eef6f8;
+    --primary-hover: #ffffff;
+    --primary-fg: #070809;
+    --accent: #4ad9e6;
+    --accent-hover: #74e6f0;
+    --accent-fg: #04191c;
+    --accent-soft: rgb(74 217 230 / 0.12);
+    --accent-text: #74e6f0;
+    --link: #74e6f0;
+    --focus-ring: #4ad9e6;
+    --selection: rgb(74 217 230 / 0.28);
+    --header-bg: color-mix(in srgb, #070809 78%, transparent);
+    --header-border: transparent;
+  }
+}

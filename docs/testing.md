@@ -20,14 +20,17 @@ Tests call endpoint functions directly against in-memory SQLite (`conftest.py` p
 | Projects (catalog, publication, per-site order, taxonomy) | `test_projects.py` |
 | Roles, permissions, public profile, avatars | `test_platform_roles_profiles.py` |
 | Admin user management, `admin.access` | `test_admin_user_management.py` |
+| Grant ceiling, protected superusers, sudo on sensitive admin routes, audit | `test_admin_authorization.py` |
+| Project directory: states, ownership, members, collections, permissions | `test_projects.py` |
+| App registry parity (`apps.json` ↔ `APPLICATIONS`) | `test_app_registry.py` |
 | Superuser bootstrap | `test_bootstrap.py` |
 
 Migrations: `uv run alembic upgrade head && uv run alembic check` against a real PostgreSQL verifies the squashed history matches the models.
 
 ## Frontend (vitest)
 
-`pnpm test` runs app suites. `apps/account/tests` covers the API client (upload progress, CSRF), the Workers proxy, per-mode URL resolution (`profileUrl` / `settingsUrl` / `adminUrl`), and that every `index.html` theme matches `SITES`.
+`pnpm test` runs app suites. `apps/account/tests` covers the API client (upload progress, CSRF), the Worker proxy (fixed upstream), URL resolution (`profileUrl` / `settingsUrl` / `adminUrl`), and that every `index.html` theme matches the app registry.
 
 ## Browser verification
 
-End-to-end flows were exercised in Chrome (Playwright) against the local stack: sign-up with generated usernames, Sudo Mode e-mail change, presence/custom status, profile background, cross-app PKCE sign-in with theme inheritance and modal centring at several viewport sizes, profile menu contents per role, project create/publish/drag-order/taxonomy, SSO form validation, HungerSMP route removal. Workers-mode domains can't be served locally; their URL logic is covered by the unit tests above.
+End-to-end flows were exercised in Chrome (Playwright) against the local stack: sign-up with generated usernames, Sudo Mode e-mail change, presence/custom status, profile background, cross-app PKCE sign-in with theme inheritance and modal centring at several viewport sizes, profile menu contents per role, project create/publish/drag-order/taxonomy, SSO form validation, HungerSMP route removal. 

@@ -31,7 +31,10 @@ export interface AuthContextValue extends AuthState {
 export interface AuthProviderProps {
   children: ReactNode;
   clientId?: string;
-  /** Disable the presence heartbeat (e.g. for embedded or test renders). */
+  /**
+   * Send presence heartbeats while a tab is open. Off by default: only platform apps
+   * (hungernet.dev, Account, Admin) opt in; product and marketing sites do not track presence.
+   */
   presence?: boolean;
 }
 
@@ -77,7 +80,7 @@ function fromUserInfo(profile: UserInfoPayload): User {
   };
 }
 
-export function AuthProvider({ children, clientId, presence = true }: AuthProviderProps) {
+export function AuthProvider({ children, clientId, presence = false }: AuthProviderProps) {
   const apiClientId = clientId === "account" ? undefined : clientId;
   const client = useMemo(
     () => createApiClient({ credentials: "include", clientId: apiClientId }),

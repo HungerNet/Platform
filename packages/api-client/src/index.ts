@@ -1,4 +1,4 @@
-import type { ProjectSummary } from "@hungernet/types";
+import type { DirectoryMeta, ProjectSummary } from "@hungernet/types";
 import {
   NORMAL_DOMAINS,
   usesFirstPartyApi,
@@ -373,10 +373,45 @@ export function createApiClient({
   };
 }
 
-/** Projects published to a project-supported site, in that site's order. */
-export async function fetchSiteProjects(site: string, signal?: AbortSignal) {
+export interface ProjectQuery {
+  q?: string;
+  category?: string;
+  tag?: string;
+  owner?: string;
+  credit?: string;
+  sort?: "updated" | "title" | "new";
+}
+
+function queryString(params: Record<string, string | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) if (value) search.set(key, value);
+  const text = search.toString();
+  return text ? `?${text}` : "";
+}
+
+/** Published projects from the canonical directory (anonymous, cacheable). */
+export async function fetchProjects(query: ProjectQuery = {}, signal?: AbortSignal) {
   const client = createApiClient({ credentials: "omit" });
-  return client.get<ProjectSummary[]>(`/projects?site=${encodeURIComponent(site)}`, { signal });
+  return client.get<ProjectSummary[]>(`/projects${queryString({ ...query })}`, { signal });
+}
+
+/** A curated collection's projects, in order (e.g. `hungernet` featured, `ifamished`). */
+export async function fetchCollectionProjects(key: string, signal?: AbortSignal) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<ProjectSummary[]>(`/projects${queryString({ collection: key })}`, { signal });
+}
+
+/** @deprecated Use `fetchCollectionProjects`; sites map to collections of the same key. */
+export const fetchSiteProjects = fetchCollectionProjects;
+
+export async function fetchProject(slug: string, signal?: AbortSignal) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<ProjectSummary>(`/projects/${encodeURIComponent(slug)}`, { signal });
+}
+
+export async function fetchDirectoryMeta(signal?: AbortSignal) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<DirectoryMeta>("/projects/meta", { signal });
 }
 
 export async function getCurrentSession<T = unknown>() {
@@ -391,20 +426,37 @@ export async function getCurrentUser<T = unknown>() {
 
 export {
   adminUrl,
+  APPS,
+  getApp,
   getDeploymentMode,
   getDomainConfig,
+  hubUrl,
   LOCAL_DOMAINS,
   NORMAL_DOMAINS,
   profileUrl,
+  projectUrl,
   settingsUrl,
-  WORKERS_DEV_DOMAINS,
 } from "./domains";
-export type { DeploymentMode, DomainConfig } from "./domains";
-export { applySiteTheme, applyTheme, isSiteId, SITES, siteTheme, THEMES } from "./sites";
-export type { SiteId, ThemeName } from "./sites";
+export type { AppDefinition, AppId, AppKind, DeploymentMode, DomainConfig } from "./domains";
+export { applySiteTheme, isSiteId, SITES, siteName } from "./sites";
+export type { SiteId } from "./sites";
 export {
+  applyThemeMode,
+  getThemePreference,
+  resolveThemeMode,
+  setThemePreference,
+  THEME_PREFERENCES,
+  watchSystemTheme,
+} from "./theme-mode";
+export type { ThemeMode, ThemePreference } from "./theme-mode";
+export {
+  fetchGithubReleases,
+} from "./github";
+export type { GithubRelease, GithubReleaseAsset } from "./github";
+export {
+  fetchModrinthProject,
   fetchModrinthProjectVersion,
   fetchModrinthProjectVersions,
   getPackVersion,
 } from "./modrinth";
-export type { ModrinthVersion } from "./modrinth";
+export type { ModrinthProject, ModrinthVersion } from "./modrinth";

@@ -12,8 +12,9 @@ class RegisterRequest(BaseModel):
     """Local sign-up. The username is generated from ``display_name`` server-side."""
 
     email: str = Field(min_length=3, max_length=254)
-    display_name: str = Field(min_length=1, max_length=120)
-    password: str = Field(min_length=12, max_length=128)
+    # Lengths are checked by the validators below so the form gets friendly messages.
+    display_name: str = Field(max_length=120)
+    password: str = Field(max_length=128)
 
     @field_validator("email")
     @classmethod
@@ -55,9 +56,12 @@ class MfaSetupChallengeRequest(BaseModel):
 
 
 class SudoRequest(BaseModel):
-    """Step 1: ``password`` only. Step 2 (accounts with MFA): ``password`` + ``code``."""
+    """Step 1: ``password`` only. Step 2 (accounts with MFA): ``password`` + ``code``.
 
-    password: str = Field(min_length=1, max_length=128)
+    Accounts without a password (OAuth sign-in) confirm with an authenticator ``code`` alone.
+    """
+
+    password: str | None = Field(default=None, min_length=1, max_length=128)
     code: str | None = Field(default=None, pattern=r"^\d{6}$")
 
 
@@ -65,6 +69,8 @@ class SudoStatusResponse(BaseModel):
     active: bool
     expires_at: datetime | None = None
     mfa_required: bool = False
+    # False for passwordless (OAuth-only) accounts, which confirm with their authenticator.
+    password_required: bool = True
 
 
 class SessionStatusResponse(BaseModel):

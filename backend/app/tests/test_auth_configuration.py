@@ -3,9 +3,9 @@ from pathlib import Path
 import pytest
 
 from app.core.config import (
+    APP_CALLBACKS,
     CORS_ORIGINS,
     RETURN_ORIGINS,
-    WORKERS_DEV_ACCOUNT_ORIGIN,
     Settings,
     is_allowed_origin,
 )
@@ -55,8 +55,13 @@ def test_environment_example_loads_superuser_values() -> None:
 @pytest.mark.parametrize(
     ("origin", "expected"),
     [
-        ("https://account.millered001.workers.dev", True),
-        ("https://admin.millered001.workers.dev", True),
+        ("https://account.hungernet.dev", True),
+        ("https://admin.hungernet.dev", True),
+        ("https://vigilclient.com", True),
+        ("http://localhost:4184", True),
+        # The workers.dev preview mode was removed: previews are no longer trusted.
+        ("https://account.millered001.workers.dev", False),
+        ("https://admin.millered001.workers.dev", False),
         ("https://preview.millered001.workers.dev", False),
         ("https://nested.preview.millered001.workers.dev", False),
         ("http://preview.millered001.workers.dev", False),
@@ -69,19 +74,24 @@ def test_origins_must_match_hardcoded_allowlist(origin: str, expected: bool) -> 
     assert is_allowed_origin(origin, CORS_ORIGINS) is expected
 
 
-def test_all_normal_and_workers_hosts_are_hardcoded() -> None:
-    assert WORKERS_DEV_ACCOUNT_ORIGIN in CORS_ORIGINS
+def test_only_production_and_local_hosts_are_hardcoded() -> None:
     assert set(RETURN_ORIGINS) == set(CORS_ORIGINS)
     assert "https://admin.hungernet.dev" in RETURN_ORIGINS
-    assert "https://admin.millered001.workers.dev" in RETURN_ORIGINS
+    assert not any("workers.dev" in origin for origin in CORS_ORIGINS)
+    assert not any("hacklets" in origin for origin in CORS_ORIGINS)
+    assert all(
+        "workers.dev" not in callback
+        for callbacks in APP_CALLBACKS.values()
+        for callback in callbacks
+    )
 
 
-def test_account_workers_origin_passes_cors_preflight() -> None:
+def test_account_origin_passes_cors_preflight() -> None:
     from fastapi.testclient import TestClient
 
     from app.main import app
 
-    origin = "https://account.millered001.workers.dev"
+    origin = "https://account.hungernet.dev"
     response = TestClient(app).options(
         "/api/v1/auth/session",
         headers={

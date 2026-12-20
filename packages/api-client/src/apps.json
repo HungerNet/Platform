@@ -1,0 +1,72 @@
+{
+  "$comment": "Single registry of first-party HungerNet applications. Frontend modules (domains.ts, sites.ts) derive from this file; backend/app/core/config.py APPLICATIONS must match it (enforced by backend/app/tests/test_app_registry.py). See docs/routing.md.",
+  "api": {
+    "origin": "https://api.hungernet.dev",
+    "localOrigin": "http://localhost:8000"
+  },
+  "apps": [
+    {
+      "id": "account",
+      "name": "HungerNet Account",
+      "kind": "platform",
+      "origin": "https://account.hungernet.dev",
+      "localPort": 4174,
+      "oauthClient": false,
+      "theme": "platform"
+    },
+    {
+      "id": "admin",
+      "name": "HungerNet Admin",
+      "kind": "platform",
+      "origin": "https://admin.hungernet.dev",
+      "localPort": 4173,
+      "oauthClient": true,
+      "theme": "platform"
+    },
+    {
+      "id": "hungernet",
+      "name": "HungerNet",
+      "kind": "platform",
+      "origin": "https://hungernet.dev",
+      "localPort": 4181,
+      "oauthClient": true,
+      "theme": "platform"
+    },
+    {
+      "id": "hungersmp",
+      "name": "Hunger SMP",
+      "kind": "product",
+      "origin": "https://hungersmp.com",
+      "localPort": 4182,
+      "oauthClient": true,
+      "theme": "hungersmp"
+    },
+    {
+      "id": "ifamished",
+      "name": "iFamished",
+      "kind": "creator",
+      "origin": "https://ifamished.com",
+      "localPort": 4180,
+      "oauthClient": true,
+      "theme": "ifamished"
+    },
+    {
+      "id": "optifineforfabric",
+      "name": "OptiFine for Fabric",
+      "kind": "product",
+      "origin": "https://optifineforfabric.com",
+      "localPort": 4183,
+      "oauthClient": true,
+      "theme": "optifineforfabric"
+    },
+    {
+      "id": "vigilclient",
+      "name": "Vigil",
+      "kind": "product",
+      "origin": "https://vigilclient.com",
+      "localPort": 4184,
+      "oauthClient": true,
+      "theme": "vigil"
+    }
+  ]
+}

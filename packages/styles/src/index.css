@@ -1,0 +1,24 @@
+/*
+ * @hungernet/styles — the shared design system.
+ *
+ * Every app imports exactly this file (`import "@hungernet/styles"`), then its own
+ * stylesheet. Cascade layers keep the order explicit:
+ *
+ *   reset → tokens → base → components → theme
+ *
+ * App stylesheets are unlayered, so they always win over the system without specificity
+ * fights. Rule of thumb: apps compose layouts and backgrounds freely, but restyle shared
+ * components only through tokens (see docs/theming.md).
+ */
+@layer reset, tokens, base, components, theme;
+
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/jetbrains-mono/wght.css";
+@import "./foundations.css";
+@import "./components.css";
+@import "./marketing.css";
+@import "./themes/platform.css";
+@import "./themes/hungersmp.css";
+@import "./themes/optifineforfabric.css";
+@import "./themes/ifamished.css";
+@import "./themes/vigil.css";

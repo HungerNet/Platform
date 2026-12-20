@@ -73,18 +73,102 @@ export interface RoleSummary {
 }
 
 export type ProjectLinkType = "website" | "github" | "modrinth" | "pypi";
+export type ProjectState = "draft" | "pending" | "published" | "unlisted" | "archived";
+export type ProjectCategory =
+  | "mod"
+  | "client"
+  | "server"
+  | "library"
+  | "tool"
+  | "infrastructure"
+  | "website"
+  | "other";
 
-/** `GET /projects?site=` item. Only populated links are present. */
+export interface ProjectPerson {
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  role: "owner" | "maintainer";
+}
+
+export interface ProjectExtraLink {
+  label: string;
+  url: string;
+}
+
+/**
+ * A project from the canonical HungerNet directory (`GET /projects`, `/projects/{slug}`,
+ * `/collections/{key}`). Only populated links are present. `creator` is the attribution
+ * (credit label, otherwise the owner's display name).
+ */
 export interface ProjectSummary {
   id: string;
   slug: string;
   title: string;
   description: string;
+  tagline?: string | null;
+  body?: string | null;
+  category?: ProjectCategory | null;
+  state?: ProjectState;
+  icon_url?: string | null;
+  banner_url?: string | null;
   tags: string[];
   bullets: string[];
   links: Partial<Record<ProjectLinkType, string>>;
+  extra_links?: ProjectExtraLink[];
   creator: string | null;
+  credit?: string | null;
   status: string | null;
+  owners?: ProjectPerson[];
+  published_at?: string | null;
+  updated_at?: string | null;
+}
+
+/** `GET /projects/{id}/edit` and owner/moderator mutations. */
+export interface ProjectDetail extends ProjectSummary {
+  state: ProjectState;
+  tag_ids: string[];
+  credit_id: string | null;
+  status_id: string | null;
+  collections: string[];
+  can_publish: boolean;
+  viewer_role: "owner" | "maintainer" | "moderator" | null;
+  created_at: string | null;
+}
+
+export interface TaxonomyItem {
+  id: string;
+  name: string;
+  project_count: number;
+}
+
+export interface ProjectCollection {
+  id: string;
+  key: string;
+  name: string;
+  description: string | null;
+  project_ids: string[];
+}
+
+/** `GET /projects/meta`. */
+export interface DirectoryMeta {
+  categories: Array<{ key: ProjectCategory; count: number }>;
+  tags: TaxonomyItem[];
+  credits: TaxonomyItem[];
+  statuses: TaxonomyItem[];
+  collections: ProjectCollection[];
+  total: number;
+}
+
+/** `GET /auth/grants` (Account → Connected apps). */
+export interface AppGrant {
+  client_id: string;
+  name: string;
+  origin: string | null;
+  scope: string;
+  created_at: string;
+  last_used_at: string;
+  active_sessions: number;
 }
 
 export interface ApiError {

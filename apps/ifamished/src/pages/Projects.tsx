@@ -1,0 +1,57 @@
+import { hubUrl, projectUrl } from "@hungernet/api-client";
+import type { ProjectSummary } from "@hungernet/types";
+import { Button, EmptyState, ErrorState, ProjectCard, Skeleton, usePageTitle } from "@hungernet/ui";
+import { ArrowUpRight } from "lucide-react";
+import { usePortfolioProjects } from "../data";
+
+export function ProjectList({ projects }: { projects: ProjectSummary[] }) {
+  return (
+    <div className="if-grid">
+      {projects.map((project) => (
+        <ProjectCard key={project.id} project={project} href={projectUrl(project.slug)} hideCreator />
+      ))}
+    </div>
+  );
+}
+
+export function ProjectListSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div className="if-grid" aria-busy="true">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="hn-project-card" aria-hidden="true">
+          <Skeleton width={40} height={40} radius={8} />
+          <Skeleton width="60%" />
+          <Skeleton width="90%" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function Projects() {
+  usePageTitle("Work", "iFamished");
+  const projects = usePortfolioProjects();
+  return (
+    <div className="hn-container hn-container--wide if-page">
+      <header className="if-page-head">
+        <span className="hn-eyebrow">Work</span>
+        <h1>Projects</h1>
+        <p className="hn-lede">Tools, mods, and infrastructure across the Minecraft ecosystem. Each one has a full page on the HungerNet directory.</p>
+      </header>
+      {projects.error ? (
+        <ErrorState bordered error={projects.error} onRetry={projects.retry} title="Couldn't load projects" />
+      ) : !projects.data ? (
+        <ProjectListSkeleton />
+      ) : projects.data.length === 0 ? (
+        <EmptyState bordered title="No projects yet" />
+      ) : (
+        <ProjectList projects={projects.data} />
+      )}
+      <div className="if-directory-link">
+        <Button asChild variant="ghost" trailingIcon={<ArrowUpRight />}>
+          <a href={hubUrl("/projects")}>Browse everything on HungerNet</a>
+        </Button>
+      </div>
+    </div>
+  );
+}

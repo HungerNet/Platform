@@ -1,4 +1,4 @@
-"""User-uploaded image storage (avatars and profile backgrounds).
+"""User-uploaded image storage (avatars, profile backgrounds, project icons and banners).
 
 Files live under ``AVATAR_STORAGE_DIR/<kind>/<uuid>.<ext>`` and are served by the API's
 ``/media`` static mount at ``AVATAR_PUBLIC_BASE_URL/media/<kind>/<file>``. Only files
@@ -21,8 +21,12 @@ from app.core.config import settings
 
 logger = logging.getLogger("hungernet.api")
 
-MediaKind = Literal["avatars", "backgrounds"]
-MAX_UPLOAD_BYTES: dict[str, int] = {"avatars": 5 * 1024 * 1024, "backgrounds": 8 * 1024 * 1024}
+MediaKind = Literal["avatars", "backgrounds", "projects"]
+MAX_UPLOAD_BYTES: dict[str, int] = {
+    "avatars": 5 * 1024 * 1024,
+    "backgrounds": 8 * 1024 * 1024,
+    "projects": 8 * 1024 * 1024,
+}
 _SIGNATURES = (
     (b"\x89PNG\r\n\x1a\n", ".png"),
     (b"\xff\xd8\xff", ".jpg"),

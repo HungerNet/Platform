@@ -1,0 +1,567 @@
+from __future__ import annotations
+
+import logging
+import secrets
+from datetime import UTC, datetime, timedelta
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
+
+from app.core.config import (
+    ACCOUNT_ORIGINS,
+    API_ROUTE_PREFIX,
+    NORMAL_SHARED_COOKIE_DOMAIN,
+    OAUTH_CALLBACK_ENDPOINT,
+    RETURN_ORIGINS,
+    is_workers_dev_origin,
+    settings,
+)
+from app.core.deps import (
+    ensure_sudo,
+    get_current_session,
+    get_current_user,
+    get_current_user_id,
+    get_db,
+    require_csrf,
+    require_sudo,
+)
+from app.core.security import (
+    decrypt_totp_secret,
+    hash_password,
+    hash_totp_secret,
+    verify_password,
+    verify_session_token,
+    verify_totp,
+)
+from app.db.models import AppRefreshToken, AuditEvent, Identity, Session, User
+from app.integrations.oauth import OAuthProviderError, authorization_url, load_provider_config
+from app.schemas.user import (
+    LinkedIdentityResponse,
+    MfaDisableRequest,
+    PasswordChangeRequest,
+    PresenceHeartbeatRequest,
+    PresenceResponse,
+    PresenceUpdateRequest,
+    ProfileGradient,
+    SessionDeviceResponse,
+    UserMeResponse,
+    UserUpdateRequest,
+)
+from app.services.auth_service import AuthFlowError, AuthService
+from app.services.media_service import MediaKind, delete_image, read_upload, write_image
+from app.services.permission_service import requires_mfa
+from app.services.presence_service import (
+    HEARTBEAT_INTERVAL,
+    expire_invisibility,
+    presence_for,
+)
+from app.services.username_service import unique_username
+
+router = APIRouter(prefix="/users", tags=["users"])
+logger = logging.getLogger("hungernet.api")
+
+
+def _gradient(user: User) -> ProfileGradient | None:
+    if user.profile_gradient_start and user.profile_gradient_end:
+        return ProfileGradient(start=user.profile_gradient_start, end=user.profile_gradient_end)
+    return None
+
+
+def _me(user: User) -> UserMeResponse:
+    return UserMeResponse(
+        id=user.id,
+        username=user.username,
+        email=user.email,
+        display_name=user.display_name,
+        avatar_url=user.avatar_url,
+        bio=user.bio,
+        profile_visibility=user.profile_visibility,
+        profile_background_url=user.profile_background_url,
+        profile_gradient=_gradient(user),
+        has_password=bool(user.password_hash),
+        is_active=user.is_active,
+        is_superuser=user.is_superuser,
+        totp_enabled=user.totp_enabled,
+        mfa_required=requires_mfa(user),
+    )
+
+
+@router.get("/me", response_model=UserMeResponse)
+async def read_current_user(user: User = Depends(get_current_user)) -> UserMeResponse:
+    return _me(user)
+
+
+@router.patch("/me", response_model=UserMeResponse, dependencies=[Depends(require_csrf)])
+async def update_current_user(
+    payload: UserUpdateRequest,
+    session: Session = Depends(get_current_session),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> UserMeResponse:
+    updates = payload.model_dump(exclude_unset=True)
+    if "username" in updates and updates["username"] != user.username:
+        try:
+            updates["username"] = await unique_username(
+                db, updates["username"], exclude_user_id=user.id
+            )
+        except ValueError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+
+    email_changed = False
+    if "email" in updates:
+        if updates["email"] == user.email:
+            updates.pop("email")
+        else:
+            # Changing the sign-in email is a sensitive action (sudo mode).
+            ensure_sudo(session)
+            conflict = await db.scalar(
+                select(User.id).where(
+                    func.lower(User.email) == updates["email"], User.id != user.id
+                )
+            )
+            if conflict:
+                raise HTTPException(status_code=409, detail="Email is already in use")
+            email_changed = True
+
+    removed_background: str | None = None
+    if "profile_gradient" in updates:
+        gradient = updates.pop("profile_gradient")
+        if gradient is None:
+            user.profile_gradient_start = user.profile_gradient_end = None
+        else:
+            user.profile_gradient_start = gradient["start"].lower()
+            user.profile_gradient_end = gradient["end"].lower()
+            removed_background, user.profile_background_url = user.profile_background_url, None
+
+    for field, value in updates.items():
+        setattr(user, field, value)
+    if email_changed:
+        db.add(
+            AuditEvent(
+                actor_user_id=user.id,
+                action="user.email_updated",
+                target_type="user",
+                target_id=user.id,
+                details="Account email address updated",
+            )
+        )
+    try:
+        await db.commit()
+    except IntegrityError as error:
+        await db.rollback()
+        raise HTTPException(
+            status_code=409, detail="Profile value conflicts with another account"
+        ) from error
+    delete_image(removed_background, "backgrounds")
+    await db.refresh(user)
+    await db.refresh(user, attribute_names=["roles"])
+    return _me(user)
+
+
+@router.post(
+    "/me/password", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)]
+)
+async def change_current_user_password(
+    payload: PasswordChangeRequest,
+    session: Session = Depends(get_current_session),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Current password is incorrect")
+
+    user.password_hash = hash_password(payload.new_password)
+    revoked_at = datetime.now(UTC)
+    await db.execute(
+        update(Session)
+        .where(Session.user_id == user.id, Session.revoked_at.is_(None), Session.id != session.id)
+        .values(revoked_at=revoked_at)
+    )
+    await db.execute(
+        update(AppRefreshToken)
+        .where(
+            AppRefreshToken.user_id == user.id,
+            AppRefreshToken.revoked_at.is_(None),
+            AppRefreshToken.session_id != session.id,
+        )
+        .values(revoked_at=revoked_at)
+    )
+    db.add(
+        AuditEvent(
+            actor_user_id=user.id,
+            action="user.password_changed",
+            target_type="user",
+            target_id=user.id,
+            details="Account password changed",
+        )
+    )
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post(
+    "/me/mfa/disable",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(require_csrf)],
+)
+async def disable_current_user_mfa(
+    payload: MfaDisableRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    user = await db.scalar(
+        select(User).where(User.id == current_user.id).options(selectinload(User.roles))
+    )
+    if user is None or not user.totp_enabled or not user.totp_secret:
+        raise HTTPException(status_code=409, detail="Multi-factor authentication is not enabled")
+    if requires_mfa(user):
+        raise HTTPException(status_code=409, detail="Your account policy requires MFA")
+    if not verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Current password is incorrect")
+
+    secret = decrypt_totp_secret(user.totp_secret)
+    if (
+        user.totp_secret_hash
+        and not secrets.compare_digest(user.totp_secret_hash, hash_totp_secret(secret))
+    ) or not verify_totp(secret, payload.code):
+        raise HTTPException(status_code=401, detail="Authenticator code is invalid")
+
+    user.totp_enabled = False
+    user.totp_secret = None
+    user.totp_secret_hash = None
+    db.add(
+        AuditEvent(
+            actor_user_id=user.id,
+            action="user.mfa_disabled",
+            target_type="user",
+            target_id=user.id,
+            details="Authenticator-based MFA disabled",
+        )
+    )
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+async def _replace_image(
+    request: Request,
+    user: User,
+    db: AsyncSession,
+    *,
+    kind: MediaKind,
+    attribute: str,
+    clear_gradient: bool = False,
+) -> str:
+    content, extension = await read_upload(request.stream(), kind)
+    path, url = write_image(content, extension, kind)
+    previous_url = getattr(user, attribute)
+    setattr(user, attribute, url)
+    if clear_gradient:
+        user.profile_gradient_start = user.profile_gradient_end = None
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        path.unlink(missing_ok=True)
+        raise
+    if previous_url != url:
+        delete_image(previous_url, kind)
+    return url
+
+
+@router.post("/me/avatar", dependencies=[Depends(require_csrf)])
+async def upload_current_user_avatar(
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    return {
+        "avatar_url": await _replace_image(
+            request, user, db, kind="avatars", attribute="avatar_url"
+        )
+    }
+
+
+@router.post("/me/profile-background", dependencies=[Depends(require_csrf)])
+async def upload_profile_background(
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    """Upload or replace the profile background image (clears any gradient)."""
+    url = await _replace_image(
+        request,
+        user,
+        db,
+        kind="backgrounds",
+        attribute="profile_background_url",
+        clear_gradient=True,
+    )
+    return {"profile_background_url": url}
+
+
+@router.delete("/me/profile-background", status_code=204, dependencies=[Depends(require_csrf)])
+async def remove_profile_background(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    previous_url, user.profile_background_url = user.profile_background_url, None
+    await db.commit()
+    delete_image(previous_url, "backgrounds")
+    return Response(status_code=204)
+
+
+async def _presence(db: AsyncSession, user: User) -> PresenceResponse:
+    until = user.invisible_until
+    if until is not None and until.tzinfo is None:
+        until = until.replace(tzinfo=UTC)
+    return PresenceResponse(
+        status=user.presence_status,  # type: ignore[arg-type]
+        custom_status=user.custom_status,
+        invisible_until=until,
+        effective=await presence_for(db, user),
+    )
+
+
+@router.get("/me/presence", response_model=PresenceResponse)
+async def read_presence(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> PresenceResponse:
+    if expire_invisibility(user):
+        await db.commit()
+    return await _presence(db, user)
+
+
+@router.put("/me/presence", response_model=PresenceResponse, dependencies=[Depends(require_csrf)])
+async def update_presence(
+    payload: PresenceUpdateRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> PresenceResponse:
+    fields = payload.model_fields_set
+    if "status" in fields and payload.status is not None:
+        user.presence_status = payload.status
+        user.invisible_until = (
+            datetime.now(UTC) + timedelta(minutes=payload.invisible_minutes)
+            if payload.status == "invisible" and payload.invisible_minutes
+            else None
+        )
+        if payload.status == "online":
+            user.last_active_at = datetime.now(UTC)
+    if "custom_status" in fields:
+        user.custom_status = payload.custom_status
+    await db.commit()
+    return await _presence(db, user)
+
+
+@router.post(
+    "/me/presence/heartbeat",
+    response_model=PresenceResponse,
+    dependencies=[Depends(require_csrf)],
+)
+async def presence_heartbeat(
+    payload: PresenceHeartbeatRequest,
+    session: Session = Depends(get_current_session),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> PresenceResponse:
+    """Client heartbeat (~every 60 s while a HungerNet tab is open).
+
+    Keeps the session "connected" even when no other API calls are made and records real
+    user activity for automatic idle detection. Also restores normal presence once a
+    temporary invisibility window has expired.
+    """
+    now = datetime.now(UTC)
+    session.last_seen_at = now
+    if payload.active:
+        last_active = user.last_active_at
+        if last_active is not None and last_active.tzinfo is None:
+            last_active = last_active.replace(tzinfo=UTC)
+        if last_active is None or now - last_active >= HEARTBEAT_INTERVAL / 2:
+            user.last_active_at = now
+    expire_invisibility(user, now=now)
+    await db.commit()
+    return await _presence(db, user)
+
+
+@router.get("/me/identities", response_model=list[LinkedIdentityResponse])
+async def list_linked_identities(
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> list[LinkedIdentityResponse]:
+    identities = await db.scalars(
+        select(Identity).where(Identity.user_id == user_id).order_by(Identity.created_at)
+    )
+    return [
+        LinkedIdentityResponse(
+            provider=item.provider,
+            linked_at=item.created_at,
+            provider_email=item.provider_email,
+        )
+        for item in identities
+    ]
+
+
+@router.post(
+    "/me/identities/{provider}/start",
+    dependencies=[Depends(require_csrf), Depends(require_sudo)],
+)
+async def start_identity_link(
+    provider: str,
+    request: Request,
+    response: Response,
+    session: Session = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, str]:
+    provider = provider.lower()
+    if provider not in settings.allowed_oauth_providers:
+        raise HTTPException(status_code=404, detail="Unsupported OAuth provider")
+    provider_settings = await load_provider_config(provider, db)
+    if provider_settings is None:
+        raise HTTPException(status_code=404, detail="Unsupported OAuth provider")
+
+    redirect_uri = f"{OAUTH_CALLBACK_ENDPOINT.rstrip('/')}/auth/oauth/{provider}/callback"
+    # Return to the Account app that started the link (normal, workers, or local mode).
+    origin = request.headers.get("origin", "")
+    account_origin = origin if origin in ACCOUNT_ORIGINS else RETURN_ORIGINS[0]
+    return_to = f"{account_origin}/security"
+    try:
+        transaction, state, challenge = await AuthService.begin_oauth(
+            db,
+            provider=provider,
+            redirect_uri=redirect_uri,
+            return_to=return_to,
+            purpose="link",
+            user_id=session.user_id,
+            session_id=session.id,
+        )
+        url = authorization_url(
+            provider,
+            state=state,
+            nonce=transaction.nonce,
+            code_challenge=challenge,
+            redirect_uri=redirect_uri,
+            config=provider_settings,
+        )
+    except (AuthFlowError, OAuthProviderError) as error:
+        raise HTTPException(status_code=503, detail="OAuth provider is unavailable") from error
+    response.set_cookie(
+        f"{settings.csrf_cookie_name}_oauth",
+        state,
+        max_age=600,
+        secure=settings.session_cookie_secure,
+        httponly=True,
+        samesite="lax",
+        domain=(
+            None
+            if is_workers_dev_origin(request.headers.get("origin", ""))
+            else NORMAL_SHARED_COOKIE_DOMAIN
+        ),
+        path=f"{API_ROUTE_PREFIX}/auth/oauth/{provider}/callback",
+    )
+    return {"authorization_url": url}
+
+
+@router.delete(
+    "/me/identities/{provider}",
+    status_code=204,
+    dependencies=[Depends(require_csrf), Depends(require_sudo)],
+)
+async def unlink_identity(
+    provider: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    identity = await db.scalar(
+        select(Identity).where(Identity.user_id == user.id, Identity.provider == provider.lower())
+    )
+    if identity is None:
+        raise HTTPException(status_code=404, detail="Linked identity not found")
+    identity_count = await db.scalar(
+        select(func.count()).select_from(Identity).where(Identity.user_id == user.id)
+    )
+    if (identity_count or 0) <= 1 and not user.password_hash:
+        raise HTTPException(status_code=409, detail="Cannot remove the last sign-in method")
+    db.add(
+        AuditEvent(
+            actor_user_id=user.id,
+            action="identity.unlinked",
+            target_type="identity",
+            target_id=identity.id,
+            details=f"Unlinked provider {identity.provider}",
+        )
+    )
+    await db.delete(identity)
+    await db.commit()
+    return Response(status_code=204)
+
+
+@router.get("/me/sessions", response_model=list[SessionDeviceResponse])
+async def list_sessions(
+    current: Session = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> list[SessionDeviceResponse]:
+    sessions = await db.scalars(
+        select(Session)
+        .where(Session.user_id == current.user_id, Session.revoked_at.is_(None))
+        .order_by(Session.last_seen_at.desc())
+    )
+    return [
+        SessionDeviceResponse(
+            id=item.id,
+            device_label=item.device_label,
+            created_at=item.created_at,
+            last_seen_at=item.last_seen_at,
+            expires_at=item.expires_at,
+            current=item.id == current.id,
+        )
+        for item in sessions
+    ]
+
+
+@router.delete("/me/sessions/{session_id}", status_code=204, dependencies=[Depends(require_csrf)])
+async def revoke_session(
+    session_id: str,
+    request: Request,
+    user_id: str = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    session = await db.scalar(
+        select(Session).where(
+            Session.id == session_id, Session.user_id == user_id, Session.revoked_at.is_(None)
+        )
+    )
+    if session is None:
+        raise HTTPException(status_code=404, detail="Session not found")
+    session.revoked_at = datetime.now(UTC)
+    await db.commit()
+    response = Response(status_code=204)
+    current_token = request.cookies.get(settings.session_cookie_name)
+    current_claims = verify_session_token(current_token) if current_token else None
+    if current_claims and current_claims.get("sid") == session_id:
+        cookie_domain = (
+            None
+            if is_workers_dev_origin(request.headers.get("origin", ""))
+            else NORMAL_SHARED_COOKIE_DOMAIN
+        )
+        response.delete_cookie(settings.session_cookie_name, domain=cookie_domain, path="/")
+    return response
+
+
+@router.delete("/me/sessions", status_code=204, dependencies=[Depends(require_csrf)])
+async def revoke_other_sessions(
+    current: Session = Depends(get_current_session),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    sessions = await db.scalars(
+        select(Session).where(Session.user_id == current.user_id, Session.revoked_at.is_(None))
+    )
+    now = datetime.now(UTC)
+    for session in sessions:
+        if session.id != current.id:
+            session.revoked_at = now
+    await db.commit()
+    return Response(status_code=204)

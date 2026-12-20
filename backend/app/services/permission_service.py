@@ -20,7 +20,18 @@ PERMISSIONS: dict[str, str] = {
     "admin.roles.manage": "Edit roles and assign them to users",
     "admin.audit.read": "Read the audit log",
     "admin.sso.manage": "Configure single sign-on providers",
-    "admin.projects.manage": "Manage the project catalog and its publication",
+    "admin.projects.manage": "Moderate every project, collections, and the project taxonomy",
+    "projects.create": "Create and edit your own projects on HungerNet (drafts need review)",
+    "projects.publish": "Publish your own projects without review",
+}
+
+# Display groups for the admin permission matrix (every registered node appears once).
+PERMISSION_GROUPS: dict[str, list[str]] = {
+    "Admin application": ["admin.access"],
+    "Users": ["admin.users.read", "admin.users.update"],
+    "Roles": ["admin.roles.create", "admin.roles.manage"],
+    "Security": ["admin.audit.read", "admin.sso.manage"],
+    "Projects": ["admin.projects.manage", "projects.create", "projects.publish"],
 }
 PERMISSION_REGISTRY = frozenset(PERMISSIONS)
 ADMIN_ACCESS_PERMISSION = "admin.access"
@@ -43,6 +54,18 @@ def is_superuser(user: User) -> bool:
 
 def requires_mfa(user: User) -> bool:
     return is_superuser(user) or any(role.requires_mfa for role in user.roles)
+
+
+def ungrantable_nodes(actor: User, keys: list[str] | set[str]) -> list[str]:
+    """Nodes in ``keys`` that ``actor`` may not hand out.
+
+    The grant ceiling: superusers may grant anything; everyone else may only grant (or take
+    away) permission nodes they currently hold themselves.
+    """
+    if is_superuser(actor):
+        return []
+    held = set(PermissionService.effective_permissions(actor))
+    return sorted(set(keys) - held)
 
 
 class PermissionService:
