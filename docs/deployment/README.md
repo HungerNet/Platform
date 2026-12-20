@@ -2,8 +2,8 @@
 
 | Piece | How | Doc |
 | --- | --- | --- |
-| Backend API (option A) | Docker Compose on a VPS (Postgres, Redis, API, Caddy), deployed by `.github/workflows/deploy-api.yml` | [backend-vps.md](backend-vps.md) |
-| Backend API (option B) | Calagopus / Pterodactyl panel with the HungerNet egg | [calagopus.md](calagopus.md) |
+| Backend API (in use) | Calagopus / Pterodactyl panel with the HungerNet egg; restart the server to deploy | [calagopus.md](calagopus.md) |
+| Backend API (alternative) | Docker Compose on a VPS (Postgres, Redis, API, Caddy), deployed by running `.github/workflows/deploy-api.yml` by hand | [backend-vps.md](backend-vps.md) |
 | Frontends | Cloudflare (Workers with static assets), one project per app | below |
 
 ## Release checklist (backend)

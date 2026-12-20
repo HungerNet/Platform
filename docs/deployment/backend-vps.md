@@ -13,7 +13,7 @@
 
    Full list: [../environment.md](../environment.md).
 3. Point DNS for the API host at the VPS; allow TCP 80/443 and UDP 443; restrict SSH.
-4. Configure the GitHub `production-api` environment secrets used by `.github/workflows/deploy-api.yml`: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` (absolute), `VPS_ENV_FILE` (absolute path of the file above), `DEPLOY_SSH_PRIVATE_KEY`, `DEPLOY_KNOWN_HOSTS`, `GHCR_DEPLOY_USER`, `GHCR_DEPLOY_TOKEN` (`read:packages`).
+4. Configure the GitHub `production-api` environment secrets used by `.github/workflows/deploy-api.yml` (run by hand from the Actions tab; it does not run on push): `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` (absolute), `VPS_ENV_FILE` (absolute path of the file above), `DEPLOY_SSH_PRIVATE_KEY`, `DEPLOY_KNOWN_HOSTS`, `GHCR_DEPLOY_USER`, `GHCR_DEPLOY_TOKEN` (`read:packages`).
 
 ## Deploys and updates
 

@@ -1,8 +1,9 @@
 name: Build and deploy API
 
+# Manual only (Actions > Build and deploy API > Run workflow). Production runs on Calagopus
+# (docs/deployment/calagopus.md), which deploys itself on restart; this workflow is for the
+# optional VPS setup (docs/deployment/backend-vps.md) and needs its secrets configured.
 on:
-  push:
-    branches: [master]
   workflow_dispatch:
 
 permissions:
