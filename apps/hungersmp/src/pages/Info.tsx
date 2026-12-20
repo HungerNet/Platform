@@ -1,8 +1,10 @@
-import { Button, PageHeader, usePageTitle } from "@hungernet/ui";
+import { Button, usePageTitle } from "@hungernet/ui";
+import { PageHero } from "../components/PageHero";
 import { Check, CircleHelp, Cpu, Gamepad2, Globe, Info as InfoIcon, ShieldCheck, ShoppingBag, Sparkles, Users, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { JoinActions } from "../components/JoinActions";
 import { LiveStatus } from "../components/LiveStatus";
+import { COMPARISON } from "../content";
 
 const FEATURES = [
   { icon: <Gamepad2 />, title: "Version", description: "We run Minecraft 1.21.11, but support clients 1.21+. Bedrock clients are also supported." },
@@ -15,26 +17,12 @@ const FEATURES = [
   { icon: <ShoppingBag />, title: "Store", description: "There's no store or paid features. The server is free to play and doesn't sell in-game items or advantages." },
 ];
 
-const COMPARISON = [
-  { label: "Clear, simple rules", other: true },
-  { label: "Active Discord community", other: true },
-  { label: "Stable uptime & low latency", other: true },
-  { label: "Whitelist-free access", other: true },
-  { label: "Basic anti-cheat protection", other: true },
-  { label: "Strong anti-cheat enforcement", other: false },
-  { label: "Anarchy freedom", other: false },
-  { label: "Active development & frequent updates", other: false },
-  { label: "No pay-to-win or paid advantages", other: false },
-  { label: "Transparent moderation", other: false },
-  { label: "High-performance server hardware", other: false },
-  { label: "Minimal, Vanilla+ mod list", other: false },
-];
-
 export function Info() {
   usePageTitle("Server info", "Hunger SMP");
   return (
+    <>
+      <PageHero eyebrow="Server info" title="Everything before you join." description="Everything you need to know before joining the Hunger SMP." actions={<LiveStatus />} />
     <div className="hn-container smp-page">
-      <PageHeader title="Server info" description="Everything you need to know before joining the Hunger SMP." actions={<LiveStatus />} />
       <div className="hn-features" style={{ ["--feature-min" as string]: "15rem" } as React.CSSProperties}>
         {FEATURES.map((item) => (
           <article key={item.title} className="hn-feature">
@@ -49,7 +37,7 @@ export function Info() {
 
       <section className="hn-band" aria-labelledby="compare-title">
         <div className="hn-band-head">
-          <span className="hn-eyebrow">Side by side</span>
+          <span className="smp-label">Side by side</span>
           <h2 id="compare-title">Other servers vs Hunger SMP</h2>
           <p>A direct comparison of what we stand for and offer.</p>
         </div>
@@ -91,5 +79,6 @@ export function Info() {
         </div>
       </div>
     </div>
+    </>
   );
 }

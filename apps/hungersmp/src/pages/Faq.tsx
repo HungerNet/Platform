@@ -1,4 +1,5 @@
-import { Button, DiscordIcon, FaqAccordion, PageHeader, usePageTitle } from "@hungernet/ui";
+import { Button, DiscordIcon, FaqAccordion, usePageTitle } from "@hungernet/ui";
+import { PageHero } from "../components/PageHero";
 import { BookOpen } from "lucide-react";
 import { DISCORD_URL, SERVER_ADDRESS } from "../server";
 
@@ -15,8 +16,9 @@ const FAQS = [
 export function Faq() {
   usePageTitle("FAQ", "Hunger SMP");
   return (
+    <>
+      <PageHero eyebrow="FAQ" title="Questions, answered." description="Answers to the most common questions about the Hunger SMP." />
     <div className="hn-container hn-container--narrow smp-page">
-      <PageHeader title="FAQ" description="Answers to the most common questions about the Hunger SMP." />
       <FaqAccordion items={FAQS} />
       <div className="hn-cta" style={{ marginTop: "var(--space-12)" }}>
         <div>
@@ -33,5 +35,6 @@ export function Faq() {
         </div>
       </div>
     </div>
+    </>
   );
 }

@@ -53,7 +53,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   if (asChild) {
     return (
       <Slot.Root ref={ref} className={classes} {...props}>
-        {children}
+        {leadingIcon}
+        <Slot.Slottable>{children}</Slot.Slottable>
+        {trailingIcon}
       </Slot.Root>
     );
   }

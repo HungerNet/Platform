@@ -1,9 +1,8 @@
 import { Skeleton } from "@hungernet/ui";
-import { useServerStatus } from "../server";
+import { useServerStatus, type ServerStatus } from "../server";
 
-/** Online state + player count from mcsrvstat.us. Renders nothing if the lookup fails. */
-export function LiveStatus() {
-  const status = useServerStatus();
+/** Online state + player count. Pass `status` when the page already holds it (one request per page). */
+export function LiveStatusView({ status }: { status: ServerStatus | null | undefined }) {
   if (status === null) return null;
   return (
     <div className="smp-live" aria-live="polite">
@@ -11,7 +10,7 @@ export function LiveStatus() {
         <Skeleton width={180} height={16} />
       ) : (
         <>
-          <span className="smp-live-dot" data-online={status.online || undefined} aria-hidden="true" />
+          <span className="smp-live-dot hn-ping" data-online={status.online || undefined} aria-hidden="true" />
           <span>
             {status.online ? (
               <>
@@ -33,4 +32,9 @@ export function LiveStatus() {
       )}
     </div>
   );
+}
+
+/** Self-fetching variant from mcsrvstat.us. Renders nothing if the lookup fails. */
+export function LiveStatus() {
+  return <LiveStatusView status={useServerStatus()} />;
 }

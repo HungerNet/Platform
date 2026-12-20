@@ -285,7 +285,7 @@
     font-variant-numeric: tabular-nums;
     letter-spacing: var(--tracking-tight);
   }
-  .hn-live-stat span {
+  .hn-live-stat > span {
     color: var(--text-subtle);
     font-size: var(--text-xs);
     text-transform: uppercase;

@@ -24,6 +24,7 @@ export { Checkbox, Field, Input, RadioCards, SearchInput, Select, Switch, Textar
 export type { FieldProps, InputProps, RadioCardOption, SelectOption, SelectProps, ToggleRowProps } from "./Form";
 export { AppShell, EcosystemFooter, PageHeader, SettingsSection, SidebarNav, SiteHeader } from "./Layout";
 export type { AppShellProps, EcosystemFooterProps, NavItem, PageHeaderProps, SidebarSection, SiteHeaderProps } from "./Layout";
+export { Aurora, CountUp, Marquee, Particles, useMotion } from "./Motion";
 export { Markdown, MarkdownRenderer, parseMarkdown, renderInline, safeUrl } from "./Markdown";
 export { Breadcrumbs, NavTabs, SegmentedControl, Tabs } from "./Navigation";
 export type { Crumb, NavTabItem, SegmentedOption, TabItem, TabsProps } from "./Navigation";

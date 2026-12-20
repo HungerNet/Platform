@@ -1,4 +1,5 @@
-import { Button, PageHeader, usePageTitle } from "@hungernet/ui";
+import { Button, usePageTitle } from "@hungernet/ui";
+import { PageHero } from "../components/Showcase";
 import { BatteryCharging, Check, Download, Lightbulb, Palette, Puzzle, Search, Sparkles, Star, X, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -30,8 +31,9 @@ const COMPARISON = [
 export function Features() {
   usePageTitle("Features", "OptiFine for Fabric");
   return (
+    <>
+      <PageHero eyebrow="What's inside" title="Features" description="Everything included in OptiFine for Fabric, and why each piece matters." />
     <div className="hn-container off-page">
-      <PageHeader title="Features" description="Everything included in OptiFine for Fabric, and why each piece matters." />
       <div className="hn-features">
         {FEATURES.map((item) => (
           <article key={item.title} className="hn-feature">
@@ -87,5 +89,6 @@ export function Features() {
         </div>
       </div>
     </div>
+    </>
   );
 }

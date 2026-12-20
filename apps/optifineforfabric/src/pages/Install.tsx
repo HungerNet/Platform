@@ -1,4 +1,5 @@
-import { Button, DiscordIcon, PageHeader, usePageTitle } from "@hungernet/ui";
+import { Button, DiscordIcon, usePageTitle } from "@hungernet/ui";
+import { PageHero } from "../components/Showcase";
 import { CircleHelp, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DISCORD_URL } from "../project";
@@ -13,8 +14,9 @@ const TROUBLESHOOTING = [
 export function Install() {
   usePageTitle("Install", "OptiFine for Fabric");
   return (
+    <>
+      <PageHero eyebrow="Install" title="Installation guide" description="Install OptiFine for Fabric with the Modrinth App." />
     <div className="hn-container hn-container--narrow off-page">
-      <PageHeader title="Installation guide" description="Install OptiFine for Fabric with the Modrinth App." />
       <ol className="hn-steps">
         <li>
           <h3>Install the Modrinth App</h3>
@@ -78,5 +80,6 @@ export function Install() {
         </div>
       </div>
     </div>
+    </>
   );
 }

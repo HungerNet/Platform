@@ -18,7 +18,7 @@ const NAV = [
 function Brand() {
   return (
     <span className="smp-brand">
-      <span className="smp-brand-moon" aria-hidden="true" />
+      <img src="/brand/hunger-smp.png" alt="" width={30} height={30} className="smp-brand-logo" />
       Hunger SMP
     </span>
   );

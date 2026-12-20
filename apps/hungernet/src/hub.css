@@ -18,11 +18,17 @@ a.hn-badge:hover {
 
 /* Home hero ------------------------------------------------------------------------ */
 .hub-hero {
+  position: relative;
+  overflow: hidden;
   padding-block: clamp(var(--space-10), 9vh, var(--space-20)) var(--space-10);
   border-bottom: 1px solid var(--border);
   background:
     radial-gradient(60rem 22rem at 50% -8rem, var(--accent-soft), transparent 70%),
     var(--bg);
+}
+.hub-hero-inner {
+  position: relative;
+  z-index: 1;
 }
 .hub-hero-title {
   font-family: var(--font-display);

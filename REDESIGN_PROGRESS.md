@@ -61,4 +61,4 @@ the first unchecked item. Baseline: tag `pre-redesign` / branch `pre-redesign-ba
 
 ## Status (2026-12-19)
 
-Implementation complete and left uncommitted in the working tree for review. Not deployed. Not tested against PostgreSQL (none available locally); see docs/deployment/redesign-release.md for the rehearsal procedure.
+Implementation complete. Committed and pushed to `master` by the owner as 3f0cb3b and 5339100. The push triggers the "Build and deploy API" workflow (API image + `alembic upgrade` on production); Cloudflare frontends are not deployed by it. Not tested against PostgreSQL (none available locally); see docs/deployment/redesign-release.md for the rehearsal procedure.

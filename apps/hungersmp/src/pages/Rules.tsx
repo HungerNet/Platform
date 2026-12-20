@@ -1,4 +1,5 @@
-import { Button, DiscordIcon, FaqAccordion, PageHeader, usePageTitle } from "@hungernet/ui";
+import { Button, DiscordIcon, FaqAccordion, usePageTitle } from "@hungernet/ui";
+import { PageHero } from "../components/PageHero";
 import { CircleCheck, CircleHelp, CircleX } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -117,8 +118,9 @@ const SECTIONS = [
 export function Rules() {
   usePageTitle("Rules", "Hunger SMP");
   return (
+    <>
+      <PageHero eyebrow="Rules" title="Few rules, all enforced." description="Open each section to see what's allowed. These rules apply only to the Minecraft server." />
     <div className="hn-container hn-container--narrow smp-page">
-      <PageHeader title="Rules" description="Open each section to see what's allowed. These rules apply only to the Minecraft server." />
       <FaqAccordion items={SECTIONS} />
       <div className="hn-cta" style={{ marginTop: "var(--space-12)" }}>
         <div>
@@ -135,5 +137,6 @@ export function Rules() {
         </div>
       </div>
     </div>
+    </>
   );
 }

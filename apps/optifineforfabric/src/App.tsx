@@ -21,9 +21,7 @@ const NAV = [
 function Brand() {
   return (
     <span className="off-brand">
-      <span className="off-brand-mark" aria-hidden="true">
-        OF
-      </span>
+      <img src="/brand/optifineforfabric.png" alt="" width={28} height={28} className="off-brand-logo" />
       OptiFine for Fabric
     </span>
   );

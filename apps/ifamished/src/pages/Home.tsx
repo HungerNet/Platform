@@ -1,4 +1,4 @@
-import { Button, ErrorState, usePageTitle } from "@hungernet/ui";
+import { Button, CountUp, ErrorState, usePageTitle } from "@hungernet/ui";
 import { ArrowRight, Boxes, Mail, Puzzle, Users, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 import { formatCount, useModrinthDownloads, usePortfolioProjects } from "../data";
@@ -27,7 +27,7 @@ export function Home() {
   return (
     <>
       <section className="hn-container hn-container--wide if-hero">
-        <div className="if-hero-text">
+        <div className="if-hero-text hn-hero-enter">
           <span className="if-role">Developer · Creator · Infrastructure engineer</span>
           <h1 className="if-hero-title">
             Building modern Minecraft tools, performance mods, and server infrastructure.
@@ -47,12 +47,14 @@ export function Home() {
             </Button>
           </div>
         </div>
-        <div className="if-hero-side">
-          <img className="if-avatar" src="/images/profile.png" alt="iFamished's Minecraft avatar" width={160} height={160} />
+        <div className="if-hero-side" data-reveal="scale">
+          <img className="if-avatar hn-float" src="/images/profile.png" alt="iFamished's Minecraft avatar" width={160} height={160} />
           <div className="if-stats">
             {stats.map((stat) => (
               <div key={stat.label} className="hn-live-stat">
-                <strong>{stat.value}</strong>
+                <strong>
+                  <CountUp value={stat.value} />
+                </strong>
                 <span>{stat.label}</span>
               </div>
             ))}

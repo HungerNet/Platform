@@ -1,19 +1,22 @@
-/* OptiFine for Fabric — performance tooling. Amber on warm charcoal, tight and technical. */
+/*
+ * OptiFine for Fabric — amber glass over deep navy, as the original site was, with the gold
+ * and crimson of the pixel logo as supporting colours. Pill buttons, glass panels, warm glows.
+ */
 @layer theme {
   [data-theme="optifineforfabric"] {
     color-scheme: dark;
-    --bg: #0f0d0b;
-    --bg-subtle: #14110e;
-    --surface: #191512;
-    --surface-raised: #211c17;
-    --surface-sunken: #0c0a08;
-    --surface-hover: #29231d;
-    --overlay: #1d1814;
-    --border: #2e2720;
-    --border-strong: #43392f;
-    --text: #f6efe6;
-    --text-muted: #b9ab9a;
-    --text-subtle: #85786a;
+    --bg: #080c13;
+    --bg-subtle: #0b1019;
+    --surface: #10161f;
+    --surface-raised: #151c28;
+    --surface-sunken: #06090f;
+    --surface-hover: #1b2331;
+    --overlay: #131a25;
+    --border: #1f2734;
+    --border-strong: #2f3949;
+    --text: #f7f1e8;
+    --text-muted: #b8afa2;
+    --text-subtle: #847b70;
     --primary: #f5b15d;
     --primary-hover: #ffc276;
     --primary-fg: #1d1206;
@@ -25,10 +28,24 @@
     --link: #ffc77f;
     --focus-ring: #f5b15d;
     --selection: rgb(245 177 93 / 0.28);
-    --radius-sm: 4px;
-    --radius-md: 6px;
-    --radius-lg: 8px;
-    --radius-xl: 12px;
-    --header-border: #2a241e;
+    --radius-md: 12px;
+    --radius-lg: 18px;
+    --radius-xl: 28px;
+    --btn-radius: var(--radius-full);
+    --header-bg: color-mix(in srgb, #080c13 66%, transparent);
+    --header-border: rgb(245 177 93 / 0.1);
+
+    /* Site palette (gold + crimson from the logo) */
+    --off-amber: #f5b15d;
+    --off-gold: #ffc21f;
+    --off-honey: #f7d77a;
+    --off-crimson: #c9393f;
+    --off-bone: #ddd2b5;
+    --off-glass: linear-gradient(180deg, rgb(22 29 41 / 0.66), rgb(10 14 22 / 0.72));
+    --off-glass-border: rgb(245 177 93 / 0.16);
+    --aurora-a: rgb(245 177 93 / 0.28);
+    --aurora-b: rgb(201 57 63 / 0.2);
+    --aurora-c: rgb(247 215 122 / 0.14);
+    --grid-color: rgb(245 177 93 / 0.045);
   }
 }

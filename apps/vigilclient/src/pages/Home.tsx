@@ -31,7 +31,7 @@ export function Home() {
   return (
     <>
       <section className="vg-hero">
-        <div className="hn-container hn-container--wide hn-hero hn-hero--center">
+        <div className="hn-container hn-container--wide hn-hero hn-hero--center hn-hero-enter">
           <span className="hn-hero-eyebrow">For Hypixel on Lunar Client 1.8.9 · Windows</span>
           <h1 className="hn-hero-title vg-title">Cheat detection that shows its work.</h1>
           <p className="hn-hero-lede">

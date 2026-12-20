@@ -2,6 +2,7 @@ import { fetchCollectionProjects, fetchDirectoryMeta, fetchProjects } from "@hun
 import { useAuth } from "@hungernet/auth";
 import type { DirectoryMeta, ProjectCategory, ProjectSummary } from "@hungernet/types";
 import {
+  Aurora,
   Button,
   CATEGORY_LABELS,
   EmptyState,
@@ -76,7 +77,7 @@ export function CardGridSkeleton({ count = 6 }: { count?: number }) {
 
 export function ProjectGrid({ projects }: { projects: ProjectSummary[] }) {
   return (
-    <div className="hub-grid">
+    <div className="hub-grid" data-reveal-group>
       {projects.map((project) => (
         <ProjectCard key={project.id} project={project} to={`/p/${project.slug}`} />
       ))}
@@ -105,7 +106,8 @@ export function Home() {
   return (
     <>
       <section className="hub-hero">
-        <div className="hn-container hn-container--wide">
+        <Aurora />
+        <div className="hn-container hn-container--wide hn-hero-enter hub-hero-inner">
           <p className="hn-eyebrow">The HungerNet directory</p>
           <h1 className="hub-hero-title">Mods, clients, servers and tools — built in the open.</h1>
           <p className="hn-lede">

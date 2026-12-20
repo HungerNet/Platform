@@ -1,5 +1,6 @@
 import type { ModrinthVersion } from "@hungernet/api-client";
-import { Badge, Button, EmptyState, ErrorState, PageHeader, SearchInput, Select, Skeleton, usePageTitle } from "@hungernet/ui";
+import { Badge, Button, EmptyState, ErrorState, SearchInput, Select, Skeleton, usePageTitle } from "@hungernet/ui";
+import { PageHero } from "../components/Showcase";
 import { ChevronRight, SearchX } from "lucide-react";
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -48,8 +49,8 @@ export function Download() {
   const latest = list.find((version) => version.version_type === "release") ?? list[0];
 
   return (
-    <div className="hn-container off-page">
-      <PageHeader
+    <>
+      <PageHero eyebrow="Releases"
         title="Download"
         description="Choose the release that matches your Minecraft version. Every version is published on Modrinth."
         actions={
@@ -62,6 +63,7 @@ export function Download() {
           )
         }
       />
+    <div className="hn-container off-page">
       <div className="hn-toolbar off-filters">
         <div style={{ flex: "1 1 14rem" }}>
           <SearchInput aria-label="Search versions" placeholder="Search versions" value={q} onChange={(event) => set("q", event.target.value)} />
@@ -117,6 +119,7 @@ export function Download() {
         </ul>
       )}
     </div>
+    </>
   );
 }
 

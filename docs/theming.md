@@ -45,3 +45,22 @@ To add a theme: create `themes/<name>.css` with a `[data-theme="<name>"]` block 
 Built on Radix primitives (`radix-ui`): dialogs, menus, selects, checkboxes, switches, radio cards, tabs, segmented controls, tooltips, toasts, accordions, sliders. No native `<select>`, colour pickers or browser `confirm()` dialogs: use `Select`, `useConfirm()` / `ConfirmDialog` (with optional type-to-confirm) and `useToast()` from `UIProvider`. Shared states: `LoadingState`, `EmptyState`, `ErrorState`, `NotFoundState`, `Skeleton`.
 
 Brand: `HungerNetMark` / `HungerNetLogo` (`mono`, `ember`, `labs` variants) in `packages/ui/src/Brand.tsx`, drawn from the 1024 px source icons in the repo root.
+
+## Motion
+
+Shared motion lives in `packages/styles/src/motion.css`; `packages/ui/src/Motion.tsx` decides when it runs.
+`UIProvider` mounts `useMotion`, which:
+
+- marks `<html data-scrolled>` once the page scrolls (the header gains a shadow);
+- adds `.hn-motion` to `<html>` and reveals elements as they scroll into view, staggering whatever arrives together.
+
+Revealed automatically: `.hn-band-head`, `.hn-features > *`, `.hn-steps > li`, `.hn-cta`, `.hn-screenshot`, plus anything with
+`data-reveal` (`data-reveal="scale"` to zoom in) and every child of a `data-reveal-group`.
+
+Utility classes: `.hn-hero-enter` (children rise in reading order on load), `.hn-float`, `.hn-glow-pulse`, `.hn-ping`,
+`.hn-text-shimmer`, `.hn-shine`, `.hn-twinkle`. Components: `Aurora` (drifting colour fields, `--aurora-a/b/c`),
+`Particles` (rising sparks; `--particle-color`, `--particle-radius`), `Marquee`, and `CountUp` (counts the first number in a
+string up from zero when visible).
+
+Easing: `--ease-out-expo` for arrivals, `--ease-spring` for lifts and presses. Everything is static when the visitor prefers
+reduced motion, and nothing is hidden without JavaScript.

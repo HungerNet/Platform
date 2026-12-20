@@ -1,38 +1,51 @@
 /*
- * Hunger SMP — night server. Moonlit violet over deep indigo night.
- * (Shifted from periwinkle #a9b7ff toward violet so it no longer collides with Vigil's
- * iris #8fa8ff; the night-sky identity is unchanged.)
+ * Hunger SMP — night server. Periwinkle over deep navy, as the original site was, with the
+ * diamond cyan of the crossed swords in the logo as the second colour. Glass panels, pill
+ * buttons and soft glows carry the original identity.
  */
 @layer theme {
   [data-theme="hungersmp"] {
     color-scheme: dark;
-    --bg: #0a0914;
-    --bg-subtle: #0e0c1b;
-    --surface: #13112a;
-    --surface-raised: #1a1735;
-    --surface-sunken: #0c0b18;
-    --surface-hover: #211d40;
-    --overlay: #17142f;
-    --border: #282448;
-    --border-strong: #3a345f;
-    --text: #efedff;
-    --text-muted: #aca7d0;
-    --text-subtle: #7a74a3;
-    --primary: #b9a6ff;
-    --primary-hover: #cbbcff;
-    --primary-fg: #120d2b;
-    --accent: #b9a6ff;
-    --accent-hover: #cbbcff;
-    --accent-fg: #120d2b;
-    --accent-soft: rgb(185 166 255 / 0.14);
-    --accent-text: #cbbcff;
-    --link: #cbbcff;
-    --focus-ring: #b9a6ff;
-    --selection: rgb(185 166 255 / 0.3);
-    --radius-md: 10px;
-    --radius-lg: 14px;
-    --radius-xl: 20px;
-    --header-bg: color-mix(in srgb, #0a0914 70%, transparent);
-    --header-border: rgb(185 166 255 / 0.12);
+    --bg: #070b1a;
+    --bg-subtle: #0a1022;
+    --surface: #0e1530;
+    --surface-raised: #131c3b;
+    --surface-sunken: #080d1e;
+    --surface-hover: #18234a;
+    --overlay: #111a37;
+    --border: #1d2850;
+    --border-strong: #2c3a6c;
+    --text: #eef1ff;
+    --text-muted: #a8b1d8;
+    --text-subtle: #737ca6;
+    --primary: #a9b7ff;
+    --primary-hover: #bfcaff;
+    --primary-fg: #0a0f2e;
+    --accent: #a9b7ff;
+    --accent-hover: #bfcaff;
+    --accent-fg: #0a0f2e;
+    --accent-soft: rgb(169 183 255 / 0.14);
+    --accent-text: #c4cdff;
+    --link: #c4cdff;
+    --focus-ring: #a9b7ff;
+    --selection: rgb(169 183 255 / 0.3);
+    --radius-md: 12px;
+    --radius-lg: 18px;
+    --radius-xl: 28px;
+    --btn-radius: var(--radius-full);
+    --header-bg: color-mix(in srgb, #070b1a 64%, transparent);
+    --header-border: rgb(169 183 255 / 0.1);
+
+    /* Site palette */
+    --smp-periwinkle: #a9b7ff;
+    --smp-sky: #8cd8ff;
+    --smp-lilac: #d5c7ff;
+    --smp-diamond: #5ee6dc;
+    --smp-glass: linear-gradient(180deg, rgb(20 30 64 / 0.62), rgb(10 16 38 / 0.7));
+    --smp-glass-border: rgb(169 183 255 / 0.16);
+    --aurora-a: rgb(169 183 255 / 0.32);
+    --aurora-b: rgb(140 216 255 / 0.22);
+    --aurora-c: rgb(213 199 255 / 0.18);
+    --grid-color: rgb(169 183 255 / 0.05);
   }
 }
