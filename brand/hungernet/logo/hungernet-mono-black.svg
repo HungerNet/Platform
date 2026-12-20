@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 56 56" role="img" aria-label="HungerNet">
+  <defs><mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64"><rect width="64" height="64" fill="#fff"/><path d="M1.5 47 63 17.5" stroke="#000" stroke-width="3.4" stroke-linecap="round"/></mask></defs>
+  <path d="M17 18.5h10.2v10.6h9.6V18.5H47v27H36.8V35.4h-9.6v10.1H17z" fill="#0b0b0c" mask="url(#cut)"/>
+</svg>

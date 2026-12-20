@@ -1,0 +1,66 @@
+{
+  "brand": "OptiFine for Fabric",
+  "note": "Site colours from packages/styles/src/themes/optifineforfabric.css.",
+  "colors": {
+    "Brand": {
+      "Amber": [
+        "#f5b15d",
+        "Primary, buttons"
+      ],
+      "Gold": [
+        "#ffc21f",
+        "Logo gold, highlights"
+      ],
+      "Honey": [
+        "#f7d77a",
+        "Soft highlight"
+      ],
+      "Crimson": [
+        "#c9393f",
+        "Logo background red"
+      ],
+      "Bone": [
+        "#ddd2b5",
+        "Logo body"
+      ]
+    },
+    "Site": {
+      "Background": [
+        "#080c13",
+        "Page background"
+      ],
+      "Surface": [
+        "#10161f",
+        "Cards and panels"
+      ],
+      "Surface raised": [
+        "#151c28",
+        "Raised panels, menus"
+      ],
+      "Border": [
+        "#1f2734",
+        "Dividers and outlines"
+      ],
+      "Text": [
+        "#f7f1e8",
+        "Body text"
+      ],
+      "Text muted": [
+        "#b8afa2",
+        "Secondary text"
+      ],
+      "Primary": [
+        "#f5b15d",
+        "Main buttons"
+      ],
+      "Accent": [
+        "#f5b15d",
+        "Highlights, focus"
+      ],
+      "Accent text": [
+        "#ffc77f",
+        "Links and accent text"
+      ]
+    }
+  }
+}

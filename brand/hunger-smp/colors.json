@@ -1,0 +1,78 @@
+{
+  "brand": "Hunger SMP",
+  "note": "Site colours from packages/styles/src/themes/hungersmp.css; Lava and Drumstick sampled from the logo.",
+  "colors": {
+    "Brand": {
+      "Periwinkle": [
+        "#a9b7ff",
+        "Primary, buttons, accents"
+      ],
+      "Sky": [
+        "#8cd8ff",
+        "Gradient partner"
+      ],
+      "Lilac": [
+        "#d5c7ff",
+        "Gradient partner"
+      ],
+      "Diamond": [
+        "#5ee6dc",
+        "Checks, live highlights; the swords"
+      ],
+      "Lava": [
+        "#ea1e0a",
+        "Logo lava"
+      ],
+      "Lava glow": [
+        "#fd9601",
+        "Logo lava highlights"
+      ],
+      "Drumstick": [
+        "#c1390a",
+        "Logo food item"
+      ],
+      "Netherrack": [
+        "#4b010c",
+        "Logo background"
+      ]
+    },
+    "Site": {
+      "Background": [
+        "#070b1a",
+        "Page background"
+      ],
+      "Surface": [
+        "#0e1530",
+        "Cards and panels"
+      ],
+      "Surface raised": [
+        "#131c3b",
+        "Raised panels, menus"
+      ],
+      "Border": [
+        "#1d2850",
+        "Dividers and outlines"
+      ],
+      "Text": [
+        "#eef1ff",
+        "Body text"
+      ],
+      "Text muted": [
+        "#a8b1d8",
+        "Secondary text"
+      ],
+      "Primary": [
+        "#a9b7ff",
+        "Main buttons"
+      ],
+      "Accent": [
+        "#a9b7ff",
+        "Highlights, focus"
+      ],
+      "Accent text": [
+        "#c4cdff",
+        "Links and accent text"
+      ]
+    }
+  }
+}

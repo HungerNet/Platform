@@ -1,0 +1,44 @@
+{
+  "brand": "HungerNet Labs",
+  "note": "Logo colours from packages/ui/src/Brand.tsx. Labs pages use the platform site colours (see ../hungernet).",
+  "colors": {
+    "Logo (labs)": {
+      "Disc": [
+        "#0d1020",
+        "Logo background, centre"
+      ],
+      "Disc edge": [
+        "#04050c",
+        "Logo background, edge"
+      ],
+      "H top": [
+        "#4aa3ff",
+        "H gradient start"
+      ],
+      "H middle": [
+        "#2f74ff",
+        "H gradient middle"
+      ],
+      "H bottom": [
+        "#1f3fe0",
+        "H gradient end"
+      ],
+      "Streak violet": [
+        "#7a2cff",
+        "Streak tail"
+      ],
+      "Streak magenta": [
+        "#c43cff",
+        "Streak body"
+      ],
+      "Streak pink": [
+        "#ffb3f2",
+        "Streak centre"
+      ],
+      "Glow": [
+        "#d83cff",
+        "Streak glow"
+      ]
+    }
+  }
+}

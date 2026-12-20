@@ -1,0 +1,22 @@
+/* Hunger SMP colours. Site colours from packages/styles/src/themes/hungersmp.css; Lava and Drumstick sampled from the logo. */
+:root {
+  /* Brand */
+  --hunger-smp-periwinkle: #a9b7ff;
+  --hunger-smp-sky: #8cd8ff;
+  --hunger-smp-lilac: #d5c7ff;
+  --hunger-smp-diamond: #5ee6dc;
+  --hunger-smp-lava: #ea1e0a;
+  --hunger-smp-lava-glow: #fd9601;
+  --hunger-smp-drumstick: #c1390a;
+  --hunger-smp-netherrack: #4b010c;
+  /* Site */
+  --hunger-smp-background: #070b1a;
+  --hunger-smp-surface: #0e1530;
+  --hunger-smp-surface-raised: #131c3b;
+  --hunger-smp-border: #1d2850;
+  --hunger-smp-text: #eef1ff;
+  --hunger-smp-text-muted: #a8b1d8;
+  --hunger-smp-primary: #a9b7ff;
+  --hunger-smp-accent: #a9b7ff;
+  --hunger-smp-accent-text: #c4cdff;
+}

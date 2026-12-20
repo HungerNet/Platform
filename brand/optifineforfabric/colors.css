@@ -1,0 +1,19 @@
+/* OptiFine for Fabric colours. Site colours from packages/styles/src/themes/optifineforfabric.css. */
+:root {
+  /* Brand */
+  --optifineforfabric-amber: #f5b15d;
+  --optifineforfabric-gold: #ffc21f;
+  --optifineforfabric-honey: #f7d77a;
+  --optifineforfabric-crimson: #c9393f;
+  --optifineforfabric-bone: #ddd2b5;
+  /* Site */
+  --optifineforfabric-background: #080c13;
+  --optifineforfabric-surface: #10161f;
+  --optifineforfabric-surface-raised: #151c28;
+  --optifineforfabric-border: #1f2734;
+  --optifineforfabric-text: #f7f1e8;
+  --optifineforfabric-text-muted: #b8afa2;
+  --optifineforfabric-primary: #f5b15d;
+  --optifineforfabric-accent: #f5b15d;
+  --optifineforfabric-accent-text: #ffc77f;
+}

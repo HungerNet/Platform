@@ -3,12 +3,12 @@ import { cx } from "./cx";
 
 /**
  * The HungerNet mark: a heavy H struck by a white-hot diagonal streak throwing sparks, after the
- * original raster icon (repo root `hungernet-icon-1024 (1).png`). Master files: icons/hungernet.svg.
+ * original raster icon (repo root `hungernet-icon-1024 (1).png`). Master files: brand/hungernet/logo/.
  * Variants:
  *  - "ember": the full-colour mark on its night disc (headers, app icons)
  *  - "labs":  the same mark in HungerNet Labs colours (electric blue H, magenta streak)
  *  - "mono":  the H in currentColor with the streak cut through it (footers, small UI)
- * Geometry is on a 64-unit grid; keep it in step with icons/hungernet.svg.
+ * Geometry is on a 64-unit grid; keep it in step with brand/hungernet/logo/*.svg.
  */
 export type MarkVariant = "mono" | "ember" | "labs";
 

@@ -1,0 +1,13 @@
+/* HungerNet Labs colours. Logo colours from packages/ui/src/Brand.tsx. Labs pages use the platform site colours (see ../hungernet). */
+:root {
+  /* Logo (labs) */
+  --hungernet-labs-disc: #0d1020;
+  --hungernet-labs-disc-edge: #04050c;
+  --hungernet-labs-h-top: #4aa3ff;
+  --hungernet-labs-h-middle: #2f74ff;
+  --hungernet-labs-h-bottom: #1f3fe0;
+  --hungernet-labs-streak-violet: #7a2cff;
+  --hungernet-labs-streak-magenta: #c43cff;
+  --hungernet-labs-streak-pink: #ffb3f2;
+  --hungernet-labs-glow: #d83cff;
+}

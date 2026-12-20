@@ -1,0 +1,24 @@
+/* Vigil colours. Site colours from packages/styles/src/themes/vigil.css. */
+:root {
+  /* Brand */
+  --vigil-mark: #e8ecf3;
+  --vigil-eye: #8fa8ff;
+  --vigil-gold: #e2b866;
+  --vigil-tile-top: #161b27;
+  --vigil-tile-bottom: #0d1017;
+  /* Severity */
+  --vigil-clear: #5cc8b2;
+  --vigil-notice: #e8b35a;
+  --vigil-alert: #f0766a;
+  --vigil-critical: #e5484d;
+  /* Site */
+  --vigil-background: #0b0d12;
+  --vigil-surface: #131722;
+  --vigil-surface-raised: #191e2b;
+  --vigil-border: #232a3a;
+  --vigil-text: #e8ecf3;
+  --vigil-text-muted: #a3acbe;
+  --vigil-primary: #e8ecf3;
+  --vigil-accent: #8fa8ff;
+  --vigil-accent-text: #a9bcff;
+}

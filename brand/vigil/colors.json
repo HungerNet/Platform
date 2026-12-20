@@ -1,0 +1,84 @@
+{
+  "brand": "Vigil",
+  "note": "Site colours from packages/styles/src/themes/vigil.css.",
+  "colors": {
+    "Brand": {
+      "Mark": [
+        "#e8ecf3",
+        "The V"
+      ],
+      "Eye": [
+        "#8fa8ff",
+        "The dot; accent"
+      ],
+      "Gold": [
+        "#e2b866",
+        "Highlights"
+      ],
+      "Tile top": [
+        "#161b27",
+        "Icon background, top"
+      ],
+      "Tile bottom": [
+        "#0d1017",
+        "Icon background, bottom"
+      ]
+    },
+    "Severity": {
+      "Clear": [
+        "#5cc8b2",
+        ""
+      ],
+      "Notice": [
+        "#e8b35a",
+        ""
+      ],
+      "Alert": [
+        "#f0766a",
+        ""
+      ],
+      "Critical": [
+        "#e5484d",
+        ""
+      ]
+    },
+    "Site": {
+      "Background": [
+        "#0b0d12",
+        "Page background"
+      ],
+      "Surface": [
+        "#131722",
+        "Cards and panels"
+      ],
+      "Surface raised": [
+        "#191e2b",
+        "Raised panels, menus"
+      ],
+      "Border": [
+        "#232a3a",
+        "Dividers and outlines"
+      ],
+      "Text": [
+        "#e8ecf3",
+        "Body text"
+      ],
+      "Text muted": [
+        "#a3acbe",
+        "Secondary text"
+      ],
+      "Primary": [
+        "#e8ecf3",
+        "Main buttons"
+      ],
+      "Accent": [
+        "#8fa8ff",
+        "Highlights, focus"
+      ],
+      "Accent text": [
+        "#a9bcff",
+        "Links and accent text"
+      ]
+    }
+  }
+}

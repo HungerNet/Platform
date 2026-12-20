@@ -1,0 +1,62 @@
+{
+  "brand": "iFamished",
+  "note": "Site colours from packages/styles/src/themes/ifamished.css; avatar colours sampled from the avatar.",
+  "colors": {
+    "Brand": {
+      "Cyan": [
+        "#4ad9e6",
+        "Accent"
+      ],
+      "Cyan light": [
+        "#74e6f0",
+        "Links, accent text"
+      ],
+      "Avatar red": [
+        "#f10000",
+        "Avatar face"
+      ],
+      "Avatar black": [
+        "#0a0a0a",
+        "Avatar background"
+      ]
+    },
+    "Site": {
+      "Background": [
+        "#070809",
+        "Page background"
+      ],
+      "Surface": [
+        "#0f1215",
+        "Cards and panels"
+      ],
+      "Surface raised": [
+        "#151a1e",
+        "Raised panels, menus"
+      ],
+      "Border": [
+        "#1e252b",
+        "Dividers and outlines"
+      ],
+      "Text": [
+        "#eef6f8",
+        "Body text"
+      ],
+      "Text muted": [
+        "#9fb0b7",
+        "Secondary text"
+      ],
+      "Primary": [
+        "#eef6f8",
+        "Main buttons"
+      ],
+      "Accent": [
+        "#4ad9e6",
+        "Highlights, focus"
+      ],
+      "Accent text": [
+        "#74e6f0",
+        "Links and accent text"
+      ]
+    }
+  }
+}

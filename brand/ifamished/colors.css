@@ -1,0 +1,18 @@
+/* iFamished colours. Site colours from packages/styles/src/themes/ifamished.css; avatar colours sampled from the avatar. */
+:root {
+  /* Brand */
+  --ifamished-cyan: #4ad9e6;
+  --ifamished-cyan-light: #74e6f0;
+  --ifamished-avatar-red: #f10000;
+  --ifamished-avatar-black: #0a0a0a;
+  /* Site */
+  --ifamished-background: #070809;
+  --ifamished-surface: #0f1215;
+  --ifamished-surface-raised: #151a1e;
+  --ifamished-border: #1e252b;
+  --ifamished-text: #eef6f8;
+  --ifamished-text-muted: #9fb0b7;
+  --ifamished-primary: #eef6f8;
+  --ifamished-accent: #4ad9e6;
+  --ifamished-accent-text: #74e6f0;
+}

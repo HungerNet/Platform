@@ -1,0 +1,33 @@
+/* HungerNet colours. Logo colours from packages/ui/src/Brand.tsx; site colours from packages/styles (platform theme). */
+:root {
+  /* Logo (ember) */
+  --hungernet-disc: #11111a;
+  --hungernet-disc-edge: #04040a;
+  --hungernet-h-top: #ffa51c;
+  --hungernet-h-middle: #ff6414;
+  --hungernet-h-bottom: #d6120f;
+  --hungernet-streak-gold: #ffc23a;
+  --hungernet-streak-red: #e3161a;
+  --hungernet-spark: #ffe7a8;
+  --hungernet-glow: #ff4a0a;
+  /* Site, dark (hungernet.dev, Account, Admin) */
+  --hungernet-background: #0b0b0c;
+  --hungernet-surface: #131315;
+  --hungernet-surface-raised: #1a1a1d;
+  --hungernet-border: #26262a;
+  --hungernet-text: #ededef;
+  --hungernet-text-muted: #a1a1a8;
+  --hungernet-primary: #ededef;
+  --hungernet-accent: #6ea0ff;
+  --hungernet-accent-text: #8db4ff;
+  /* Site, light */
+  --hungernet-background: #fafaf9;
+  --hungernet-surface: #ffffff;
+  --hungernet-surface-raised: #f4f4f3;
+  --hungernet-border: #e5e5e3;
+  --hungernet-text: #18181b;
+  --hungernet-text-muted: #5f5f66;
+  --hungernet-primary: #18181b;
+  --hungernet-accent: #2563eb;
+  --hungernet-accent-text: #1d4ed8;
+}
