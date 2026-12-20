@@ -1,5 +1,6 @@
 import { getDomainConfig, type AppId } from "@hungernet/api-client";
-import { Menu as MenuIcon } from "lucide-react";
+import { ChevronRight, Menu as MenuIcon } from "lucide-react";
+import { Dialog as RadixDialog } from "radix-ui";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { HungerNetMark } from "./Brand";
@@ -43,12 +44,26 @@ export interface SiteHeaderProps {
   nav?: ReadonlyArray<NavItem>;
   /** Right side (call-to-action, theme toggle, account menu). Shown on all sizes. */
   actions?: ReactNode;
-  /** Extra content at the bottom of the mobile sheet. */
+  /** Bottom of the mobile menu: the site's main call to action, at full width. */
   mobileFooter?: ReactNode;
   container?: "default" | "wide";
   className?: string;
 }
 
+/** Two bars that fold into an X when `open`. */
+function MenuGlyph({ open }: { open?: boolean }) {
+  return (
+    <span className="hn-menu-glyph" data-open={open || undefined} aria-hidden="true">
+      <span />
+      <span />
+    </span>
+  );
+}
+
+/**
+ * The site header: a detached glass bar that floats over the page. Below 820px the nav moves
+ * into a glass panel that grows out of the bar, links arriving one after another.
+ */
 export function SiteHeader({
   brand,
   brandLabel = "Home",
@@ -61,44 +76,71 @@ export function SiteHeader({
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   useEffect(() => setOpen(false), [pathname]);
+  const close = () => setOpen(false);
   return (
     <header className={cx("hn-header", className)}>
       <a href="#main" className="hn-skip-link">
         Skip to content
       </a>
-      <div className={cx("hn-container", container === "wide" && "hn-container--wide", "hn-header-inner")}>
-        <Link to="/" className="hn-header-brand" aria-label={brandLabel}>
-          {brand}
-        </Link>
-        {nav.length > 0 && (
-          <nav className="hn-header-nav" aria-label="Main">
-            {nav.map((item, index) => (
-              <NavItemLink key={index} item={item} />
-            ))}
-          </nav>
-        )}
-        <div className="hn-header-actions">
-          {actions}
+      <div className={cx("hn-container", container === "wide" && "hn-container--wide", "hn-header-frame")}>
+        <div className="hn-header-bar hn-header-inner">
+          <Link to="/" className="hn-header-brand" aria-label={brandLabel}>
+            {brand}
+          </Link>
           {nav.length > 0 && (
-            <IconButton
-              className="hn-header-menu-button"
-              label="Open menu"
-              icon={<MenuIcon />}
-              tooltip={false}
-              onClick={() => setOpen(true)}
-            />
+            <nav className="hn-header-nav" aria-label="Main">
+              {nav.map((item, index) => (
+                <NavItemLink key={index} item={item} />
+              ))}
+            </nav>
           )}
+          <div className="hn-header-actions">
+            {actions}
+            {nav.length > 0 && (
+              <button
+                type="button"
+                className="hn-btn hn-btn--ghost hn-btn--icon hn-header-menu-button"
+                aria-label="Open menu"
+                aria-expanded={open}
+                onClick={() => setOpen(true)}
+              >
+                <MenuGlyph />
+              </button>
+            )}
+          </div>
         </div>
       </div>
       {nav.length > 0 && (
-        <Sheet open={open} onOpenChange={setOpen} title="Menu">
-          <nav className="hn-sheet-nav" aria-label="Main">
-            {nav.map((item, index) => (
-              <NavItemLink key={index} item={item} onNavigate={() => setOpen(false)} />
-            ))}
-          </nav>
-          {mobileFooter && <div style={{ marginTop: "auto" }}>{mobileFooter}</div>}
-        </Sheet>
+        <RadixDialog.Root open={open} onOpenChange={setOpen}>
+          <RadixDialog.Portal>
+            <RadixDialog.Overlay className="hn-menu-scrim" />
+            <RadixDialog.Content className="hn-menu-panel" aria-describedby={undefined}>
+              <RadixDialog.Title className="hn-visually-hidden">Menu</RadixDialog.Title>
+              <div className="hn-menu-panel-head">
+                <Link to="/" className="hn-header-brand" aria-label={brandLabel} onClick={close}>
+                  {brand}
+                </Link>
+                <RadixDialog.Close asChild>
+                  <button type="button" className="hn-btn hn-btn--ghost hn-btn--icon" aria-label="Close menu">
+                    <MenuGlyph open />
+                  </button>
+                </RadixDialog.Close>
+              </div>
+              <nav className="hn-menu-panel-nav" aria-label="Main">
+                {nav.map((item, index) => (
+                  <span key={index} style={{ "--i": index } as CSSProperties}>
+                    <NavItemLink item={{ ...item, icon: undefined, label: <>{item.icon}<span>{item.label}</span><ChevronRight className="hn-menu-chevron" /></> }} onNavigate={close} />
+                  </span>
+                ))}
+              </nav>
+              {mobileFooter && (
+                <div className="hn-menu-panel-footer" style={{ "--i": nav.length } as CSSProperties}>
+                  {mobileFooter}
+                </div>
+              )}
+            </RadixDialog.Content>
+          </RadixDialog.Portal>
+        </RadixDialog.Root>
       )}
     </header>
   );

@@ -41,6 +41,13 @@ export function App() {
             <AccountMenu clientId="hungernet" appName="HungerNet" showPresence />
           </>
         }
+        mobileFooter={
+          canCreateProjects(user) ? (
+            <Button asChild size="lg" variant="primary" leadingIcon={<Plus />}>
+              <Link to="/new">New project</Link>
+            </Button>
+          ) : undefined
+        }
       />
       <ScrollToTop />
       <main id="main" className="hub-main">

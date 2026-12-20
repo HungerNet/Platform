@@ -33,10 +33,11 @@
     --radius-lg: 18px;
     --radius-xl: 28px;
     --btn-radius: var(--radius-full);
-    --header-bg: color-mix(in srgb, #070b1a 64%, transparent);
-    --header-border: rgb(169 183 255 / 0.1);
 
     /* Site palette */
+    --bar-bg: color-mix(in srgb, #0e1530 58%, transparent);
+    --bar-border: rgb(169 183 255 / 0.16);
+    --menu-bg: color-mix(in srgb, #0e1530 86%, transparent);
     --smp-periwinkle: #a9b7ff;
     --smp-sky: #8cd8ff;
     --smp-lilac: #d5c7ff;

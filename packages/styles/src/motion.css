@@ -153,15 +153,125 @@
     }
   }
 
-  /* ── Header: firms up once the page scrolls ─────────────────────────────────── */
-  .hn-header {
+  /* Entrance presets: <html data-entrance> (set by UIProvider's `motion` option) picks the
+     keyframes; [data-reveal="<preset>"] overrides it for one element. */
+  @keyframes hn-enter-rise {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 28px, 0);
+    }
+  }
+  @keyframes hn-enter-scale {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+  @keyframes hn-enter-clip {
+    from {
+      opacity: 0;
+      clip-path: inset(100% 0 0 0);
+      transform: translate3d(0, 18px, 0);
+    }
+    40% {
+      opacity: 1;
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+      transform: none;
+    }
+  }
+  @keyframes hn-enter-tilt {
+    from {
+      opacity: 0;
+      transform: perspective(900px) translate3d(0, 34px, 0) rotateX(22deg);
+    }
+  }
+  @keyframes hn-enter-slide {
+    from {
+      opacity: 0;
+      transform: translate3d(-36px, 0, 0);
+    }
+  }
+  @keyframes hn-enter-focus {
+    from {
+      opacity: 0;
+      filter: blur(14px);
+      transform: scale(1.02);
+    }
+  }
+  @keyframes hn-enter-spring {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 44px, 0) scale(0.96);
+    }
+  }
+  :root,
+  [data-reveal="blur"] {
+    --entrance: hn-reveal;
+    --entrance-ease: var(--ease-out-expo);
+    --entrance-duration: 900ms;
+  }
+  [data-entrance="rise"],
+  [data-reveal="rise"] {
+    --entrance: hn-enter-rise;
+    --entrance-ease: var(--ease-out-expo);
+    --entrance-duration: 800ms;
+  }
+  [data-entrance="scale"],
+  [data-reveal="scale"] {
+    --entrance: hn-enter-scale;
+    --entrance-ease: var(--ease-out-expo);
+    --entrance-duration: 800ms;
+  }
+  [data-entrance="clip"],
+  [data-reveal="clip"] {
+    --entrance: hn-enter-clip;
+    --entrance-ease: cubic-bezier(0.65, 0, 0.35, 1);
+    --entrance-duration: 900ms;
+  }
+  [data-entrance="tilt"],
+  [data-reveal="tilt"] {
+    --entrance: hn-enter-tilt;
+    --entrance-ease: var(--ease-out-expo);
+    --entrance-duration: 1100ms;
+  }
+  [data-entrance="slide"],
+  [data-reveal="slide"] {
+    --entrance: hn-enter-slide;
+    --entrance-ease: var(--ease-out-expo);
+    --entrance-duration: 850ms;
+  }
+  [data-entrance="focus"],
+  [data-reveal="focus"] {
+    --entrance: hn-enter-focus;
+    --entrance-ease: var(--ease-out);
+    --entrance-duration: 900ms;
+  }
+  [data-entrance="spring"],
+  [data-reveal="spring"] {
+    --entrance: hn-enter-spring;
+    --entrance-ease: var(--ease-spring);
+    --entrance-duration: 1000ms;
+  }
+
+  /* ── Header: the floating bar deepens its shadow once the page scrolls ──────── */
+  .hn-header-bar,
+  .hn-topbar {
     transition:
       background-color var(--duration-slow) var(--ease-out),
       box-shadow var(--duration-slow) var(--ease-out),
       border-color var(--duration-slow) var(--ease-out);
   }
-  html[data-scrolled] .hn-header {
-    box-shadow: 0 10px 30px -18px rgb(0 0 0 / 0.55);
+  html[data-scrolled] .hn-header-bar {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.07),
+      0 18px 44px -20px rgb(0 0 0 / 0.75);
+  }
+  html[data-scrolled][data-mode="light"] .hn-header-bar {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.8),
+      0 16px 40px -20px rgb(24 24 27 / 0.3);
   }
 
   /* ── Buttons: springy press everywhere, lift + glow on product sites ────────── */
@@ -199,16 +309,13 @@
         .hn-cta,
         .hn-screenshot
       )[data-revealed] {
-      animation: hn-reveal 900ms var(--ease-out-expo) backwards;
+      animation: var(--entrance) var(--entrance-duration) var(--entrance-ease) backwards;
       animation-delay: calc(var(--reveal-i, 0) * var(--reveal-step));
     }
-    .hn-motion [data-reveal="scale"][data-revealed] {
-      animation-name: hn-reveal-scale;
-    }
 
-    /* ── Hero entrance: children rise into focus in reading order ─────────────── */
+    /* ── Hero entrance: children arrive in reading order (same preset) ─────────── */
     .hn-hero-enter > * {
-      animation: hn-reveal 1000ms var(--ease-out-expo) backwards;
+      animation: var(--entrance) calc(var(--entrance-duration) + 100ms) var(--entrance-ease) backwards;
     }
     .hn-hero-enter > :nth-child(2) {
       animation-delay: 90ms;
@@ -245,12 +352,46 @@
           0 10px 28px -10px color-mix(in srgb, var(--primary) 70%, transparent),
           0 0 0 1px color-mix(in srgb, var(--primary) 40%, transparent);
       }
-      .hn-site .hn-btn:hover svg {
-        transform: scale(1.12) rotate(-6deg);
-      }
       .hn-site .hn-btn:active:not(:disabled) {
         transform: translateY(0) scale(0.97);
       }
+
+      /*
+       * Icon hovers follow what the icon means. Rotation is kept for decorative icons only
+       * (sparkles, feature icons on the game sites, the plus that turns into "add"); a
+       * spinning arrow, download or copy icon reads as noise.
+       */
+      .hn-btn:hover svg,
+      .hn-icon-link:hover svg {
+        transform: scale(1.08);
+      }
+      :is(.hn-btn, a, button):hover > :is(.lucide-arrow-right, .lucide-chevron-right, .lucide-move-right, .lucide-log-in) {
+        transform: translateX(3px);
+      }
+      :is(.hn-btn, a, button):hover > :is(.lucide-arrow-left, .lucide-chevron-left) {
+        transform: translateX(-3px);
+      }
+      :is(.hn-btn, a, button):hover > :is(.lucide-arrow-up-right, .lucide-external-link, .lucide-square-arrow-out-up-right) {
+        transform: translate(2px, -2px);
+      }
+      :is(.hn-btn, a, button):hover > :is(.lucide-download, .lucide-arrow-down) {
+        transform: translateY(2px);
+      }
+      :is(.hn-btn, a, button):hover > :is(.lucide-play) {
+        transform: translateX(2px) scale(1.08);
+      }
+      :is(.hn-btn, a, button):hover > :is(.lucide-plus) {
+        transform: rotate(90deg);
+      }
+      :is(.hn-btn, a, button):hover > :is(.lucide-sparkles) {
+        transform: scale(1.15) rotate(-10deg);
+      }
+      :is(.hn-btn, a, button):hover > :is(.lucide-copy, .lucide-check, .lucide-mail, .lucide-book-open) {
+        transform: translateY(-1px) scale(1.06);
+      }
+    }
+    :is(.hn-btn, a, button) > :is(.lucide) {
+      transition: transform 360ms var(--ease-spring);
     }
 
     /* ── Cards: spring lift, accent edge, one light sweep ─────────────────────── */
@@ -269,25 +410,72 @@
         transform 520ms var(--ease-spring),
         box-shadow 400ms var(--ease-out);
     }
+    /* Card hover presets: <html data-hover> = lift (default) | spotlight | tilt | glow | quiet */
     @media (hover: hover) {
-      .hn-feature:hover,
-      .hn-project-card:hover,
-      .hn-glass[data-interactive]:hover,
-      .hn-steps > li:hover {
+      /* lift: spring up, accent edge, one light sweep */
+      :root:not([data-hover]) :is(.hn-feature, .hn-project-card, .hn-glass[data-interactive], .hn-steps > li):hover,
+      [data-hover="lift"] :is(.hn-feature, .hn-project-card, .hn-glass[data-interactive], .hn-steps > li):hover {
         transform: translateY(-4px);
         border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
         box-shadow: 0 22px 44px -24px color-mix(in srgb, var(--accent) 55%, transparent);
       }
+      :root:not([data-hover]) :is(.hn-feature, .hn-project-card, .hn-glass[data-interactive]):hover::after,
+      [data-hover="lift"] :is(.hn-feature, .hn-project-card, .hn-glass[data-interactive]):hover::after {
+        animation: hn-glint 1100ms var(--ease-out) 1;
+      }
+
+      /* spotlight: a light that follows the cursor (position from useMotion: --mx, --my) */
+      [data-hover="spotlight"] :is(.hn-feature, .hn-project-card, .hn-glass[data-interactive]):hover::before {
+        opacity: 1;
+        background:
+          radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
+      }
+      [data-hover="spotlight"] :is(.hn-feature, .hn-project-card, .hn-glass[data-interactive], .hn-steps > li):hover {
+        border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+      }
+
+      /* tilt: leans toward the cursor (angles from useMotion: --rx, --ry) */
+      [data-hover="tilt"] :is(.hn-feature, .hn-project-card, .hn-glass[data-interactive]) {
+        transition:
+          transform 300ms var(--ease-out),
+          border-color 300ms var(--ease-out),
+          box-shadow 500ms var(--ease-out-expo);
+      }
+      [data-hover="tilt"] :is(.hn-feature, .hn-project-card, .hn-glass[data-interactive]):hover {
+        transform: perspective(900px) rotateY(var(--rx, 0deg)) rotateX(var(--ry, 0deg)) translateY(-2px);
+        border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+        box-shadow: 0 26px 50px -28px color-mix(in srgb, var(--accent) 50%, transparent);
+      }
+      [data-hover="tilt"] .hn-steps > li:hover {
+        transform: translateY(-2px);
+      }
+
+      /* glow: the edge lights up; nothing moves */
+      [data-hover="glow"] :is(.hn-feature, .hn-project-card, .hn-glass[data-interactive], .hn-steps > li):hover {
+        border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+        box-shadow:
+          0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
+          0 0 36px -6px color-mix(in srgb, var(--accent) 40%, transparent);
+      }
+
+      /* quiet: a little brighter; nothing moves */
+      [data-hover="quiet"] :is(.hn-feature, .hn-project-card, .hn-glass[data-interactive], .hn-steps > li):hover {
+        border-color: var(--border-strong);
+        background-color: color-mix(in srgb, var(--surface-hover) 60%, transparent);
+      }
+
+      /* Feature icons: a lift and a glow everywhere; a playful tilt only on the game sites. */
       .hn-feature:hover .hn-feature-icon {
-        transform: scale(1.1) rotate(-6deg);
+        transform: translateY(-2px) scale(1.06);
         box-shadow:
           0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent),
           0 0 22px color-mix(in srgb, var(--accent) 45%, transparent);
       }
-      .hn-feature:hover::after,
-      .hn-project-card:hover::after,
-      .hn-glass[data-interactive]:hover::after {
-        animation: hn-glint 1100ms var(--ease-out) 1;
+      :is([data-theme="hungersmp"], [data-theme="optifineforfabric"]) .hn-feature:hover .hn-feature-icon {
+        transform: scale(1.1) rotate(-6deg);
+      }
+      [data-hover="quiet"] .hn-feature:hover .hn-feature-icon {
+        transform: none;
       }
     }
 
@@ -350,6 +538,16 @@
     background-position: 160% 0;
     opacity: 0;
     pointer-events: none;
+  }
+  [data-hover="spotlight"] :is(.hn-feature, .hn-project-card, .hn-glass[data-interactive])::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 300ms var(--ease-out);
   }
 
   .hn-aurora {

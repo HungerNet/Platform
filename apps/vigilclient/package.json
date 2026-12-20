@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@hungernet/api-client": "workspace:*",
+    "@hungernet/auth": "workspace:*",
     "@hungernet/styles": "workspace:*",
     "@hungernet/types": "workspace:*",
     "@hungernet/ui": "workspace:*",

@@ -31,7 +31,7 @@
 .hn-header-brand:hover .off-brand-logo {
   transform: rotate(-8deg) scale(1.08);
 }
-@media (max-width: 520px) {
+@media (max-width: 820px) {
   .off-header-download {
     display: none;
   }
@@ -630,5 +630,72 @@ a.off-version:focus-visible {
 @media (max-width: 560px) {
   .off-stat:last-child:nth-child(odd) {
     grid-column: 1 / -1;
+  }
+}
+
+/* ── Phones ────────────────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .off-hero {
+    padding-block: var(--space-3) var(--space-8);
+  }
+  .off-hero-panel {
+    gap: var(--space-6);
+    padding: var(--space-6) var(--space-4) var(--space-4);
+    border-radius: 24px;
+  }
+  .off-title {
+    font-size: clamp(2.5rem, 12.5vw, 3.25rem);
+  }
+  .off-lede {
+    margin-top: var(--space-4);
+    font-size: var(--text-md);
+  }
+  /* One sideways-scrolling row of tags instead of two wrapped lines. */
+  .off-tags {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, transparent, #000 16px, #000 calc(100% - 16px), transparent);
+  }
+  .off-tags li {
+    flex: none;
+  }
+  .off-hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+    margin-top: var(--space-6);
+  }
+  .off-hero-actions .hn-btn {
+    width: 100%;
+    justify-content: center;
+  }
+  .off-hero-side {
+    max-width: none;
+    gap: var(--space-3);
+  }
+  .off-logo-stage {
+    height: 150px;
+  }
+  .off-logo-glow {
+    width: 170px;
+    height: 170px;
+  }
+  .off-logo {
+    width: 116px;
+    height: 116px;
+  }
+  .off-latest {
+    padding: var(--space-4);
+  }
+  .off-features .hn-feature {
+    text-align: left;
+  }
+  .off-features .hn-feature-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
   }
 }

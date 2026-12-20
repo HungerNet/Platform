@@ -20,7 +20,9 @@
     "docker:down": "docker compose -f infra/docker-compose.yml down -v",
     "check": "pnpm backend:test && pnpm lint && pnpm typecheck && pnpm build",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "brand:sync": "node scripts/brand-sync.mjs",
+    "brand:check": "node scripts/brand-sync.mjs --check"
   },
   "devDependencies": {
     "eslint": "^9.22.0",

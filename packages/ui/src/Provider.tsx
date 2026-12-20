@@ -2,7 +2,7 @@ import { Toast as RadixToast, Tooltip as RadixTooltip } from "radix-ui";
 import { CheckCircle2, Info, OctagonAlert, X } from "lucide-react";
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { cx } from "./cx";
-import { useMotion } from "./Motion";
+import { useMotion, type MotionOptions } from "./Motion";
 import { ConfirmDialog, type ConfirmOptions } from "./Overlay";
 
 /* ── Toasts ───────────────────────────────────────────────────────────────────────── */
@@ -52,10 +52,11 @@ const TOAST_ICONS: Record<ToastTone, ReactNode> = {
 /**
  * Mount once at the root of every app: provides tooltips, toasts (`useToast`),
  * promise-based confirmation dialogs (`useConfirm`) — the replacement for `window.confirm` —
- * and the shared motion (scroll reveals, header scroll state; see Motion.tsx).
+ * and the shared motion (scroll reveals, header scroll state; see Motion.tsx). `motion` picks the
+ * site's entrance and card-hover styles.
  */
-export function UIProvider({ children }: { children: ReactNode }) {
-  useMotion();
+export function UIProvider({ children, motion }: { children: ReactNode; motion?: MotionOptions }) {
+  useMotion(motion);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
   const [pending, setPending] = useState<{ request: ConfirmRequest; resolve: (value: boolean) => void } | null>(

@@ -32,7 +32,8 @@ export function Privacy() {
             <Check aria-hidden="true" /> Everything else stays on your computer, in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code>.
           </li>
           <li>
-            <Check aria-hidden="true" /> No HungerNet account or sign-in. This website doesn't ask for one either.
+            <Check aria-hidden="true" /> No HungerNet account or sign-in in the app, ever. Signing in on this website is optional and is never
+            needed to download or use Vigil.
           </li>
         </ul>
       </section>

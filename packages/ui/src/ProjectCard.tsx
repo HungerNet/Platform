@@ -1,3 +1,4 @@
+import { getDomainConfig } from "@hungernet/api-client";
 import type { ProjectCategory, ProjectSummary } from "@hungernet/types";
 import { ExternalLink } from "lucide-react";
 import { GithubIcon } from "./BrandIcons";
@@ -17,10 +18,38 @@ export const CATEGORY_LABELS: Record<ProjectCategory, string> = {
   other: "Other",
 };
 
+/**
+ * Project icons are either uploads (absolute media URLs) or built-in defaults stored as a
+ * path on hungernet.dev (e.g. `/project-icons/vigil.png`, see brand/sync.json). Paths are
+ * resolved against the hub so they also work on the other sites.
+ */
+export function resolveProjectIconUrl(url: string): string {
+  return url.startsWith("/") && !url.startsWith("//") ? `${getDomainConfig().hungernet}${url}` : url;
+}
+
+/** A stable hue per project, so letter tiles are told apart at a glance. */
+function titleHue(title: string): number {
+  let hash = 0;
+  for (const char of title) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % 360;
+}
+
 export function ProjectIcon({ project, size = 40 }: { project: Pick<ProjectSummary, "title" | "icon_url">; size?: number }) {
+  const style = { "--project-icon-size": `${size}px` } as CSSProperties;
+  if (project.icon_url) {
+    return (
+      <span className="hn-project-icon" style={style} aria-hidden="true">
+        <img src={resolveProjectIconUrl(project.icon_url)} alt="" loading="lazy" />
+      </span>
+    );
+  }
   return (
-    <span className="hn-project-icon" style={{ "--project-icon-size": `${size}px` } as CSSProperties} aria-hidden="true">
-      {project.icon_url ? <img src={project.icon_url} alt="" loading="lazy" /> : project.title.slice(0, 1).toUpperCase()}
+    <span
+      className="hn-project-icon hn-project-icon--letter"
+      style={{ ...style, "--project-hue": titleHue(project.title) } as CSSProperties}
+      aria-hidden="true"
+    >
+      {project.title.slice(0, 1).toUpperCase()}
     </span>
   );
 }

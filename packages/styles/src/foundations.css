@@ -120,7 +120,7 @@
     --container: 72rem;
     --container-wide: 84rem;
     --container-narrow: 44rem;
-    --header-height: 3.75rem;
+    --header-height: 4.25rem; /* floating bar (3.5rem) + its gap from the top */
 
     /* Radius — themes tune these to change the feel without touching components. */
     --radius-xs: 4px;

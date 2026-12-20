@@ -25,6 +25,7 @@ export type { FieldProps, InputProps, RadioCardOption, SelectOption, SelectProps
 export { AppShell, EcosystemFooter, PageHeader, SettingsSection, SidebarNav, SiteHeader } from "./Layout";
 export type { AppShellProps, EcosystemFooterProps, NavItem, PageHeaderProps, SidebarSection, SiteHeaderProps } from "./Layout";
 export { Aurora, CountUp, Marquee, Particles, useMotion } from "./Motion";
+export type { EntranceStyle, HoverStyle, MotionOptions } from "./Motion";
 export { Markdown, MarkdownRenderer, parseMarkdown, renderInline, safeUrl } from "./Markdown";
 export { Breadcrumbs, NavTabs, SegmentedControl, Tabs } from "./Navigation";
 export type { Crumb, NavTabItem, SegmentedOption, TabItem, TabsProps } from "./Navigation";
@@ -42,7 +43,7 @@ export {
   Sheet,
 } from "./Overlay";
 export type { ConfirmDialogProps, ConfirmOptions, DialogProps, MenuItemProps, MenuProps } from "./Overlay";
-export { CATEGORY_LABELS, ProjectCard, ProjectIcon } from "./ProjectCard";
+export { CATEGORY_LABELS, ProjectCard, ProjectIcon, resolveProjectIconUrl } from "./ProjectCard";
 export type { ProjectCardProps } from "./ProjectCard";
 export { UIProvider, useConfirm, useToast } from "./Provider";
 export type { ConfirmFn, ConfirmRequest, ToastFn, ToastOptions, ToastTone } from "./Provider";

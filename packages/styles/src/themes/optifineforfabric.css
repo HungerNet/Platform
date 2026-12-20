@@ -32,10 +32,11 @@
     --radius-lg: 18px;
     --radius-xl: 28px;
     --btn-radius: var(--radius-full);
-    --header-bg: color-mix(in srgb, #080c13 66%, transparent);
-    --header-border: rgb(245 177 93 / 0.1);
 
     /* Site palette (gold + crimson from the logo) */
+    --bar-bg: color-mix(in srgb, #10161f 60%, transparent);
+    --bar-border: rgb(245 177 93 / 0.16);
+    --menu-bg: color-mix(in srgb, #10161f 88%, transparent);
     --off-amber: #f5b15d;
     --off-gold: #ffc21f;
     --off-honey: #f7d77a;

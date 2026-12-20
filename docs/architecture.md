@@ -10,7 +10,7 @@ apps/
   ifamished/          Creator portfolio (directory collection)
   hungersmp/          Server site (live status via mcsrvstat.us)
   optifineforfabric/  Modpack site (live Modrinth data)
-  vigilclient/        Vigil site (GitHub releases), no sign-in
+  vigilclient/        Vigil site (GitHub releases), optional sign-in (the app has none)
 packages/
   api-client/         fetch wrapper, CSRF + app-token handling, domains, site registry
   auth/               AuthProvider, AccountMenu, OAuthSignIn, SudoProvider, PKCE helpers

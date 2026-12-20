@@ -1,6 +1,7 @@
 import { AccountMenu, HungerNetAuthCallback } from "@hungernet/auth";
-import { EcosystemFooter, GithubIcon, ModrinthIcon, NotFoundState, ScrollToTop, SiteHeader, YoutubeIcon } from "@hungernet/ui";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Button, EcosystemFooter, GithubIcon, ModrinthIcon, NotFoundState, ScrollToTop, SiteHeader, YoutubeIcon } from "@hungernet/ui";
+import { Mail } from "lucide-react";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { SOCIALS } from "./data";
 import { About } from "./pages/About";
 import { Contact } from "./pages/Contact";
@@ -14,6 +15,25 @@ const NAV = [
   { to: "/contact", label: "Contact" },
 ];
 
+function Brand() {
+  return (
+    <span className="if-brand">
+      <img src="/images/profile.png" alt="" width={28} height={28} className="if-brand-logo" />
+      <span className="if-brand-name">
+        iFamished<span aria-hidden="true">.</span>
+      </span>
+    </span>
+  );
+}
+
+function ContactButton({ size = "sm" }: { size?: "sm" | "lg" }) {
+  return (
+    <Button asChild size={size} variant="primary" leadingIcon={<Mail />}>
+      <Link to="/contact">Get in touch</Link>
+    </Button>
+  );
+}
+
 export function App() {
   const location = useLocation();
   if (location.pathname === "/auth/callback") return <HungerNetAuthCallback clientId="ifamished" />;
@@ -21,14 +41,18 @@ export function App() {
   return (
     <div className="hn-site if-site">
       <SiteHeader
-        brand={
-          <span className="if-brand">
-            iFamished<span aria-hidden="true">.</span>
-          </span>
-        }
+        brand={<Brand />}
         brandLabel="iFamished home"
         nav={NAV}
-        actions={<AccountMenu clientId="ifamished" appName="iFamished" compact />}
+        actions={
+          <>
+            <span className="if-header-cta">
+              <ContactButton />
+            </span>
+            <AccountMenu clientId="ifamished" appName="iFamished" compact />
+          </>
+        }
+        mobileFooter={<ContactButton size="lg" />}
       />
       <ScrollToTop />
       <main id="main" className="hn-site-main">

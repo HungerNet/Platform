@@ -1,5 +1,5 @@
 import { AccountMenu, HungerNetAuthCallback } from "@hungernet/auth";
-import { DiscordIcon, EcosystemFooter, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
+import { Button, DiscordIcon, EcosystemFooter, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { CopyIpButton } from "./components/CopyIp";
 import { DISCORD_URL } from "./server";
@@ -40,6 +40,14 @@ export function App() {
               <CopyIpButton size="sm" />
             </span>
             <AccountMenu clientId="hungersmp" appName="Hunger SMP" compact />
+          </>
+        }
+        mobileFooter={
+          <>
+            <CopyIpButton size="lg" />
+            <Button asChild size="lg" variant="secondary" leadingIcon={<DiscordIcon size={16} />}>
+              <a href={DISCORD_URL}>Join the Discord</a>
+            </Button>
           </>
         }
       />

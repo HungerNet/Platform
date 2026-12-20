@@ -25,7 +25,5 @@
     --link: #74e6f0;
     --focus-ring: #4ad9e6;
     --selection: rgb(74 217 230 / 0.28);
-    --header-bg: color-mix(in srgb, #070809 78%, transparent);
-    --header-border: transparent;
   }
 }

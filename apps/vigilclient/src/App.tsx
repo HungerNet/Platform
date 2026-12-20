@@ -1,6 +1,7 @@
+import { AccountMenu, HungerNetAuthCallback } from "@hungernet/auth";
 import { Button, EcosystemFooter, GithubIcon, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
 import { Download as DownloadIcon } from "lucide-react";
-import { Link, Route, Routes } from "react-router-dom";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { VigilLockup } from "./Brand";
 import { Changelog } from "./pages/Changelog";
 import { Download } from "./pages/Download";
@@ -18,6 +19,9 @@ const NAV = [
 ];
 
 export function App() {
+  const location = useLocation();
+  if (location.pathname === "/auth/callback") return <HungerNetAuthCallback clientId="vigilclient" />;
+
   return (
     <div className="hn-site vg-site">
       <SiteHeader
@@ -31,8 +35,21 @@ export function App() {
                 <GithubIcon size={16} />
               </a>
             </Button>
-            <Button asChild size="sm" variant="primary" leadingIcon={<DownloadIcon />}>
+            <span className="vg-header-download">
+              <Button asChild size="sm" variant="primary" leadingIcon={<DownloadIcon />}>
+                <Link to="/download">Download</Link>
+              </Button>
+            </span>
+            <AccountMenu clientId="vigilclient" appName="Vigil" compact />
+          </>
+        }
+        mobileFooter={
+          <>
+            <Button asChild size="lg" variant="primary" leadingIcon={<DownloadIcon />}>
               <Link to="/download">Download</Link>
+            </Button>
+            <Button asChild size="lg" variant="secondary" leadingIcon={<GithubIcon size={16} />}>
+              <a href={REPO_URL}>Source on GitHub</a>
             </Button>
           </>
         }

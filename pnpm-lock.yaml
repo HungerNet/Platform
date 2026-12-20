@@ -353,6 +353,9 @@ importers:
       '@hungernet/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
+      '@hungernet/auth':
+        specifier: workspace:*
+        version: link:../../packages/auth
       '@hungernet/styles':
         specifier: workspace:*
         version: link:../../packages/styles

@@ -26,12 +26,90 @@ function prefersReducedMotion() {
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 /**
+ * How content arrives (scroll reveals and hero entrances). See motion.css and docs/theming.md.
+ *  - blur:   rises into focus from a soft blur (default)
+ *  - rise:   fades up, crisp
+ *  - scale:  zooms in from slightly smaller
+ *  - clip:   wipes up from behind a mask
+ *  - tilt:   flips up from a 3D tilt
+ *  - slide:  slides in from the left
+ *  - focus:  sharpens from a blur in place, no movement
+ *  - spring: rises with an overshoot
+ */
+export type EntranceStyle = "blur" | "rise" | "scale" | "clip" | "tilt" | "slide" | "focus" | "spring";
+
+/**
+ * How cards respond to the pointer.
+ *  - lift:      springs up with an accent edge and one light sweep (default)
+ *  - spotlight: a soft light follows the cursor across the card
+ *  - tilt:      the card tilts toward the cursor in 3D
+ *  - glow:      the edge lights up in the accent colour; nothing moves
+ *  - quiet:     the border and surface brighten slightly; nothing moves
+ */
+export type HoverStyle = "lift" | "spotlight" | "tilt" | "glow" | "quiet";
+
+export interface MotionOptions {
+  entrance?: EntranceStyle;
+  hover?: HoverStyle;
+}
+
+/** Cards that follow the pointer for the spotlight and tilt hover styles. */
+const POINTER_CARDS = ".hn-feature, .hn-project-card, .hn-glass[data-interactive]";
+
+/**
  * Mounted once by UIProvider.
+ *  - Sets <html data-entrance data-hover> from the options (CSS picks the matching animation).
  *  - Marks <html data-scrolled> once the page has scrolled (the header firms up).
  *  - Adds `.hn-motion` to <html> and reveals matching elements as they enter the viewport.
  *    Elements that arrive together are staggered top-to-bottom, left-to-right.
+ *  - For the spotlight and tilt hovers, feeds the pointer position to the card under it.
  */
-export function useMotion() {
+export function useMotion({ entrance = "blur", hover = "lift" }: MotionOptions = {}) {
+  useIsomorphicLayoutEffect(() => {
+    const root = document.documentElement;
+    root.dataset.entrance = entrance;
+    root.dataset.hover = hover;
+  }, [entrance, hover]);
+
+  useEffect(() => {
+    if (hover !== "spotlight" && hover !== "tilt") return;
+    if (prefersReducedMotion() || !window.matchMedia("(hover: hover)").matches) return;
+    let card: HTMLElement | null = null;
+    let frame = 0;
+    let last: PointerEvent | null = null;
+    const reset = (element: HTMLElement) => {
+      element.style.removeProperty("--rx");
+      element.style.removeProperty("--ry");
+    };
+    const apply = () => {
+      frame = 0;
+      if (!last) return;
+      const next = (last.target as Element | null)?.closest?.(POINTER_CARDS) as HTMLElement | null;
+      if (card && card !== next) reset(card);
+      card = next;
+      if (!card) return;
+      const box = card.getBoundingClientRect();
+      const x = last.clientX - box.left;
+      const y = last.clientY - box.top;
+      card.style.setProperty("--mx", `${x}px`);
+      card.style.setProperty("--my", `${y}px`);
+      if (hover === "tilt") {
+        card.style.setProperty("--rx", `${((x / box.width - 0.5) * 8).toFixed(2)}deg`);
+        card.style.setProperty("--ry", `${((0.5 - y / box.height) * 8).toFixed(2)}deg`);
+      }
+    };
+    const onMove = (event: PointerEvent) => {
+      last = event;
+      if (!frame) frame = window.requestAnimationFrame(apply);
+    };
+    document.addEventListener("pointermove", onMove, { passive: true });
+    return () => {
+      document.removeEventListener("pointermove", onMove);
+      if (frame) window.cancelAnimationFrame(frame);
+      if (card) reset(card);
+    };
+  }, [hover]);
+
   useEffect(() => {
     const root = document.documentElement;
     const onScroll = () => root.toggleAttribute("data-scrolled", window.scrollY > 8);

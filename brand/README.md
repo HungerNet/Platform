@@ -20,6 +20,7 @@ Logos and colours for every HungerNet site and brand, one folder each.
     <brand>-square.svg|png      square, full bleed
     <brand>-rounded.svg|png     square with rounded corners (radius 22.5% of the side)
     png/<brand>-<shape>-<size>.png   1024, 512, 256, 128, 64, 32 px
+  favicons/      the exact favicon and home-screen icon set the sites serve (copied by pnpm brand:sync)
   colors.json    every colour, grouped, with what it is used for
   colors.css     the same colours as CSS custom properties (--<brand>-<name>)
   palette.png    swatch sheet
@@ -47,14 +48,23 @@ Extras:
 - **iFamished** is the 8×8 avatar sampled from `apps/ifamished/public/images/profile.png` (pixel-identical).
 - Circle crops cut off the corners of the square pixel logos. Use square or rounded where the corners matter.
 
-## Where the sites get their copies
+## Keeping the sites in step
 
-Apps cannot read this folder at runtime, so each keeps its own copies in `public/`:
+Apps cannot read this folder at runtime, so each keeps its own copies in `public/`. [`sync.json`](sync.json) lists every
+copy: favicons (`<brand>/favicons/`), `favicon.svg`, in-page logos (`public/brand/`) and the default project icons
+(`apps/hungernet/public/project-icons/`).
 
-- `public/favicons/`: favicon and home-screen icons
-- `public/favicon.svg`: hungernet, account, admin, vigilclient
-- `public/brand/`: in-page logos (hungersmp, optifineforfabric, vigilclient)
-- `packages/ui/src/Brand.tsx` draws the HungerNet mark in code. Keep it in step with `hungernet/logo/*.svg`.
+```sh
+pnpm brand:sync    # copy whatever changed here into the apps
+pnpm brand:check   # change nothing; fail if any app copy differs (for CI)
+```
+
+So: change the file here, run `pnpm brand:sync`, commit both. `packages/ui/src/Brand.tsx` draws the HungerNet mark in code;
+keep it in step with `hungernet/logo/*.svg` by hand.
+
+Default project icons: the seeded HungerNet, OptiFine for Fabric, The Hunger SMP and Vigil projects point at
+`/project-icons/<slug>.png` on hungernet.dev (backend migration `20261220_project_icons`). Owners replace them by uploading
+an icon in the project editor; every other project shows a tinted letter until it has one.
 
 Colours on the sites come from `packages/styles/src/themes/` (and `foundations.css` for the HungerNet dark theme). The
 files here mirror them. Change the theme first, then update the matching `colors.*` here.

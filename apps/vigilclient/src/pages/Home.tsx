@@ -43,7 +43,7 @@ export function Home() {
           </div>
           <div className="hn-hero-meta">
             <span>Free and open source</span>
-            <span>No account needed</span>
+            <span>No account in the app</span>
             <span>One file, no administrator rights</span>
           </div>
           <div className="vg-hero-shot">

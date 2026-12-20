@@ -45,6 +45,11 @@ export function App() {
             <AccountMenu clientId="optifineforfabric" appName="OptiFine for Fabric" compact />
           </>
         }
+        mobileFooter={
+          <Button asChild size="lg" variant="primary" leadingIcon={<DownloadIcon />}>
+            <Link to="/download">Download</Link>
+          </Button>
+        }
       />
       <ScrollToTop />
       <main id="main" className="hn-site-main">

@@ -29,7 +29,7 @@ Statuses, in Discord order and glyphs (`PresenceIndicator` in `@hungernet/ui`):
 
 The same glyph appears on the profile page avatar and on the header account menu (`AccountMenu` with `showPresence`), so presence looks identical everywhere.
 
-Presence heartbeats are sent only by the platform apps (Account, Admin, the hub), which pass `presence` to `AuthProvider`. Product sites (Hunger SMP, OptiFine for Fabric, iFamished) don't report presence: reading a marketing page shouldn't mark you online. Vigil's site has no sign-in at all. The custom status is shown in the profile menu and under the name on the profile page; it is hidden while the user appears offline.
+Presence heartbeats are sent only by the platform apps (Account, Admin, the hub), which pass `presence` to `AuthProvider`. Product sites (Hunger SMP, OptiFine for Fabric, iFamished, Vigil) don't report presence: reading a marketing page shouldn't mark you online. Vigil's sign-in is on its website only; the Vigil app has no accounts. The custom status is shown in the profile menu and under the name on the profile page; it is hidden while the user appears offline.
 
 ### Custom status
 

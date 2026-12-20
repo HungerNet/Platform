@@ -6,13 +6,40 @@
     var(--bg);
 }
 .if-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.if-brand-logo {
+  display: block;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  image-rendering: pixelated;
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.08),
+    0 4px 14px -4px rgb(241 0 0 / 0.45);
+  transition: transform 520ms var(--ease-spring);
+}
+.hn-header-brand:hover .if-brand-logo {
+  transform: scale(1.08);
+}
+.if-brand-name {
   font-family: var(--font-display);
   font-size: var(--text-lg);
   font-weight: var(--weight-bold);
   letter-spacing: var(--tracking-display);
 }
-.if-brand span {
+.if-brand-name span {
   color: var(--accent);
+}
+.if-header-cta {
+  display: inline-flex;
+}
+@media (max-width: 820px) {
+  .if-header-cta {
+    display: none;
+  }
 }
 .if-footer-links {
   display: inline-flex;
@@ -94,7 +121,7 @@
 }
 @media (max-width: 860px) {
   .if-hero {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-8);
   }
 }
@@ -280,4 +307,49 @@
   width: 16px;
   height: 16px;
   color: var(--text-subtle);
+}
+
+/* ── Phones ────────────────────────────────────────────────────────────────────── */
+@media (max-width: 640px) {
+  .if-hero {
+    gap: var(--space-6);
+    padding-block: var(--space-10) var(--space-8);
+  }
+  .if-role {
+    margin-bottom: var(--space-4);
+  }
+  .if-hero-title {
+    font-size: clamp(2rem, 9vw, 2.5rem);
+  }
+  /* One sideways-scrolling row of tools. */
+  .if-tech {
+    flex-wrap: nowrap;
+    margin-inline: calc(var(--space-4) * -1);
+    padding-inline: var(--space-4);
+    overflow-x: auto;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+  .if-hero-side {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-5);
+    padding: var(--space-4);
+  }
+  .if-avatar {
+    width: 84px;
+    height: 84px;
+    flex: none;
+  }
+  .if-stats {
+    gap: var(--space-3) var(--space-4);
+  }
+  .if-stats .hn-live-stat strong {
+    font-size: var(--text-xl);
+  }
+  .if-section-head {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: var(--space-2);
+  }
 }

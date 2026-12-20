@@ -9,10 +9,6 @@
  * set before first paint by the boot script in each platform index.html.
  */
 @layer theme {
-  [data-theme="platform"] {
-    --header-bg: color-mix(in srgb, var(--bg) 80%, transparent);
-  }
-
   [data-theme="platform"][data-mode="light"] {
     color-scheme: light;
     --bg: #fafaf9;
