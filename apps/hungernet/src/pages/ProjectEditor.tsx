@@ -1,6 +1,6 @@
-import { ApiClientError, fetchDirectoryMeta } from "@hungernet/api-client";
+import { ApiClientError, fetchDirectoryMeta, projectPath } from "@hungernet/api-client";
 import { beginAuthorization, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
-import type { DirectoryMeta, ProjectCategory, ProjectDetail, ProjectExtraLink, ProjectState } from "@hungernet/types";
+import type { DirectoryMeta, ProjectCategory, ProjectDetail, ProjectExtraLink, ProjectListing, ProjectState } from "@hungernet/types";
 import {
   Avatar,
   Badge,
@@ -28,24 +28,31 @@ import {
   useToast,
   type BadgeTone,
 } from "@hungernet/ui";
-import { ArrowUpRight, Eye, LogIn, Plus, Trash2, UserPlus, X } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Eye, LogIn, Plus, Trash2, UserPlus, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { canCreateProjects } from "../lib";
 
 const STATE_LABELS: Record<ProjectState, string> = {
   draft: "Draft",
-  pending: "In review",
   published: "Published",
   unlisted: "Unlisted",
   archived: "Archived",
 };
 export const STATE_TONES: Record<ProjectState, BadgeTone> = {
   draft: "neutral",
-  pending: "warning",
   published: "success",
   unlisted: "accent",
   archived: "neutral",
+};
+export const LISTING_LABELS: Record<ProjectListing, string> = {
+  personal: "Personal",
+  requested: "In review",
+  official: "Official",
+};
+export const LISTING_TONES: Record<ProjectListing, BadgeTone> = {
+  personal: "neutral",
+  requested: "warning",
+  official: "accent",
 };
 export { STATE_LABELS };
 
@@ -150,27 +157,14 @@ export function ProjectEditorPage() {
     );
   }
   if (!slug) {
-    if (!canCreateProjects(user)) {
-      return (
-        <EmptyState
-          page
-          title="You can't create projects yet"
-          description="Creating projects needs permission from a HungerNet admin."
-          actions={
-            <Button asChild>
-              <Link to="/projects">Browse projects</Link>
-            </Button>
-          }
-        />
-      );
-    }
     return (
       <div className="hn-container hub-page">
         <Breadcrumbs items={[{ label: "Your projects", to: "/me/projects" }, { label: "New project" }]} />
         <div style={{ height: "var(--space-4)" }} />
         <h1 className="hn-page-title">New project</h1>
         <p className="hn-page-description" style={{ marginBottom: "var(--space-6)" }}>
-          Projects start as private drafts. Add details now; you can finish the page and publish later.
+          Projects start as private drafts. When you publish one it appears on your profile; you can ask for a place in the
+          official directory later.
         </p>
         <DetailsForm meta={meta} />
       </div>
@@ -204,14 +198,17 @@ function Editor({ project, meta, onChange }: { project: ProjectDetail; meta: Dir
             <Badge tone={STATE_TONES[project.state]} dot>
               {STATE_LABELS[project.state]}
             </Badge>
+            {project.listing && project.listing !== "personal" && (
+              <Badge tone={LISTING_TONES[project.listing]}>{LISTING_LABELS[project.listing]}</Badge>
+            )}
             <span className="hn-subtle hn-mono" style={{ fontSize: "var(--text-xs)" }}>
-              hungernet.dev/p/{project.slug}
+              hungernet.dev{projectPath(project)}
             </span>
           </div>
         </div>
         {live && (
           <Button asChild trailingIcon={<ArrowUpRight />}>
-            <Link to={`/p/${project.slug}`}>View page</Link>
+            <Link to={projectPath(project)}>View page</Link>
           </Button>
         )}
       </div>
@@ -228,8 +225,15 @@ function Editor({ project, meta, onChange }: { project: ProjectDetail; meta: Dir
   );
 }
 
+/** The path before the slug: `/p/` for official projects, the owner's profile otherwise. */
+function slugPrefix(project: ProjectDetail | undefined, username: string | undefined) {
+  if (project?.listing === "official") return "/p/";
+  const owner = project?.owners?.find((person) => person.role === "owner")?.username ?? username;
+  return owner ? `@${owner}/` : "/p/";
+}
+
 function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetail; meta: DirectoryMeta | null; onSaved?: (p: ProjectDetail) => void }) {
-  const { client } = useAuth();
+  const { client, user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [draft, setDraft] = useState<Draft>(() => toDraft(project));
@@ -276,7 +280,7 @@ function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetail; meta
               mono
               value={draft.slug}
               maxLength={120}
-              icon={<span className="hn-subtle" style={{ fontSize: 11 }}>/p/</span>}
+              icon={<span className="hn-subtle" style={{ fontSize: 11 }}>{slugPrefix(project, user?.username)}</span>}
               onChange={(e) => set("slug", e.target.value.toLowerCase())}
             />
           </Field>
@@ -629,16 +633,14 @@ function VisibilityTab({ project, onChange }: { project: ProjectDetail; onChange
   const navigate = useNavigate();
   const [busy, setBusy] = useState<ProjectState | null>(null);
   const isOwner = project.viewer_role === "owner" || project.viewer_role === "moderator";
+  const official = project.listing === "official";
 
   const change = async (state: ProjectState) => {
     setBusy(state);
     try {
       const updated = await client.post<ProjectDetail>(`/projects/${project.id}/state`, { state });
       onChange(updated);
-      toast.success(
-        updated.state === "pending" ? "Submitted for review" : `Project is now ${STATE_LABELS[updated.state].toLowerCase()}`,
-        updated.state === "pending" ? "A HungerNet moderator will publish it." : undefined,
-      );
+      toast.success(`Project is now ${STATE_LABELS[updated.state].toLowerCase()}`);
     } catch (cause) {
       toast.error("Couldn't change visibility", message(cause, "Please try again."));
     } finally {
@@ -664,41 +666,35 @@ function VisibilityTab({ project, onChange }: { project: ProjectDetail; onChange
   const options: Array<{ state: ProjectState; title: string; description: string }> = [
     {
       state: "published",
-      title: project.can_publish ? "Published" : "Submit for review",
-      description: project.can_publish
-        ? "Listed in the directory and search. Anyone can view it."
-        : "A moderator reviews it before it appears in the directory.",
+      title: "Published",
+      description: official
+        ? "Listed in the official directory and search, and shown on your profile."
+        : "Shown on your profile. Anyone can view it.",
     },
-    { state: "unlisted", title: "Unlisted", description: "Anyone with the link can view it, but it isn't listed or searchable." },
+    { state: "unlisted", title: "Unlisted", description: "Anyone with the link can view it, but it isn't listed anywhere." },
     { state: "draft", title: "Draft", description: "Only you, maintainers and moderators can see it." },
-    { state: "archived", title: "Archived", description: "Hidden from the directory. Kept for reference; you can restore it any time." },
+    { state: "archived", title: "Archived", description: "Hidden everywhere. Kept for reference; you can restore it any time." },
   ];
 
   return (
     <div className="hub-editor-form">
-      {project.state === "pending" && (
-        <Callout tone="warning" title="Waiting for review">
-          A HungerNet moderator will publish this project. You can keep editing in the meantime.
-        </Callout>
-      )}
       <Card title="Visibility" flush>
         <ul className="hub-state-list">
           {options.map((option) => {
-            const current = project.state === option.state || (option.state === "published" && project.state === "pending");
-            const disabled = option.state === "unlisted" && !project.can_publish;
+            const current = project.state === option.state;
             return (
               <li key={option.state} data-current={current || undefined}>
                 <div style={{ flex: 1 }}>
                   <strong>{option.title}</strong>
-                  <p className="hn-muted">{disabled ? "Needs publish permission." : option.description}</p>
+                  <p className="hn-muted">{option.description}</p>
                 </div>
                 {current ? (
                   <Badge tone={STATE_TONES[project.state]} dot>
                     Current
                   </Badge>
                 ) : (
-                  <Button size="sm" loading={busy === option.state} disabled={disabled || busy !== null} onClick={() => void change(option.state)}>
-                    {option.state === "published" && !project.can_publish ? "Submit" : "Switch"}
+                  <Button size="sm" loading={busy === option.state} disabled={busy !== null} onClick={() => void change(option.state)}>
+                    Switch
                   </Button>
                 )}
               </li>
@@ -706,6 +702,7 @@ function VisibilityTab({ project, onChange }: { project: ProjectDetail; onChange
           })}
         </ul>
       </Card>
+      <DirectoryCard project={project} onChange={onChange} canManage={isOwner} />
       {isOwner && (
         <Card title="Delete project" description="Permanent. Moderators can't undo it.">
           <div>
@@ -716,5 +713,75 @@ function VisibilityTab({ project, onChange }: { project: ProjectDetail; onChange
         </Card>
       )}
     </div>
+  );
+}
+
+/** A place in the official directory: separate from visibility, and what permissions control. */
+function DirectoryCard({ project, onChange, canManage }: { project: ProjectDetail; onChange: (p: ProjectDetail) => void; canManage: boolean }) {
+  const { client } = useAuth();
+  const confirm = useConfirm();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const listing = project.listing ?? "personal";
+  const access = project.directory_access;
+
+  const request = async (next: "personal" | "official") => {
+    setBusy(true);
+    try {
+      const updated = await client.post<ProjectDetail>(`/projects/${project.id}/listing`, { listing: next });
+      onChange(updated);
+      if (updated.listing === "requested") toast.success("Sent for review", "A HungerNet moderator will look at it. It stays on your profile meanwhile.");
+      else if (updated.listing === "official") toast.success("Added to the official directory");
+      else toast.success(listing === "requested" ? "Request withdrawn" : "Removed from the official directory");
+    } catch (cause) {
+      toast.error("Couldn't change the listing", message(cause, "Please try again."));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const leave = async () => {
+    const ok = await confirm({
+      title: "Leave the official directory?",
+      description:
+        access === "direct"
+          ? "The project moves back to your profile. You can list it again at any time."
+          : "The project moves back to your profile. Getting it listed again needs another review.",
+      confirmLabel: "Leave directory",
+    });
+    if (ok) await request("personal");
+  };
+
+  let body: React.ReactNode;
+  let action: React.ReactNode = null;
+  if (listing === "official") {
+    body = "Listed in the official HungerNet directory and search, at /p/" + project.slug + ".";
+    if (canManage) action = <Button size="sm" variant="ghost" disabled={busy} onClick={() => void leave()}>Leave directory</Button>;
+  } else if (listing === "requested") {
+    body = "Waiting for a HungerNet moderator. It stays on your profile meanwhile, and you can keep editing.";
+    if (canManage) action = <Button size="sm" variant="ghost" loading={busy} onClick={() => void request("personal")}>Withdraw request</Button>;
+  } else if (access === "none") {
+    body = "Personal projects live on your profile. A place in the official directory needs permission from a HungerNet admin.";
+  } else {
+    body =
+      access === "direct"
+        ? "Personal projects live on your profile. You can add this one to the official directory and search."
+        : "Personal projects live on your profile. Ask for a place in the official directory; a moderator reviews it.";
+    if (canManage) {
+      action = (
+        <Button size="sm" leadingIcon={<BadgeCheck />} loading={busy} onClick={() => void request("official")}>
+          {access === "direct" ? "Add to directory" : "Request listing"}
+        </Button>
+      );
+    }
+  }
+
+  return (
+    <Card title="Official directory" action={<Badge tone={LISTING_TONES[listing]} dot>{LISTING_LABELS[listing]}</Badge>}>
+      <div className="hn-cluster" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
+        <p className="hn-muted" style={{ flex: "1 1 18rem", margin: 0 }}>{body}</p>
+        {action}
+      </div>
+    </Card>
   );
 }

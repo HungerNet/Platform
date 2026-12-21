@@ -259,9 +259,6 @@
 .admin-state-dot[data-state="published"] {
   background: var(--success);
 }
-.admin-state-dot[data-state="pending"] {
-  background: var(--warning);
-}
 .admin-state-dot[data-state="unlisted"] {
   background: var(--accent);
 }

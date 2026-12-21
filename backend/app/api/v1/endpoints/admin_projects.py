@@ -2,7 +2,8 @@
 
 Admin is not a second project editor: content is edited on hungernet.dev (moderators may
 edit any project there). Admin owns what only moderators do: reviewing every project and
-its state, transferring ownership, curating collections, and the shared taxonomy.
+its state, approving or declining requests for the official directory (``listing``),
+transferring ownership, curating collections, and the shared taxonomy.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from app.core.deps import (
     require_sudo,
 )
 from app.db.models import (
+    PROJECT_LISTINGS,
     PROJECT_STATES,
     AuditEvent,
     Project,
@@ -33,6 +35,7 @@ from app.schemas.project import (
     CollectionResponse,
     CollectionWriteRequest,
     ProjectDetailResponse,
+    ProjectListingRequest,
     ProjectOrderRequest,
     ProjectOwnerTransferRequest,
     ProjectStateRequest,
@@ -95,6 +98,7 @@ def _collection_response(collection: ProjectCollection) -> CollectionResponse:
 async def list_admin_projects(
     state: Annotated[str | None, Query(max_length=16)] = None,
     q: Annotated[str | None, Query(max_length=120)] = None,
+    listing: Annotated[str | None, Query(max_length=16)] = None,
     actor: User = Depends(require_permission(MODERATE)),
     db: AsyncSession = Depends(get_db),
 ) -> list[ProjectDetailResponse]:
@@ -104,6 +108,10 @@ async def list_admin_projects(
         if state not in PROJECT_STATES:
             raise HTTPException(status_code=422, detail="Unknown state")
         query = query.where(Project.state == state)
+    if listing:
+        if listing not in PROJECT_LISTINGS:
+            raise HTTPException(status_code=422, detail="Unknown listing")
+        query = query.where(Project.listing == listing)
     if q and q.strip():
         needle = f"%{q.strip().lower()}%"
         query = query.where(
@@ -133,6 +141,35 @@ async def moderate_project_state(
     if payload.state == "published" and project.published_at is None:
         project.published_at = datetime.now(UTC)
     _audit(db, actor, "project.moderated", "project", project.id, f"{previous} -> {payload.state}")
+    await db.commit()
+    return to_detail(
+        await load_project(db, project.id), actor, await collection_keys(db, project.id)
+    )
+
+
+@router.post(
+    "/projects/{project_id}/listing", response_model=ProjectDetailResponse, dependencies=mutation
+)
+async def moderate_project_listing(
+    project_id: str,
+    payload: ProjectListingRequest,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    """Approve (``official``) or decline / remove (``personal``) a directory listing."""
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    previous = project.listing
+    project.listing = payload.listing
+    if previous != payload.listing:
+        _audit(
+            db,
+            actor,
+            "project.listing_moderated",
+            "project",
+            project.id,
+            f"{previous} -> {payload.listing}",
+        )
     await db.commit()
     return to_detail(
         await load_project(db, project.id), actor, await collection_keys(db, project.id)

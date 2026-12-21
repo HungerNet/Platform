@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -69,6 +70,9 @@ class ProjectPublicResponse(BaseModel):
     body: str | None = None
     category: str | None = None
     state: str = "published"
+    # ``official`` projects are in the directory (``/p/<slug>``); ``personal`` and
+    # ``requested`` ones live on their owner's profile (``/user/<owner>/<slug>``).
+    listing: str = "official"
     icon_url: str | None = None
     banner_url: str | None = None
     tags: list[str] = Field(default_factory=list)
@@ -90,7 +94,8 @@ class ProjectDetailResponse(ProjectPublicResponse):
     credit_id: str | None = None
     status_id: str | None = None
     collections: list[str] = Field(default_factory=list)
-    can_publish: bool = False
+    # How the viewer may get a project into the official directory: direct | review | none.
+    directory_access: str = "none"
     viewer_role: str | None = None
     created_at: datetime | None = None
 
@@ -151,6 +156,13 @@ class ProjectStateRequest(BaseModel):
         if value not in PROJECT_STATES:
             raise ValueError("Unknown state")
         return value
+
+
+class ProjectListingRequest(BaseModel):
+    """Owners ask for ``official`` (granted, or queued for review) or return to ``personal``.
+    Moderators use the same body to approve (``official``) or decline (``personal``)."""
+
+    listing: Literal["personal", "official"]
 
 
 class ProjectMemberRequest(BaseModel):

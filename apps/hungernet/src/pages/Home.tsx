@@ -1,4 +1,4 @@
-import { fetchCollectionProjects, fetchDirectoryMeta, fetchProjects } from "@hungernet/api-client";
+import { fetchCollectionProjects, fetchDirectoryMeta, fetchProjects, projectPath } from "@hungernet/api-client";
 import { useAuth } from "@hungernet/auth";
 import type { DirectoryMeta, ProjectCategory, ProjectSummary } from "@hungernet/types";
 import {
@@ -79,7 +79,7 @@ export function ProjectGrid({ projects }: { projects: ProjectSummary[] }) {
   return (
     <div className="hub-grid" data-reveal-group>
       {projects.map((project) => (
-        <ProjectCard key={project.id} project={project} to={`/p/${project.slug}`} />
+        <ProjectCard key={project.id} project={project} to={projectPath(project)} />
       ))}
     </div>
   );
@@ -177,22 +177,13 @@ export function Home() {
           <div>
             <h2>Building something?</h2>
             <p className="hn-muted">
-              Give it a home on HungerNet: a project page with your links, docs and credits, shared across HungerNet sites.
+              Give it a home on HungerNet: a project page on your profile with your links, docs and credits. When it's
+              ready, ask for a place in the official directory.
             </p>
           </div>
-          {canCreateProjects(user) ? (
-            <Button asChild variant="primary" size="lg">
-              <Link to="/new">Create a project</Link>
-            </Button>
-          ) : user ? (
-            <p className="hn-subtle" style={{ fontSize: "var(--text-sm)", maxWidth: "20rem" }}>
-              Creating projects needs permission from a HungerNet admin. Ask on the HungerNet Discord.
-            </p>
-          ) : (
-            <Button asChild size="lg">
-              <a href="https://discord.gg/KQHZcWMFtf">Ask on Discord</a>
-            </Button>
-          )}
+          <Button asChild variant={canCreateProjects(user) ? "primary" : "secondary"} size="lg">
+            <Link to="/new">{user ? "Create a project" : "Sign in to create a project"}</Link>
+          </Button>
         </div>
       </section>
     </>

@@ -8,7 +8,7 @@ export function ProjectList({ projects }: { projects: ProjectSummary[] }) {
   return (
     <div className="if-grid" data-reveal-group>
       {projects.map((project) => (
-        <ProjectCard key={project.id} project={project} href={projectUrl(project.slug)} hideCreator />
+        <ProjectCard key={project.id} project={project} href={projectUrl(project)} hideCreator />
       ))}
     </div>
   );

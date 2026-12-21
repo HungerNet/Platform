@@ -1,29 +1,39 @@
 # Projects
 
-HungerNet.dev is the **canonical project directory**. Every project is one record with an owner, optional maintainers and a lifecycle state. Product sites don't keep their own lists; they show **collections** of directory projects (iFamished shows the `ifamished` collection; the hub's Featured row is the `hungernet` collection).
+HungerNet.dev is the **canonical project directory**. Every project is one record with an owner, optional maintainers, a visibility **state** and a directory **listing**. Anyone with an account can publish projects to their profile; a place in the **official directory** is what permissions control. Product sites don't keep their own lists; they show **collections** of directory projects (iFamished shows the `ifamished` collection; the hub's Featured row is the `hungernet` collection).
 
-- **Creators** create and edit projects on hungernet.dev (`/new`, `/p/<slug>/edit`, `/me/projects`).
-- **Moderators** (`admin.projects.manage`) use Admin → Projects for moderation only: state changes, ownership transfer, deletion, collections and the shared taxonomy. Full editing for moderators also happens on the hub (the editor accepts moderators).
+- **Everyone signed in** creates and edits projects on hungernet.dev (`/new`, `/p/<slug>/edit`, `/me/projects`). Published projects show on their profile.
+- **Moderators** (`admin.projects.manage`) use Admin → Projects for moderation only: directory requests (approve / decline), state changes, ownership transfer, deletion, collections and the shared taxonomy. Full editing for moderators also happens on the hub (the editor accepts moderators).
 
 ## Permissions
 
 | Node | Lets you |
 | --- | --- |
-| `projects.create` | create projects (as drafts) and edit your own |
-| `projects.publish` | publish or unlist your own projects without review |
-| `admin.projects.manage` | moderate every project, collections and taxonomy |
+| (none) | create projects, publish them to your profile, unlist, archive, delete |
+| `projects.submit` | ask for a place in the official directory (a moderator reviews it) |
+| `projects.official` | add your projects to the official directory without review |
+| `admin.projects.manage` | moderate every project, directory requests, collections and taxonomy |
 
-The `member` role has no nodes, so creating projects needs a role that grants `projects.create`. Without `projects.publish`, "Publish" moves a project to **pending** (submitted for review); a moderator publishes it.
+The `member` role has no nodes, which is enough for personal projects. Each account can own up to 50 projects (`MAX_OWNED_PROJECTS`; moderators are exempt). `20261221_personal_projects` renamed the old nodes (`projects.create` → `projects.submit`, `projects.publish` → `projects.official`) and moved existing grants with them.
 
-## States
+## States (visibility, the owner's choice)
 
-| State | Listed in directory/search | Page reachable | Who sees it |
+| State | Page reachable | Shown |
+| --- | --- | --- |
+| `draft` | no | to owner, maintainers, moderators |
+| `published` | yes | on the owner's (and maintainers') profiles; in the directory and search if `official` |
+| `unlisted` | yes, by link | nowhere listed (still shown in collections it belongs to) |
+| `archived` | no | to owner, maintainers, moderators |
+
+## Listing (the official directory)
+
+| Listing | Page | In directory/search | Set by |
 | --- | --- | --- | --- |
-| `draft` | no | no | owner, maintainers, moderators |
-| `pending` | no | no | same; waiting for a moderator |
-| `published` | yes | yes | everyone |
-| `unlisted` | no (still shown in collections it belongs to) | yes | everyone with the link |
-| `archived` | no | no | owner, maintainers, moderators |
+| `personal` | `/user/<owner>/<slug>` | no | default for new projects; owner leaving the directory; a moderator declining |
+| `requested` | `/user/<owner>/<slug>` | no | owner with `projects.submit` asking; waits in Admin → Projects → "Awaiting review" |
+| `official` | `/p/<slug>` | yes (when `published`) | owner with `projects.official`; a moderator approving |
+
+Slugs stay globally unique, so a project keeps its slug when its listing changes. Both page routes resolve any project and redirect to the canonical one (`projectPath()` in `@hungernet/api-client`), so old links keep working.
 
 ## People
 
@@ -33,7 +43,7 @@ One **owner** and any number of **maintainers** (`project_members`). Maintainers
 
 | Table | Purpose |
 | --- | --- |
-| `projects` | slug, title, description, tagline, body (Markdown), category, state, icon/banner URLs, bullets, fixed links (website, GitHub, Modrinth, PyPI), `extra_links`, credit (`creator_id`), status label, `published_at` |
+| `projects` | slug, title, description, tagline, body (Markdown), category, state, listing, icon/banner URLs, bullets, fixed links (website, GitHub, Modrinth, PyPI), `extra_links`, credit (`creator_id`), status label, `published_at` |
 | `project_members(project_id, user_id, role)` | owner / maintainers |
 | `project_tags` + `project_tag_links(position)` | curated tags |
 | `project_creators` | credit labels (team or studio shown as the author) |
@@ -48,10 +58,11 @@ Public (anonymous, cacheable):
 
 | Request | Returns |
 | --- | --- |
-| `GET /projects?q&category&tag&owner&credit&sort=updated\|title\|new` | published projects |
+| `GET /projects?q&category&tag&credit&sort=updated\|title\|new` | published official projects |
+| `GET /projects?owner=<username>` | every published project that person owns or maintains (profiles) |
 | `GET /projects?collection=<key>` (alias `?site=<key>`, kept for compatibility) | a collection in its order (published + unlisted) |
 | `GET /projects/meta` | categories with counts, tags, credits, statuses, collections, total |
-| `GET /projects/{slug}` (`?site=` still accepted) | one published or unlisted project |
+| `GET /projects/{slug}` (`?site=` still accepted) | one published or unlisted project, personal or official (`listing` says which) |
 | `GET /collections/{key}` | collection metadata |
 
 Signed in (mutations need CSRF):
@@ -59,14 +70,15 @@ Signed in (mutations need CSRF):
 | Request | Who |
 | --- | --- |
 | `GET /projects/mine` | your projects (owner or maintainer) |
-| `POST /projects` | `projects.create` or moderator; created as `draft` |
+| `POST /projects` | anyone signed in (up to 50 owned); created as `draft` + `personal` |
 | `GET /projects/{id}/edit` · `PUT /projects/{id}` | owner, maintainer, moderator |
-| `POST /projects/{id}/state {state}` | owner/maintainer (publish becomes `pending` without `projects.publish`), moderator |
+| `POST /projects/{id}/state {state}` | owner, maintainer, moderator |
+| `POST /projects/{id}/listing {listing: personal\|official}` | owner, moderator; `official` becomes `requested` without `projects.official`, and is refused without `projects.submit` either |
 | `POST` / `DELETE /projects/{id}/media/{icon\|banner}` | owner, maintainer, moderator |
 | `POST /projects/{id}/members {username}` · `DELETE /projects/{id}/members/{username}` | owner, moderator (a maintainer may remove themselves) |
 | `DELETE /projects/{id}` | owner, moderator |
 
-Admin (`/admin`, `admin.access` + `admin.projects.manage`): `GET /projects`, `POST /projects/{id}/state`, `POST /projects/{id}/owner` (sudo), `DELETE /projects/{id}` (sudo), collections CRUD and `PUT /collections/{key}/projects` (order), `…/project-taxonomy/{tags|creators|statuses}`.
+Admin (`/admin`, `admin.access` + `admin.projects.manage`): `GET /projects?state&listing&q`, `POST /projects/{id}/state`, `POST /projects/{id}/listing` (approve: `official`, decline: `personal`), `POST /projects/{id}/owner` (sudo), `DELETE /projects/{id}` (sudo), collections CRUD and `PUT /collections/{key}/projects` (order), `…/project-taxonomy/{tags|creators|statuses}`.
 
 ## Migration from the per-site catalog
 

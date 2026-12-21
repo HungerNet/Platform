@@ -434,10 +434,11 @@ export {
   LOCAL_DOMAINS,
   NORMAL_DOMAINS,
   profileUrl,
+  projectPath,
   projectUrl,
   settingsUrl,
 } from "./domains";
-export type { AppDefinition, AppId, AppKind, DeploymentMode, DomainConfig } from "./domains";
+export type { AppDefinition, AppId, AppKind, DeploymentMode, DomainConfig, ProjectLocation } from "./domains";
 export { applySiteTheme, isSiteId, SITES, siteName } from "./sites";
 export type { SiteId } from "./sites";
 export {

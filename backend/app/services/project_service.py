@@ -35,8 +35,11 @@ from app.schemas.project import (
 from app.services.permission_service import PermissionService
 
 MODERATE = "admin.projects.manage"
-CREATE = "projects.create"
-PUBLISH = "projects.publish"
+SUBMIT = "projects.submit"
+OFFICIAL = "projects.official"
+# Projects one account may own (moderators are exempt): personal publishing is open to every
+# account, so this bounds what a single account can add.
+MAX_OWNED_PROJECTS = 50
 
 TAXONOMY_MODELS = {
     "tags": (ProjectTag, 40),
@@ -82,11 +85,21 @@ def can_moderate(user: User | Viewer | None) -> bool:
 
 
 def can_create(user: User | Viewer | None) -> bool:
-    return can_moderate(user) or _has(user, CREATE)
+    """Every signed-in account can create projects and publish them to its profile."""
+    return user is not None
 
 
-def can_publish(user: User | Viewer | None) -> bool:
-    return can_moderate(user) or _has(user, PUBLISH)
+def directory_access(user: User | Viewer | None) -> str:
+    """How ``user`` may get a project into the official directory.
+
+    ``direct`` (``projects.official`` or moderator), ``review`` (``projects.submit``: a
+    moderator approves the request) or ``none``.
+    """
+    if can_moderate(user) or _has(user, OFFICIAL):
+        return "direct"
+    if _has(user, SUBMIT):
+        return "review"
+    return "none"
 
 
 def member_role(project: Project, user: User | Viewer | None) -> str | None:
@@ -144,6 +157,7 @@ def _public_fields(project: Project) -> dict[str, object]:
         "body": project.body,
         "category": project.category,
         "state": project.state,
+        "listing": project.listing,
         "icon_url": project.icon_url,
         "banner_url": project.banner_url,
         "tags": [tag.name for tag in project.tags],
@@ -174,7 +188,7 @@ def to_detail(
         credit_id=project.creator_id,
         status_id=project.status_id,
         collections=collections or [],
-        can_publish=can_publish(viewer),
+        directory_access=directory_access(viewer),
         viewer_role=member_role(project, viewer) or ("moderator" if can_moderate(viewer) else None),
         created_at=project.created_at,
     )
@@ -252,7 +266,11 @@ async def search_projects(
     sort: str = "updated",
     states: tuple[str, ...] = ("published",),
 ) -> list[Project]:
+    """Published projects. The directory lists official projects only; an ``owner`` filter
+    (a profile) lists every project that person owns or maintains."""
     query = select(Project).where(Project.state.in_(states))
+    if not owner:
+        query = query.where(Project.listing == "official")
     if q and q.strip():
         needle = f"%{q.strip().lower()}%"
         query = query.where(
@@ -342,20 +360,29 @@ async def apply_write(db: AsyncSession, project: Project, payload: ProjectWriteR
     project.tag_links = links
 
 
-def apply_state(project: Project, requested: str, actor: User | Viewer) -> str:
-    """Move ``project`` to ``requested`` within the actor's authority.
-
-    Owners without ``projects.publish`` who ask to publish are moved to ``pending`` (submitted
-    for review); a moderator later publishes it. Returns the resulting state.
-    """
-    if requested in PUBLIC_STATES and not can_publish(actor):
-        requested = "pending"
-    if requested == "pending" and can_publish(actor):
-        requested = "published"
+def apply_state(project: Project, requested: str) -> str:
+    """Set the visibility ``state``; owners and maintainers control it freely."""
     project.state = requested
     if requested == "published" and project.published_at is None:
         project.published_at = datetime.now(UTC)
     return requested
+
+
+def apply_listing(project: Project, requested: str, actor: User | Viewer) -> str:
+    """Move ``project`` towards ``requested`` (``personal`` or ``official``) within the actor's
+    authority. Without ``projects.official`` an official request becomes ``requested``
+    (awaiting a moderator); without ``projects.submit`` either, it is refused."""
+    if requested == "official":
+        access = directory_access(actor)
+        if access == "none":
+            raise HTTPException(
+                status_code=403, detail="Listing projects in the directory needs permission"
+            )
+        if project.listing != "official":
+            project.listing = "official" if access == "direct" else "requested"
+    else:
+        project.listing = "personal"
+    return project.listing
 
 
 async def set_collection_order(

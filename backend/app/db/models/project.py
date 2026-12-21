@@ -2,7 +2,11 @@
 
 A project is a single global record with:
 
-* a lifecycle ``state``: ``draft`` → (``pending`` →) ``published`` | ``unlisted`` → ``archived``
+* a visibility ``state``: ``draft`` → ``published`` | ``unlisted`` → ``archived``, which the
+  owner controls freely (a published project always appears on its owner's profile)
+* a directory ``listing``: ``personal`` (profile only, ``/user/<owner>/<slug>``), ``requested``
+  (submitted for the official directory, awaiting a moderator) or ``official`` (listed in the
+  directory and search, ``/p/<slug>``). Becoming official is what permissions control.
 * ownership through ``project_members`` (``owner`` / ``maintainer``)
 * a ``category`` (closed set, below), ordered tags, and optional credit / status labels
 * curated, ordered ``collections`` that sites query (``hungernet`` featured, ``ifamished``)
@@ -24,9 +28,10 @@ from app.db.base import Base
 
 # Supported link types. Deliberately closed: new types require a schema change.
 PROJECT_LINK_TYPES = ("website", "github", "modrinth", "pypi")
-PROJECT_STATES = ("draft", "pending", "published", "unlisted", "archived")
-# States visible to the public by slug; only ``published`` is listed in the directory.
+PROJECT_STATES = ("draft", "published", "unlisted", "archived")
+# States visible to the public by slug; only ``published`` is listed (profile, directory).
 PUBLIC_STATES = ("published", "unlisted")
+PROJECT_LISTINGS = ("personal", "requested", "official")
 PROJECT_CATEGORIES = (
     "mod",
     "client",
@@ -161,6 +166,7 @@ class Project(Base):
     body: Mapped[str | None] = mapped_column(Text, nullable=True)
     bullets: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     state: Mapped[str] = mapped_column(String(16), default="draft", nullable=False, index=True)
+    listing: Mapped[str] = mapped_column(String(16), default="personal", nullable=False, index=True)
     category: Mapped[str | None] = mapped_column(String(24), nullable=True, index=True)
     icon_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     banner_url: Mapped[str | None] = mapped_column(String(500), nullable=True)

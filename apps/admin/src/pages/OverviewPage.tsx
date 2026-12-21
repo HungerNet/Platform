@@ -19,7 +19,7 @@ export function OverviewPage() {
   const can = useHasPermission();
   const overview = useResource(() => client.get<Overview>("/admin/overview"), [client]);
   const pending = useResource(
-    () => (can("admin.projects.manage") ? client.get<ProjectDetail[]>("/admin/projects?state=pending") : Promise.resolve([])),
+    () => (can("admin.projects.manage") ? client.get<ProjectDetail[]>("/admin/projects?listing=requested") : Promise.resolve([])),
     [client],
   );
   const recent = useResource(
@@ -57,10 +57,10 @@ export function OverviewPage() {
         {can("admin.projects.manage") && (
           <Card
             title="Awaiting review"
-            description="Projects submitted by members without publish permission."
+            description="Requests for a place in the official directory."
             action={
               <Button asChild size="sm" variant="ghost" trailingIcon={<ArrowRight />}>
-                <Link to="/projects?state=pending">Review</Link>
+                <Link to="/projects?listing=requested">Review</Link>
               </Button>
             }
           >
@@ -70,7 +70,7 @@ export function OverviewPage() {
               <ul className="admin-mini-list">
                 {pending.data.slice(0, 5).map((project) => (
                   <li key={project.id}>
-                    <Link to={`/projects?state=pending&q=${encodeURIComponent(project.slug)}`}>{project.title}</Link>
+                    <Link to={`/projects?listing=requested&q=${encodeURIComponent(project.slug)}`}>{project.title}</Link>
                     <span className="hn-subtle">{project.creator ?? "—"}</span>
                   </li>
                 ))}

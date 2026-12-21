@@ -62,7 +62,7 @@ DATABASE_URL=…/hungernet_rehearsal uv run alembic upgrade head
 
 ## 3. Grant project permissions
 
-The `member` role has no permissions. Creators need a role with `projects.create` (and `projects.publish` to publish without review). Create it in Admin → Roles (for example "Creator") and assign it.
+The `member` role has no permissions, which is enough to publish personal projects to a profile. A place in the official directory needs a role with `projects.submit` (reviewed by a moderator) or `projects.official` (no review). Create it in Admin → Roles (for example "Creator") and assign it. (`20261221_personal_projects` renamed the earlier `projects.create` / `projects.publish` nodes to these.)
 
 ## 4. Deploy the frontends
 

@@ -1,6 +1,6 @@
 import { hubUrl, projectUrl } from "@hungernet/api-client";
 import { useAuth, useSudo } from "@hungernet/auth";
-import type { ProjectCollection, ProjectDetail, ProjectState, TaxonomyItem } from "@hungernet/types";
+import type { ProjectCollection, ProjectDetail, ProjectListing, ProjectState, TaxonomyItem } from "@hungernet/types";
 import {
   Badge,
   Button,
@@ -32,7 +32,7 @@ import {
   type BadgeTone,
   type Column,
 } from "@hungernet/ui";
-import { ArrowUpRight, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2, UserRoundCog, X } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, CircleSlash, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2, UserRoundCog, X } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SortableList } from "../components/SortableList";
@@ -40,17 +40,25 @@ import { failure, formatDate, useDebounced, useResource } from "../lib";
 
 export const STATE_LABELS: Record<ProjectState, string> = {
   draft: "Draft",
-  pending: "Pending review",
   published: "Published",
   unlisted: "Unlisted",
   archived: "Archived",
 };
 export const STATE_TONES: Record<ProjectState, BadgeTone> = {
   draft: "neutral",
-  pending: "warning",
   published: "success",
   unlisted: "accent",
   archived: "neutral",
+};
+export const LISTING_LABELS: Record<ProjectListing, string> = {
+  personal: "Personal",
+  requested: "Awaiting review",
+  official: "Official",
+};
+const LISTING_TONES: Record<ProjectListing, BadgeTone> = {
+  personal: "neutral",
+  requested: "warning",
+  official: "accent",
 };
 
 export function ProjectsPage() {
@@ -61,7 +69,7 @@ export function ProjectsPage() {
     <>
       <PageHeader
         title="Projects"
-        description="Moderation for the HungerNet directory. Owners create and edit projects on hungernet.dev."
+        description="Moderation for every project and the official directory. Owners create and edit projects on hungernet.dev."
         actions={
           <Button asChild trailingIcon={<ArrowUpRight />}>
             <a href={hubUrl("/projects")}>Open directory</a>
@@ -97,14 +105,16 @@ function ProjectsTab() {
   const [query, setQuery] = useState(params.get("q") ?? "");
   const q = useDebounced(query.trim());
   const state = params.get("state") ?? "all";
+  const listing = params.get("listing") ?? "all";
   const [transfer, setTransfer] = useState<ProjectDetail | null>(null);
 
   const projects = useResource(() => {
     const search = new URLSearchParams();
     if (state !== "all") search.set("state", state);
+    if (listing !== "all") search.set("listing", listing);
     if (q) search.set("q", q);
     return client.get<ProjectDetail[]>(`/admin/projects?${search}`);
-  }, [client, state, q]);
+  }, [client, state, listing, q]);
 
   const setFilter = (key: string, value: string) => {
     const next = new URLSearchParams(params);
@@ -126,6 +136,23 @@ function ProjectsTab() {
       if (state !== "all") void projects.reload();
     } catch (cause) {
       toast.error("Couldn't change the state", failure(cause, "Please try again.") ?? undefined);
+    }
+  };
+
+  const setListing = async (project: ProjectDetail, next: "personal" | "official") => {
+    try {
+      replace(await client.post<ProjectDetail>(`/admin/projects/${project.id}/listing`, { listing: next }));
+      const was = project.listing;
+      toast.success(
+        next === "official"
+          ? `${project.title} is in the official directory`
+          : was === "requested"
+            ? `Declined ${project.title}`
+            : `${project.title} is now personal`,
+      );
+      if (listing !== "all") void projects.reload();
+    } catch (cause) {
+      toast.error("Couldn't change the listing", failure(cause, "Please try again.") ?? undefined);
     }
   };
 
@@ -182,6 +209,15 @@ function ProjectsTab() {
         </Badge>
       ),
     },
+    {
+      key: "listing",
+      header: "Directory",
+      hideBelow: 640,
+      cell: (project) => {
+        const value = project.listing ?? "personal";
+        return <Badge tone={LISTING_TONES[value]}>{LISTING_LABELS[value]}</Badge>;
+      },
+    },
     { key: "updated", header: "Updated", hideBelow: 1100, cell: (project) => <span className="hn-muted">{formatDate(project.updated_at)}</span> },
     {
       key: "actions",
@@ -190,7 +226,7 @@ function ProjectsTab() {
       cell: (project) => (
         <Menu trigger={<IconButton size="sm" label={`Actions for ${project.title}`} tooltip={false} icon={<MoreHorizontal />} />}>
           <MenuItem asChild>
-            <a href={projectUrl(project.slug)}>
+            <a href={projectUrl(project)}>
               <ArrowUpRight />
               <span>View page</span>
             </a>
@@ -201,6 +237,28 @@ function ProjectsTab() {
               <span>Edit on hungernet.dev</span>
             </a>
           </MenuItem>
+          <MenuSeparator />
+          <MenuLabel>Official directory</MenuLabel>
+          {project.listing === "requested" && (
+            <>
+              <MenuItem icon={<BadgeCheck />} onSelect={() => void setListing(project, "official")}>
+                Approve listing
+              </MenuItem>
+              <MenuItem icon={<CircleSlash />} onSelect={() => void setListing(project, "personal")}>
+                Decline
+              </MenuItem>
+            </>
+          )}
+          {project.listing === "official" && (
+            <MenuItem icon={<CircleSlash />} onSelect={() => void setListing(project, "personal")}>
+              Remove from directory
+            </MenuItem>
+          )}
+          {(project.listing ?? "personal") === "personal" && (
+            <MenuItem icon={<BadgeCheck />} onSelect={() => void setListing(project, "official")}>
+              Add to directory
+            </MenuItem>
+          )}
           <MenuSeparator />
           <MenuLabel>Set state</MenuLabel>
           {(Object.keys(STATE_LABELS) as ProjectState[])
@@ -236,6 +294,13 @@ function ProjectsTab() {
           onValueChange={(value) => setFilter("state", value)}
           options={[{ value: "all", label: "Any state" }, ...(Object.keys(STATE_LABELS) as ProjectState[]).map((value) => ({ value, label: STATE_LABELS[value] }))]}
         />
+        <Select
+          aria-label="Directory"
+          className="admin-filter"
+          value={listing}
+          onValueChange={(value) => setFilter("listing", value)}
+          options={[{ value: "all", label: "Any listing" }, ...(Object.keys(LISTING_LABELS) as ProjectListing[]).map((value) => ({ value, label: LISTING_LABELS[value] }))]}
+        />
       </div>
       {projects.error ? (
         <ErrorState bordered error={projects.error} onRetry={() => void projects.reload()} />
@@ -246,7 +311,7 @@ function ProjectsTab() {
           rows={projects.data}
           loading={projects.loading}
           rowKey={(project) => project.id}
-          empty={<EmptyState bordered title={state === "pending" ? "Nothing waiting for review" : "No projects match"} />}
+          empty={<EmptyState bordered title={listing === "requested" ? "Nothing waiting for review" : "No projects match"} />}
         />
       )}
       {transfer && (

@@ -9,12 +9,14 @@ from app.api.v1.endpoints.admin_projects import (
     create_taxonomy,
     delete_taxonomy,
     list_admin_projects,
+    moderate_project_listing,
     moderate_project_state,
     set_collection_projects,
     transfer_project_owner,
 )
 from app.api.v1.endpoints.projects import (
     add_project_member,
+    change_project_listing,
     change_project_state,
     create_project,
     delete_project,
@@ -31,6 +33,7 @@ from app.db.models import Role, User
 from app.schemas.project import (
     CollectionWriteRequest,
     ProjectLinks,
+    ProjectListingRequest,
     ProjectMemberRequest,
     ProjectOrderRequest,
     ProjectOwnerTransferRequest,
@@ -43,7 +46,8 @@ from app.services.project_service import Viewer
 
 
 async def _people(db: AsyncSession) -> tuple[Viewer, Viewer, Viewer, Viewer]:
-    """A moderator (superuser), a trusted creator, an unreviewed creator, and a member."""
+    """A moderator (superuser), a trusted creator (lists officially), a submitter (needs
+    review for the directory), and a member with no project permissions."""
     rows = await PermissionService.ensure_permission_rows(db)
 
     def role(key: str, *nodes: str) -> Role:
@@ -54,12 +58,12 @@ async def _people(db: AsyncSession) -> tuple[Viewer, Viewer, Viewer, Viewer]:
         username="trusted",
         display_name="Trusted",
         permissions=[],
-        roles=[role("publisher", "projects.create", "projects.publish")],
+        roles=[role("publisher", "projects.submit", "projects.official")],
     )
     newcomer = User(
         username="newcomer",
         display_name="Newcomer",
-        roles=[role("creator", "projects.create")],
+        roles=[role("creator", "projects.submit")],
         permissions=[],
     )
     member = User(username="member", display_name="Member", roles=[], permissions=[])
@@ -79,10 +83,6 @@ async def test_owner_lifecycle_publish_and_directory_filters(db) -> None:
     moderator, trusted, _, member = await _people(db)
     python = await create_taxonomy("tags", TaxonomyWriteRequest(name="Python"), moderator, db)
 
-    with pytest.raises(HTTPException) as denied:
-        await create_project(_write("Nope"), member, db)
-    assert denied.value.status_code == 403
-
     draft = await create_project(
         _write(
             "HungerLib",
@@ -94,7 +94,8 @@ async def test_owner_lifecycle_publish_and_directory_filters(db) -> None:
         trusted,
         db,
     )
-    assert draft.slug == "hungerlib" and draft.state == "draft"
+    assert draft.slug == "hungerlib" and draft.state == "draft" and draft.listing == "personal"
+    assert draft.directory_access == "direct"
     assert draft.viewer_role == "owner" and draft.bullets == ["Fast", "Typed"]
     assert [owner.username for owner in draft.owners] == ["trusted"]
     assert draft.creator == "Trusted"  # attribution falls back to the owner
@@ -108,6 +109,13 @@ async def test_owner_lifecycle_publish_and_directory_filters(db) -> None:
         draft.id, ProjectStateRequest(state="published"), trusted, db
     )
     assert published.state == "published" and published.published_at is not None
+    # Published but personal: on the profile, not in the directory.
+    assert await list_projects(db=db) == []
+    assert [p.slug for p in await list_projects(owner="trusted", db=db)] == ["hungerlib"]
+    official = await change_project_listing(
+        draft.id, ProjectListingRequest(listing="official"), trusted, db
+    )
+    assert official.listing == "official"
     listing = await list_projects(db=db)
     assert [item.slug for item in listing] == ["hungerlib"]
     assert listing[0].links == {"github": "https://github.com/x/hungerlib"}
@@ -123,6 +131,7 @@ async def test_owner_lifecycle_publish_and_directory_filters(db) -> None:
 
     second = await create_project(_write("HungerLib"), trusted, db)
     assert second.slug == "hungerlib-2"
+    await change_project_listing(second.id, ProjectListingRequest(listing="official"), trusted, db)
 
     # Unlisted: reachable by slug, absent from the directory.
     await change_project_state(second.id, ProjectStateRequest(state="unlisted"), trusted, db)
@@ -141,22 +150,70 @@ async def test_owner_lifecycle_publish_and_directory_filters(db) -> None:
 
 
 @pytest.mark.asyncio
-async def test_unreviewed_creators_submit_for_review_and_moderators_publish(db) -> None:
+async def test_any_member_publishes_to_their_profile(db) -> None:
+    _, _, _, member = await _people(db)
+    draft = await create_project(_write("Side Quest", category="tool"), member, db)
+    assert draft.listing == "personal" and draft.directory_access == "none"
+
+    # Unlisted and published need no permission for personal projects.
+    await change_project_state(draft.id, ProjectStateRequest(state="unlisted"), member, db)
+    assert (await get_project("side-quest", None, db)).listing == "personal"
+    assert await list_projects(owner="member", db=db) == []
+
+    published = await change_project_state(
+        draft.id, ProjectStateRequest(state="published"), member, db
+    )
+    assert published.state == "published"
+    assert [p.slug for p in await list_projects(owner="member", db=db)] == ["side-quest"]
+    assert await list_projects(db=db) == []
+    assert await list_projects(q="side", db=db) == []
+    assert (await directory_meta(db)).total == 0
+
+    # The directory itself needs a permission.
+    with pytest.raises(HTTPException) as denied:
+        await change_project_listing(
+            draft.id, ProjectListingRequest(listing="official"), member, db
+        )
+    assert denied.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_submitters_request_a_listing_and_moderators_decide(db) -> None:
     moderator, _, newcomer, _ = await _people(db)
     draft = await create_project(_write("Fresh Mod", category="mod"), newcomer, db)
-    submitted = await change_project_state(
-        draft.id, ProjectStateRequest(state="published"), newcomer, db
+    await change_project_state(draft.id, ProjectStateRequest(state="published"), newcomer, db)
+    requested = await change_project_listing(
+        draft.id, ProjectListingRequest(listing="official"), newcomer, db
     )
-    assert submitted.state == "pending"
+    assert requested.listing == "requested" and requested.directory_access == "review"
+    assert await list_projects(db=db) == []
+    # Still on the profile while it waits.
+    assert [p.slug for p in await list_projects(owner="newcomer", db=db)] == ["fresh-mod"]
+
+    queue = await list_admin_projects(
+        state=None, q=None, listing="requested", actor=moderator, db=db
+    )
+    assert [p.slug for p in queue] == ["fresh-mod"]
+    approved = await moderate_project_listing(
+        draft.id, ProjectListingRequest(listing="official"), moderator, db
+    )
+    assert approved.listing == "official"
+    assert [p.slug for p in await list_projects(db=db)] == ["fresh-mod"]
+
+    # Asking again changes nothing; owners can leave the directory themselves.
+    again = await change_project_listing(
+        draft.id, ProjectListingRequest(listing="official"), newcomer, db
+    )
+    assert again.listing == "official"
+    await change_project_listing(draft.id, ProjectListingRequest(listing="personal"), newcomer, db)
     assert await list_projects(db=db) == []
 
-    pending = await list_admin_projects(state="pending", q=None, actor=moderator, db=db)
-    assert [p.slug for p in pending] == ["fresh-mod"]
-    approved = await moderate_project_state(
-        draft.id, ProjectStateRequest(state="published"), moderator, db
+    # Moderators can still hide anything.
+    hidden = await moderate_project_state(
+        draft.id, ProjectStateRequest(state="archived"), moderator, db
     )
-    assert approved.state == "published"
-    assert [p.slug for p in await list_projects(db=db)] == ["fresh-mod"]
+    assert hidden.state == "archived"
+    assert await list_projects(owner="newcomer", db=db) == []
 
 
 @pytest.mark.asyncio

@@ -96,7 +96,28 @@ export function hubUrl(path = "/", origin = currentOrigin()): string {
   return new URL(path, getDomainConfig(origin).hungernet).toString();
 }
 
-/** A project's canonical page on hungernet.dev. */
-export function projectUrl(slug: string, origin = currentOrigin()): string {
-  return hubUrl(`/p/${encodeURIComponent(slug)}`, origin);
+/** The fields of a project that decide where its page lives. */
+export interface ProjectLocation {
+  slug: string;
+  listing?: "personal" | "requested" | "official";
+  owners?: Array<{ username: string; role: string }>;
+}
+
+/**
+ * A project's canonical path on hungernet.dev: official projects are at `/p/<slug>`,
+ * personal ones (including those waiting for review) under their owner's profile.
+ */
+export function projectPath(project: string | ProjectLocation): string {
+  const location = typeof project === "string" ? { slug: project } : project;
+  const slug = encodeURIComponent(location.slug);
+  const owner = location.owners?.find((person) => person.role === "owner");
+  if (location.listing && location.listing !== "official" && owner) {
+    return `/user/${encodeURIComponent(owner.username)}/${slug}`;
+  }
+  return `/p/${slug}`;
+}
+
+/** A project's canonical page on hungernet.dev (a slug alone means an official project). */
+export function projectUrl(project: string | ProjectLocation, origin = currentOrigin()): string {
+  return hubUrl(projectPath(project), origin);
 }

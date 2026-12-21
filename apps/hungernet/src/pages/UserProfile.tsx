@@ -12,9 +12,9 @@ import {
   Skeleton,
   usePageTitle,
 } from "@hungernet/ui";
-import { Settings, Shield } from "lucide-react";
+import { Plus, Settings, Shield } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { CardGridSkeleton, ProjectGrid } from "./Home";
 
 export function UserProfile() {
@@ -116,11 +116,16 @@ export function UserProfile() {
         <section className="hub-section" aria-labelledby="profile-projects">
           <div className="hub-section-head">
             <h2 id="profile-projects">Projects</h2>
+            {isSelf && (
+              <Button asChild size="sm" variant="ghost" leadingIcon={<Plus />}>
+                <Link to="/new">New project</Link>
+              </Button>
+            )}
           </div>
           {!projects ? (
             <CardGridSkeleton count={3} />
           ) : projects.length === 0 ? (
-            <EmptyState bordered title="No public projects" description={isSelf ? "Projects you publish will appear here." : undefined} />
+            <EmptyState bordered title="No public projects" description={isSelf ? "Projects you publish appear here. Anyone can see them." : undefined} />
           ) : (
             <ProjectGrid projects={projects} />
           )}

@@ -1,18 +1,24 @@
 """Project directory: public reads and owner publishing (hungernet.dev).
 
+Every signed-in account can create projects and publish them to its profile. A place in the
+official directory is separate (``listing``): ``projects.official`` lists directly,
+``projects.submit`` asks a moderator, and everyone else stays personal.
+
 Public
-  GET  /projects                    published projects (filters) or a collection (?collection=)
+  GET  /projects                    published official projects (filters), every published
+                                    project of an ?owner= (profiles), or a collection
   GET  /projects?site=<id>          compatibility alias for ?collection=<id>
   GET  /projects/meta               categories, tags, credits, statuses, collections
-  GET  /projects/{slug}             a published or unlisted project
+  GET  /projects/{slug}             a published or unlisted project (personal or official)
   GET  /collections/{key}           a curated collection (published projects, in order)
 
-Owners and maintainers (``projects.create`` to create; membership to edit)
+Owners and maintainers (any account creates; membership to edit)
   GET    /projects/mine             projects you own or maintain (every state)
   POST   /projects                  create a draft (you become the owner)
   GET    /projects/{id}/edit        editable detail
   PUT    /projects/{id}             update content
-  POST   /projects/{id}/state       draft | published | unlisted | archived (pending w/o publish)
+  POST   /projects/{id}/state       draft | published | unlisted | archived
+  POST   /projects/{id}/listing     personal | official (owner; ``requested`` w/o official)
   POST   /projects/{id}/media/{kind}   upload icon or banner (raw image body)
   DELETE /projects/{id}/media/{kind}
   POST   /projects/{id}/members     add a maintainer (owner only)
@@ -47,6 +53,7 @@ from app.schemas.project import (
     CollectionResponse,
     DirectoryMetaResponse,
     ProjectDetailResponse,
+    ProjectListingRequest,
     ProjectMemberRequest,
     ProjectPublicResponse,
     ProjectStateRequest,
@@ -55,10 +62,13 @@ from app.schemas.project import (
 )
 from app.services.media_service import delete_image, read_upload, write_image
 from app.services.project_service import (
+    MAX_OWNED_PROJECTS,
     Viewer,
+    apply_listing,
     apply_state,
     apply_write,
     can_create,
+    can_moderate,
     collection_keys,
     collection_projects,
     ensure_can_edit,
@@ -112,7 +122,7 @@ async def list_projects(
 
 @router.get("/projects/meta", response_model=DirectoryMetaResponse)
 async def directory_meta(db: AsyncSession = Depends(get_db)) -> DirectoryMetaResponse:
-    published = Project.state == "published"
+    published = (Project.state == "published") & (Project.listing == "official")
     category_rows = await db.execute(
         select(Project.category, func.count())
         .where(published, Project.category.is_not(None))
@@ -179,12 +189,24 @@ async def create_project(
 ) -> ProjectDetailResponse:
     user = Viewer.of(user)  # type: ignore[assignment]
     if not can_create(user):
-        raise HTTPException(status_code=403, detail="You cannot create projects yet")
+        raise HTTPException(status_code=403, detail="Sign in to create projects")
+    if not can_moderate(user):
+        owned = await db.scalar(
+            select(func.count())
+            .select_from(ProjectMember)
+            .where(ProjectMember.user_id == user.id, ProjectMember.role == "owner")
+        )
+        if (owned or 0) >= MAX_OWNED_PROJECTS:
+            raise HTTPException(
+                status_code=409,
+                detail=f"You can own up to {MAX_OWNED_PROJECTS} projects. Delete one first.",
+            )
     project = Project(
         title=payload.title,
         description=payload.description,
         slug="",
         state="draft",
+        listing="personal",
         tag_links=[],
         members=[],
         collection_items=[],
@@ -242,9 +264,31 @@ async def change_project_state(
     project = await load_project(db, project_id)
     ensure_can_edit(project, user)
     previous = project.state
-    result = apply_state(project, payload.state, user)
+    result = apply_state(project, payload.state)
     if result != previous:
         _audit(db, user, "project.state_changed", project, f"{previous} -> {result}")
+    await db.commit()
+    return to_detail(
+        await load_project(db, project.id), user, await collection_keys(db, project.id)
+    )
+
+
+@router.post(
+    "/projects/{project_id}/listing", response_model=ProjectDetailResponse, dependencies=mutation
+)
+async def change_project_listing(
+    project_id: str,
+    payload: ProjectListingRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    user = Viewer.of(user)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    ensure_owner(project, user)
+    previous = project.listing
+    result = apply_listing(project, payload.listing, user)
+    if result != previous:
+        _audit(db, user, "project.listing_changed", project, f"{previous} -> {result}")
     await db.commit()
     return to_detail(
         await load_project(db, project.id), user, await collection_keys(db, project.id)

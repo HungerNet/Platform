@@ -73,7 +73,15 @@ export interface RoleSummary {
 }
 
 export type ProjectLinkType = "website" | "github" | "modrinth" | "pypi";
-export type ProjectState = "draft" | "pending" | "published" | "unlisted" | "archived";
+export type ProjectState = "draft" | "published" | "unlisted" | "archived";
+/**
+ * Where a project is listed. `personal` lives on its owner's profile
+ * (`/user/<owner>/<slug>`); `requested` is waiting for a moderator to approve it for the
+ * official directory; `official` is in the directory and search (`/p/<slug>`).
+ */
+export type ProjectListing = "personal" | "requested" | "official";
+/** How the viewer can get a project into the official directory. */
+export type DirectoryAccess = "direct" | "review" | "none";
 export type ProjectCategory =
   | "mod"
   | "client"
@@ -110,6 +118,7 @@ export interface ProjectSummary {
   body?: string | null;
   category?: ProjectCategory | null;
   state?: ProjectState;
+  listing?: ProjectListing;
   icon_url?: string | null;
   banner_url?: string | null;
   tags: string[];
@@ -131,7 +140,7 @@ export interface ProjectDetail extends ProjectSummary {
   credit_id: string | null;
   status_id: string | null;
   collections: string[];
-  can_publish: boolean;
+  directory_access: DirectoryAccess;
   viewer_role: "owner" | "maintainer" | "moderator" | null;
   created_at: string | null;
 }

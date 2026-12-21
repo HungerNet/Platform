@@ -14,7 +14,7 @@ The admin app (and every `/admin/*` API route, via `require_admin_access`) requi
 | `admin.audit.read` | Audit log |
 | `admin.sso.manage` | SSO providers ([sso.md](sso.md)) |
 | `admin.projects.manage` | Project moderation, collections, taxonomy ([projects.md](projects.md)) |
-| `projects.create` / `projects.publish` | Not admin nodes: create / publish your own projects on hungernet.dev |
+| `projects.submit` / `projects.official` | Not admin nodes: ask for / get a place in the official directory for your own projects (anyone can publish to their profile) |
 
 Registry: `PERMISSIONS` in `backend/app/services/permission_service.py`. Unknown nodes are never granted.
 

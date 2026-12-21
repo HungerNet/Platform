@@ -5,8 +5,9 @@ export function canModerate(user: User | null | undefined) {
   return Boolean(user?.permissions?.includes("admin.projects.manage"));
 }
 
+/** Every signed-in account can create projects and publish them to its profile. */
 export function canCreateProjects(user: User | null | undefined) {
-  return Boolean(user && (user.permissions?.includes("projects.create") || canModerate(user)));
+  return Boolean(user);
 }
 
 /** Owners/maintainers (by username) and moderators may edit. */

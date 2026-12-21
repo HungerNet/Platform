@@ -31,6 +31,11 @@ describe("deployment-mode URL resolution", () => {
     expect(settingsUrl("security", "https://vigilclient.com")).toBe("https://account.hungernet.dev/security");
     expect(adminUrl("/", "https://hungersmp.com")).toBe("https://admin.hungernet.dev/");
     expect(projectUrl("vigil", "https://vigilclient.com")).toBe("https://hungernet.dev/p/vigil");
+    const owners = [{ username: "famished", role: "owner" }];
+    expect(projectUrl({ slug: "side-quest", listing: "personal", owners }, "https://hungernet.dev")).toBe(
+      "https://hungernet.dev/user/famished/side-quest",
+    );
+    expect(projectUrl({ slug: "vigil", listing: "official", owners }, "https://hungernet.dev")).toBe("https://hungernet.dev/p/vigil");
 
     expect(profileUrl("a b", "http://localhost:4180")).toBe("http://localhost:4181/user/a%20b");
     expect(getDomainConfig("http://localhost:4180").account).toBe("http://localhost:4174");

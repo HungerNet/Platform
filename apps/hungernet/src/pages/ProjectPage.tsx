@@ -1,4 +1,4 @@
-import { ApiClientError, fetchProject } from "@hungernet/api-client";
+import { ApiClientError, fetchProject, projectPath } from "@hungernet/api-client";
 import { useAuth } from "@hungernet/auth";
 import type { ProjectSummary } from "@hungernet/types";
 import {
@@ -18,7 +18,7 @@ import {
 } from "@hungernet/ui";
 import { ArrowUpRight, Check, Globe, Link2, Package, Pencil } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { canEditProject, formatDate, LINK_LABELS } from "../lib";
 
 const LINK_ICONS: Record<string, ReactNode> = {
@@ -28,8 +28,11 @@ const LINK_ICONS: Record<string, ReactNode> = {
   pypi: <Package />,
 };
 
+/** Serves `/p/:slug` (official) and `/user/:username/:slug` (personal); either redirects to
+ * the project's canonical path, so old links keep working when a listing changes. */
 export function ProjectPage() {
   const { slug = "" } = useParams();
+  const location = useLocation();
   const { user } = useAuth();
   const [project, setProject] = useState<ProjectSummary | null>(null);
   const [error, setError] = useState<unknown>(null);
@@ -59,6 +62,12 @@ export function ProjectPage() {
   }
   if (error) return <ErrorState page error={error} onRetry={() => setAttempt((n) => n + 1)} title="Couldn't load this project" />;
   if (!project) return <ProjectSkeleton />;
+  const canonical = projectPath(project);
+  if (project.slug === slug && decodeURIComponent(location.pathname) !== decodeURIComponent(canonical)) {
+    return <Navigate to={{ pathname: canonical, search: location.search, hash: location.hash }} replace />;
+  }
+  const owner = project.owners?.find((person) => person.role === "owner");
+  const personal = project.listing !== undefined && project.listing !== "official";
 
   const links = Object.entries(project.links).filter(([, url]) => url);
   const people = project.owners ?? [];
@@ -78,6 +87,11 @@ export function ProjectPage() {
                 </Link>
               )}
               {project.status && <Badge tone="accent">{project.status}</Badge>}
+              {personal && owner && (
+                <Link to={`/user/${owner.username}`} className="hn-badge" title="A personal project, shown on its owner's profile">
+                  @{owner.username}
+                </Link>
+              )}
               {project.state === "unlisted" && <Badge>Unlisted</Badge>}
             </div>
             <h1>{project.title}</h1>

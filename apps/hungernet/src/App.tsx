@@ -59,6 +59,7 @@ export function App() {
           <Route path="/new" element={<ProjectEditorPage />} />
           <Route path="/me/projects" element={<MyProjects />} />
           <Route path="/user/:username" element={<UserProfile />} />
+          <Route path="/user/:username/:slug" element={<ProjectPage />} />
           <Route path="/tools" element={<Tools />} />
           <Route path="/tools/srv-generator" element={<SrvGenerator />} />
           <Route path="/tools/email" element={<EmailGuide />} />

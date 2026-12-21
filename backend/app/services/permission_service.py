@@ -21,8 +21,10 @@ PERMISSIONS: dict[str, str] = {
     "admin.audit.read": "Read the audit log",
     "admin.sso.manage": "Configure single sign-on providers",
     "admin.projects.manage": "Moderate every project, collections, and the project taxonomy",
-    "projects.create": "Create and edit your own projects on HungerNet (drafts need review)",
-    "projects.publish": "Publish your own projects without review",
+    "projects.submit": (
+        "Submit your projects to the official HungerNet directory (a moderator reviews them)"
+    ),
+    "projects.official": "Add your projects to the official HungerNet directory without review",
 }
 
 # Display groups for the admin permission matrix (every registered node appears once).
@@ -31,7 +33,7 @@ PERMISSION_GROUPS: dict[str, list[str]] = {
     "Users": ["admin.users.read", "admin.users.update"],
     "Roles": ["admin.roles.create", "admin.roles.manage"],
     "Security": ["admin.audit.read", "admin.sso.manage"],
-    "Projects": ["admin.projects.manage", "projects.create", "projects.publish"],
+    "Projects": ["admin.projects.manage", "projects.submit", "projects.official"],
 }
 PERMISSION_REGISTRY = frozenset(PERMISSIONS)
 ADMIN_ACCESS_PERMISSION = "admin.access"

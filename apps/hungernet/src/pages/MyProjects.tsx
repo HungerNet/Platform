@@ -1,3 +1,4 @@
+import { projectPath } from "@hungernet/api-client";
 import { beginAuthorization, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
 import type { ProjectDetail } from "@hungernet/types";
 import {
@@ -15,7 +16,7 @@ import { FolderPlus, LogIn, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { canCreateProjects, formatDate } from "../lib";
-import { STATE_LABELS, STATE_TONES } from "./ProjectEditor";
+import { LISTING_LABELS, LISTING_TONES, STATE_LABELS, STATE_TONES } from "./ProjectEditor";
 
 type Filter = "all" | "live" | "drafts" | "archived";
 
@@ -52,7 +53,7 @@ export function MyProjects() {
   const canCreate = canCreateProjects(user);
   const visible = (projects ?? []).filter((project) => {
     if (filter === "live") return project.state === "published" || project.state === "unlisted";
-    if (filter === "drafts") return project.state === "draft" || project.state === "pending";
+    if (filter === "drafts") return project.state === "draft";
     if (filter === "archived") return project.state === "archived";
     return true;
   });
@@ -61,7 +62,7 @@ export function MyProjects() {
     <div className="hn-container hub-page">
       <PageHeader
         title="Your projects"
-        description="Projects you own or maintain."
+        description="Projects you own or maintain. Published projects show on your profile."
         actions={
           canCreate && (
             <Button asChild variant="primary" leadingIcon={<Plus />}>
@@ -78,9 +79,7 @@ export function MyProjects() {
           icon={<FolderPlus />}
           title="No projects yet"
           description={
-            canCreate
-              ? "Create a project to give it a page in the HungerNet directory."
-              : "You'll see projects here once you create one or someone adds you as a maintainer. Creating projects needs permission from a HungerNet admin."
+            "Create a project to give it a page on your profile. When it's ready, you can ask for a place in the official directory."
           }
           actions={
             canCreate && (
@@ -121,7 +120,7 @@ export function MyProjects() {
                       <Link to={`/p/${project.slug}/edit`} onClick={(event) => event.stopPropagation()}>
                         {project.title}
                       </Link>
-                      <span>/p/{project.slug}</span>
+                      <span>{projectPath(project)}</span>
                     </span>
                   </span>
                 ),
@@ -133,6 +132,14 @@ export function MyProjects() {
                   <Badge tone={STATE_TONES[project.state]} dot>
                     {STATE_LABELS[project.state]}
                   </Badge>
+                ),
+              },
+              {
+                key: "listing",
+                header: "Directory",
+                hideBelow: 560,
+                cell: (project) => (
+                  <Badge tone={LISTING_TONES[project.listing ?? "personal"]}>{LISTING_LABELS[project.listing ?? "personal"]}</Badge>
                 ),
               },
               {
