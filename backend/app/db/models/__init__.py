@@ -15,6 +15,7 @@ from app.db.models.project import (
     RELEASE_CHANNELS,
     REPORT_REASONS,
     REPORT_STATUSES,
+    TRANSFER_DAYS,
     Project,
     ProjectCollection,
     ProjectCollectionItem,
@@ -28,6 +29,7 @@ from app.db.models.project import (
     ProjectStatus,
     ProjectTag,
     ProjectTagLink,
+    ProjectTransfer,
 )
 from app.db.models.session import Session
 from app.db.models.social import USER_REPORT_REASONS, UserFollow, UserReport
@@ -46,6 +48,8 @@ __all__ = [
     "RELEASE_CHANNELS",
     "REPORT_REASONS",
     "REPORT_STATUSES",
+    "TRANSFER_DAYS",
+    "ProjectTransfer",
     "TEAM_ROLES",
     "USER_REPORT_REASONS",
     "UserFollow",

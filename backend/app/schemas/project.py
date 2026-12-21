@@ -120,6 +120,41 @@ class ProjectPublicResponse(BaseModel):
     updated_at: datetime | None = None
 
 
+class ProjectRef(BaseModel):
+    id: str
+    slug: str
+    title: str
+    listing: str = "personal"
+    icon_url: str | None = None
+
+
+class ProjectTransferResponse(BaseModel):
+    """An open ownership offer. ``project`` is included for the recipient's inbox."""
+
+    id: str
+    project: ProjectRef
+    from_user: ProjectPerson
+    to_user: ProjectPerson
+    message: str | None = None
+    created_at: datetime
+    expires_at: datetime
+
+
+class ProjectTransferInbox(BaseModel):
+    incoming: list[ProjectTransferResponse] = Field(default_factory=list)
+    outgoing: list[ProjectTransferResponse] = Field(default_factory=list)
+
+
+class ProjectTransferRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=69)
+    message: str | None = Field(default=None, max_length=500)
+
+    @field_validator("message")
+    @classmethod
+    def clean_message(cls, value: str | None) -> str | None:
+        return _optional_text(value)
+
+
 class ProjectDetailResponse(ProjectPublicResponse):
     """Project for its editors: everything public plus editable ids and membership."""
 
@@ -135,6 +170,8 @@ class ProjectDetailResponse(ProjectPublicResponse):
     listing_note: str | None = None
     taken_down_at: datetime | None = None
     takedown_reason: str | None = None
+    # The open ownership offer, shown to the owner (and moderators) only.
+    pending_transfer: ProjectTransferResponse | None = None
 
 
 class ProjectWriteRequest(BaseModel):

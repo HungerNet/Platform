@@ -237,6 +237,27 @@ export interface ProjectDetail extends ProjectSummary {
   takedown_reason: string | null;
   viewer_role: "owner" | "maintainer" | "moderator" | null;
   created_at: string | null;
+  /** The owner's open offer to hand the project to someone (owner and moderators only). */
+  pending_transfer?: ProjectTransfer | null;
+}
+
+/**
+ * An owner's offer to hand a project to someone else (`GET /project-transfers`). Nothing
+ * changes until the recipient accepts; it lapses at `expires_at`.
+ */
+export interface ProjectTransfer {
+  id: string;
+  project: { id: string; slug: string; title: string; listing: ProjectListing; icon_url: string | null };
+  from_user: Omit<ProjectPerson, "role">;
+  to_user: Omit<ProjectPerson, "role">;
+  message: string | null;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface ProjectTransferInbox {
+  incoming: ProjectTransfer[];
+  outgoing: ProjectTransfer[];
 }
 
 export interface TaxonomyItem {

@@ -23,7 +23,8 @@ Owners and maintainers (any account creates; membership to edit)
   POST   /projects/{id}/listing     personal | official (owner; ``requested`` w/o official)
   POST   /projects/{id}/media/{kind}   upload icon or banner (raw image body)
   DELETE /projects/{id}/media/{kind}
-  POST   /projects/{id}/members     add a maintainer (owner only)
+  POST   /projects/{id}/members     add a maintainer (owner only; any number)
+  (ownership offers between users: ``project_transfers.py``)
   DELETE /projects/{id}/members/{username}
   DELETE /projects/{id}             delete (owner)
 """
@@ -398,7 +399,9 @@ async def add_project_member(
     project = await load_project(db, project_id)
     ensure_owner(project, user)
     if payload.role != "maintainer":
-        raise HTTPException(status_code=422, detail="Ownership is transferred by a moderator")
+        raise HTTPException(
+            status_code=422, detail="Offer ownership with POST /projects/{id}/transfer"
+        )
     member = await db.scalar(
         select(User).where(User.username == payload.username.lower(), User.is_active.is_(True))
     )

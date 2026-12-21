@@ -53,7 +53,9 @@ Endpoints are listed at the top of `backend/app/api/v1/endpoints/project_communi
 
 ## People
 
-One **owner** and any number of **maintainers** (`project_members`). Maintainers edit everything except people and deletion. Only the owner (or a moderator) adds/removes maintainers or deletes the project; ownership transfer is moderator-only (Admin → Projects, requires [Sudo Mode](sudo-mode.md)).
+One **owner** and any number of **maintainers** (`project_members`). Maintainers edit everything except people and deletion. Only the owner (or a moderator) adds/removes maintainers or deletes the project.
+
+**Ownership transfer** needs no moderator. The owner offers the project to a username (editor → People → Transfer ownership; requires [Sudo Mode](sudo-mode.md)), optionally with a message. The recipient sees it under **Your projects → Ownership offers** and accepts or declines; nothing changes until they accept. On acceptance they become the owner and the previous owner stays on as a maintainer (and can leave). One open offer per project: a new one replaces it, the owner can withdraw it, and it lapses after 14 days. An offer is void if the project changed hands meanwhile, and the usual limit on owned projects applies to the recipient. Moderators can still reassign ownership directly (Admin → Projects), which cancels any open offer. Endpoints: `POST`/`DELETE /projects/{id}/transfer`, `GET /project-transfers`, `POST /project-transfers/{id}/accept|decline` (table `project_transfers`).
 
 ## Data model
 

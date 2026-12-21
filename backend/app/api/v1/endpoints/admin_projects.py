@@ -202,6 +202,9 @@ async def transfer_project_owner(
     if owner is None:
         raise HTTPException(status_code=404, detail="No active account has that username")
     previous = next((m for m in project.members if m.role == "owner"), None)
+    # A moderator's reassignment supersedes any offer the previous owner had open.
+    if project.transfer is not None:
+        await db.delete(project.transfer)
     for member in project.members:
         if member.role == "owner":
             member.role = "maintainer"

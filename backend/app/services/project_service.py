@@ -23,6 +23,7 @@ from app.db.models import (
     ProjectStatus,
     ProjectTag,
     ProjectTagLink,
+    ProjectTransfer,
     Team,
     User,
 )
@@ -33,6 +34,8 @@ from app.schemas.project import (
     ProjectLinks,
     ProjectPerson,
     ProjectPublicResponse,
+    ProjectRef,
+    ProjectTransferResponse,
     ProjectWriteRequest,
     TeamRef,
 )
@@ -210,9 +213,48 @@ def to_public(project: Project) -> ProjectPublicResponse:
     return ProjectPublicResponse(**_public_fields(project))
 
 
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+
+
+def transfer_open(transfer: ProjectTransfer | None, now: datetime | None = None) -> bool:
+    """An offer counts until it lapses; expired rows are ignored and replaced or removed."""
+    return transfer is not None and _aware(transfer.expires_at) > (now or datetime.now(UTC))
+
+
+def _person(user: User, role: str) -> ProjectPerson:
+    return ProjectPerson(
+        username=user.username,
+        display_name=user.display_name,
+        avatar_url=user.avatar_url,
+        role=role,
+    )
+
+
+def transfer_response(transfer: ProjectTransfer) -> ProjectTransferResponse:
+    project = transfer.project
+    return ProjectTransferResponse(
+        id=transfer.id,
+        project=ProjectRef(
+            id=project.id,
+            slug=project.slug,
+            title=project.title,
+            listing=project.listing,
+            icon_url=project.icon_url,
+        ),
+        from_user=_person(transfer.from_user, "owner"),
+        to_user=_person(transfer.to_user, "recipient"),
+        message=transfer.message,
+        created_at=_aware(transfer.created_at),
+        expires_at=_aware(transfer.expires_at),
+    )
+
+
 def to_detail(
     project: Project, viewer: User | Viewer | None, collections: list[str] | None = None
 ) -> ProjectDetailResponse:
+    role = effective_role(project, viewer)
+    transfer = project.transfer
     return ProjectDetailResponse(
         **_public_fields(project),
         tag_ids=[link.tag_id for link in project.tag_links],
@@ -220,11 +262,14 @@ def to_detail(
         status_id=project.status_id,
         collections=collections or [],
         directory_access=directory_access(viewer),
-        viewer_role=effective_role(project, viewer),
+        viewer_role=role,
         created_at=project.created_at,
         listing_note=project.listing_note,
         taken_down_at=project.taken_down_at,
         takedown_reason=project.takedown_reason,
+        pending_transfer=transfer_response(transfer)
+        if transfer is not None and transfer_open(transfer) and role in ("owner", "moderator")
+        else None,
     )
 
 

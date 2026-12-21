@@ -32,6 +32,7 @@ import { ArrowUpRight, BadgeCheck, Eye, LogIn, Plus, Trash2, UserPlus, X } from 
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { GalleryManager, ReleasesTab, TeamCard } from "./EditorExtras";
+import { TransferCard } from "./Transfers";
 
 const STATE_LABELS: Record<ProjectState, string> = {
   draft: "Draft",
@@ -605,7 +606,7 @@ function PeopleTab({ project, onChange }: { project: ProjectDetail; onChange: (p
   return (
     <div className="hub-editor-form">
       <TeamCard project={project} onChange={onChange} />
-      <Card title="People" description="Maintainers can edit everything except people and deletion. Ownership transfers are handled by HungerNet moderators." flush>
+      <Card title="People" description="Add as many maintainers as you like. They can edit everything except people, transfer and deletion." flush>
         <ul className="hub-member-list">
           {(project.owners ?? []).map((person) => (
             <li key={person.username}>
@@ -632,6 +633,7 @@ function PeopleTab({ project, onChange }: { project: ProjectDetail; onChange: (p
           </form>
         </Card>
       )}
+      <TransferCard project={project} onChange={onChange} />
     </div>
   );
 }

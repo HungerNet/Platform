@@ -19,6 +19,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { canCreateProjects, formatDate } from "../lib";
 import { LISTING_LABELS, LISTING_TONES, STATE_LABELS, STATE_TONES } from "./ProjectEditor";
+import { OwnershipOffers } from "./Transfers";
 
 type Filter = "all" | "live" | "drafts" | "archived";
 
@@ -94,6 +95,7 @@ export function MyProjects() {
           </>
         }
       />
+      <OwnershipOffers onAccepted={() => setAttempt((n) => n + 1)} />
       {error ? (
         <ErrorState bordered error={error} onRetry={() => setAttempt((n) => n + 1)} />
       ) : projects && projects.length === 0 ? (

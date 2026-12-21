@@ -8,6 +8,7 @@ from app.api.v1.endpoints import (
     admin_user_reports,
     auth,
     project_community,
+    project_transfers,
     projects,
     public,
     teams,
@@ -35,6 +36,7 @@ router.include_router(users.router)
 router.include_router(public.router)
 # Before ``projects``: its catch-all ``GET /projects/{slug}`` would shadow ``/projects/pins``.
 router.include_router(project_community.router)
+router.include_router(project_transfers.router)
 router.include_router(teams.router)
 router.include_router(projects.router)
 router.include_router(admin.router)

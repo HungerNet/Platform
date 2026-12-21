@@ -7,7 +7,8 @@ A project is a single global record with:
 * a directory ``listing``: ``personal`` (profile only, ``/user/<owner>/<slug>``), ``requested``
   (submitted for the official directory, awaiting a moderator) or ``official`` (listed in the
   directory and search, ``/p/<slug>``). Becoming official is what permissions control.
-* ownership through ``project_members`` (``owner`` / ``maintainer``)
+* ownership through ``project_members`` (``owner`` / ``maintainer``); the owner can offer
+  ownership to someone else (``project_transfers``), who accepts or declines it
 * a ``category`` (closed set, below), ordered tags, and optional credit / status labels
 * curated, ordered ``collections`` that sites query (``hungernet`` featured, ``ifamished``)
 * an optional ``team`` (see ``team.py``), a screenshot ``gallery``, ``releases`` (changelog),
@@ -49,6 +50,8 @@ MEMBER_ROLES = ("owner", "maintainer")
 RELEASE_CHANNELS = ("release", "beta", "alpha")
 REPORT_REASONS = ("spam", "malware", "copyright", "inappropriate", "impersonation", "other")
 REPORT_STATUSES = ("open", "resolved", "dismissed")
+# How long an ownership offer stays open before it lapses.
+TRANSFER_DAYS = 14
 
 
 def _now() -> datetime:
@@ -233,6 +236,12 @@ class Project(Base):
         order_by="ProjectImage.position",
         lazy="selectin",
     )
+    # A pending ownership offer, if the owner has made one.
+    transfer: Mapped[ProjectTransfer | None] = relationship(
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        back_populates="project",
+    )
 
     @property
     def tags(self) -> list[ProjectTag]:
@@ -339,3 +348,31 @@ class ProjectReport(Base):
 
     project: Mapped[Project] = relationship(lazy="joined")
     reporter = relationship("User", foreign_keys=[reporter_id], lazy="joined")
+
+
+class ProjectTransfer(Base):
+    """An owner's offer to hand a project to someone else. Nothing changes until the
+    recipient accepts; the owner can withdraw it, and it lapses after ``TRANSFER_DAYS``.
+    One open offer per project."""
+
+    __tablename__ = "project_transfers"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    from_user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    to_user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+    project: Mapped[Project] = relationship(back_populates="transfer", lazy="joined")
+    from_user = relationship("User", foreign_keys=[from_user_id], lazy="joined")
+    to_user = relationship("User", foreign_keys=[to_user_id], lazy="joined")

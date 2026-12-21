@@ -461,6 +461,31 @@ a.hn-badge:hover {
 .hub-state-list li + li {
   border-top: 1px solid var(--border);
 }
+/* Ownership offers (Your projects) and the pending offer (editor, People tab). */
+.hub-transfer-inbox {
+  margin-bottom: var(--space-6);
+}
+.hub-transfer-pending {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.hub-transfer-message {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+  .hub-transfer-offer {
+    flex-wrap: wrap;
+  }
+  .hub-transfer-offer > .hn-cluster {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
 .hub-state-list p {
   margin: 2px 0 0;
   font-size: var(--text-sm);
