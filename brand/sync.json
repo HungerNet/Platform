@@ -21,8 +21,16 @@
       "from": "ifamished/source/profile.png",
       "to": ["apps/ifamished/public/images/profile.png", "apps/hungernet/public/images/profile.png"]
     },
+    {
+      "$comment": "Root /favicon.ico, which browsers, search engines and link previews ask for without reading the page.",
+      "from": "hungernet/favicons/favicon.ico",
+      "to": ["apps/hungernet/public/favicon.ico", "apps/account/public/favicon.ico", "apps/admin/public/favicon.ico"]
+    },
+    { "from": "hunger-smp/favicons/favicon.ico", "to": ["apps/hungersmp/public/favicon.ico"] },
+    { "from": "optifineforfabric/favicons/favicon.ico", "to": ["apps/optifineforfabric/public/favicon.ico"] },
+    { "from": "ifamished/favicons/favicon.ico", "to": ["apps/ifamished/public/favicon.ico"] },
     { "from": "vigil/favicons/favicon.ico", "to": ["apps/vigilclient/public/favicon.ico"] },
-    { "from": "vigil/logo/vigil-mark.svg", "to": ["apps/vigilclient/public/favicon.svg"] },
+    { "from": "vigil/logo/vigil-rounded.svg", "to": ["apps/vigilclient/public/favicon.svg"] },
     { "from": "vigil/logo/vigil-mark-mono.svg", "to": ["apps/vigilclient/public/brand/vigil-mark-mono.svg"] },
     { "from": "vigil/logo/vigil-lockup.svg", "to": ["apps/vigilclient/public/brand/vigil-lockup.svg"] },
     { "from": "vigil/source/vigil-app-icon.png", "to": ["apps/vigilclient/public/brand/vigil-app-icon.png"] },

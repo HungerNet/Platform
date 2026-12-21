@@ -59,7 +59,9 @@ pnpm brand:sync    # copy whatever changed here into the apps
 pnpm brand:check   # change nothing; fail if any app copy differs (for CI)
 ```
 
-So: change the file here, run `pnpm brand:sync`, commit both. `packages/ui/src/Brand.tsx` draws the HungerNet mark in code;
+So: change the file here, run `pnpm brand:sync`, commit both. On build, every icon and manifest link in an app's
+`index.html` gets `?v=<content hash>` ([`scripts/vite-icon-versions.ts`](../scripts/vite-icon-versions.ts)), so
+browsers fetch a changed icon instead of showing the copy they cached. `packages/ui/src/Brand.tsx` draws the HungerNet mark in code;
 keep it in step with `hungernet/logo/*.svg` by hand.
 
 Default project icons: the seeded HungerNet, OptiFine for Fabric, The Hunger SMP and Vigil projects point at
