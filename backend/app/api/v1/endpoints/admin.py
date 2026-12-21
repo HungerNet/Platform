@@ -61,6 +61,7 @@ from app.services.permission_service import (
     SUPERUSER_ROLE_KEY,
     PermissionService,
     is_superuser,
+    other_active_superusers,
     role_identifier,
     ungrantable_nodes,
 )
@@ -146,21 +147,6 @@ def admin_user_response(user: User) -> AdminUserResponse:
 async def permission_rows(db: AsyncSession, keys: list[str]) -> list[Permission]:
     wanted = set(keys)
     return [row for row in await PermissionService.ensure_permission_rows(db) if row.key in wanted]
-
-
-async def other_active_superusers(db: AsyncSession, user_id: str) -> int:
-    return (
-        await db.scalar(
-            select(func.count())
-            .select_from(User)
-            .where(
-                User.id != user_id,
-                User.is_active.is_(True),
-                (User.is_superuser.is_(True) | User.roles.any(Role.key == SUPERUSER_ROLE_KEY)),
-            )
-        )
-        or 0
-    )
 
 
 async def find_role(db: AsyncSession, identifier: str) -> Role | None:

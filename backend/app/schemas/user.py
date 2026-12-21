@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.security import validate_password
+from app.schemas.project import ProjectRef
 from app.services.presence_service import INVISIBLE_DURATIONS_MINUTES
 
 HEX_COLOR = r"^#[0-9a-fA-F]{6}$"
@@ -222,3 +223,24 @@ class PresenceUpdateRequest(BaseModel):
 class PresenceHeartbeatRequest(BaseModel):
     # True when the client observed user input recently (pointer, keyboard, focus).
     active: bool = True
+
+
+class AccountDeletionTeam(BaseModel):
+    slug: str
+    name: str
+    members: int
+
+
+class AccountDeletionPlanResponse(BaseModel):
+    """What ``POST /users/me/delete`` would remove, and what stops it."""
+
+    projects: list[ProjectRef]
+    teams: list[AccountDeletionTeam]
+    blocking_teams: list[AccountDeletionTeam]
+    last_superuser: bool
+    blocked: bool
+
+
+class AccountDeleteRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=69)
+    """Typed by the person to confirm; must match their username."""

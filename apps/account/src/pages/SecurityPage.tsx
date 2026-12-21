@@ -28,6 +28,7 @@ import {
 import { KeyRound, ShieldCheck, ShieldOff } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { failure, formatDate, type ProfileRecord } from "../lib";
+import { DeleteAccountSection } from "./DeleteAccount";
 
 interface IdentityRecord {
   provider: SsoProvider;
@@ -69,6 +70,7 @@ export function SecurityPage() {
       {account ? <PasswordSection account={account} /> : <SectionSkeleton title="Password" />}
       {account ? <MfaSection account={account} onChange={load} /> : <SectionSkeleton title="Two-factor authentication" />}
       {identities ? <IdentitiesSection identities={identities} onChange={load} /> : <SectionSkeleton title="Linked sign-in providers" />}
+      {account ? <DeleteAccountSection username={account.username} /> : <SectionSkeleton title="Delete account" />}
     </>
   );
 }

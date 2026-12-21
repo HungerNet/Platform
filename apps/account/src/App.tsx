@@ -62,6 +62,10 @@ function AccountShell() {
             <ArrowUpRight />
             <span>HungerNet projects</span>
           </a>
+          <div className="hn-sidebar-legal">
+            <a href={hubUrl("/privacy")}>Privacy</a>
+            <a href={hubUrl("/terms")}>Terms</a>
+          </div>
         </div>
       }
     >

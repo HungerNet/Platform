@@ -1,4 +1,5 @@
 import { Callout, PageHeader, usePageTitle } from "@hungernet/ui";
+import { hubUrl } from "@hungernet/api-client";
 import { Check } from "lucide-react";
 import { REPO_URL } from "../releases";
 
@@ -36,6 +37,10 @@ export function Privacy() {
             needed to download or use Vigil.
           </li>
         </ul>
+        <p className="hn-muted">
+          This page is about the Vigil app. The <a href={hubUrl("/privacy")}>HungerNet privacy policy</a> covers this website and HungerNet
+          accounts.
+        </p>
       </section>
 
       <section className="vg-prose-section">

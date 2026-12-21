@@ -1250,3 +1250,21 @@ a.hn-badge:hover {
 .hub-feed-head p {
   margin: 0;
 }
+
+/* Privacy policy and terms (pages/Legal.tsx) */
+.hub-legal-cookies > div {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+.hub-legal-cookies > div:last-child {
+  border-bottom: 1px solid var(--border);
+}
+.hub-legal-cookies dd {
+  margin: var(--space-1) 0 0;
+}
+.hub-legal-cookies code {
+  overflow-wrap: anywhere;
+}
+.hub-legal h2 {
+  scroll-margin-top: calc(var(--site-header-h, 4.5rem) + var(--space-4));
+}

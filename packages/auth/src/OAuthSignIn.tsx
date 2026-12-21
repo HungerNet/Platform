@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ApiClientError, createApiClient, resolveApiBaseUrl } from "@hungernet/api-client";
+import { ApiClientError, createApiClient, hubUrl, resolveApiBaseUrl } from "@hungernet/api-client";
 import { Button, Callout, CodeInput, CopyField, Field, Input, SegmentedControl } from "@hungernet/ui";
 import { isSsoProvider, PROVIDER_LABELS, ProviderIcon, type SsoProvider } from "./providers";
 
@@ -324,6 +324,12 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
             )}
           </form>
           {mode !== "setup" && <SsoProviderButtons returnTo={returnTo} />}
+          {mode !== "setup" && (
+            <p className="hn-subtle" style={{ fontSize: "var(--text-xs)", textAlign: "center" }}>
+              By continuing, you agree to the <a href={hubUrl("/terms")}>terms of service</a> and{" "}
+              <a href={hubUrl("/privacy")}>privacy policy</a>.
+            </p>
+          )}
           {mode === "signin" && (
             <p className="hn-subtle" style={{ fontSize: "var(--text-xs)", textAlign: "center" }}>
               Need to add an authenticator first?{" "}

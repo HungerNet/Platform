@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -52,6 +52,22 @@ def role_identifier(role: Role) -> str:
 
 def is_superuser(user: User) -> bool:
     return user.is_superuser or any(role.key == SUPERUSER_ROLE_KEY for role in user.roles)
+
+
+async def other_active_superusers(db: AsyncSession, user_id: str) -> int:
+    """Active superusers other than ``user_id``: the last one may not be removed."""
+    return (
+        await db.scalar(
+            select(func.count())
+            .select_from(User)
+            .where(
+                User.id != user_id,
+                User.is_active.is_(True),
+                (User.is_superuser.is_(True) | User.roles.any(Role.key == SUPERUSER_ROLE_KEY)),
+            )
+        )
+        or 0
+    )
 
 
 def requires_mfa(user: User) -> bool:

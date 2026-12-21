@@ -191,6 +191,10 @@ export function EcosystemFooter({ current, children, note, container = "wide" }:
           </nav>
           {note && <div>{note}</div>}
         </div>
+        <nav className="hn-ecosystem-legal" aria-label="Legal">
+          <a href={`${domains.hungernet}/privacy`}>Privacy policy</a>
+          <a href={`${domains.hungernet}/terms`}>Terms of service</a>
+        </nav>
       </div>
     </footer>
   );

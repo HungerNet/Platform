@@ -1248,6 +1248,43 @@ async def oauth_callback(
     return response
 
 
+def clear_auth_cookies(response: Response, origin: str | None) -> None:
+    """Expire every sign-in cookie (session, CSRF, per-app refresh) for ``origin``."""
+    cookie_domain, cookie_same_site = _auth_cookie_policy(origin)
+    refresh_cookie_domain, refresh_cookie_same_site = _refresh_cookie_policy(origin)
+    response.delete_cookie(
+        settings.session_cookie_name,
+        domain=cookie_domain,
+        path="/",
+        secure=settings.session_cookie_secure,
+        httponly=True,
+        samesite=cookie_same_site,
+    )
+    response.delete_cookie(
+        settings.csrf_cookie_name,
+        domain=refresh_cookie_domain,
+        path="/",
+        secure=settings.session_cookie_secure,
+        samesite=cookie_same_site,
+    )
+    for client_id in APP_CALLBACKS:
+        response.delete_cookie(
+            app_csrf_cookie_name(client_id),
+            domain=refresh_cookie_domain,
+            path="/",
+            secure=settings.session_cookie_secure,
+            samesite=refresh_cookie_same_site,
+        )
+        response.delete_cookie(
+            _refresh_cookie_name(client_id),
+            domain=refresh_cookie_domain,
+            path="/",
+            secure=settings.session_cookie_secure,
+            httponly=True,
+            samesite=refresh_cookie_same_site,
+        )
+
+
 @router.post("/logout", status_code=204, dependencies=[Depends(require_csrf)])
 async def logout(
     request: Request,
@@ -1283,40 +1320,7 @@ async def logout(
             refresh_token.revoked_at = now
         await db.commit()
     response = Response(status_code=204)
-    origin = request.headers.get("origin")
-    cookie_domain, cookie_same_site = _auth_cookie_policy(origin)
-    refresh_cookie_domain, refresh_cookie_same_site = _refresh_cookie_policy(origin)
-    response.delete_cookie(
-        settings.session_cookie_name,
-        domain=cookie_domain,
-        path="/",
-        secure=settings.session_cookie_secure,
-        httponly=True,
-        samesite=cookie_same_site,
-    )
-    response.delete_cookie(
-        settings.csrf_cookie_name,
-        domain=refresh_cookie_domain,
-        path="/",
-        secure=settings.session_cookie_secure,
-        samesite=cookie_same_site,
-    )
-    for client_id in APP_CALLBACKS:
-        response.delete_cookie(
-            app_csrf_cookie_name(client_id),
-            domain=refresh_cookie_domain,
-            path="/",
-            secure=settings.session_cookie_secure,
-            samesite=refresh_cookie_same_site,
-        )
-        response.delete_cookie(
-            _refresh_cookie_name(client_id),
-            domain=refresh_cookie_domain,
-            path="/",
-            secure=settings.session_cookie_secure,
-            httponly=True,
-            samesite=refresh_cookie_same_site,
-        )
+    clear_auth_cookies(response, request.headers.get("origin"))
     return response
 
 

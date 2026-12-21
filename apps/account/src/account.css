@@ -292,3 +292,12 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
 }
+
+/* Delete account (pages/DeleteAccount.tsx) */
+.account-delete-list {
+  margin: var(--space-2) 0;
+  padding-left: 1.2em;
+}
+.account-delete-list li + li {
+  margin-top: var(--space-1);
+}

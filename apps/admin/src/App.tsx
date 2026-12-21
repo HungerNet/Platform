@@ -79,6 +79,10 @@ function AdminShell() {
             <ArrowUpRight />
             <span>Your account</span>
           </a>
+          <div className="hn-sidebar-legal">
+            <a href={hubUrl("/privacy")}>Privacy</a>
+            <a href={hubUrl("/terms")}>Terms</a>
+          </div>
         </div>
       }
     >

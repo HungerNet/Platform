@@ -41,6 +41,17 @@ Callbacks and CORS origins are exact allowlists in `backend/app/core/config.py`;
 
 Cookie-authenticated mutations need `X-CSRF-Token` equal to one of the CSRF cookies the API issued, plus an allowlisted `Origin`. `@hungernet/api-client` handles this automatically (`GET /auth/csrf[?client_id=…]`).
 
+## Deleting an account
+
+People delete their own account under **Sign-in & security** in Account (`/security#delete`). `GET /users/me/deletion` lists what goes with it; `POST /users/me/delete {"username": "…"}` (CSRF + sudo, the username typed to confirm) deletes it and expires every sign-in cookie (`clear_auth_cookies`). The logic lives in `backend/app/services/account_deletion.py`:
+
+- Projects the account owns are deleted with their images; the screen lists them first so they can be offered to someone else ([projects.md](projects.md)). Projects they only maintain stay.
+- A team they own alone is deleted; a team with other members blocks deletion until ownership is handed on (409). So does being the last active superuser.
+- Sessions, sign-in links, follows, stars, memberships, reports about them and ownership offers go by cascade. Audit entries they made stay with `actor_user_id` cleared, and one `user.self_deleted` entry is recorded without their name.
+
+The privacy policy (`apps/hungernet/src/pages/Legal.tsx`, section "How long we keep it") describes this; keep the two in step. Admins can still delete an account from Admin.
+
+
 ## Related
 
 - Re-authentication for sensitive actions: [sudo-mode.md](sudo-mode.md)

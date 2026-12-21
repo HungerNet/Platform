@@ -10,6 +10,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from app.api.v1.endpoints.auth import clear_auth_cookies
 from app.core.config import (
     ACCOUNT_ORIGINS,
     API_ROUTE_PREFIX,
@@ -37,7 +38,11 @@ from app.core.security import (
 )
 from app.db.models import AppRefreshToken, AuditEvent, Identity, Session, User
 from app.integrations.oauth import OAuthProviderError, authorization_url, load_provider_config
+from app.schemas.project import ProjectRef
 from app.schemas.user import (
+    AccountDeleteRequest,
+    AccountDeletionPlanResponse,
+    AccountDeletionTeam,
     LinkedIdentityResponse,
     MfaDisableRequest,
     PasswordChangeRequest,
@@ -50,6 +55,7 @@ from app.schemas.user import (
     UserMeResponse,
     UserUpdateRequest,
 )
+from app.services.account_deletion import DeletionPlan, delete_account, deletion_plan
 from app.services.auth_service import AuthFlowError, AuthService
 from app.services.media_service import MediaKind, delete_image, read_upload, write_image
 from app.services.permission_service import requires_mfa
@@ -563,3 +569,79 @@ async def revoke_other_sessions(
             session.revoked_at = now
     await db.commit()
     return Response(status_code=204)
+
+
+# Deleting your own account -------------------------------------------------------------------
+
+
+async def _account(db: AsyncSession, user_id: str) -> User:
+    account = await db.scalar(
+        select(User).where(User.id == user_id).options(selectinload(User.roles))
+    )
+    if account is None:
+        raise HTTPException(status_code=404, detail="Account not found")
+    return account
+
+
+def _plan_response(plan: DeletionPlan) -> AccountDeletionPlanResponse:
+    def team(item) -> AccountDeletionTeam:  # type: ignore[no-untyped-def]
+        return AccountDeletionTeam(slug=item.slug, name=item.name, members=len(item.members))
+
+    return AccountDeletionPlanResponse(
+        projects=[
+            ProjectRef(
+                id=project.id,
+                slug=project.slug,
+                title=project.title,
+                listing=project.listing,
+                icon_url=project.icon_url,
+            )
+            for project in plan.projects
+        ],
+        teams=[team(item) for item in plan.teams],
+        blocking_teams=[team(item) for item in plan.blocking_teams],
+        last_superuser=plan.last_superuser,
+        blocked=plan.blocked,
+    )
+
+
+@router.get("/me/deletion", response_model=AccountDeletionPlanResponse)
+async def account_deletion_plan(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> AccountDeletionPlanResponse:
+    """What deleting your account would remove, and anything that has to happen first."""
+    return _plan_response(await deletion_plan(db, await _account(db, user.id)))
+
+
+@router.post(
+    "/me/delete",
+    status_code=204,
+    dependencies=[Depends(require_csrf), Depends(require_sudo)],
+)
+async def delete_own_account(
+    payload: AccountDeleteRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> Response:
+    """Delete your account for good, with the projects and solo teams you own."""
+    account = await _account(db, user.id)
+    if payload.username.strip().lstrip("@").lower() != account.username.lower():
+        raise HTTPException(status_code=422, detail="Type your username to confirm")
+    plan = await deletion_plan(db, account)
+    if plan.last_superuser:
+        raise HTTPException(
+            status_code=409,
+            detail="You're the last superuser. Make someone else a superuser first.",
+        )
+    if plan.blocking_teams:
+        names = ", ".join(team.name for team in plan.blocking_teams)
+        raise HTTPException(
+            status_code=409,
+            detail=f"Hand on ownership of these teams first: {names}",
+        )
+    await delete_account(db, account, plan)
+    response = Response(status_code=204)
+    clear_auth_cookies(response, request.headers.get("origin"))
+    return response

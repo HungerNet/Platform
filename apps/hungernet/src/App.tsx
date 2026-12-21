@@ -7,6 +7,7 @@ import { FollowingFeed } from "./pages/Activity";
 import { Directory } from "./pages/Directory";
 import { Home } from "./pages/Home";
 import { Hosting } from "./pages/Hosting";
+import { PrivacyPolicy, TermsOfService } from "./pages/Legal";
 import { MyProjects } from "./pages/MyProjects";
 import { ProjectEditorPage } from "./pages/ProjectEditor";
 import { ProjectPage } from "./pages/ProjectPage";
@@ -71,6 +72,8 @@ export function App() {
           <Route path="/tools/srv-generator" element={<SrvGenerator />} />
           <Route path="/tools/email" element={<EmailGuide />} />
           <Route path="/hosting" element={<Hosting />} />
+          <Route path="/privacy" element={<PrivacyPolicy />} />
+          <Route path="/terms" element={<TermsOfService />} />
           <Route path="*" element={<NotFoundState homeLabel="Back to HungerNet" />} />
         </Routes>
       </main>
