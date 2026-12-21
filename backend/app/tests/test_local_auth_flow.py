@@ -23,6 +23,7 @@ from app.api.v1.endpoints.auth import (
 )
 from app.api.v1.endpoints.users import disable_current_user_mfa
 from app.core.config import settings
+from app.core.legal import TERMS_VERSION
 from app.core.security import decrypt_totp_secret
 from app.db import models  # noqa: F401
 from app.db.base import Base
@@ -111,6 +112,7 @@ async def test_optional_mfa_enrollment_and_sequential_login(
                 email="member@example.test",
                 display_name="Member One",
                 password=PASSWORD,
+                accept_terms=True,
             ),
             db=db,
             request=_request(origin),
@@ -120,6 +122,7 @@ async def test_optional_mfa_enrollment_and_sequential_login(
         user = await db.scalar(select(User).where(User.username == "memberone"))
         assert user is not None and user.totp_secret is None
         assert user.display_name == "Member One"
+        assert user.terms_version == TERMS_VERSION and user.terms_accepted_at is not None
 
         credentials = CredentialsRequest(identifier="member@example.test", password=PASSWORD)
         setup = await setup_mfa(credentials, _request(origin), db)
@@ -195,6 +198,7 @@ async def test_optional_mfa_can_be_disabled_with_password_and_current_code() -> 
                 email="mfa-disable@example.test",
                 display_name="MFA Disable",
                 password=PASSWORD,
+                accept_terms=True,
             ),
             db=db,
             request=_request(),
@@ -239,6 +243,7 @@ async def test_required_role_prompts_for_mfa_enrollment() -> None:
                 email="required@example.test",
                 display_name="Required User",
                 password=PASSWORD,
+                accept_terms=True,
             ),
             db=db,
             request=_request(),
@@ -273,6 +278,7 @@ async def test_inactive_accounts_cannot_login_or_start_mfa_setup() -> None:
                 email="inactive@example.test",
                 display_name="Inactive User",
                 password=PASSWORD,
+                accept_terms=True,
             ),
             db=db,
             request=_request(),

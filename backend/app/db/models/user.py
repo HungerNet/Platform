@@ -53,6 +53,14 @@ class User(Base):
     custom_status: Mapped[str | None] = mapped_column(String(128), nullable=True)
     invisible_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_active_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Which terms of service the account accepted, and when (see app/core/legal.py). Null for
+    # accounts created before acceptance was recorded.
+    terms_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # The privacy policy version this account has been shown (notice, not consent).
+    privacy_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(UTC),

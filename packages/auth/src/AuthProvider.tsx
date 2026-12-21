@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createApiClient } from "@hungernet/api-client";
 import type { AuthSession, PresenceStatus, User } from "@hungernet/types";
+import { LegalBanner } from "./LegalBanner";
 import { startPresenceHeartbeat } from "./presence";
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated";
@@ -139,7 +140,12 @@ export function AuthProvider({ children, clientId, presence = false }: AuthProvi
     [state, client, refresh, signOut, updateUser],
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {signedInUserId && <LegalBanner client={client} userId={signedInUserId} />}
+    </AuthContext.Provider>
+  );
 }
 
 export function useAuth() {

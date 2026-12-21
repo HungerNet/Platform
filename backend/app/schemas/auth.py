@@ -15,6 +15,15 @@ class RegisterRequest(BaseModel):
     # Lengths are checked by the validators below so the form gets friendly messages.
     display_name: str = Field(max_length=120)
     password: str = Field(max_length=128)
+    accept_terms: bool = Field(default=False, validate_default=True)
+    """The person ticked "I agree to the terms of service and have read the privacy policy"."""
+
+    @field_validator("accept_terms")
+    @classmethod
+    def require_terms(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("Agree to the terms of service to create an account")
+        return value
 
     @field_validator("email")
     @classmethod

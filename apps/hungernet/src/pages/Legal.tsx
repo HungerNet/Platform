@@ -9,7 +9,10 @@ import { Link } from "react-router-dom";
  * does: when cookies, third parties or stored data change, update this page and the date.
  */
 
-const EFFECTIVE = "December 20, 2026";
+// When either changes significantly, update its date here and its version in
+// backend/app/core/legal.py: signed-in people are then asked again (see LegalBanner).
+const TERMS_EFFECTIVE = "December 20, 2026";
+const PRIVACY_EFFECTIVE = "December 20, 2026";
 const CONTACT = "support@hungernet.dev";
 
 const SITES = [
@@ -38,13 +41,23 @@ function Mail() {
   return <a href={`mailto:${CONTACT}`}>{CONTACT}</a>;
 }
 
-function LegalPage({ title, description, children }: { title: string; description: string; children: ReactNode }) {
+function LegalPage({
+  title,
+  description,
+  effective,
+  children,
+}: {
+  title: string;
+  description: string;
+  effective: string;
+  children: ReactNode;
+}) {
   usePageTitle(title, "HungerNet");
   return (
     <div className="hn-container hub-page">
       <PageHeader title={title} description={description} />
       <article className="hn-prose hub-legal">
-        <p className="hn-muted">Effective {EFFECTIVE}</p>
+        <p className="hn-muted">Effective {effective}</p>
         {children}
       </article>
     </div>
@@ -56,6 +69,7 @@ export function PrivacyPolicy() {
     <LegalPage
       title="Privacy policy"
       description="What we collect across the HungerNet sites, why, who else sees it and how to get it changed or deleted."
+      effective={PRIVACY_EFFECTIVE}
     >
       <h2 id="summary">The short version</h2>
       <ul>
@@ -95,6 +109,7 @@ export function PrivacyPolicy() {
         <li>Your email address, if you sign up with one or the sign-in service you use shares it.</li>
         <li>Your password, stored only as a one-way hash that we can't turn back into the password.</li>
         <li>If you turn on two-factor sign-in, the secret your authenticator app uses.</li>
+        <li>Which version of the terms of service you accepted and when, and which version of this policy you've been shown.</li>
         <li>
           If you sign in with Google, GitHub, Discord or Microsoft, the ID that service gives your account, the email address and the
           profile picture it shares with us.
@@ -295,8 +310,8 @@ export function PrivacyPolicy() {
 
       <h2 id="changes">Changes to this policy</h2>
       <p>
-        When we change this policy, we'll update the date at the top. For significant changes, we'll also put a notice on our sites
-        before they take effect.
+        When we change this policy, we'll update the date at the top. For significant changes, we'll also show a notice to everyone
+        signed in to our sites, and keep showing it until you've seen it.
       </p>
 
       <h2 id="contact">Contact</h2>
@@ -309,7 +324,11 @@ export function PrivacyPolicy() {
 
 export function TermsOfService() {
   return (
-    <LegalPage title="Terms of service" description="The rules for using the HungerNet sites, your account and what you publish.">
+    <LegalPage
+      title="Terms of service"
+      description="The rules for using the HungerNet sites, your account and what you publish."
+      effective={TERMS_EFFECTIVE}
+    >
       <h2 id="agreement">Agreement</h2>
       <p>
         These terms cover every HungerNet site:
@@ -440,8 +459,8 @@ export function TermsOfService() {
 
       <h2 id="changes">Changes to these terms</h2>
       <p>
-        When we change these terms, we'll update the date at the top. For significant changes, we'll also put a notice on our sites
-        before they take effect. If you keep using the sites after a change takes effect, you accept the new terms.
+        When we change these terms, we'll update the date at the top. For significant changes, we'll also ask everyone signed in to
+        our sites to read and accept the new terms. If you keep using the sites after a change takes effect, you accept the new terms.
       </p>
 
       <h2 id="contact">Contact</h2>

@@ -28,6 +28,7 @@ from app.core.deps import (
     require_csrf,
     require_sudo,
 )
+from app.core.legal import PRIVACY_VERSION, TERMS_VERSION
 from app.core.security import (
     decrypt_totp_secret,
     hash_password,
@@ -43,6 +44,8 @@ from app.schemas.user import (
     AccountDeleteRequest,
     AccountDeletionPlanResponse,
     AccountDeletionTeam,
+    LegalAcceptRequest,
+    LegalStatusResponse,
     LinkedIdentityResponse,
     MfaDisableRequest,
     PasswordChangeRequest,
@@ -645,3 +648,58 @@ async def delete_own_account(
     response = Response(status_code=204)
     clear_auth_cookies(response, request.headers.get("origin"))
     return response
+
+
+# Terms of service and privacy policy ---------------------------------------------------------
+
+
+def _legal_status(user: User) -> LegalStatusResponse:
+    return LegalStatusResponse(
+        terms_version=TERMS_VERSION,
+        privacy_version=PRIVACY_VERSION,
+        accepted_terms_version=user.terms_version,
+        terms_accepted_at=user.terms_accepted_at,
+        seen_privacy_version=user.privacy_version,
+        needs_terms=user.terms_version != TERMS_VERSION,
+        needs_privacy=user.privacy_version != PRIVACY_VERSION,
+    )
+
+
+@router.get("/me/legal", response_model=LegalStatusResponse)
+async def legal_status(user: User = Depends(get_current_user)) -> LegalStatusResponse:
+    """Drives the banner that asks for the current terms (and shows privacy policy updates)."""
+    return _legal_status(user)
+
+
+@router.post("/me/legal", response_model=LegalStatusResponse, dependencies=[Depends(require_csrf)])
+async def accept_legal(
+    payload: LegalAcceptRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> LegalStatusResponse:
+    if payload.terms_version is None and payload.privacy_version is None:
+        raise HTTPException(status_code=422, detail="Nothing to accept")
+    for given, current in (
+        (payload.terms_version, TERMS_VERSION),
+        (payload.privacy_version, PRIVACY_VERSION),
+    ):
+        if given is not None and given != current:
+            raise HTTPException(
+                status_code=409, detail="These documents have changed. Reload to see them."
+            )
+    if payload.terms_version is not None and user.terms_version != TERMS_VERSION:
+        user.terms_version = TERMS_VERSION
+        user.terms_accepted_at = datetime.now(UTC)
+        db.add(
+            AuditEvent(
+                actor_user_id=user.id,
+                action="user.terms_accepted",
+                target_type="user",
+                target_id=user.id,
+                details=f"Accepted the terms of service of {TERMS_VERSION}",
+            )
+        )
+    if payload.privacy_version is not None:
+        user.privacy_version = PRIVACY_VERSION
+    await db.commit()
+    return _legal_status(user)

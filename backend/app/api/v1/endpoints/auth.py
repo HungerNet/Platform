@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import logging
 import re
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -79,6 +80,8 @@ from app.schemas.auth import (
 from app.services.auth_service import AuthFlowError, AuthService
 from app.services.permission_service import PermissionService, requires_mfa
 from app.services.presence_service import selected_status
+
+logger = logging.getLogger("hungernet.api")
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -1134,6 +1137,16 @@ async def oauth_callback(
         or not cookie_state
         or not secrets.compare_digest(state, cookie_state)
     ):
+        logger.warning(
+            "oauth_callback_rejected",
+            extra={
+                "provider": provider,
+                "provider_error": (error or "")[:64],
+                "has_code": bool(code),
+                "has_state": bool(state),
+                "has_state_cookie": bool(cookie_state),
+            },
+        )
         raise HTTPException(status_code=400, detail="OAuth callback validation failed")
 
     try:
@@ -1178,10 +1191,21 @@ async def oauth_callback(
         if user is None or not user.is_active:
             raise AuthFlowError("user_unavailable", "Account is unavailable", 401)
     except AuthFlowError as exception:
+        logger.info(
+            "oauth_callback_refused", extra={"provider": provider, "reason": exception.code}
+        )
         raise HTTPException(
             status_code=exception.status_code, detail=exception.message
         ) from exception
     except OAuthProviderError as exception:
+        logger.warning(
+            "oauth_provider_failed",
+            extra={
+                "provider": provider,
+                "reason": str(exception)[:120],
+                "cause": type(exception.__cause__).__name__ if exception.__cause__ else None,
+            },
+        )
         raise HTTPException(
             status_code=400, detail="Provider identity could not be verified"
         ) from exception

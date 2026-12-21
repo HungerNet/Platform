@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from typing import Any
@@ -38,6 +39,8 @@ class ProviderConfig:
     scopes: tuple[str, ...]
     tenant_id: str | None = None
 
+
+logger = logging.getLogger("hungernet.api")
 
 SUPPORTED_PROVIDERS = ("google", "github", "discord", "microsoft")
 MICROSOFT_DEFAULT_TENANT = "common"
@@ -264,6 +267,11 @@ async def fetch_identity(
         )
         token_response.raise_for_status()
         token_payload = token_response.json()
+        # GitHub reports a failed exchange (wrong secret, reused code, callback mismatch) as
+        # 200 OK with an ``error`` field; surface its code so the logs say what went wrong.
+        if isinstance(token_payload, dict) and token_payload.get("error"):
+            code_name = re.sub(r"[^a-z0-9_]", "", str(token_payload["error"]).lower())[:64]
+            raise OAuthProviderError(f"Token exchange failed: {code_name or 'unknown'}")
         access_token = (
             token_payload.get("access_token") if isinstance(token_payload, dict) else None
         )
@@ -321,12 +329,18 @@ async def fetch_identity(
             raise OAuthProviderError("Google userinfo subject does not match the ID token")
 
         if provider == "github" and not identity.email:
-            emails_response = await http.get(
-                "https://api.github.com/user/emails",
-                headers=headers,
-            )
-            emails_response.raise_for_status()
-            emails = emails_response.json()
+            # Private email: ask for the verified primary one. A GitHub App without the
+            # "Email addresses" permission is refused here; sign in without an email then.
+            try:
+                emails_response = await http.get(
+                    "https://api.github.com/user/emails",
+                    headers=headers,
+                )
+                emails_response.raise_for_status()
+                emails = emails_response.json()
+            except (httpx.HTTPError, ValueError):
+                logger.warning("github_emails_unavailable")
+                emails = None
             if isinstance(emails, list):
                 primary_verified = next(
                     (

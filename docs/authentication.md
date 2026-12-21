@@ -7,6 +7,26 @@
 - **MFA**: TOTP authenticator. Optional for members; mandatory for the superuser and any role with `requires_mfa` (enrollment happens during sign-in). Seeds are encrypted at rest.
 - **Sign-in** accepts e-mail or username.
 
+## Accepting the terms
+
+Creating an account means agreeing to the terms of service (`hungernet.dev/terms`) and being shown the privacy policy (`/privacy`). Agreeing applies to the terms only; the policy is information, not something to consent to.
+
+- **Email sign-up:** a required checkbox, "I agree to the terms of service and have read the privacy policy". `POST /auth/register` rejects a request without `"accept_terms": true` (422).
+- **Sign-up through Google, GitHub, Discord or Microsoft:** the account is created on the way back from the provider, so there is no form. The provider buttons sit under a notice saying that continuing creates an account and agrees to the terms.
+
+Either way the account stores `terms_version` and `terms_accepted_at`, plus `privacy_version` (the privacy policy it has been shown). Versions are the documents' effective dates: `TERMS_VERSION` and `PRIVACY_VERSION` in `backend/app/core/legal.py`.
+
+### Asking again
+
+`AuthProvider` renders `LegalBanner` (`packages/auth/src/LegalBanner.tsx`) on every site for anyone signed in. It reads `GET /users/me/legal` and shows:
+
+- **Terms not accepted** (accounts from before December 2026, or after the terms change): "Accept terms" and "Not now". Accepting posts `POST /users/me/legal {"terms_version": …}` and records a `user.terms_accepted` audit entry. "Not now" hides it for that tab only.
+- **Privacy policy changed:** a notice with "Got it", which records `privacy_version`. The policy needs notice, not consent, so nobody is asked to agree to it.
+
+The API accepts only the current versions (409 otherwise), so a stale page can't accept text it never showed.
+
+**To publish a significant change:** edit the text in `apps/hungernet/src/pages/Legal.tsx`, update `TERMS_EFFECTIVE` or `PRIVACY_EFFECTIVE` there, and set the matching version in `legal.py` to the same date. Deploy both; everyone signed in is asked again. For typo fixes, change neither date.
+
 ## The superuser
 
 The superuser is the single canonical top-level account.

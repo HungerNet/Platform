@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
+from app.core.legal import PRIVACY_VERSION, TERMS_VERSION
 from app.core.security import (
     create_pkce_pair,
     generate_session_token,
@@ -53,6 +54,9 @@ class AuthService:
             totp_secret=None,
             totp_secret_hash=None,
             totp_enabled=False,
+            terms_version=TERMS_VERSION,
+            terms_accepted_at=datetime.now(UTC),
+            privacy_version=PRIVACY_VERSION,
         )
         db.add(user)
         member_role = await PermissionService.seed_member_role(db)
@@ -209,6 +213,11 @@ class AuthService:
             username=username,
             email=normalized_email,
             display_name=identity_data.display_name[:120],
+            # The provider buttons sit under a notice that continuing creates an account and
+            # accepts the terms, so a provider sign-up records acceptance the same way.
+            terms_version=TERMS_VERSION,
+            terms_accepted_at=datetime.now(UTC),
+            privacy_version=PRIVACY_VERSION,
         )
         db.add(user)
         db.add(

@@ -217,3 +217,68 @@ async def test_microsoft_single_tenant_check_uses_client_credentials() -> None:
             await verify_provider_credentials(
                 "microsoft", "client", "bad", tenant_id=tenant, client=client
             )
+
+
+GITHUB = ProviderConfig(
+    client_id="github-client-id",
+    client_secret="client-secret",
+    authorize_url="https://github.com/login/oauth/authorize",
+    token_url="https://github.com/login/oauth/access_token",
+    user_url="https://api.github.com/user",
+    scopes=("read:user", "user:email"),
+)
+
+
+async def _github(respond) -> object:  # type: ignore[no-untyped-def]
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        return await fetch_identity(
+            "github",
+            code="authorization-code",
+            code_verifier="verifier",
+            expected_nonce="nonce",
+            redirect_uri="https://api.hungernet.dev/api/v1/auth/oauth/github/callback",
+            client=client,
+            config=GITHUB,
+        )
+
+
+@pytest.mark.asyncio
+async def test_github_token_errors_name_the_reason() -> None:
+    def respond(request: httpx.Request) -> httpx.Response:
+        # GitHub answers a failed exchange with 200 OK and an error code.
+        return httpx.Response(200, json={"error": "incorrect_client_credentials"})
+
+    with pytest.raises(OAuthProviderError) as error:
+        await _github(respond)
+    assert "incorrect_client_credentials" in str(error.value)
+
+
+@pytest.mark.asyncio
+async def test_github_private_email_uses_the_verified_primary_or_none() -> None:
+    profile = {"id": 42, "login": "octo", "name": "Octo", "email": None, "avatar_url": None}
+
+    def with_emails(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/access_token"):
+            return httpx.Response(200, json={"access_token": "token"})
+        if request.url.path == "/user":
+            return httpx.Response(200, json=profile)
+        return httpx.Response(
+            200,
+            json=[
+                {"email": "old@example.test", "primary": False, "verified": True},
+                {"email": "octo@example.test", "primary": True, "verified": True},
+            ],
+        )
+
+    identity = await _github(with_emails)
+    assert identity.provider_subject == "42"  # type: ignore[attr-defined]
+    assert identity.email == "octo@example.test"  # type: ignore[attr-defined]
+
+    def emails_refused(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/user/emails":
+            return httpx.Response(403, json={"message": "Resource not accessible by integration"})
+        return with_emails(request)
+
+    identity = await _github(emails_refused)
+    assert identity.provider_subject == "42"  # type: ignore[attr-defined]
+    assert identity.email is None  # type: ignore[attr-defined]

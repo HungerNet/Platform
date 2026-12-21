@@ -31,7 +31,7 @@ def test_slugify_display_names() -> None:
 def test_register_request_has_no_username_field() -> None:
     assert "username" not in RegisterRequest.model_fields
     payload = RegisterRequest(
-        email="A@Example.test", display_name="  John Smith ", password=PASSWORD
+        email="A@Example.test", display_name="  John Smith ", password=PASSWORD, accept_terms=True
     )
     assert payload.display_name == "  John Smith "  # display names keep their spacing
 
@@ -44,6 +44,9 @@ def test_register_request_reports_field_validation_errors() -> None:
     assert fields["email"] == "Value error, Enter a valid email address"
     assert fields["display_name"] == "Value error, Display name cannot be empty"
     assert fields["password"] == "Value error, Password must be at least 12 characters"
+    assert fields["accept_terms"] == (
+        "Value error, Agree to the terms of service to create an account"
+    )
 
 
 @pytest.mark.asyncio
@@ -96,4 +99,32 @@ async def test_underscores_are_literal_when_matching_existing_names() -> None:
         db.add(User(username="teamxfoo", display_name="Team X Foo"))
         await db.flush()
         assert await generate_username(db, "Team_Foo") == "team_foo"
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_every_new_account_records_the_terms_it_accepted() -> None:
+    from app.core.legal import TERMS_VERSION
+    from app.integrations.oauth import OAuthIdentity
+
+    engine, session_factory = await _session_factory()
+    async with session_factory() as db:
+        local = await AuthService.register_local_user(
+            db, email="local@example.test", display_name="Local", password=PASSWORD
+        )
+        provider = await AuthService.resolve_identity(
+            db,
+            provider="github",
+            identity_data=OAuthIdentity(
+                provider_subject="12345",
+                username="octo",
+                display_name="Octo",
+                email="octo@example.test",
+                email_verified=True,
+                avatar_url=None,
+            ),
+        )
+        for user in (local, provider):
+            assert user.terms_version == TERMS_VERSION
+            assert user.terms_accepted_at is not None
     await engine.dispose()

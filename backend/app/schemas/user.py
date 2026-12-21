@@ -244,3 +244,23 @@ class AccountDeletionPlanResponse(BaseModel):
 class AccountDeleteRequest(BaseModel):
     username: str = Field(min_length=1, max_length=69)
     """Typed by the person to confirm; must match their username."""
+
+
+class LegalStatusResponse(BaseModel):
+    """Whether the signed-in account is up to date with the terms and privacy policy."""
+
+    terms_version: str
+    privacy_version: str
+    accepted_terms_version: str | None
+    terms_accepted_at: datetime | None
+    seen_privacy_version: str | None
+    needs_terms: bool
+    needs_privacy: bool
+
+
+class LegalAcceptRequest(BaseModel):
+    """Accept these terms and/or record that this privacy policy was shown. Each value must
+    be the current version, so an out-of-date page can't accept text it never showed."""
+
+    terms_version: str | None = Field(default=None, max_length=16)
+    privacy_version: str | None = Field(default=None, max_length=16)

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ApiClientError, createApiClient, hubUrl, resolveApiBaseUrl } from "@hungernet/api-client";
-import { Button, Callout, CodeInput, CopyField, Field, Input, SegmentedControl } from "@hungernet/ui";
+import { Button, Callout, Checkbox, CodeInput, CopyField, Field, Input, SegmentedControl } from "@hungernet/ui";
 import { isSsoProvider, PROVIDER_LABELS, ProviderIcon, type SsoProvider } from "./providers";
 
 type Mode = "signin" | "register" | "setup" | "mfa";
@@ -38,6 +38,10 @@ export function SsoProviderButtons({ returnTo }: { returnTo: string }) {
       <div className="hn-auth-divider">
         <span>or continue with</span>
       </div>
+      <p className="hn-auth-legal">
+        New to HungerNet? Continuing with one of these creates your account, and means you agree to the{" "}
+        <a href={hubUrl("/terms")} target="_blank" rel="noreferrer">terms of service</a> and have read the <a href={hubUrl("/privacy")} target="_blank" rel="noreferrer">privacy policy</a>.
+      </p>
       <div className="hn-auth-providers" data-count={providers.length}>
         {providers.map((provider) => (
           <Button
@@ -81,6 +85,7 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
   const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [password, setPassword] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [code, setCode] = useState("");
@@ -138,7 +143,7 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
       }
       if (mode === "register") {
         // The username is generated server-side from the display name.
-        await client.post("/auth/register", { email, display_name: displayName, password });
+        await client.post("/auth/register", { email, display_name: displayName, password, accept_terms: acceptTerms });
         finishSignIn();
         return;
       }
@@ -313,8 +318,24 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
                 onChange={(event) => setPassword(event.target.value)}
               />
             </Field>
+            {mode === "register" && (
+              <div className="hn-auth-terms">
+                <Checkbox id="auth-terms" checked={acceptTerms} onCheckedChange={setAcceptTerms} />
+                <label htmlFor="auth-terms">
+                  I agree to the <a href={hubUrl("/terms")} target="_blank" rel="noreferrer">terms of service</a> and have read the{" "}
+                  <a href={hubUrl("/privacy")} target="_blank" rel="noreferrer">privacy policy</a>.
+                </label>
+              </div>
+            )}
             {error && <Callout tone="danger">{error}</Callout>}
-            <Button type="submit" variant="primary" size="lg" block loading={busy}>
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              block
+              loading={busy}
+              disabled={mode === "register" && !acceptTerms}
+            >
               {mode === "register" ? "Create account" : mode === "setup" ? "Continue" : "Sign in"}
             </Button>
             {mode === "setup" && (
@@ -324,12 +345,6 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
             )}
           </form>
           {mode !== "setup" && <SsoProviderButtons returnTo={returnTo} />}
-          {mode !== "setup" && (
-            <p className="hn-subtle" style={{ fontSize: "var(--text-xs)", textAlign: "center" }}>
-              By continuing, you agree to the <a href={hubUrl("/terms")}>terms of service</a> and{" "}
-              <a href={hubUrl("/privacy")}>privacy policy</a>.
-            </p>
-          )}
           {mode === "signin" && (
             <p className="hn-subtle" style={{ fontSize: "var(--text-xs)", textAlign: "center" }}>
               Need to add an authenticator first?{" "}
