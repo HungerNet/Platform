@@ -3,6 +3,7 @@ import { Button, EcosystemFooter, HungerNetLogo, NotFoundState, ScrollToTop, Sit
 import { Plus } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { canCreateProjects } from "./lib";
+import { FollowingFeed } from "./pages/Activity";
 import { Directory } from "./pages/Directory";
 import { Home } from "./pages/Home";
 import { Hosting } from "./pages/Hosting";
@@ -30,7 +31,7 @@ export function App() {
       <SiteHeader
         brand={<HungerNetLogo size={16} />}
         brandLabel="HungerNet home"
-        nav={NAV}
+        nav={user ? [...NAV, { to: "/feed", label: "Following" }] : NAV}
         actions={
           <>
             {canCreateProjects(user) && (
@@ -58,6 +59,7 @@ export function App() {
           <Route path="/p/:slug" element={<ProjectPage />} />
           <Route path="/p/:slug/edit" element={<ProjectEditorPage />} />
           <Route path="/new" element={<ProjectEditorPage />} />
+          <Route path="/feed" element={<FollowingFeed />} />
           <Route path="/me/projects" element={<MyProjects />} />
           <Route path="/me/teams" element={<MyTeams />} />
           <Route path="/team/:slug" element={<TeamPage />} />

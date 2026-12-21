@@ -114,7 +114,16 @@ async def list_teams(
 ) -> list[TeamResponse]:
     teams = await db.scalars(
         select(Team)
-        .where(Team.members.any(TeamMember.user.has(User.username == member.lower())))
+        .where(
+            Team.members.any(
+                TeamMember.user.has(
+                    # People can hide their teams from their profile.
+                    (User.username == member.lower())
+                    & User.show_teams.is_(True)
+                    & (User.profile_visibility == "public")
+                )
+            )
+        )
         .order_by(func.lower(Team.name))
     )
     return [_response(team) for team in teams.unique().all()]

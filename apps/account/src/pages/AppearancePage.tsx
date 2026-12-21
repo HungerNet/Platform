@@ -63,10 +63,13 @@ export function AppearancePage() {
       {loadError ? (
         <ErrorState error={loadError} onRetry={load} bordered />
       ) : record ? (
-        <BannerSection
-          record={record}
-          onChange={(patch) => setRecord((current) => current && { ...current, ...patch })}
-        />
+        <>
+          <BannerSection
+            record={record}
+            onChange={(patch) => setRecord((current) => current && { ...current, ...patch })}
+          />
+          <AccentSection record={record} onSaved={setRecord} />
+        </>
       ) : (
         <SettingsSection title="Profile banner">
           <Skeleton height={140} />
@@ -108,6 +111,66 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
         </div>
       </div>
     </Field>
+  );
+}
+
+/** The profile accent: avatar ring, badges, tab underline, links on hover. */
+function AccentSection({ record, onSaved }: { record: ProfileRecord; onSaved: (profile: ProfileRecord) => void }) {
+  const { client } = useAuth();
+  const toast = useToast();
+  const fallback = record.profile_gradient?.start ?? null;
+  const [draft, setDraft] = useState(record.accent_color ?? fallback ?? "#3b82f6");
+  const [busy, setBusy] = useState(false);
+
+  async function save(accent: string | null) {
+    setBusy(true);
+    try {
+      const profile = await client.patch<ProfileRecord>("/users/me", { accent_color: accent });
+      onSaved(profile);
+      if (!accent) setDraft(profile.profile_gradient?.start ?? "#3b82f6");
+      toast.success(accent ? "Accent colour saved" : "Accent colour reset");
+    } catch (cause) {
+      const message = failure(cause, "Couldn't save the accent colour.");
+      if (message) toast.error(message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <SettingsSection
+      title="Profile accent"
+      description={
+        record.accent_color
+          ? "Colours your avatar ring, badges and tabs on your public profile."
+          : fallback
+            ? "Not set, so your profile uses your banner's first colour."
+            : "Not set, so your profile uses neutral colours."
+      }
+    >
+      <div className="hn-stack">
+        <div className="account-accent-preview" style={{ ["--preview-accent" as string]: draft } as CSSProperties}>
+          <span className="account-accent-avatar" aria-hidden="true" />
+          <span className="account-accent-badge">Early member</span>
+          <span className="account-accent-tab">Overview</span>
+        </div>
+        <ColorField label="Accent colour" value={draft} onChange={setDraft} />
+        <div className="hn-cluster">
+          <Button
+            loading={busy}
+            disabled={!HEX.test(draft) || draft.toLowerCase() === record.accent_color}
+            onClick={() => void save(draft.toLowerCase())}
+          >
+            Save accent
+          </Button>
+          {record.accent_color && (
+            <Button variant="ghost" disabled={busy} onClick={() => void save(null)}>
+              {fallback ? "Use banner colour" : "Remove accent"}
+            </Button>
+          )}
+        </div>
+      </div>
+    </SettingsSection>
   );
 }
 

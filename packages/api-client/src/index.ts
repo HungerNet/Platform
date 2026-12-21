@@ -1,6 +1,16 @@
-import type { DirectoryMeta, ProjectRelease, ProjectStats, ProjectSummary, Team } from "@hungernet/types";
+import type {
+  ActivityItem,
+  DirectoryMeta,
+  ProfilePerson,
+  ProjectRelease,
+  ProjectStats,
+  ProjectSummary,
+  PublicProfile,
+  Team,
+} from "@hungernet/types";
 import {
   NORMAL_DOMAINS,
+  projectPath,
   usesFirstPartyApi,
 } from "./domains";
 
@@ -436,6 +446,41 @@ export async function fetchTeam(slug: string, signal?: AbortSignal) {
 export async function fetchTeamsOf(username: string, signal?: AbortSignal) {
   const client = createApiClient({ credentials: "omit" });
   return client.get<Team[]>(`/teams${queryString({ member: username })}`, { signal });
+}
+
+export async function fetchPublicProfile(username: string, signal?: AbortSignal) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<PublicProfile>(`/public/users/${encodeURIComponent(username)}`, { signal });
+}
+
+export async function fetchProfileActivity(username: string, limit = 20, signal?: AbortSignal) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<ActivityItem[]>(
+    `/public/users/${encodeURIComponent(username)}/activity${queryString({ limit: String(limit) })}`,
+    { signal },
+  );
+}
+
+export async function fetchFollowers(
+  username: string,
+  direction: "followers" | "following",
+  signal?: AbortSignal,
+) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<ProfilePerson[]>(
+    `/public/users/${encodeURIComponent(username)}/${direction}`,
+    { signal },
+  );
+}
+
+/** The page of a project named in an activity entry. */
+export function activityProjectPath(project: NonNullable<ActivityItem["project"]>): string {
+  return projectPath({
+    slug: project.slug,
+    listing: project.listing,
+    team: project.team ? { slug: project.team } : null,
+    owners: project.owner ? [{ username: project.owner, role: "owner" }] : [],
+  });
 }
 
 export async function fetchDirectoryMeta(signal?: AbortSignal) {

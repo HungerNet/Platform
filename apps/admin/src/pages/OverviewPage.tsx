@@ -1,5 +1,5 @@
 import { useAuth } from "@hungernet/auth";
-import type { ProjectDetail, ProjectReport } from "@hungernet/types";
+import type { ProjectDetail, ProjectReport, UserReport } from "@hungernet/types";
 import { Avatar, Button, Card, EmptyState, ErrorState, PageHeader, Skeleton, Stat, usePageTitle } from "@hungernet/ui";
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -24,6 +24,10 @@ export function OverviewPage() {
   );
   const reports = useResource(
     () => (can("admin.projects.manage") ? client.get<ProjectReport[]>("/admin/project-reports?status=open") : Promise.resolve([])),
+    [client],
+  );
+  const profileReports = useResource(
+    () => (can("admin.users.update") ? client.get<UserReport[]>("/admin/user-reports?status=open") : Promise.resolve([])),
     [client],
   );
   const recent = useResource(
@@ -103,6 +107,34 @@ export function OverviewPage() {
                 {reports.data.slice(0, 5).map((report) => (
                   <li key={report.id}>
                     <Link to="/projects?tab=reports">{report.project.title}</Link>
+                    <span className="hn-subtle">{report.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="hn-muted" style={{ fontSize: "var(--text-sm)" }}>
+                No open reports.
+              </p>
+            )}
+          </Card>
+        )}
+        {can("admin.users.update") && (
+          <Card
+            title="Profile reports"
+            description="Profiles people reported to moderators."
+            action={
+              <Button asChild size="sm" variant="ghost" trailingIcon={<ArrowRight />}>
+                <Link to="/users/reports">Reports</Link>
+              </Button>
+            }
+          >
+            {profileReports.loading && !profileReports.data ? (
+              <Skeleton height={48} />
+            ) : profileReports.data && profileReports.data.length > 0 ? (
+              <ul className="admin-mini-list">
+                {profileReports.data.slice(0, 5).map((report) => (
+                  <li key={report.id}>
+                    <Link to="/users/reports">@{report.user.username}</Link>
                     <span className="hn-subtle">{report.reason}</span>
                   </li>
                 ))}

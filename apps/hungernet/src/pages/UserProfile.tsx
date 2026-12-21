@@ -1,95 +1,220 @@
-import { adminUrl, ApiClientError, createApiClient, fetchProjects, fetchTeamsOf, settingsUrl } from "@hungernet/api-client";
+import {
+  adminUrl,
+  ApiClientError,
+  fetchFollowers,
+  fetchProfileActivity,
+  fetchProjects,
+  fetchPublicProfile,
+  fetchTeamsOf,
+  settingsUrl,
+} from "@hungernet/api-client";
 import { useAuth } from "@hungernet/auth";
-import type { ProjectSummary, PublicProfile, Team } from "@hungernet/types";
+import type {
+  ActivityItem,
+  FollowState,
+  ProfileLink,
+  ProfilePerson,
+  ProjectSummary,
+  PublicProfile,
+  Team,
+  UserReportReason,
+} from "@hungernet/types";
 import {
   Avatar,
   Button,
+  Dialog,
+  DiscordIcon,
   EmptyState,
   ErrorState,
+  Field,
+  GithubIcon,
+  IconButton,
+  LoadingState,
+  Markdown,
+  ModrinthIcon,
   NotFoundState,
   PRESENCE_LABELS,
   PresenceIndicator,
+  Select,
   Skeleton,
+  Tabs,
+  Textarea,
+  Tooltip,
   usePageTitle,
+  useToast,
+  YoutubeIcon,
 } from "@hungernet/ui";
-import { Pin, Plus, Settings, Shield, Star, Users } from "lucide-react";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Link, useParams } from "react-router-dom";
+import {
+  AtSign,
+  BadgeCheck,
+  Check,
+  Circle,
+  Flag,
+  Globe,
+  Link2,
+  Pin,
+  Plus,
+  Settings,
+  Shield,
+  Sparkles,
+  Star,
+  Tv,
+  UserMinus,
+  UserPlus,
+  Users,
+  X,
+} from "lucide-react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { formatDate } from "../lib";
+import { ActivityList } from "./Activity";
 import { CardGridSkeleton, ProjectGrid } from "./Home";
+import { formatCount, signIn } from "./ProjectExtras";
+
+type ProfileTab = "overview" | "projects" | "teams" | "starred";
+
+export const PROFILE_LINK_LABELS: Record<ProfileLink["kind"], string> = {
+  website: "Website",
+  github: "GitHub",
+  modrinth: "Modrinth",
+  discord: "Discord",
+  youtube: "YouTube",
+  x: "X",
+  bluesky: "Bluesky",
+  twitch: "Twitch",
+  other: "Link",
+};
+
+export function ProfileLinkIcon({ kind, size = 16 }: { kind: ProfileLink["kind"]; size?: number }) {
+  switch (kind) {
+    case "github":
+      return <GithubIcon size={size} />;
+    case "modrinth":
+      return <ModrinthIcon size={size} />;
+    case "discord":
+      return <DiscordIcon size={size} />;
+    case "youtube":
+      return <YoutubeIcon size={size} />;
+    case "x":
+    case "bluesky":
+      return <AtSign size={size} aria-hidden="true" />;
+    case "twitch":
+      return <Tv size={size} aria-hidden="true" />;
+    case "website":
+      return <Globe size={size} aria-hidden="true" />;
+    default:
+      return <Link2 size={size} aria-hidden="true" />;
+  }
+}
+
+/** What a link shows: its label, else the host and path without the scheme. */
+function linkText(link: ProfileLink): string {
+  if (link.label) return link.label;
+  try {
+    const url = new URL(link.url);
+    const path = url.pathname.replace(/\/$/, "");
+    return `${url.host.replace(/^www\./, "")}${path}`;
+  } catch {
+    return link.url;
+  }
+}
+
+const BADGE_ICONS: Record<string, ReactNode> = {
+  staff: <Shield size={13} aria-hidden="true" />,
+  official_creator: <BadgeCheck size={13} aria-hidden="true" />,
+  early_member: <Sparkles size={13} aria-hidden="true" />,
+};
 
 export function UserProfile() {
   const { username = "" } = useParams();
   const { user } = useAuth();
-  const api = useMemo(() => createApiClient({ credentials: "omit" }), []);
+  const [search, setSearch] = useSearchParams();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
   const [pinned, setPinned] = useState<ProjectSummary[]>([]);
   const [starred, setStarred] = useState<ProjectSummary[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [activity, setActivity] = useState<ActivityItem[] | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   usePageTitle(profile ? `${profile.display_name} (@${profile.username})` : "Profile", "HungerNet");
 
   useEffect(() => {
     const controller = new AbortController();
+    const quiet = () => undefined;
     setProfile(null);
     setProjects(null);
+    setActivity(null);
     setError(null);
-    api
-      .get<PublicProfile>(`/public/users/${encodeURIComponent(username)}`, { signal: controller.signal })
+    setPinned([]);
+    setStarred([]);
+    setTeams([]);
+    fetchPublicProfile(username, controller.signal)
       .then(setProfile)
       .catch((cause: unknown) => !controller.signal.aborted && setError(cause));
     fetchProjects({ owner: username }, controller.signal)
       .then(setProjects)
       .catch(() => !controller.signal.aborted && setProjects([]));
-    setPinned([]);
-    setStarred([]);
-    setTeams([]);
-    fetchProjects({ pinned_by: username }, controller.signal)
-      .then(setPinned)
-      .catch(() => undefined);
-    fetchProjects({ starred_by: username, sort: "stars" }, controller.signal)
-      .then(setStarred)
-      .catch(() => undefined);
-    fetchTeamsOf(username, controller.signal)
-      .then(setTeams)
-      .catch(() => undefined);
+    fetchProjects({ pinned_by: username }, controller.signal).then(setPinned).catch(quiet);
+    // Both come back empty when the person hides them.
+    fetchProjects({ starred_by: username, sort: "stars" }, controller.signal).then(setStarred).catch(quiet);
+    fetchTeamsOf(username, controller.signal).then(setTeams).catch(quiet);
+    fetchProfileActivity(username, 20, controller.signal)
+      .then(setActivity)
+      .catch(() => !controller.signal.aborted && setActivity([]));
     return () => controller.abort();
-  }, [api, username, attempt]);
+  }, [username, attempt]);
 
   if (error instanceof ApiClientError && error.status === 404) {
     return <NotFoundState title="User not found" description={`There's no HungerNet account called @${username}.`} />;
   }
   if (error) return <ErrorState page error={error} onRetry={() => setAttempt((n) => n + 1)} />;
 
+  const isSelf = !!user && user.username === profile?.username;
+  const canManage = !!profile && !!user?.permissions?.includes("admin.users.read");
+  const accent = profile?.accent_color ?? profile?.background_gradient?.start ?? null;
   const banner: CSSProperties = profile?.background_url
     ? { backgroundImage: `url("${profile.background_url.replace(/"/g, "%22")}")` }
     : profile?.background_gradient
       ? { backgroundImage: `linear-gradient(120deg, ${profile.background_gradient.start}, ${profile.background_gradient.end})` }
-      : {};
-  const isSelf = user?.username === profile?.username;
-  const rest = projects?.filter((project) => !pinned.some((pin) => pin.id === project.id)) ?? null;
-  const canManage = user?.permissions?.includes("admin.users.read") && profile;
+      : accent
+        ? { backgroundImage: `linear-gradient(120deg, ${accent}, var(--bg-subtle))` }
+        : {};
+
+  const tabs: ProfileTab[] = ["overview", "projects"];
+  if (teams.length > 0) tabs.push("teams");
+  if (starred.length > 0) tabs.push("starred");
+  const requested = search.get("tab") as ProfileTab | null;
+  const tab: ProfileTab = requested && tabs.includes(requested) ? requested : "overview";
+  const setTab = (next: ProfileTab) => {
+    const params = new URLSearchParams(search);
+    if (next === "overview") params.delete("tab");
+    else params.set("tab", next);
+    setSearch(params, { replace: true });
+  };
+
+  const unpinned = projects?.filter((project) => !pinned.some((pin) => pin.id === project.id)) ?? null;
 
   return (
-    <div className="hub-profile">
+    <div className="hub-profile" style={accent ? ({ "--profile-accent": accent } as CSSProperties) : undefined}>
       <div className="hub-profile-banner" style={banner} />
       <div className="hn-container hn-container--wide">
         <header className="hub-profile-head">
           {profile ? (
             <span className="hub-profile-avatar">
               <Avatar src={profile.avatar_url} name={profile.display_name} size={112} />
-              <PresenceIndicator status={profile.presence} size={22} ring className="hub-profile-presence" />
+              {profile.presence && <PresenceIndicator status={profile.presence} size={22} ring className="hub-profile-presence" />}
             </span>
           ) : (
-            <Skeleton width={112} height={112} radius={999} />
+            <Skeleton width={112} height={112} radius={999} className="hub-profile-avatar" />
           )}
           <div className="hub-profile-names">
             {profile ? (
               <>
                 <h1>{profile.display_name}</h1>
                 <p className="hn-muted">
-                  @{profile.username} · {PRESENCE_LABELS[profile.presence]}
+                  @{profile.username}
+                  {profile.presence && <> · {PRESENCE_LABELS[profile.presence]}</>}
                 </p>
               </>
             ) : (
@@ -99,14 +224,14 @@ export function UserProfile() {
               </>
             )}
           </div>
-          <div className="hn-cluster">
+          <div className="hub-profile-actions">
             {isSelf && (
               <Button asChild leadingIcon={<Settings />}>
-                <a href={settingsUrl("profile")}>
-                  Edit profile
-                </a>
+                <a href={settingsUrl("profile")}>Edit profile</a>
               </Button>
             )}
+            {profile && !isSelf && <FollowButton username={profile.username} />}
+            {profile && !isSelf && <ReportProfileButton profile={profile} />}
             {canManage && (
               <Button asChild variant="ghost" leadingIcon={<Shield />}>
                 <a href={adminUrl(`/users/${profile.id}`)}>Manage</a>
@@ -114,10 +239,37 @@ export function UserProfile() {
             )}
           </div>
         </header>
+
         {profile && (
           <div className="hub-profile-about">
+            {profile.badges.length > 0 && (
+              <ul className="hub-profile-badges" aria-label="Badges">
+                {profile.badges.map((badge) => (
+                  <li key={badge.key}>
+                    <Tooltip content={badge.description}>
+                      <span className="hub-profile-badge" data-badge={badge.key} tabIndex={0}>
+                        {BADGE_ICONS[badge.key]}
+                        {badge.label}
+                      </span>
+                    </Tooltip>
+                  </li>
+                ))}
+              </ul>
+            )}
             {profile.custom_status && <p className="hub-profile-status">{profile.custom_status}</p>}
             {profile.bio && <p className="hub-profile-bio">{profile.bio}</p>}
+            {profile.links.length > 0 && (
+              <ul className="hub-profile-links" aria-label="Links">
+                {profile.links.map((link, index) => (
+                  <li key={`${link.url}-${index}`}>
+                    <a href={link.url} target="_blank" rel="noopener noreferrer me" title={PROFILE_LINK_LABELS[link.kind]}>
+                      <ProfileLinkIcon kind={link.kind} />
+                      <span>{linkText(link)}</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
             {profile.roles.length > 0 && (
               <ul className="hub-role-list" aria-label="Roles">
                 {profile.roles.map((role) => (
@@ -127,67 +279,423 @@ export function UserProfile() {
                 ))}
               </ul>
             )}
+            <ProfileStatsRow profile={profile} />
           </div>
         )}
-        {teams.length > 0 && (
-          <ul className="hub-profile-teams" aria-label="Teams">
-            {teams.map((team) => (
-              <li key={team.id}>
-                <Link to={`/team/${team.slug}`} className="hn-badge">
-                  <Users size={12} aria-hidden="true" />
-                  {team.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-        {pinned.length > 0 && (
-          <section className="hub-section" aria-labelledby="profile-pinned">
-            <div className="hub-section-head">
-              <h2 id="profile-pinned">
-                <Pin size={18} aria-hidden="true" /> Pinned
-              </h2>
-            </div>
-            <ProjectGrid projects={pinned} />
-          </section>
-        )}
-        <section className="hub-section" aria-labelledby="profile-projects">
-          <div className="hub-section-head">
-            <h2 id="profile-projects">Projects</h2>
-            {isSelf && (
-              <div className="hn-cluster" style={{ gap: "var(--space-1)" }}>
-                <Button asChild size="sm" variant="ghost" leadingIcon={<Pin />}>
-                  <Link to="/me/projects">Choose pins</Link>
-                </Button>
-                <Button asChild size="sm" variant="ghost" leadingIcon={<Plus />}>
-                  <Link to="/new">New project</Link>
-                </Button>
-              </div>
-            )}
-          </div>
-          {!projects ? (
-            <CardGridSkeleton count={3} />
-          ) : projects.length === 0 ? (
-            <EmptyState bordered title="No public projects" description={isSelf ? "Projects you publish appear here. Anyone can see them." : undefined} />
-          ) : (
-            rest && rest.length > 0 ? (
-            <ProjectGrid projects={rest} />
-          ) : (
-            <p className="hn-subtle">Everything is pinned above.</p>
-          )
-          )}
-        </section>
-        {starred.length > 0 && (
-          <section className="hub-section" aria-labelledby="profile-starred">
-            <div className="hub-section-head">
-              <h2 id="profile-starred">
-                <Star size={18} aria-hidden="true" /> Starred
-              </h2>
-            </div>
-            <ProjectGrid projects={starred} />
-          </section>
-        )}
+
+        {isSelf && profile && projects && <ProfileChecklist profile={profile} projects={projects} pinned={pinned} />}
+
+        <Tabs<ProfileTab>
+          className="hub-profile-tabs"
+          aria-label="Profile sections"
+          value={tab}
+          onValueChange={setTab}
+          items={[
+            {
+              value: "overview",
+              label: "Overview",
+              content: (
+                <div className="hub-profile-overview">
+                  {profile?.readme && (
+                    <section className="hub-profile-readme" aria-label="About">
+                      <Markdown text={profile.readme} />
+                    </section>
+                  )}
+                  <section className="hub-section" aria-labelledby="profile-highlights">
+                    <div className="hub-section-head">
+                      <h2 id="profile-highlights">
+                        {pinned.length > 0 ? (
+                          <>
+                            <Pin size={18} aria-hidden="true" /> Pinned
+                          </>
+                        ) : (
+                          "Recent projects"
+                        )}
+                      </h2>
+                      {isSelf && (
+                        <Button asChild size="sm" variant="ghost" leadingIcon={<Pin />}>
+                          <Link to="/me/projects">Choose pins</Link>
+                        </Button>
+                      )}
+                    </div>
+                    {pinned.length > 0 ? (
+                      <ProjectGrid projects={pinned} />
+                    ) : !projects ? (
+                      <CardGridSkeleton count={3} />
+                    ) : projects.length > 0 ? (
+                      <ProjectGrid projects={projects.slice(0, 3)} />
+                    ) : (
+                      <EmptyState bordered title="No public projects yet" />
+                    )}
+                  </section>
+                  <section className="hub-section" aria-labelledby="profile-activity">
+                    <div className="hub-section-head">
+                      <h2 id="profile-activity">Activity</h2>
+                    </div>
+                    {!activity ? (
+                      <LoadingState />
+                    ) : activity.length === 0 ? (
+                      <p className="hn-subtle">Nothing public yet.</p>
+                    ) : (
+                      <ActivityList items={activity} />
+                    )}
+                  </section>
+                </div>
+              ),
+            },
+            {
+              value: "projects",
+              label: "Projects",
+              count: projects?.length,
+              content: (
+                <section className="hub-section" aria-label="Projects">
+                  {isSelf && (
+                    <div className="hub-section-head">
+                      <span />
+                      <Button asChild size="sm" variant="ghost" leadingIcon={<Plus />}>
+                        <Link to="/new">New project</Link>
+                      </Button>
+                    </div>
+                  )}
+                  {!projects ? (
+                    <CardGridSkeleton count={3} />
+                  ) : projects.length === 0 ? (
+                    <EmptyState
+                      bordered
+                      title="No public projects"
+                      description={isSelf ? "Projects you publish appear here. Anyone can see them." : undefined}
+                    />
+                  ) : (
+                    <ProjectGrid projects={[...pinned, ...(unpinned ?? [])].filter((p) => projects.some((own) => own.id === p.id))} />
+                  )}
+                </section>
+              ),
+            },
+            ...(tabs.includes("teams")
+              ? [
+                  {
+                    value: "teams" as const,
+                    label: "Teams",
+                    count: teams.length,
+                    content: (
+                      <ul className="hub-profile-team-cards">
+                        {teams.map((team) => (
+                          <li key={team.id}>
+                            <Link to={`/team/${encodeURIComponent(team.slug)}`}>
+                              <Avatar name={team.name} size={40} square />
+                              <span>
+                                <strong>{team.name}</strong>
+                                <span className="hn-subtle">
+                                  <Users size={12} aria-hidden="true" /> {team.members.length}{" "}
+                                  {team.members.length === 1 ? "member" : "members"}
+                                </span>
+                              </span>
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                    ),
+                  },
+                ]
+              : []),
+            ...(tabs.includes("starred")
+              ? [
+                  {
+                    value: "starred" as const,
+                    label: "Starred",
+                    count: starred.length,
+                    content: <ProjectGrid projects={starred} />,
+                  },
+                ]
+              : []),
+          ]}
+        />
       </div>
     </div>
+  );
+}
+
+/* ── Stats ─────────────────────────────────────────────────────────────────────────── */
+
+function ProfileStatsRow({ profile }: { profile: PublicProfile }) {
+  const [list, setList] = useState<"followers" | "following" | null>(null);
+  const { stats } = profile;
+  return (
+    <>
+      <dl className="hub-profile-stats">
+        <div>
+          <dt>Projects</dt>
+          <dd>{formatCount(stats.projects)}</dd>
+        </div>
+        <div>
+          <dt>Stars</dt>
+          <dd>
+            <Star size={14} aria-hidden="true" />
+            {formatCount(stats.stars)}
+          </dd>
+        </div>
+        {stats.downloads != null && (
+          <div>
+            <dt>Downloads</dt>
+            <dd>{formatCount(stats.downloads)}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Followers</dt>
+          <dd>
+            <button type="button" onClick={() => setList("followers")}>
+              {formatCount(stats.followers)}
+            </button>
+          </dd>
+        </div>
+        <div>
+          <dt>Following</dt>
+          <dd>
+            <button type="button" onClick={() => setList("following")}>
+              {formatCount(stats.following)}
+            </button>
+          </dd>
+        </div>
+        {profile.joined_at && (
+          <div>
+            <dt>Joined</dt>
+            <dd>{formatDate(profile.joined_at)}</dd>
+          </div>
+        )}
+      </dl>
+      <PeopleDialog username={profile.username} direction={list} onClose={() => setList(null)} />
+    </>
+  );
+}
+
+function PeopleDialog({
+  username,
+  direction,
+  onClose,
+}: {
+  username: string;
+  direction: "followers" | "following" | null;
+  onClose: () => void;
+}) {
+  const [people, setPeople] = useState<ProfilePerson[] | null>(null);
+  useEffect(() => {
+    if (!direction) return;
+    const controller = new AbortController();
+    setPeople(null);
+    fetchFollowers(username, direction, controller.signal)
+      .then(setPeople)
+      .catch(() => !controller.signal.aborted && setPeople([]));
+    return () => controller.abort();
+  }, [username, direction]);
+
+  return (
+    <Dialog
+      open={direction !== null}
+      onOpenChange={(open) => !open && onClose()}
+      title={direction === "following" ? "Following" : "Followers"}
+      size="sm"
+    >
+      {!people ? (
+        <LoadingState />
+      ) : people.length === 0 ? (
+        <p className="hn-subtle">{direction === "following" ? "Not following anyone yet." : "No followers yet."}</p>
+      ) : (
+        <ul className="hub-people-list">
+          {people.map((person) => (
+            <li key={person.username}>
+              <Link to={`/user/${encodeURIComponent(person.username)}`} onClick={onClose}>
+                <Avatar src={person.avatar_url} name={person.display_name} size={32} />
+                <span>
+                  <strong>{person.display_name}</strong>
+                  <span className="hn-subtle">@{person.username}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Dialog>
+  );
+}
+
+/* ── Follow ────────────────────────────────────────────────────────────────────────── */
+
+function FollowButton({ username }: { username: string }) {
+  const { user, client } = useAuth();
+  const toast = useToast();
+  const [state, setState] = useState<FollowState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const path = `/public/users/${encodeURIComponent(username)}/follow`;
+
+  useEffect(() => {
+    if (!user) return;
+    const controller = new AbortController();
+    client
+      .get<FollowState>(path, { signal: controller.signal })
+      .then(setState)
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [user, client, path]);
+
+  const toggle = async () => {
+    if (!user) return signIn();
+    setBusy(true);
+    try {
+      setState(await client.request<FollowState>(path, { method: state?.following ? "DELETE" : "PUT" }));
+    } catch (cause) {
+      toast.error("Couldn't update follow", cause instanceof Error ? cause.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const following = !!state?.following;
+  return (
+    <Button
+      variant={following ? "secondary" : "primary"}
+      leadingIcon={following ? <UserMinus /> : <UserPlus />}
+      aria-pressed={following}
+      disabled={busy}
+      onClick={() => void toggle()}
+    >
+      {following ? "Unfollow" : "Follow"}
+    </Button>
+  );
+}
+
+/* ── Report ────────────────────────────────────────────────────────────────────────── */
+
+const USER_REPORT_REASONS: Array<{ value: UserReportReason; label: string }> = [
+  { value: "spam", label: "Spam or advertising" },
+  { value: "impersonation", label: "Pretends to be someone else" },
+  { value: "harassment", label: "Harassment or hate" },
+  { value: "inappropriate", label: "Inappropriate profile content" },
+  { value: "other", label: "Something else" },
+];
+
+function ReportProfileButton({ profile }: { profile: PublicProfile }) {
+  const { user, client } = useAuth();
+  const toast = useToast();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState<UserReportReason>("spam");
+  const [details, setDetails] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await client.post(`/public/users/${encodeURIComponent(profile.username)}/reports`, {
+        reason,
+        details: details.trim() || null,
+      });
+      setOpen(false);
+      setDetails("");
+      toast.success("Report sent", "Thanks. A HungerNet moderator will look at it.");
+    } catch (cause) {
+      toast.error("Couldn't send the report", cause instanceof Error ? cause.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <IconButton label="Report profile" tooltip icon={<Flag />} onClick={() => (user ? setOpen(true) : signIn())} />
+      <Dialog
+        open={open}
+        onOpenChange={(next) => !busy && setOpen(next)}
+        title={`Report @${profile.username}`}
+        description="Reports go to HungerNet moderators. The person doesn't see who reported them."
+        onSubmit={() => void submit()}
+        footer={
+          <>
+            <Button type="button" variant="ghost" onClick={() => setOpen(false)} disabled={busy}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" loading={busy}>
+              Send report
+            </Button>
+          </>
+        }
+      >
+        <div className="hn-stack">
+          <Field label="What's wrong?">
+            <Select value={reason} onValueChange={setReason} options={USER_REPORT_REASONS} />
+          </Field>
+          <Field label="Details" optional hint="Links or anything that helps a moderator check.">
+            <Textarea value={details} rows={4} maxLength={2000} onChange={(event) => setDetails(event.target.value)} />
+          </Field>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
+/* ── Checklist (your own profile) ──────────────────────────────────────────────────── */
+
+const CHECKLIST_KEY = "hn-profile-checklist-hidden";
+
+function ProfileChecklist({
+  profile,
+  projects,
+  pinned,
+}: {
+  profile: PublicProfile;
+  projects: ProjectSummary[];
+  pinned: ProjectSummary[];
+}) {
+  const [hidden, setHidden] = useState(() => {
+    try {
+      return localStorage.getItem(CHECKLIST_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const settings = settingsUrl("profile");
+  const steps: Array<{ done: boolean; label: string; href: string; internal?: boolean }> = [
+    { done: !!profile.avatar_url, label: "Add a profile picture", href: settings },
+    { done: !!profile.bio, label: "Write a short bio", href: settings },
+    { done: profile.links.length > 0, label: "Add your links", href: settings },
+    { done: !!profile.readme, label: "Write an About section", href: settings },
+    { done: projects.length > 0, label: "Publish a project", href: "/new", internal: true },
+    { done: pinned.length > 0, label: "Pin your best work", href: "/me/projects", internal: true },
+  ];
+  const done = steps.filter((step) => step.done).length;
+  if (hidden || done === steps.length) return null;
+
+  const hide = () => {
+    try {
+      localStorage.setItem(CHECKLIST_KEY, "1");
+    } catch {
+      /* private mode */
+    }
+    setHidden(true);
+  };
+
+  return (
+    <section className="hub-profile-checklist" aria-labelledby="profile-checklist">
+      <div className="hub-profile-checklist-head">
+        <h2 id="profile-checklist">Finish your profile</h2>
+        <span className="hn-subtle">
+          {done} of {steps.length} done · only you see this
+        </span>
+        <IconButton label="Hide checklist" icon={<X />} size="sm" onClick={hide} />
+      </div>
+      <progress max={steps.length} value={done} aria-label="Profile completion" />
+      <ul>
+        {steps.map((step) => (
+          <li key={step.label} data-done={step.done || undefined}>
+            {step.done ? <Check size={16} aria-hidden="true" /> : <Circle size={16} aria-hidden="true" />}
+            {step.done ? (
+              <span>{step.label}</span>
+            ) : step.internal ? (
+              <Link to={step.href}>{step.label}</Link>
+            ) : (
+              <a href={step.href}>{step.label}</a>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

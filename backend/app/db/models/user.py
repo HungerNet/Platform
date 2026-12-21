@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from sqlalchemy import Boolean, DateTime, String, Text
+from sqlalchemy import JSON, Boolean, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.db.base import Base
@@ -39,6 +39,14 @@ class User(Base):
     profile_background_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     profile_gradient_start: Mapped[str | None] = mapped_column(String(7), nullable=True)
     profile_gradient_end: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    # Profile page: links (``[{kind, url, label}]``), a Markdown "About" section and an accent
+    # colour. The ``show_*`` switches hide parts of the public profile (enforced by the API).
+    profile_links: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list, nullable=False)
+    profile_readme: Mapped[str | None] = mapped_column(Text, nullable=True)
+    accent_color: Mapped[str | None] = mapped_column(String(7), nullable=True)
+    show_starred: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    show_teams: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    show_presence: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     # Presence: the status the user selected, an optional free-text (unicode/emoji) status,
     # an optional expiry for temporary invisibility, and the last detected user activity.
     presence_status: Mapped[str] = mapped_column(String(16), default="online", nullable=False)

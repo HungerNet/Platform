@@ -1,4 +1,4 @@
-import type { ProfileGradient } from "@hungernet/types";
+import type { ProfileGradient, ProfileLink } from "@hungernet/types";
 import { SudoCancelledError } from "@hungernet/auth";
 import { ApiClientError } from "@hungernet/api-client";
 
@@ -11,6 +11,12 @@ export interface ProfileRecord {
   avatar_url: string | null;
   profile_background_url: string | null;
   profile_gradient: ProfileGradient | null;
+  profile_links: ProfileLink[];
+  profile_readme: string | null;
+  accent_color: string | null;
+  show_starred: boolean;
+  show_teams: boolean;
+  show_presence: boolean;
   totp_enabled?: boolean;
   mfa_required?: boolean;
   has_password?: boolean;

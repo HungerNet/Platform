@@ -4,7 +4,24 @@
 
 `https://<hungernet>/user/{username}` (see [routing.md](routing.md)) renders `GET /public/users/{username}`: display name, username, avatar, bio, role badges, presence, custom status, and the profile background. Private or disabled profiles return 404.
 
-Editing happens in **Account → Profile** (`/profile`, the "Settings" entry of the profile menu).
+Editing happens in **Account → Profile** (`/profile`, the "Settings" entry of the profile menu); the banner and accent colour are in **Account → Appearance**.
+
+The hub page has a header (avatar, names, Follow, Report, Edit profile), then badges, status, bio, links, roles and a stats row, then tabs: **Overview** (About, pinned or recent projects, activity), **Projects**, **Teams** and **Starred**. Teams and Starred only appear when there is something to show and the person hasn't hidden them.
+
+| Feature | How it works |
+| --- | --- |
+| Links | `profile_links`: up to 8 `{kind, url, label?}`; kinds `website github modrinth discord youtube x bluesky twitch other`; http(s) only. Account guesses the kind from a pasted URL. |
+| About | `profile_readme`: Markdown, up to 10,000 characters, rendered with the shared safe `Markdown` component. |
+| Accent colour | `accent_color` (`#rrggbb` or `null`). Colours the avatar ring, badges, tab underline and link hover. Unset: the banner gradient's start colour, else neutral. |
+| Stats | `stats` in the profile response: public projects, stars on them, Modrinth downloads summed from cached project stats (`null` when none link Modrinth), followers, following, plus `joined_at`. |
+| Badges | Earned, never assigned: **HungerNet staff** (superuser or `admin.access`), **Official creator** (member of a published, official, not-taken-down project), **Early member** (one of the first `EARLY_MEMBERS` = 100 accounts, in `profile_service.py`). |
+| Follows | `GET/PUT/DELETE /public/users/{username}/follow` (signed in; up to 1,000). `GET /public/users/{username}/followers` and `/following` list up to 200 people. |
+| Activity | `GET /public/users/{username}/activity?limit=` (max 50): projects published, releases, teams joined, projects starred. Built from existing rows; only public projects count. |
+| Following feed | `GET /public/feed` (signed in): the same entries for everyone you follow. Shown at `/feed` ("Following" in the hub nav when signed in). |
+| Privacy | `show_presence`, `show_teams`, `show_starred` (default on). Off hides the online status and custom status, the team list (`/teams?member=` returns nothing), or the stars (`/projects?starred_by=` returns nothing, and stars leave the activity). Team pages still list members. |
+| Reports | `POST /public/users/{username}/reports` (`spam impersonation harassment inappropriate other`; not yourself, one open report per profile, 10 a day). Moderators with `admin.users.update` handle them in **Admin → Profile reports** (`GET /admin/user-reports`, `POST /admin/user-reports/{id}`). |
+| Checklist | Your own profile shows "Finish your profile" until avatar, bio, links, About, a project and a pin are done; hiding it is remembered in that browser. |
+| Link previews | The hungernet.dev Worker (`apps/hungernet/worker.ts`, `src/preview.ts`) fills in `<title>`, description, Open Graph and Twitter tags for `/user/*`, `/p/*` and `/team/*`, from the public API with a 1.5 s limit. If the lookup fails, the generic page is served. |
 
 ## Profile background
 

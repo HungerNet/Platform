@@ -314,7 +314,12 @@ async def search_projects(
             Project.id.in_(
                 select(ProjectStar.project_id)
                 .join(User, User.id == ProjectStar.user_id)
-                .where(User.username == starred_by.lower())
+                .where(
+                    User.username == starred_by.lower(),
+                    # People can hide their stars from their profile.
+                    User.show_starred.is_(True),
+                    User.profile_visibility == "public",
+                )
             )
         )
     if q and q.strip():

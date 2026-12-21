@@ -30,6 +30,7 @@ from app.db.models.project import (
     ProjectTagLink,
 )
 from app.db.models.session import Session
+from app.db.models.social import USER_REPORT_REASONS, UserFollow, UserReport
 from app.db.models.team import TEAM_ROLES, Team, TeamMember
 from app.db.models.user import PRESENCE_STATUSES, User
 
@@ -46,6 +47,9 @@ __all__ = [
     "REPORT_REASONS",
     "REPORT_STATUSES",
     "TEAM_ROLES",
+    "USER_REPORT_REASONS",
+    "UserFollow",
+    "UserReport",
     "Team",
     "TeamMember",
     "ProjectImage",

@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.endpoints import (
     admin,
     admin_projects,
+    admin_user_reports,
     auth,
     project_community,
     projects,
@@ -38,3 +39,4 @@ router.include_router(teams.router)
 router.include_router(projects.router)
 router.include_router(admin.router)
 router.include_router(admin_projects.router)
+router.include_router(admin_user_reports.router)

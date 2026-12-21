@@ -23,6 +23,7 @@ import { ArrowUpRight } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { AvatarCropper } from "../components/AvatarCropper";
 import { failure, type ProfileRecord } from "../lib";
+import { LinksForm, PrivacySection, ReadmeForm } from "./ProfileExtras";
 
 const INVISIBLE_DURATIONS = [
   { value: "60", label: "For 1 hour" },
@@ -93,7 +94,10 @@ export function ProfilePage() {
         </div>
       </SettingsSection>
       {record ? <IdentityForm record={record} onSaved={apply} /> : <FormSkeleton />}
+      {record ? <LinksForm record={record} onSaved={apply} /> : null}
+      {record ? <ReadmeForm record={record} onSaved={apply} /> : null}
       {record ? <EmailForm record={record} onSaved={apply} /> : null}
+      {record ? <PrivacySection record={record} onSaved={apply} /> : null}
       <StatusSection />
     </>
   );

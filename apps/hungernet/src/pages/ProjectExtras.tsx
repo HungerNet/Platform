@@ -9,7 +9,7 @@ import { formatDate } from "../lib";
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 export const formatCount = (value: number | null | undefined) => (value == null ? "—" : compact.format(value));
 
-function signIn() {
+export function signIn() {
   void beginAuthorization("hungernet", "HungerNet", resolveAccountBaseUrl());
 }
 

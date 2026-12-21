@@ -13,6 +13,7 @@ import {
 } from "@hungernet/ui";
 import {
   ArrowUpRight,
+  Flag,
   FolderKanban,
   KeyRound,
   LayoutDashboard,
@@ -30,6 +31,7 @@ import { ProjectsPage } from "./pages/ProjectsPage";
 import { RolesPage } from "./pages/RolesPage";
 import { SignInProvidersPage } from "./pages/SignInProvidersPage";
 import { UserDetailPage } from "./pages/UserDetailPage";
+import { UserReportsPage } from "./pages/UserReportsPage";
 import { UsersPage } from "./pages/UsersPage";
 
 function AdminShell() {
@@ -41,6 +43,7 @@ function AdminShell() {
       items: [
         ...(can("admin.users.read") ? [{ to: "/users", label: "Users", icon: <Users /> }] : []),
         ...(can("admin.users.read") ? [{ to: "/roles", label: "Roles & permissions", icon: <ShieldCheck /> }] : []),
+        ...(can("admin.users.update") ? [{ to: "/users/reports", label: "Profile reports", icon: <Flag /> }] : []),
       ],
     },
     {
@@ -83,6 +86,7 @@ function AdminShell() {
       <Routes>
         <Route path="/" element={<OverviewPage />} />
         {can("admin.users.read") && <Route path="/users" element={<UsersPage />} />}
+        {can("admin.users.update") && <Route path="/users/reports" element={<UserReportsPage />} />}
         {can("admin.users.read") && <Route path="/users/:id/*" element={<UserDetailPage />} />}
         {can("admin.users.read") && <Route path="/roles" element={<RolesPage />} />}
         {can("admin.projects.manage") && <Route path="/projects/*" element={<ProjectsPage />} />}

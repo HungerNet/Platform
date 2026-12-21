@@ -17,6 +17,47 @@ class ProfileGradient(BaseModel):
     end: str = Field(pattern=HEX_COLOR)
 
 
+PROFILE_LINK_KINDS = (
+    "website",
+    "github",
+    "modrinth",
+    "discord",
+    "youtube",
+    "x",
+    "bluesky",
+    "twitch",
+    "other",
+)
+_URL = re.compile(r"https?://[^\s]+")
+
+
+class ProfileLink(BaseModel):
+    kind: str
+    url: str = Field(min_length=1, max_length=500)
+    # Shown instead of the kind's name (useful for ``website`` and ``other``).
+    label: str | None = Field(default=None, max_length=40)
+
+    @field_validator("kind")
+    @classmethod
+    def validate_kind(cls, value: str) -> str:
+        if value not in PROFILE_LINK_KINDS:
+            raise ValueError("Unknown link type")
+        return value
+
+    @field_validator("url")
+    @classmethod
+    def validate_url(cls, value: str) -> str:
+        value = value.strip()
+        if not _URL.fullmatch(value):
+            raise ValueError("Links must be absolute http(s) URLs")
+        return value
+
+    @field_validator("label")
+    @classmethod
+    def strip_label(cls, value: str | None) -> str | None:
+        return value.strip() or None if value is not None else None
+
+
 class UserMeResponse(BaseModel):
     id: str
     username: str
@@ -27,6 +68,12 @@ class UserMeResponse(BaseModel):
     profile_visibility: str = "public"
     profile_background_url: str | None = None
     profile_gradient: ProfileGradient | None = None
+    profile_links: list[ProfileLink] = Field(default_factory=list)
+    profile_readme: str | None = None
+    accent_color: str | None = None
+    show_starred: bool = True
+    show_teams: bool = True
+    show_presence: bool = True
     has_password: bool = False
     is_active: bool = True
     is_superuser: bool = False
@@ -43,6 +90,37 @@ class UserUpdateRequest(BaseModel):
     # Setting a gradient removes any uploaded background image (they are mutually exclusive).
     # Send ``null`` to clear the gradient.
     profile_gradient: ProfileGradient | None = None
+    profile_links: list[ProfileLink] | None = Field(default=None, max_length=8)
+    profile_readme: str | None = Field(default=None, max_length=10_000)
+    # ``null`` clears it (the profile then uses its banner colour).
+    accent_color: str | None = Field(default=None, pattern=HEX_COLOR)
+    show_starred: bool | None = None
+    show_teams: bool | None = None
+    show_presence: bool | None = None
+
+    @field_validator("profile_links")
+    @classmethod
+    def validate_links(cls, value: list[ProfileLink] | None) -> list[ProfileLink]:
+        if value is None:
+            raise ValueError("Send an empty list to remove every link")
+        return value
+
+    @field_validator("profile_readme")
+    @classmethod
+    def strip_readme(cls, value: str | None) -> str | None:
+        return value.strip() or None if value is not None else None
+
+    @field_validator("accent_color")
+    @classmethod
+    def lower_accent(cls, value: str | None) -> str | None:
+        return value.lower() if value else None
+
+    @field_validator("show_starred", "show_teams", "show_presence")
+    @classmethod
+    def require_switch(cls, value: bool | None) -> bool:
+        if value is None:
+            raise ValueError("Use true or false")
+        return value
 
     @field_validator("display_name")
     @classmethod

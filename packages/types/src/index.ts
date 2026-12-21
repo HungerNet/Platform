@@ -52,9 +52,93 @@ export interface PublicProfile {
   bio: string | null;
   background_url: string | null;
   background_gradient: ProfileGradient | null;
-  presence: EffectivePresence;
+  /** `null` when the person hides their online status. */
+  presence: EffectivePresence | null;
   custom_status: string | null;
   roles: RoleSummary[];
+  links: ProfileLink[];
+  readme: string | null;
+  accent_color: string | null;
+  joined_at: string | null;
+  badges: ProfileBadge[];
+  stats: ProfileStats;
+  show_starred: boolean;
+  show_teams: boolean;
+}
+
+export type ProfileLinkKind =
+  | "website"
+  | "github"
+  | "modrinth"
+  | "discord"
+  | "youtube"
+  | "x"
+  | "bluesky"
+  | "twitch"
+  | "other";
+
+export interface ProfileLink {
+  kind: ProfileLinkKind;
+  url: string;
+  label?: string | null;
+}
+
+export interface ProfileBadge {
+  key: "staff" | "official_creator" | "early_member";
+  label: string;
+  description: string;
+}
+
+export interface ProfileStats {
+  projects: number;
+  stars: number;
+  /** Summed cached Modrinth downloads; `null` when none of their projects link Modrinth. */
+  downloads: number | null;
+  followers: number;
+  following: number;
+}
+
+export interface ProfilePerson {
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+}
+
+export interface FollowState {
+  following: boolean;
+  followers: number;
+}
+
+export interface ActivityItem {
+  kind: "published" | "release" | "joined_team" | "starred";
+  at: string;
+  actor: ProfilePerson;
+  project: {
+    slug: string;
+    title: string;
+    listing: ProjectListing;
+    icon_url: string | null;
+    owner: string | null;
+    team: string | null;
+  } | null;
+  version: string | null;
+  team_slug: string | null;
+  team_name: string | null;
+}
+
+export type UserReportReason = "spam" | "impersonation" | "harassment" | "inappropriate" | "other";
+
+export interface UserReport {
+  id: string;
+  reason: UserReportReason;
+  details: string | null;
+  status: ReportStatus;
+  resolution_note: string | null;
+  reporter: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  user: ProfilePerson;
+  user_id: string;
 }
 
 export interface PresenceState {
