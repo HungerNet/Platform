@@ -18,6 +18,7 @@ import { CardGridSkeleton, CATEGORY_ICONS, ProjectGrid } from "./Home";
 const SORTS = [
   { value: "updated", label: "Recently updated" },
   { value: "new", label: "Newest" },
+  { value: "stars", label: "Most starred" },
   { value: "title", label: "A–Z" },
 ] as const;
 

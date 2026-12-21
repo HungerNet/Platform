@@ -19,18 +19,22 @@ from app.db.models import (
     ProjectCollectionItem,
     ProjectCreator,
     ProjectMember,
+    ProjectStar,
     ProjectStatus,
     ProjectTag,
     ProjectTagLink,
+    Team,
     User,
 )
 from app.schemas.project import (
     ExtraLink,
     ProjectDetailResponse,
+    ProjectImageResponse,
     ProjectLinks,
     ProjectPerson,
     ProjectPublicResponse,
     ProjectWriteRequest,
+    TeamRef,
 )
 from app.services.permission_service import PermissionService
 
@@ -108,19 +112,38 @@ def member_role(project: Project, user: User | Viewer | None) -> str | None:
     return next((m.role for m in project.members if m.user_id == user.id), None)
 
 
+def team_role(project: Project, user: User | Viewer | None) -> str | None:
+    """The viewer's role in the project's team (owner | admin | member), if any."""
+    if user is None or project.team is None:
+        return None
+    return next((m.role for m in project.team.members if m.user_id == user.id), None)
+
+
+def effective_role(project: Project, user: User | Viewer | None) -> str | None:
+    """``owner`` (project owner, team owner or admin), ``maintainer`` (project maintainer or
+    team member), ``moderator``, or ``None``."""
+    role = member_role(project, user)
+    in_team = team_role(project, user)
+    if role == "owner" or in_team in ("owner", "admin"):
+        return "owner"
+    if role == "maintainer" or in_team == "member":
+        return "maintainer"
+    return "moderator" if can_moderate(user) else None
+
+
 def ensure_can_edit(project: Project, user: User | Viewer) -> None:
-    if can_moderate(user):
-        return
-    # Membership is granted only by the owner or a moderator, so it is sufficient.
-    if member_role(project, user) is None:
+    # Membership is granted only by owners or moderators, so it is sufficient.
+    if effective_role(project, user) is None:
         raise HTTPException(status_code=403, detail="You cannot edit this project")
 
 
 def ensure_owner(project: Project, user: User | Viewer) -> None:
-    if can_moderate(user):
-        return
-    if member_role(project, user) != "owner":
+    if effective_role(project, user) not in ("owner", "moderator"):
         raise HTTPException(status_code=403, detail="Only the project owner can do that")
+
+
+def is_public(project: Project) -> bool:
+    return project.state in PUBLIC_STATES and project.taken_down_at is None
 
 
 # Serialisation ----------------------------------------------------------------------------
@@ -143,6 +166,8 @@ def _owners(project: Project) -> list[ProjectPerson]:
 def attribution(project: Project) -> str | None:
     if project.creator:
         return project.creator.name
+    if project.team:
+        return project.team.name
     owner = next((m for m in project.members if m.role == "owner" and m.user), None)
     return owner.user.display_name if owner else None
 
@@ -170,6 +195,12 @@ def _public_fields(project: Project) -> dict[str, object]:
         "credit": project.creator.name if project.creator else None,
         "status": project.status.name if project.status else None,
         "owners": _owners(project),
+        "team": TeamRef(slug=project.team.slug, name=project.team.name) if project.team else None,
+        "star_count": project.star_count or 0,
+        "gallery": [
+            ProjectImageResponse(id=image.id, url=image.url, caption=image.caption)
+            for image in project.images
+        ],
         "published_at": project.published_at,
         "updated_at": project.updated_at,
     }
@@ -189,8 +220,11 @@ def to_detail(
         status_id=project.status_id,
         collections=collections or [],
         directory_access=directory_access(viewer),
-        viewer_role=member_role(project, viewer) or ("moderator" if can_moderate(viewer) else None),
+        viewer_role=effective_role(project, viewer),
         created_at=project.created_at,
+        listing_note=project.listing_note,
+        taken_down_at=project.taken_down_at,
+        takedown_reason=project.takedown_reason,
     )
 
 
@@ -251,7 +285,7 @@ async def collection_projects(
         .order_by(ProjectCollectionItem.position, Project.title)
     )
     if public_only:
-        query = query.where(Project.state.in_(PUBLIC_STATES))
+        query = query.where(Project.state.in_(PUBLIC_STATES), Project.taken_down_at.is_(None))
     return list((await db.scalars(query)).unique().all())
 
 
@@ -263,14 +297,26 @@ async def search_projects(
     tag: str | None = None,
     owner: str | None = None,
     credit: str | None = None,
+    team: str | None = None,
+    starred_by: str | None = None,
     sort: str = "updated",
     states: tuple[str, ...] = ("published",),
 ) -> list[Project]:
-    """Published projects. The directory lists official projects only; an ``owner`` filter
-    (a profile) lists every project that person owns or maintains."""
-    query = select(Project).where(Project.state.in_(states))
-    if not owner:
+    """Published projects. The directory lists official projects only; an ``owner`` (a
+    profile), ``team`` or ``starred_by`` filter lists personal projects too."""
+    query = select(Project).where(Project.state.in_(states), Project.taken_down_at.is_(None))
+    if not (owner or team or starred_by):
         query = query.where(Project.listing == "official")
+    if team:
+        query = query.where(Project.team.has(Team.slug == team.lower()))
+    if starred_by:
+        query = query.where(
+            Project.id.in_(
+                select(ProjectStar.project_id)
+                .join(User, User.id == ProjectStar.user_id)
+                .where(User.username == starred_by.lower())
+            )
+        )
     if q and q.strip():
         needle = f"%{q.strip().lower()}%"
         query = query.where(
@@ -297,7 +343,9 @@ async def search_projects(
         )
     if credit:
         query = query.where(Project.creator.has(func.lower(ProjectCreator.name) == credit.lower()))
-    if sort == "title":
+    if sort == "stars":
+        query = query.order_by(Project.star_count.desc(), Project.updated_at.desc())
+    elif sort == "title":
         query = query.order_by(func.lower(Project.title))
     elif sort == "new":
         query = query.order_by(
@@ -380,6 +428,7 @@ def apply_listing(project: Project, requested: str, actor: User | Viewer) -> str
             )
         if project.listing != "official":
             project.listing = "official" if access == "direct" else "requested"
+            project.listing_note = None
     else:
         project.listing = "personal"
     return project.listing

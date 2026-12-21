@@ -1,6 +1,6 @@
 import { getDomainConfig } from "@hungernet/api-client";
 import type { ProjectCategory, ProjectSummary } from "@hungernet/types";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Star } from "lucide-react";
 import { GithubIcon } from "./BrandIcons";
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -92,6 +92,12 @@ export function ProjectCard({ project, to, href, hideCreator, footer, className 
           <Badge key={tag}>{tag}</Badge>
         ))}
         {footer}
+        {(project.star_count ?? 0) > 0 && (
+          <span className="hn-project-card-stars" aria-label={`${project.star_count} stars`}>
+            <Star aria-hidden="true" />
+            {project.star_count}
+          </span>
+        )}
         <span className="hn-project-card-links">
           {project.links.github && (
             <a className="hn-btn hn-btn--ghost hn-btn--icon hn-btn--sm" href={project.links.github} aria-label={`${project.title} on GitHub`} target="_blank" rel="noreferrer">

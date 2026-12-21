@@ -12,6 +12,7 @@ import { ProjectPage } from "./pages/ProjectPage";
 import { Tools } from "./pages/Tools";
 import { EmailGuide } from "./pages/tools/EmailGuide";
 import { SrvGenerator } from "./pages/tools/SrvGenerator";
+import { MyTeams, TeamPage, TeamSettings } from "./pages/Teams";
 import { UserProfile } from "./pages/UserProfile";
 
 const NAV = [
@@ -58,6 +59,10 @@ export function App() {
           <Route path="/p/:slug/edit" element={<ProjectEditorPage />} />
           <Route path="/new" element={<ProjectEditorPage />} />
           <Route path="/me/projects" element={<MyProjects />} />
+          <Route path="/me/teams" element={<MyTeams />} />
+          <Route path="/team/:slug" element={<TeamPage />} />
+          <Route path="/team/:slug/settings" element={<TeamSettings />} />
+          <Route path="/team/:team/:slug" element={<ProjectPage />} />
           <Route path="/user/:username" element={<UserProfile />} />
           <Route path="/user/:username/:slug" element={<ProjectPage />} />
           <Route path="/tools" element={<Tools />} />

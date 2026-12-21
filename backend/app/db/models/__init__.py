@@ -12,16 +12,25 @@ from app.db.models.project import (
     PROJECT_LISTINGS,
     PROJECT_STATES,
     PUBLIC_STATES,
+    RELEASE_CHANNELS,
+    REPORT_REASONS,
+    REPORT_STATUSES,
     Project,
     ProjectCollection,
     ProjectCollectionItem,
     ProjectCreator,
+    ProjectImage,
     ProjectMember,
+    ProjectPin,
+    ProjectRelease,
+    ProjectReport,
+    ProjectStar,
     ProjectStatus,
     ProjectTag,
     ProjectTagLink,
 )
 from app.db.models.session import Session
+from app.db.models.team import TEAM_ROLES, Team, TeamMember
 from app.db.models.user import PRESENCE_STATUSES, User
 
 __all__ = [
@@ -33,6 +42,17 @@ __all__ = [
     "PROJECT_LISTINGS",
     "PROJECT_STATES",
     "PUBLIC_STATES",
+    "RELEASE_CHANNELS",
+    "REPORT_REASONS",
+    "REPORT_STATUSES",
+    "TEAM_ROLES",
+    "Team",
+    "TeamMember",
+    "ProjectImage",
+    "ProjectPin",
+    "ProjectRelease",
+    "ProjectReport",
+    "ProjectStar",
     "ProjectCollection",
     "ProjectCollectionItem",
     "ProjectMember",

@@ -1,6 +1,6 @@
-import { adminUrl, ApiClientError, createApiClient, fetchProjects, settingsUrl } from "@hungernet/api-client";
+import { adminUrl, ApiClientError, createApiClient, fetchProjects, fetchTeamsOf, settingsUrl } from "@hungernet/api-client";
 import { useAuth } from "@hungernet/auth";
-import type { ProjectSummary, PublicProfile } from "@hungernet/types";
+import type { ProjectSummary, PublicProfile, Team } from "@hungernet/types";
 import {
   Avatar,
   Button,
@@ -12,7 +12,7 @@ import {
   Skeleton,
   usePageTitle,
 } from "@hungernet/ui";
-import { Plus, Settings, Shield } from "lucide-react";
+import { Pin, Plus, Settings, Shield, Star, Users } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CardGridSkeleton, ProjectGrid } from "./Home";
@@ -23,6 +23,9 @@ export function UserProfile() {
   const api = useMemo(() => createApiClient({ credentials: "omit" }), []);
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
+  const [pinned, setPinned] = useState<ProjectSummary[]>([]);
+  const [starred, setStarred] = useState<ProjectSummary[]>([]);
+  const [teams, setTeams] = useState<Team[]>([]);
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   usePageTitle(profile ? `${profile.display_name} (@${profile.username})` : "Profile", "HungerNet");
@@ -39,6 +42,18 @@ export function UserProfile() {
     fetchProjects({ owner: username }, controller.signal)
       .then(setProjects)
       .catch(() => !controller.signal.aborted && setProjects([]));
+    setPinned([]);
+    setStarred([]);
+    setTeams([]);
+    fetchProjects({ pinned_by: username }, controller.signal)
+      .then(setPinned)
+      .catch(() => undefined);
+    fetchProjects({ starred_by: username, sort: "stars" }, controller.signal)
+      .then(setStarred)
+      .catch(() => undefined);
+    fetchTeamsOf(username, controller.signal)
+      .then(setTeams)
+      .catch(() => undefined);
     return () => controller.abort();
   }, [api, username, attempt]);
 
@@ -53,6 +68,7 @@ export function UserProfile() {
       ? { backgroundImage: `linear-gradient(120deg, ${profile.background_gradient.start}, ${profile.background_gradient.end})` }
       : {};
   const isSelf = user?.username === profile?.username;
+  const rest = projects?.filter((project) => !pinned.some((pin) => pin.id === project.id)) ?? null;
   const canManage = user?.permissions?.includes("admin.users.read") && profile;
 
   return (
@@ -113,13 +129,40 @@ export function UserProfile() {
             )}
           </div>
         )}
+        {teams.length > 0 && (
+          <ul className="hub-profile-teams" aria-label="Teams">
+            {teams.map((team) => (
+              <li key={team.id}>
+                <Link to={`/team/${team.slug}`} className="hn-badge">
+                  <Users size={12} aria-hidden="true" />
+                  {team.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+        {pinned.length > 0 && (
+          <section className="hub-section" aria-labelledby="profile-pinned">
+            <div className="hub-section-head">
+              <h2 id="profile-pinned">
+                <Pin size={18} aria-hidden="true" /> Pinned
+              </h2>
+            </div>
+            <ProjectGrid projects={pinned} />
+          </section>
+        )}
         <section className="hub-section" aria-labelledby="profile-projects">
           <div className="hub-section-head">
             <h2 id="profile-projects">Projects</h2>
             {isSelf && (
-              <Button asChild size="sm" variant="ghost" leadingIcon={<Plus />}>
-                <Link to="/new">New project</Link>
-              </Button>
+              <div className="hn-cluster" style={{ gap: "var(--space-1)" }}>
+                <Button asChild size="sm" variant="ghost" leadingIcon={<Pin />}>
+                  <Link to="/me/projects">Choose pins</Link>
+                </Button>
+                <Button asChild size="sm" variant="ghost" leadingIcon={<Plus />}>
+                  <Link to="/new">New project</Link>
+                </Button>
+              </div>
             )}
           </div>
           {!projects ? (
@@ -127,9 +170,23 @@ export function UserProfile() {
           ) : projects.length === 0 ? (
             <EmptyState bordered title="No public projects" description={isSelf ? "Projects you publish appear here. Anyone can see them." : undefined} />
           ) : (
-            <ProjectGrid projects={projects} />
+            rest && rest.length > 0 ? (
+            <ProjectGrid projects={rest} />
+          ) : (
+            <p className="hn-subtle">Everything is pinned above.</p>
+          )
           )}
         </section>
+        {starred.length > 0 && (
+          <section className="hub-section" aria-labelledby="profile-starred">
+            <div className="hub-section-head">
+              <h2 id="profile-starred">
+                <Star size={18} aria-hidden="true" /> Starred
+              </h2>
+            </div>
+            <ProjectGrid projects={starred} />
+          </section>
+        )}
       </div>
     </div>
   );

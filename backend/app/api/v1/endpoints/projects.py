@@ -8,6 +8,8 @@ Public
   GET  /projects                    published official projects (filters), every published
                                     project of an ?owner= (profiles), or a collection
   GET  /projects?site=<id>          compatibility alias for ?collection=<id>
+  GET  /projects?team=|starred_by=|pinned_by=   a team's, a person's starred or pinned projects
+  (stars, pins, gallery, releases, reports, stats and teams: ``project_community.py``)
   GET  /projects/meta               categories, tags, credits, statuses, collections
   GET  /projects/{slug}             a published or unlisted project (personal or official)
   GET  /collections/{key}           a curated collection (published projects, in order)
@@ -43,8 +45,11 @@ from app.db.models import (
     ProjectCollection,
     ProjectCreator,
     ProjectMember,
+    ProjectPin,
     ProjectStatus,
     ProjectTag,
+    Team,
+    TeamMember,
     User,
 )
 from app.schemas.project import (
@@ -108,21 +113,49 @@ async def list_projects(
     tag: Annotated[str | None, Query(max_length=40)] = None,
     owner: Annotated[str | None, Query(max_length=69)] = None,
     credit: Annotated[str | None, Query(max_length=80)] = None,
-    sort: Literal["updated", "title", "new"] = "updated",
+    team: Annotated[str | None, Query(max_length=48)] = None,
+    starred_by: Annotated[str | None, Query(max_length=69)] = None,
+    pinned_by: Annotated[str | None, Query(max_length=69)] = None,
+    sort: Literal["updated", "title", "new", "stars"] = "updated",
     db: AsyncSession = Depends(get_db),
 ) -> list[ProjectPublicResponse]:
     key = collection or site
     if key:
         return [to_public(project) for project in await collection_projects(db, key)]
+    if pinned_by:
+        pinned = await db.scalars(
+            select(Project)
+            .join(ProjectPin, ProjectPin.project_id == Project.id)
+            .join(User, User.id == ProjectPin.user_id)
+            .where(
+                User.username == pinned_by.lower(),
+                Project.state == "published",
+                Project.taken_down_at.is_(None),
+            )
+            .order_by(ProjectPin.position)
+        )
+        return [to_public(project) for project in pinned.unique().all()]
     projects = await search_projects(
-        db, q=q, category=category, tag=tag, owner=owner, credit=credit, sort=sort
+        db,
+        q=q,
+        category=category,
+        tag=tag,
+        owner=owner,
+        credit=credit,
+        team=team,
+        starred_by=starred_by,
+        sort=sort,
     )
     return [to_public(project) for project in projects]
 
 
 @router.get("/projects/meta", response_model=DirectoryMetaResponse)
 async def directory_meta(db: AsyncSession = Depends(get_db)) -> DirectoryMetaResponse:
-    published = (Project.state == "published") & (Project.listing == "official")
+    published = (
+        (Project.state == "published")
+        & (Project.listing == "official")
+        & Project.taken_down_at.is_(None)
+    )
     category_rows = await db.execute(
         select(Project.category, func.count())
         .where(published, Project.category.is_not(None))
@@ -169,7 +202,10 @@ async def my_projects(
     projects = (
         await db.scalars(
             select(Project)
-            .where(Project.members.any(ProjectMember.user_id == user.id))
+            .where(
+                Project.members.any(ProjectMember.user_id == user.id)
+                | Project.team.has(Team.members.any(TeamMember.user_id == user.id))
+            )
             .order_by(Project.updated_at.desc())
         )
     ).unique()
@@ -416,12 +452,12 @@ async def delete_project(
     user = Viewer.of(user)  # type: ignore[assignment]
     project = await load_project(db, project_id)
     ensure_owner(project, user)
-    icon, banner = project.icon_url, project.banner_url
+    files = [project.icon_url, project.banner_url, *(image.url for image in project.images)]
     _audit(db, user, "project.deleted", project, f"Deleted {project.title}")
     await db.delete(project)
     await db.commit()
-    delete_image(icon, "projects")
-    delete_image(banner, "projects")
+    for url in files:
+        delete_image(url, "projects")
 
 
 @router.get("/projects/{slug}", response_model=ProjectPublicResponse)
@@ -431,7 +467,11 @@ async def get_project(
     db: AsyncSession = Depends(get_db),
 ) -> ProjectPublicResponse:
     project = await db.scalar(
-        select(Project).where(Project.slug == slug, Project.state.in_(PUBLIC_STATES))
+        select(Project).where(
+            Project.slug == slug,
+            Project.state.in_(PUBLIC_STATES),
+            Project.taken_down_at.is_(None),
+        )
     )
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found")

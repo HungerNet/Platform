@@ -101,16 +101,21 @@ export interface ProjectLocation {
   slug: string;
   listing?: "personal" | "requested" | "official";
   owners?: Array<{ username: string; role: string }>;
+  team?: { slug: string } | null;
 }
 
 /**
- * A project's canonical path on hungernet.dev: official projects are at `/p/<slug>`,
- * personal ones (including those waiting for review) under their owner's profile.
+ * A project's canonical path on hungernet.dev: official projects are at `/p/<slug>`;
+ * personal ones (including those waiting for review) live under their team
+ * (`/team/<team>/<slug>`) or their owner's profile (`/user/<owner>/<slug>`).
  */
 export function projectPath(project: string | ProjectLocation): string {
   const location = typeof project === "string" ? { slug: project } : project;
   const slug = encodeURIComponent(location.slug);
   const owner = location.owners?.find((person) => person.role === "owner");
+  if (location.listing && location.listing !== "official" && location.team) {
+    return `/team/${encodeURIComponent(location.team.slug)}/${slug}`;
+  }
   if (location.listing && location.listing !== "official" && owner) {
     return `/user/${encodeURIComponent(owner.username)}/${slug}`;
   }

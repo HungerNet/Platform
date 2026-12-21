@@ -35,6 +35,22 @@ The `member` role has no nodes, which is enough for personal projects. Each acco
 
 Slugs stay globally unique, so a project keeps its slug when its listing changes. Both page routes resolve any project and redirect to the canonical one (`projectPath()` in `@hungernet/api-client`), so old links keep working.
 
+## Community features
+
+| Feature | How it works |
+| --- | --- |
+| **Teams** | `teams` + `team_members` (one `owner`, `admin`s, `member`s). A project can belong to one team (`projects.team_id`): members edit it, owners/admins manage it like its owner. Personal team projects live at `/team/<team>/<slug>`. Pages: `/team/<slug>`, `/team/<slug>/settings`, `/me/teams`. Up to 10 owned teams and 100 members each. Deleting a team keeps its projects with their own owners. |
+| **Stars** | `project_stars`; `projects.star_count` is kept in sync (without touching `updated_at`). Directory sort "Most starred"; profiles list what a person starred. |
+| **Pins** | `project_pins`: up to 6 projects you own or maintain, shown first on your profile (`/me/projects` → pin icon). |
+| **Gallery** | `project_images` (ordered, captioned, up to 24), uploaded like icons; editor Media tab, project page Gallery tab with a lightbox. Files are deleted with the image or the project. |
+| **Releases** | `project_releases` (version, channel release/beta/alpha, Markdown notes, download link, date); editor Releases tab, project page Changelog tab and "Latest release". Public only for public projects. |
+| **Reports** | `project_reports`: signed-in people report public projects (not their own; one open report per project; 10 a day). Admin → Projects → Reports: mark handled or dismiss. |
+| **Takedown** | `projects.taken_down_at` / `takedown_reason`: hides a project from every public surface whatever its state, and resolves its open reports. Editors see the reason in the editor. |
+| **Listing notes** | `projects.listing_note`: a moderator's note when declining or removing a directory listing; shown to editors, cleared when they ask again. |
+| **Live stats** | `GET /projects/{slug}/stats` reads `github.com/<owner>/<repo>` and `modrinth.com/<type>/<slug>` links and caches GitHub stars/forks/latest release and Modrinth downloads/followers/latest version on the project for an hour (`project_stats.py`). A failed fetch keeps the previous numbers. |
+
+Endpoints are listed at the top of `backend/app/api/v1/endpoints/project_community.py` and `teams.py`; moderation (`/admin/projects/{id}/takedown`, `/admin/project-reports`) is in `admin_projects.py`.
+
 ## People
 
 One **owner** and any number of **maintainers** (`project_members`). Maintainers edit everything except people and deletion. Only the owner (or a moderator) adds/removes maintainers or deletes the project; ownership transfer is moderator-only (Admin → Projects, requires [Sudo Mode](sudo-mode.md)).

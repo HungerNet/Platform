@@ -129,6 +129,11 @@ export interface ProjectSummary {
   credit?: string | null;
   status: string | null;
   owners?: ProjectPerson[];
+  /** The team the project belongs to, if any. */
+  team?: TeamRef | null;
+  star_count?: number;
+  /** Screenshots, in order. */
+  gallery?: ProjectImage[];
   published_at?: string | null;
   updated_at?: string | null;
 }
@@ -141,6 +146,11 @@ export interface ProjectDetail extends ProjectSummary {
   status_id: string | null;
   collections: string[];
   directory_access: DirectoryAccess;
+  /** A moderator's note about the directory listing (e.g. why a request was declined). */
+  listing_note: string | null;
+  /** Set when a moderator has taken the project down: hidden everywhere public. */
+  taken_down_at: string | null;
+  takedown_reason: string | null;
   viewer_role: "owner" | "maintainer" | "moderator" | null;
   created_at: string | null;
 }
@@ -157,6 +167,98 @@ export interface ProjectCollection {
   name: string;
   description: string | null;
   project_ids: string[];
+}
+
+export interface TeamRef {
+  slug: string;
+  name: string;
+}
+
+export interface ProjectImage {
+  id: string;
+  url: string;
+  caption: string | null;
+}
+
+export type ReleaseChannel = "release" | "beta" | "alpha";
+
+/** A changelog entry (`GET /projects/{slug}/releases`). */
+export interface ProjectRelease {
+  id: string;
+  version: string;
+  title: string | null;
+  /** Markdown. */
+  notes: string | null;
+  channel: ReleaseChannel;
+  download_url: string | null;
+  published_at: string;
+  updated_at: string | null;
+}
+
+export interface SourceStats {
+  url: string;
+  stars?: number | null;
+  forks?: number | null;
+  downloads?: number | null;
+  followers?: number | null;
+  latest_version?: string | null;
+  latest_published_at?: string | null;
+}
+
+/** `GET /projects/{slug}/stats`: cached numbers from linked GitHub / Modrinth projects. */
+export interface ProjectStats {
+  github: SourceStats | null;
+  modrinth: SourceStats | null;
+  fetched_at: string | null;
+}
+
+export interface StarState {
+  starred: boolean;
+  star_count: number;
+}
+
+export type TeamRole = "owner" | "admin" | "member";
+
+export interface TeamPerson {
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  role: TeamRole;
+}
+
+export interface Team {
+  id: string;
+  slug: string;
+  name: string;
+  description: string | null;
+  created_at: string;
+  members: TeamPerson[];
+  viewer_role: TeamRole | "moderator" | null;
+}
+
+export type ReportReason = "spam" | "malware" | "copyright" | "inappropriate" | "impersonation" | "other";
+export type ReportStatus = "open" | "resolved" | "dismissed";
+
+/** `GET /admin/project-reports`. */
+export interface ProjectReport {
+  id: string;
+  reason: ReportReason;
+  details: string | null;
+  status: ReportStatus;
+  resolution_note: string | null;
+  reporter: string | null;
+  created_at: string;
+  resolved_at: string | null;
+  project: {
+    id: string;
+    slug: string;
+    title: string;
+    state: ProjectState;
+    listing: ProjectListing;
+    taken_down: boolean;
+    owners: ProjectPerson[];
+    team: TeamRef | null;
+  };
 }
 
 /** `GET /projects/meta`. */

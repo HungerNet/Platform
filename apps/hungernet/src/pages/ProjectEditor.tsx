@@ -31,6 +31,7 @@ import {
 import { ArrowUpRight, BadgeCheck, Eye, LogIn, Plus, Trash2, UserPlus, X } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { GalleryManager, ReleasesTab, TeamCard } from "./EditorExtras";
 
 const STATE_LABELS: Record<ProjectState, string> = {
   draft: "Draft",
@@ -212,11 +213,18 @@ function Editor({ project, meta, onChange }: { project: ProjectDetail; meta: Dir
           </Button>
         )}
       </div>
+      {project.taken_down_at && (
+        <Callout tone="danger" title="Taken down by a moderator">
+          {project.takedown_reason || "This project breaks the HungerNet rules."} It's hidden everywhere until a moderator restores it. You can still
+          edit it; ask on the HungerNet Discord once it's fixed.
+        </Callout>
+      )}
       <Tabs
         aria-label="Project editor"
         items={[
           { value: "details", label: "Details", content: <DetailsForm project={project} meta={meta} onSaved={onChange} /> },
-          { value: "media", label: "Media", content: <MediaTab project={project} onChange={onChange} /> },
+          { value: "media", label: "Media", count: project.gallery?.length || undefined, content: <MediaTab project={project} onChange={onChange} /> },
+          { value: "releases", label: "Releases", content: <ReleasesTab project={project} /> },
           { value: "people", label: "People", count: project.owners?.length, content: <PeopleTab project={project} onChange={onChange} /> },
           { value: "visibility", label: "Visibility", content: <VisibilityTab project={project} onChange={onChange} /> },
         ]}
@@ -551,6 +559,7 @@ function MediaTab({ project, onChange }: { project: ProjectDetail; onChange: (p:
           </div>
         )}
       </Card>
+      <GalleryManager project={project} onChange={onChange} />
     </div>
   );
 }
@@ -595,6 +604,7 @@ function PeopleTab({ project, onChange }: { project: ProjectDetail; onChange: (p
 
   return (
     <div className="hub-editor-form">
+      <TeamCard project={project} onChange={onChange} />
       <Card title="People" description="Maintainers can edit everything except people and deletion. Ownership transfers are handled by HungerNet moderators." flush>
         <ul className="hub-member-list">
           {(project.owners ?? []).map((person) => (
@@ -778,6 +788,11 @@ function DirectoryCard({ project, onChange, canManage }: { project: ProjectDetai
 
   return (
     <Card title="Official directory" action={<Badge tone={LISTING_TONES[listing]} dot>{LISTING_LABELS[listing]}</Badge>}>
+      {project.listing_note && listing === "personal" && (
+        <Callout tone="warning" title="Note from a HungerNet moderator">
+          {project.listing_note}
+        </Callout>
+      )}
       <div className="hn-cluster" style={{ justifyContent: "space-between", flexWrap: "wrap" }}>
         <p className="hn-muted" style={{ flex: "1 1 18rem", margin: 0 }}>{body}</p>
         {action}

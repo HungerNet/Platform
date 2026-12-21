@@ -1,6 +1,6 @@
 import { hubUrl, projectUrl } from "@hungernet/api-client";
 import { useAuth, useSudo } from "@hungernet/auth";
-import type { ProjectCollection, ProjectDetail, ProjectListing, ProjectState, TaxonomyItem } from "@hungernet/types";
+import type { ProjectCollection, ProjectDetail, ProjectListing, ProjectReport, ProjectState, ReportStatus, TaxonomyItem } from "@hungernet/types";
 import {
   Badge,
   Button,
@@ -32,7 +32,7 @@ import {
   type BadgeTone,
   type Column,
 } from "@hungernet/ui";
-import { ArrowUpRight, BadgeCheck, CircleSlash, FolderPlus, MoreHorizontal, Pencil, Plus, Trash2, UserRoundCog, X } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, Ban, CircleSlash, FolderPlus, MoreHorizontal, Pencil, Plus, RotateCcw, Trash2, UserRoundCog, X } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
 import { SortableList } from "../components/SortableList";
@@ -86,6 +86,7 @@ export function ProjectsPage() {
         }}
         items={[
           { value: "projects", label: "All projects", content: <ProjectsTab /> },
+          { value: "reports", label: "Reports", content: <ReportsTab /> },
           { value: "collections", label: "Featured collections", content: <CollectionsTab /> },
           { value: "taxonomy", label: "Tags & labels", content: <TaxonomyTab /> },
         ]}
@@ -107,6 +108,7 @@ function ProjectsTab() {
   const state = params.get("state") ?? "all";
   const listing = params.get("listing") ?? "all";
   const [transfer, setTransfer] = useState<ProjectDetail | null>(null);
+  const [prompt, setPrompt] = useState<{ project: ProjectDetail; kind: NoteKind } | null>(null);
 
   const projects = useResource(() => {
     const search = new URLSearchParams();
@@ -139,9 +141,9 @@ function ProjectsTab() {
     }
   };
 
-  const setListing = async (project: ProjectDetail, next: "personal" | "official") => {
+  const setListing = async (project: ProjectDetail, next: "personal" | "official", note?: string) => {
     try {
-      replace(await client.post<ProjectDetail>(`/admin/projects/${project.id}/listing`, { listing: next }));
+      replace(await client.post<ProjectDetail>(`/admin/projects/${project.id}/listing`, { listing: next, note: note || null }));
       const was = project.listing;
       toast.success(
         next === "official"
@@ -153,6 +155,24 @@ function ProjectsTab() {
       if (listing !== "all") void projects.reload();
     } catch (cause) {
       toast.error("Couldn't change the listing", failure(cause, "Please try again.") ?? undefined);
+    }
+  };
+
+  const takeDown = async (project: ProjectDetail, reason: string) => {
+    try {
+      replace(await client.post<ProjectDetail>(`/admin/projects/${project.id}/takedown`, { reason, resolve_reports: true }));
+      toast.success(`${project.title} taken down`);
+    } catch (cause) {
+      toast.error("Couldn't take it down", failure(cause, "Please try again.") ?? undefined);
+    }
+  };
+
+  const restore = async (project: ProjectDetail) => {
+    try {
+      replace(await client.delete<ProjectDetail>(`/admin/projects/${project.id}/takedown`));
+      toast.success(`${project.title} restored`);
+    } catch (cause) {
+      toast.error("Couldn't restore it", failure(cause, "Please try again.") ?? undefined);
     }
   };
 
@@ -203,11 +223,16 @@ function ProjectsTab() {
     {
       key: "state",
       header: "State",
-      cell: (project) => (
-        <Badge tone={STATE_TONES[project.state]} dot>
-          {STATE_LABELS[project.state]}
-        </Badge>
-      ),
+      cell: (project) =>
+        project.taken_down_at ? (
+          <Badge tone="danger" dot>
+            Taken down
+          </Badge>
+        ) : (
+          <Badge tone={STATE_TONES[project.state]} dot>
+            {STATE_LABELS[project.state]}
+          </Badge>
+        ),
     },
     {
       key: "listing",
@@ -244,14 +269,14 @@ function ProjectsTab() {
               <MenuItem icon={<BadgeCheck />} onSelect={() => void setListing(project, "official")}>
                 Approve listing
               </MenuItem>
-              <MenuItem icon={<CircleSlash />} onSelect={() => void setListing(project, "personal")}>
-                Decline
+              <MenuItem icon={<CircleSlash />} onSelect={() => setPrompt({ project, kind: "decline" })}>
+                Decline…
               </MenuItem>
             </>
           )}
           {project.listing === "official" && (
-            <MenuItem icon={<CircleSlash />} onSelect={() => void setListing(project, "personal")}>
-              Remove from directory
+            <MenuItem icon={<CircleSlash />} onSelect={() => setPrompt({ project, kind: "remove" })}>
+              Remove from directory…
             </MenuItem>
           )}
           {(project.listing ?? "personal") === "personal" && (
@@ -270,6 +295,15 @@ function ProjectsTab() {
               </MenuItem>
             ))}
           <MenuSeparator />
+          {project.taken_down_at ? (
+            <MenuItem icon={<RotateCcw />} onSelect={() => void restore(project)}>
+              Lift takedown
+            </MenuItem>
+          ) : (
+            <MenuItem danger icon={<Ban />} onSelect={() => setPrompt({ project, kind: "takedown" })}>
+              Take down…
+            </MenuItem>
+          )}
           <MenuItem icon={<UserRoundCog />} onSelect={() => setTransfer(project)}>
             Transfer ownership
           </MenuItem>
@@ -314,6 +348,18 @@ function ProjectsTab() {
           empty={<EmptyState bordered title={listing === "requested" ? "Nothing waiting for review" : "No projects match"} />}
         />
       )}
+      {prompt && (
+        <NoteDialog
+          kind={prompt.kind}
+          project={prompt.project}
+          onClose={() => setPrompt(null)}
+          onSubmit={async (note) => {
+            if (prompt.kind === "takedown") await takeDown(prompt.project, note);
+            else await setListing(prompt.project, "personal", note);
+            setPrompt(null);
+          }}
+        />
+      )}
       {transfer && (
         <TransferDialog
           project={transfer}
@@ -322,6 +368,185 @@ function ProjectsTab() {
             replace(updated);
             setTransfer(null);
           }}
+        />
+      )}
+    </div>
+  );
+}
+
+type NoteKind = "decline" | "remove" | "takedown";
+
+const NOTE_COPY: Record<NoteKind, { title: string; description: string; label: string; confirm: string; required: boolean }> = {
+  decline: {
+    title: "Decline listing request",
+    description: "The project goes back to its owner's profile. They'll see your note in the editor.",
+    label: "Note to the owner",
+    confirm: "Decline",
+    required: false,
+  },
+  remove: {
+    title: "Remove from the official directory",
+    description: "The project goes back to its owner's profile. They'll see your note in the editor.",
+    label: "Note to the owner",
+    confirm: "Remove",
+    required: false,
+  },
+  takedown: {
+    title: "Take down",
+    description: "Hides the project everywhere public, whatever its state, and resolves its open reports. Its editors still see it, with your reason.",
+    label: "Reason (shown to the owner)",
+    confirm: "Take down",
+    required: true,
+  },
+};
+
+function NoteDialog({ kind, project, onClose, onSubmit }: { kind: NoteKind; project: ProjectDetail; onClose: () => void; onSubmit: (note: string) => Promise<void> }) {
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const copy = NOTE_COPY[kind];
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && !busy && onClose()}
+      title={`${copy.title}: ${project.title}`}
+      description={copy.description}
+      tone={kind === "takedown" ? "danger" : "default"}
+      size="sm"
+      dismissible={!busy}
+      onSubmit={() => {
+        setBusy(true);
+        void onSubmit(note.trim()).finally(() => setBusy(false));
+      }}
+      footer={
+        <>
+          <DialogClose asChild>
+            <Button disabled={busy}>Cancel</Button>
+          </DialogClose>
+          <Button type="submit" variant={kind === "takedown" ? "danger" : "primary"} loading={busy} disabled={copy.required && !note.trim()}>
+            {copy.confirm}
+          </Button>
+        </>
+      }
+    >
+      <Field label={copy.label} optional={!copy.required}>
+        <Textarea autoFocus rows={4} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+    </Dialog>
+  );
+}
+
+/* ── Reports ──────────────────────────────────────────────────────────────────────── */
+
+const REASON_LABELS: Record<ProjectReport["reason"], string> = {
+  spam: "Spam",
+  malware: "Malware",
+  copyright: "Copyright",
+  inappropriate: "Inappropriate",
+  impersonation: "Impersonation",
+  other: "Other",
+};
+
+function ReportsTab() {
+  const { client } = useAuth();
+  const toast = useToast();
+  const [status, setStatus] = useState<ReportStatus | "all">("open");
+  const reports = useResource(() => client.get<ProjectReport[]>(`/admin/project-reports?status=${status}`), [client, status]);
+
+  const resolve = async (report: ProjectReport, next: "resolved" | "dismissed") => {
+    try {
+      await client.post(`/admin/project-reports/${report.id}`, { status: next });
+      toast.success(next === "resolved" ? "Marked as handled" : "Report dismissed");
+      void reports.reload();
+    } catch (cause) {
+      toast.error("Couldn't update the report", failure(cause, "Please try again.") ?? undefined);
+    }
+  };
+
+  const columns: Column<ProjectReport>[] = [
+    {
+      key: "project",
+      header: "Project",
+      cell: (report) => (
+        <div className="hn-table-person-text">
+          <a href={projectUrl(report.project)}>{report.project.title}</a>
+          <span className="hn-mono">
+            {report.project.slug}
+            {report.project.taken_down ? " · taken down" : ""}
+          </span>
+        </div>
+      ),
+    },
+    { key: "reason", header: "Reason", cell: (report) => <Badge tone="warning">{REASON_LABELS[report.reason]}</Badge> },
+    {
+      key: "details",
+      header: "Details",
+      hideBelow: 760,
+      cell: (report) => <span className="admin-report-details">{report.details ?? <span className="hn-subtle">None</span>}</span>,
+    },
+    { key: "reporter", header: "Reporter", hideBelow: 900, cell: (report) => (report.reporter ? `@${report.reporter}` : <span className="hn-subtle">Deleted account</span>) },
+    { key: "date", header: "Reported", hideBelow: 1100, cell: (report) => <span className="hn-muted">{formatDate(report.created_at)}</span> },
+    {
+      key: "actions",
+      header: "Actions",
+      actions: true,
+      cell: (report) =>
+        report.status === "open" ? (
+          <Menu trigger={<IconButton size="sm" label="Report actions" tooltip={false} icon={<MoreHorizontal />} />}>
+            <MenuItem asChild>
+              <a href={projectUrl(report.project)}>
+                <ArrowUpRight />
+                <span>View project</span>
+              </a>
+            </MenuItem>
+            <MenuItem asChild>
+              <a href={`?q=${encodeURIComponent(report.project.slug)}`}>
+                <Ban />
+                <span>Moderate project…</span>
+              </a>
+            </MenuItem>
+            <MenuSeparator />
+            <MenuItem icon={<BadgeCheck />} onSelect={() => void resolve(report, "resolved")}>
+              Mark handled
+            </MenuItem>
+            <MenuItem icon={<X />} onSelect={() => void resolve(report, "dismissed")}>
+              Dismiss
+            </MenuItem>
+          </Menu>
+        ) : (
+          <Badge tone={report.status === "resolved" ? "success" : "neutral"}>{report.status === "resolved" ? "Handled" : "Dismissed"}</Badge>
+        ),
+    },
+  ];
+
+  return (
+    <div className="hn-stack">
+      <div className="hn-toolbar">
+        <Select
+          aria-label="Status"
+          className="admin-filter"
+          value={status}
+          onValueChange={setStatus}
+          options={[
+            { value: "open", label: "Open" },
+            { value: "resolved", label: "Handled" },
+            { value: "dismissed", label: "Dismissed" },
+            { value: "all", label: "All" },
+          ]}
+        />
+        <p className="hn-muted" style={{ margin: 0, fontSize: "var(--text-sm)" }}>
+          To hide a project, use <strong>Take down</strong> in All projects; it resolves the project's open reports.
+        </p>
+      </div>
+      {reports.error ? (
+        <ErrorState bordered error={reports.error} onRetry={() => void reports.reload()} />
+      ) : (
+        <DataTable
+          caption="Reports"
+          columns={columns}
+          rows={reports.data}
+          loading={reports.loading}
+          rowKey={(report) => report.id}
+          empty={<EmptyState bordered title={status === "open" ? "No open reports" : "No reports"} />}
         />
       )}
     </div>

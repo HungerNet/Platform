@@ -7,12 +7,14 @@ import {
   DataTable,
   EmptyState,
   ErrorState,
+  IconButton,
   PageHeader,
   ProjectIcon,
   SegmentedControl,
   usePageTitle,
+  useToast,
 } from "@hungernet/ui";
-import { FolderPlus, LogIn, Plus } from "lucide-react";
+import { FolderPlus, LogIn, Pin, PinOff, Plus, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { canCreateProjects, formatDate } from "../lib";
@@ -27,13 +29,29 @@ export function MyProjects() {
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const [filter, setFilter] = useState<Filter>("all");
+  const [pins, setPins] = useState<string[]>([]);
+  const toast = useToast();
   usePageTitle("Your projects", "HungerNet");
 
   useEffect(() => {
     if (status !== "authenticated") return;
     setError(null);
     client.get<ProjectDetail[]>("/projects/mine").then(setProjects).catch(setError);
+    client.get<string[]>("/projects/pins").then(setPins).catch(() => undefined);
   }, [status, client, attempt]);
+
+  const togglePin = async (project: ProjectDetail) => {
+    const next = pins.includes(project.id) ? pins.filter((id) => id !== project.id) : [...pins, project.id];
+    if (next.length > 6) {
+      toast.error("You can pin up to 6 projects", "Unpin one first.");
+      return;
+    }
+    try {
+      setPins(await client.request<string[]>("/projects/pins", { method: "PUT", body: JSON.stringify({ project_ids: next }) }));
+    } catch (cause) {
+      toast.error("Couldn't update your pins", cause instanceof Error ? cause.message : undefined);
+    }
+  };
 
   if (status !== "loading" && !user) {
     return (
@@ -64,11 +82,16 @@ export function MyProjects() {
         title="Your projects"
         description="Projects you own or maintain. Published projects show on your profile."
         actions={
-          canCreate && (
-            <Button asChild variant="primary" leadingIcon={<Plus />}>
-              <Link to="/new">New project</Link>
+          <>
+            <Button asChild variant="ghost" leadingIcon={<Users />}>
+              <Link to="/me/teams">Teams</Link>
             </Button>
-          )
+            {canCreate && (
+              <Button asChild variant="primary" leadingIcon={<Plus />}>
+                <Link to="/new">New project</Link>
+              </Button>
+            )}
+          </>
         }
       />
       {error ? (
@@ -154,6 +177,26 @@ export function MyProjects() {
                 header: "Updated",
                 hideBelow: 720,
                 cell: (project) => <span className="hn-muted">{formatDate(project.updated_at)}</span>,
+              },
+              {
+                key: "pin",
+                header: "Pin",
+                actions: true,
+                cell: (project) => {
+                  const pinned = pins.includes(project.id);
+                  return project.viewer_role === "moderator" ? null : (
+                    <IconButton
+                      size="sm"
+                      label={pinned ? "Unpin from your profile" : "Pin to your profile"}
+                      icon={pinned ? <PinOff /> : <Pin />}
+                      data-active={pinned || undefined}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        void togglePin(project);
+                      }}
+                    />
+                  );
+                },
               },
             ]}
           />

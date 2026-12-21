@@ -374,3 +374,11 @@
   width: 100%;
   height: 100%;
 }
+.admin-report-details {
+  display: -webkit-box;
+  max-width: 28rem;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-size: var(--text-sm);
+}

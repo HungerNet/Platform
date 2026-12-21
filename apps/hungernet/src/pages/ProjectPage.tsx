@@ -13,13 +13,15 @@ import {
   NotFoundState,
   ProjectIcon,
   Skeleton,
+  Tabs,
   useCopy,
   usePageTitle,
 } from "@hungernet/ui";
-import { ArrowUpRight, Check, Globe, Link2, Package, Pencil } from "lucide-react";
+import { ArrowUpRight, Check, Globe, Link2, Package, Pencil, Users } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { canEditProject, formatDate, LINK_LABELS } from "../lib";
+import { Changelog, Gallery, LatestRelease, ReportButton, StarButton, StatsPanel, useReleases } from "./ProjectExtras";
 
 const LINK_ICONS: Record<string, ReactNode> = {
   website: <Globe />,
@@ -28,8 +30,9 @@ const LINK_ICONS: Record<string, ReactNode> = {
   pypi: <Package />,
 };
 
-/** Serves `/p/:slug` (official) and `/user/:username/:slug` (personal); either redirects to
- * the project's canonical path, so old links keep working when a listing changes. */
+/** Serves `/p/:slug` (official), `/user/:username/:slug` and `/team/:team/:slug` (personal);
+ * each redirects to the project's canonical path, so old links keep working when a listing
+ * or team changes. */
 export function ProjectPage() {
   const { slug = "" } = useParams();
   const location = useLocation();
@@ -38,6 +41,8 @@ export function ProjectPage() {
   const [error, setError] = useState<unknown>(null);
   const [attempt, setAttempt] = useState(0);
   const [copied, copy] = useCopy();
+  const [tab, setTab] = useState("overview");
+  const releases = useReleases(slug);
   usePageTitle(project?.title ?? "Project", "HungerNet");
 
   useEffect(() => {
@@ -68,6 +73,38 @@ export function ProjectPage() {
   }
   const owner = project.owners?.find((person) => person.role === "owner");
   const personal = project.listing !== undefined && project.listing !== "official";
+  const gallery = project.gallery ?? [];
+  const overview = (
+    <>
+      {project.body ? (
+        <Markdown text={project.body} />
+      ) : (
+        <div className="hn-prose">
+          <p>{project.description}</p>
+        </div>
+      )}
+      {project.bullets.length > 0 && (
+        <section className="hub-highlights" aria-labelledby="highlights-title">
+          <h2 id="highlights-title">Highlights</h2>
+          <ul>
+            {project.bullets.map((bullet) => (
+              <li key={bullet}>
+                <Check size={16} aria-hidden="true" />
+                <span>{bullet}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
+  );
+  const tabs = [
+    { value: "overview", label: "Overview", content: overview },
+    ...(gallery.length > 0 ? [{ value: "gallery", label: "Gallery", count: gallery.length, content: <Gallery images={gallery} title={project.title} /> }] : []),
+    ...(releases && releases.length > 0
+      ? [{ value: "changelog", label: "Changelog", count: releases.length, content: <Changelog releases={releases} /> }]
+      : []),
+  ];
 
   const links = Object.entries(project.links).filter(([, url]) => url);
   const people = project.owners ?? [];
@@ -87,7 +124,12 @@ export function ProjectPage() {
                 </Link>
               )}
               {project.status && <Badge tone="accent">{project.status}</Badge>}
-              {personal && owner && (
+              {personal && project.team && (
+                <Link to={`/team/${project.team.slug}`} className="hn-badge" title="A team project">
+                  {project.team.name}
+                </Link>
+              )}
+              {personal && !project.team && owner && (
                 <Link to={`/user/${owner.username}`} className="hn-badge" title="A personal project, shown on its owner's profile">
                   @{owner.username}
                 </Link>
@@ -110,6 +152,7 @@ export function ProjectPage() {
                 </a>
               </Button>
             )}
+            <StarButton project={project} />
             {canEditProject(user, project) && (
               <Button asChild size="lg" leadingIcon={<Pencil />}>
                 <Link to={`/p/${project.slug}/edit`}>Edit</Link>
@@ -120,28 +163,11 @@ export function ProjectPage() {
       </header>
       <div className="hn-container hn-container--wide hub-project-body">
         <div className="hub-project-main">
-          {project.body ? (
-            <Markdown text={project.body} />
-          ) : (
-            <div className="hn-prose">
-              <p>{project.description}</p>
-            </div>
-          )}
-          {project.bullets.length > 0 && (
-            <section className="hub-highlights" aria-labelledby="highlights-title">
-              <h2 id="highlights-title">Highlights</h2>
-              <ul>
-                {project.bullets.map((bullet) => (
-                  <li key={bullet}>
-                    <Check size={16} aria-hidden="true" />
-                    <span>{bullet}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+          {tabs.length > 1 ? <Tabs aria-label="Project" items={tabs} value={tab} onValueChange={setTab} /> : overview}
         </div>
         <aside className="hub-project-side">
+          {releases && releases[0] && <LatestRelease release={releases[0]} onOpen={() => setTab("changelog")} />}
+          <StatsPanel project={project} />
           {(links.length > 0 || (project.extra_links?.length ?? 0) > 0) && (
             <section>
               <h2 className="hn-eyebrow">Links</h2>
@@ -185,6 +211,15 @@ export function ProjectPage() {
               </ul>
             </section>
           )}
+          {project.team && (
+            <section>
+              <h2 className="hn-eyebrow">Team</h2>
+              <Link to={`/team/${encodeURIComponent(project.team.slug)}`} className="hub-team-link">
+                <Users size={16} aria-hidden="true" />
+                <span>{project.team.name}</span>
+              </Link>
+            </section>
+          )}
           {project.credit && (
             <section>
               <h2 className="hn-eyebrow">Credit</h2>
@@ -220,9 +255,12 @@ export function ProjectPage() {
               )}
             </dl>
           </section>
-          <Button variant="ghost" size="sm" leadingIcon={copied ? <Check /> : <Link2 />} onClick={() => void copy(window.location.href)}>
-            {copied ? "Link copied" : "Copy link"}
-          </Button>
+          <div className="hn-cluster" style={{ gap: "var(--space-1)" }}>
+            <Button variant="ghost" size="sm" leadingIcon={copied ? <Check /> : <Link2 />} onClick={() => void copy(window.location.href)}>
+              {copied ? "Link copied" : "Copy link"}
+            </Button>
+            {!canEditProject(user, project) && <ReportButton project={project} />}
+          </div>
         </aside>
       </div>
     </article>

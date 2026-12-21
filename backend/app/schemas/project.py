@@ -6,7 +6,13 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.db.models.project import MEMBER_ROLES, PROJECT_CATEGORIES, PROJECT_STATES
+from app.db.models.project import (
+    MEMBER_ROLES,
+    PROJECT_CATEGORIES,
+    PROJECT_STATES,
+    RELEASE_CHANNELS,
+    REPORT_REASONS,
+)
 
 _URL = re.compile(r"https?://[^\s]+")
 
@@ -55,6 +61,30 @@ class ProjectPerson(BaseModel):
     role: str = "owner"
 
 
+def _optional_url(value: str | None) -> str | None:
+    if value is None or not value.strip():
+        return None
+    value = value.strip()
+    if not _URL.fullmatch(value):
+        raise ValueError("Links must be absolute http(s) URLs")
+    return value
+
+
+def _optional_text(value: str | None) -> str | None:
+    return value.strip() or None if value is not None else None
+
+
+class TeamRef(BaseModel):
+    slug: str
+    name: str
+
+
+class ProjectImageResponse(BaseModel):
+    id: str
+    url: str
+    caption: str | None = None
+
+
 class ProjectPublicResponse(BaseModel):
     """Public project shape (directory, project pages, product and creator sites).
 
@@ -83,6 +113,9 @@ class ProjectPublicResponse(BaseModel):
     credit: str | None = None
     status: str | None = None
     owners: list[ProjectPerson] = Field(default_factory=list)
+    team: TeamRef | None = None
+    star_count: int = 0
+    gallery: list[ProjectImageResponse] = Field(default_factory=list)
     published_at: datetime | None = None
     updated_at: datetime | None = None
 
@@ -98,6 +131,10 @@ class ProjectDetailResponse(ProjectPublicResponse):
     directory_access: str = "none"
     viewer_role: str | None = None
     created_at: datetime | None = None
+    # Moderator feedback, shown to the project's editors only.
+    listing_note: str | None = None
+    taken_down_at: datetime | None = None
+    takedown_reason: str | None = None
 
 
 class ProjectWriteRequest(BaseModel):
@@ -163,6 +200,145 @@ class ProjectListingRequest(BaseModel):
     Moderators use the same body to approve (``official``) or decline (``personal``)."""
 
     listing: Literal["personal", "official"]
+    # Moderators only: a note for the owner (why a request was declined, or a listing removed).
+    note: str | None = Field(default=None, max_length=1000)
+
+    _strip_note = field_validator("note")(lambda value: _optional_text(value))
+
+
+class ProjectTeamRequest(BaseModel):
+    """Move a project into a team (its slug) or out of one (``null``)."""
+
+    team: str | None = Field(default=None, max_length=48)
+
+
+class ReleaseWriteRequest(BaseModel):
+    version: str = Field(min_length=1, max_length=64)
+    title: str | None = Field(default=None, max_length=160)
+    notes: str | None = Field(default=None, max_length=20_000)
+    channel: str = "release"
+    download_url: str | None = Field(default=None, max_length=500)
+    published_at: datetime | None = None
+
+    @field_validator("version")
+    @classmethod
+    def strip_version(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Version is required")
+        return value.strip()
+
+    @field_validator("title", "notes")
+    @classmethod
+    def strip_text(cls, value: str | None) -> str | None:
+        return _optional_text(value)
+
+    @field_validator("channel")
+    @classmethod
+    def validate_channel(cls, value: str) -> str:
+        if value not in RELEASE_CHANNELS:
+            raise ValueError("Unknown channel")
+        return value
+
+    @field_validator("download_url")
+    @classmethod
+    def validate_download(cls, value: str | None) -> str | None:
+        return _optional_url(value)
+
+
+class ReleaseResponse(BaseModel):
+    id: str
+    version: str
+    title: str | None = None
+    notes: str | None = None
+    channel: str = "release"
+    download_url: str | None = None
+    published_at: datetime
+    updated_at: datetime | None = None
+
+
+class ImageCaptionRequest(BaseModel):
+    caption: str | None = Field(default=None, max_length=200)
+
+    _strip = field_validator("caption")(lambda value: _optional_text(value))
+
+
+class IdOrderRequest(BaseModel):
+    ids: list[str] = Field(max_length=100)
+
+
+class StarResponse(BaseModel):
+    starred: bool
+    star_count: int
+
+
+class PinsRequest(BaseModel):
+    project_ids: list[str] = Field(max_length=6)
+
+
+class ReportRequest(BaseModel):
+    reason: str
+    details: str | None = Field(default=None, max_length=2000)
+
+    @field_validator("reason")
+    @classmethod
+    def validate_reason(cls, value: str) -> str:
+        if value not in REPORT_REASONS:
+            raise ValueError("Unknown reason")
+        return value
+
+    _strip = field_validator("details")(lambda value: _optional_text(value))
+
+
+class ReportProject(BaseModel):
+    id: str
+    slug: str
+    title: str
+    state: str
+    listing: str
+    taken_down: bool = False
+    owners: list[ProjectPerson] = Field(default_factory=list)
+    team: TeamRef | None = None
+
+
+class ReportResponse(BaseModel):
+    id: str
+    reason: str
+    details: str | None = None
+    status: str
+    resolution_note: str | None = None
+    reporter: str | None = None
+    created_at: datetime
+    resolved_at: datetime | None = None
+    project: ReportProject
+
+
+class ReportResolveRequest(BaseModel):
+    status: Literal["resolved", "dismissed"]
+    note: str | None = Field(default=None, max_length=1000)
+
+    _strip = field_validator("note")(lambda value: _optional_text(value))
+
+
+class TakedownRequest(BaseModel):
+    reason: str = Field(min_length=1, max_length=1000)
+    # Resolve the project's open reports at the same time.
+    resolve_reports: bool = True
+
+
+class SourceStats(BaseModel):
+    url: str
+    stars: int | None = None
+    forks: int | None = None
+    downloads: int | None = None
+    followers: int | None = None
+    latest_version: str | None = None
+    latest_published_at: str | None = None
+
+
+class ProjectStatsResponse(BaseModel):
+    github: SourceStats | None = None
+    modrinth: SourceStats | None = None
+    fetched_at: datetime | None = None
 
 
 class ProjectMemberRequest(BaseModel):

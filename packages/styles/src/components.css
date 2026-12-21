@@ -2026,6 +2026,18 @@
     gap: var(--space-2);
     margin-top: auto;
   }
+  .hn-project-card-stars {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums;
+  }
+  .hn-project-card-stars svg {
+    width: 12px;
+    height: 12px;
+  }
   .hn-project-card-links {
     position: relative;
     z-index: 1;

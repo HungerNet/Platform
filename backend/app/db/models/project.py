@@ -10,6 +10,9 @@ A project is a single global record with:
 * ownership through ``project_members`` (``owner`` / ``maintainer``)
 * a ``category`` (closed set, below), ordered tags, and optional credit / status labels
 * curated, ordered ``collections`` that sites query (``hungernet`` featured, ``ifamished``)
+* an optional ``team`` (see ``team.py``), a screenshot ``gallery``, ``releases`` (changelog),
+  ``stars``, profile ``pins``, ``reports`` and a moderator takedown, and cached ``stats``
+  from linked GitHub / Modrinth projects
 
 Product and creator sites never own project data: they read published projects (or a
 collection) from this directory. ``GET /projects?site=<id>`` remains as a compatibility
@@ -43,6 +46,9 @@ PROJECT_CATEGORIES = (
     "other",
 )
 MEMBER_ROLES = ("owner", "maintainer")
+RELEASE_CHANNELS = ("release", "beta", "alpha")
+REPORT_REASONS = ("spam", "malware", "copyright", "inappropriate", "impersonation", "other")
+REPORT_STATUSES = ("open", "resolved", "dismissed")
 
 
 def _now() -> datetime:
@@ -206,7 +212,130 @@ class Project(Base):
     )
     # Extra flexible links (label + URL) beyond the closed set, e.g. documentation.
     extra_links: Mapped[list[dict[str, str]]] = mapped_column(JSON, default=list, nullable=False)
+    team_id: Mapped[str | None] = mapped_column(
+        ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    star_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # A moderator's note to the owner about the directory listing (e.g. why it was declined).
+    listing_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    # Moderator takedown: hidden everywhere public, whatever its state, until restored.
+    taken_down_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    takedown_reason: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    # Cached numbers from linked sources (see ``project_stats``).
+    stats: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    stats_fetched_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    team = relationship("Team", lazy="joined")
+    images: Mapped[list[ProjectImage]] = relationship(
+        cascade="all, delete-orphan",
+        order_by="ProjectImage.position",
+        lazy="selectin",
+    )
 
     @property
     def tags(self) -> list[ProjectTag]:
         return [link.tag for link in self.tag_links]
+
+
+class ProjectImage(Base):
+    """A screenshot in a project's gallery (ordered)."""
+
+    __tablename__ = "project_images"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    url: Mapped[str] = mapped_column(String(500), nullable=False)
+    caption: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+
+
+class ProjectRelease(Base):
+    """A version in a project's changelog."""
+
+    __tablename__ = "project_releases"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    version: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    # Markdown.
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    channel: Mapped[str] = mapped_column(String(16), default="release", nullable=False)
+    download_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    author_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    published_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, onupdate=_now, nullable=False
+    )
+
+
+class ProjectStar(Base):
+    __tablename__ = "project_stars"
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+
+
+class ProjectPin(Base):
+    """A project pinned to the top of a user's profile (ordered)."""
+
+    __tablename__ = "project_pins"
+
+    user_id: Mapped[str] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class ProjectReport(Base):
+    """A signed-in user's report about a project, for moderators to resolve."""
+
+    __tablename__ = "project_reports"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    reporter_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    reason: Mapped[str] = mapped_column(String(24), nullable=False)
+    details: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="open", nullable=False, index=True)
+    resolution_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    resolved_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    project: Mapped[Project] = relationship(lazy="joined")
+    reporter = relationship("User", foreign_keys=[reporter_id], lazy="joined")

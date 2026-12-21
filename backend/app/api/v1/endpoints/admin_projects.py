@@ -2,12 +2,14 @@
 
 Admin is not a second project editor: content is edited on hungernet.dev (moderators may
 edit any project there). Admin owns what only moderators do: reviewing every project and
-its state, approving or declining requests for the official directory (``listing``),
+its state, approving or declining requests for the official directory (``listing``, with an
+optional note to the owner), reports and takedowns,
 transferring ownership, curating collections, and the shared taxonomy.
 """
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -25,10 +27,12 @@ from app.core.deps import (
 from app.db.models import (
     PROJECT_LISTINGS,
     PROJECT_STATES,
+    REPORT_STATUSES,
     AuditEvent,
     Project,
     ProjectCollection,
     ProjectMember,
+    ProjectReport,
     User,
 )
 from app.schemas.project import (
@@ -39,14 +43,20 @@ from app.schemas.project import (
     ProjectOrderRequest,
     ProjectOwnerTransferRequest,
     ProjectStateRequest,
+    ReportProject,
+    ReportResolveRequest,
+    ReportResponse,
+    TakedownRequest,
     TaxonomyResponse,
     TaxonomyWriteRequest,
+    TeamRef,
 )
 from app.services.media_service import delete_image
 from app.services.project_service import (
     MODERATE,
     TAXONOMY_MODELS,
     Viewer,
+    _owners,
     collection_keys,
     get_collection,
     load_project,
@@ -133,8 +143,6 @@ async def moderate_project_state(
     db: AsyncSession = Depends(get_db),
 ) -> ProjectDetailResponse:
     actor = Viewer.of(actor)  # type: ignore[assignment]
-    from datetime import UTC, datetime
-
     project = await load_project(db, project_id)
     previous = project.state
     project.state = payload.state
@@ -161,6 +169,7 @@ async def moderate_project_listing(
     project = await load_project(db, project_id)
     previous = project.listing
     project.listing = payload.listing
+    project.listing_note = payload.note
     if previous != payload.listing:
         _audit(
             db,
@@ -168,7 +177,7 @@ async def moderate_project_listing(
             "project.listing_moderated",
             "project",
             project.id,
-            f"{previous} -> {payload.listing}",
+            f"{previous} -> {payload.listing}" + (f": {payload.note}" if payload.note else ""),
         )
     await db.commit()
     return to_detail(
@@ -417,3 +426,118 @@ async def delete_taxonomy(
     _audit(db, actor, f"project_{kind}.deleted", f"project_{kind}", row.id, row.name)
     await db.delete(row)
     await db.commit()
+
+
+@router.post(
+    "/projects/{project_id}/takedown", response_model=ProjectDetailResponse, dependencies=mutation
+)
+async def take_down_project(
+    project_id: str,
+    payload: TakedownRequest,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    """Hide a project everywhere public; its editors still see it, with the reason."""
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    now = datetime.now(UTC)
+    project.taken_down_at = project.taken_down_at or now
+    project.takedown_reason = payload.reason.strip()
+    if payload.resolve_reports:
+        reports = await db.scalars(
+            select(ProjectReport).where(
+                ProjectReport.project_id == project.id, ProjectReport.status == "open"
+            )
+        )
+        for report in reports.all():
+            report.status = "resolved"
+            report.resolution_note = "Project taken down"
+            report.resolved_by_id = actor.id
+            report.resolved_at = now
+    _audit(db, actor, "project.taken_down", "project", project.id, payload.reason)
+    await db.commit()
+    return to_detail(
+        await load_project(db, project.id), actor, await collection_keys(db, project.id)
+    )
+
+
+@router.delete(
+    "/projects/{project_id}/takedown", response_model=ProjectDetailResponse, dependencies=mutation
+)
+async def restore_project(
+    project_id: str,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    project = await load_project(db, project_id)
+    project.taken_down_at = None
+    project.takedown_reason = None
+    _audit(db, actor, "project.restored", "project", project.id, "Takedown lifted")
+    await db.commit()
+    return to_detail(
+        await load_project(db, project.id), actor, await collection_keys(db, project.id)
+    )
+
+
+def _report(report: ProjectReport) -> ReportResponse:
+    project = report.project
+    return ReportResponse(
+        id=report.id,
+        reason=report.reason,
+        details=report.details,
+        status=report.status,
+        resolution_note=report.resolution_note,
+        reporter=report.reporter.username if report.reporter else None,
+        created_at=report.created_at,
+        resolved_at=report.resolved_at,
+        project=ReportProject(
+            id=project.id,
+            slug=project.slug,
+            title=project.title,
+            state=project.state,
+            listing=project.listing,
+            taken_down=project.taken_down_at is not None,
+            owners=_owners(project),
+            team=TeamRef(slug=project.team.slug, name=project.team.name) if project.team else None,
+        ),
+    )
+
+
+@router.get("/project-reports", response_model=list[ReportResponse])
+async def list_reports(
+    status_filter: Annotated[str | None, Query(alias="status", max_length=16)] = "open",
+    project: Annotated[str | None, Query(max_length=36)] = None,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> list[ReportResponse]:
+    query = select(ProjectReport).order_by(ProjectReport.created_at.desc()).limit(500)
+    if status_filter and status_filter != "all":
+        if status_filter not in REPORT_STATUSES:
+            raise HTTPException(status_code=422, detail="Unknown status")
+        query = query.where(ProjectReport.status == status_filter)
+    if project:
+        query = query.where(ProjectReport.project_id == project)
+    return [_report(report) for report in (await db.scalars(query)).unique().all()]
+
+
+@router.post("/project-reports/{report_id}", response_model=ReportResponse, dependencies=mutation)
+async def resolve_report(
+    report_id: str,
+    payload: ReportResolveRequest,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> ReportResponse:
+    report = await db.get(ProjectReport, report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Report not found")
+    report.status = payload.status
+    report.resolution_note = payload.note
+    report.resolved_by_id = actor.id
+    report.resolved_at = datetime.now(UTC)
+    _audit(
+        db, actor, "project.report_" + payload.status, "project", report.project_id, report.reason
+    )
+    await db.commit()
+    await db.refresh(report)
+    return _report(report)

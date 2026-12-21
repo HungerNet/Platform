@@ -1,4 +1,4 @@
-import type { DirectoryMeta, ProjectSummary } from "@hungernet/types";
+import type { DirectoryMeta, ProjectRelease, ProjectStats, ProjectSummary, Team } from "@hungernet/types";
 import {
   NORMAL_DOMAINS,
   usesFirstPartyApi,
@@ -379,7 +379,13 @@ export interface ProjectQuery {
   tag?: string;
   owner?: string;
   credit?: string;
-  sort?: "updated" | "title" | "new";
+  /** A team's projects (personal and official). */
+  team?: string;
+  /** Projects a person starred. */
+  starred_by?: string;
+  /** Projects a person pinned to their profile, in their order. */
+  pinned_by?: string;
+  sort?: "updated" | "title" | "new" | "stars";
 }
 
 function queryString(params: Record<string, string | undefined>): string {
@@ -407,6 +413,29 @@ export const fetchSiteProjects = fetchCollectionProjects;
 export async function fetchProject(slug: string, signal?: AbortSignal) {
   const client = createApiClient({ credentials: "omit" });
   return client.get<ProjectSummary>(`/projects/${encodeURIComponent(slug)}`, { signal });
+}
+
+/** A public project's changelog, newest first. */
+export async function fetchProjectReleases(slug: string, signal?: AbortSignal) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<ProjectRelease[]>(`/projects/${encodeURIComponent(slug)}/releases`, { signal });
+}
+
+/** Cached GitHub / Modrinth numbers for a public project (refreshed hourly by the API). */
+export async function fetchProjectStats(slug: string, signal?: AbortSignal) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<ProjectStats>(`/projects/${encodeURIComponent(slug)}/stats`, { signal });
+}
+
+export async function fetchTeam(slug: string, signal?: AbortSignal) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<Team>(`/teams/${encodeURIComponent(slug)}`, { signal });
+}
+
+/** Teams a person belongs to. */
+export async function fetchTeamsOf(username: string, signal?: AbortSignal) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<Team[]>(`/teams${queryString({ member: username })}`, { signal });
 }
 
 export async function fetchDirectoryMeta(signal?: AbortSignal) {
