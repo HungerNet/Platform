@@ -100,7 +100,9 @@
 .smp-hero {
   position: relative;
   overflow: hidden;
-  padding-block: clamp(var(--space-8), 6vh, var(--space-16)) clamp(var(--space-10), 8vh, var(--space-16));
+  margin-top: calc(-1 * var(--site-header-h));
+  padding-block: calc(clamp(var(--space-8), 6vh, var(--space-16)) + var(--site-header-h))
+    clamp(var(--space-10), 8vh, var(--space-16));
 }
 .smp-stars {
   position: absolute;
@@ -117,6 +119,10 @@
     radial-gradient(1px 1px at 53% 84%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 37% 40%, #fff 50%, transparent 51%);
   opacity: 0.5;
   mask-image: linear-gradient(to bottom, #000 40%, transparent);
+}
+/* Let the glow fade out at the bottom instead of stopping at the section's edge. */
+.smp-hero > .hn-aurora {
+  mask-image: linear-gradient(to bottom, #000 65%, transparent);
 }
 .smp-hero-inner {
   position: relative;
@@ -466,6 +472,8 @@
 .smp-page-hero {
   position: relative;
   overflow: hidden;
+  margin-top: calc(-1 * var(--site-header-h));
+  padding-top: var(--site-header-h);
   border-bottom: 1px solid var(--smp-glass-border);
 }
 .smp-page-hero-inner {
@@ -608,7 +616,7 @@
 /* ── Phones ────────────────────────────────────────────────────────────────────── */
 @media (max-width: 640px) {
   .smp-hero {
-    padding-block: var(--space-3) var(--space-8);
+    padding-block: calc(var(--space-3) + var(--site-header-h)) var(--space-8);
   }
   .smp-hero-panel {
     gap: var(--space-6);

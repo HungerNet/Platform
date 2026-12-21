@@ -5,9 +5,17 @@
  */
 @layer components {
   .hn-site {
+    /* Space the sticky glass header takes in the flow: heroes pull up by this much so their
+       glow runs behind the header instead of starting under it as a separate band. */
+    --site-header-h: calc(3.5rem + 0.625rem);
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
+  }
+  @media (max-width: 640px) {
+    .hn-site {
+      --site-header-h: calc(3.25rem + 0.5rem);
+    }
   }
   .hn-site-main {
     flex: 1;

@@ -90,7 +90,13 @@
 .off-hero {
   position: relative;
   overflow: hidden;
-  padding-block: clamp(var(--space-8), 6vh, var(--space-16)) clamp(var(--space-8), 6vh, var(--space-12));
+  margin-top: calc(-1 * var(--site-header-h));
+  padding-block: calc(clamp(var(--space-8), 6vh, var(--space-16)) + var(--site-header-h))
+    clamp(var(--space-8), 6vh, var(--space-12));
+}
+/* Let the glow fade out at the bottom instead of stopping at the section's edge. */
+.off-hero > .hn-aurora {
+  mask-image: linear-gradient(to bottom, #000 65%, transparent);
 }
 .off-hero-inner {
   position: relative;
@@ -418,6 +424,8 @@
 .off-page-hero {
   position: relative;
   overflow: hidden;
+  margin-top: calc(-1 * var(--site-header-h));
+  padding-top: var(--site-header-h);
   border-bottom: 1px solid var(--off-glass-border);
 }
 .off-page-hero-inner {
@@ -636,7 +644,7 @@ a.off-version:focus-visible {
 /* ── Phones ────────────────────────────────────────────────────────────────────── */
 @media (max-width: 640px) {
   .off-hero {
-    padding-block: var(--space-3) var(--space-8);
+    padding-block: calc(var(--space-3) + var(--site-header-h)) var(--space-8);
   }
   .off-hero-panel {
     gap: var(--space-6);

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ApiClientError } from "@hungernet/api-client";
-import { Button, Callout, Dialog, Field, Input, Spinner } from "@hungernet/ui";
+import { Button, Callout, CodeInput, Dialog, Field, Input, Spinner } from "@hungernet/ui";
 import { ShieldCheck } from "lucide-react";
 import { useAuth } from "./AuthProvider";
 
@@ -241,18 +241,7 @@ function SudoDialog({
         </Field>
       ) : (
         <Field label="Authenticator code">
-          <Input
-            id="sudo-code"
-            mono
-            autoComplete="one-time-code"
-            inputMode="numeric"
-            pattern="[0-9]{6}"
-            maxLength={6}
-            autoFocus
-            required
-            value={code}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-          />
+          <CodeInput id="sudo-code" autoFocus required autoSubmit value={code} onChange={setCode} />
         </Field>
       )}
       <p className="hn-hint">Once confirmed, you won't be asked again for a few minutes.</p>

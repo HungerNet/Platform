@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ApiClientError, createApiClient, resolveApiBaseUrl } from "@hungernet/api-client";
-import { Button, Callout, CopyField, Field, Input, SegmentedControl } from "@hungernet/ui";
+import { Button, Callout, CodeInput, CopyField, Field, Input, SegmentedControl } from "@hungernet/ui";
 import { isSsoProvider, PROVIDER_LABELS, ProviderIcon, type SsoProvider } from "./providers";
 
 type Mode = "signin" | "register" | "setup" | "mfa";
@@ -230,19 +230,7 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
             <CopyField label="authenticator key" value={setupSecret} />
           )}
           <Field label="Authenticator code">
-            <Input
-              id="auth-code"
-              mono
-              size="lg"
-              autoComplete="one-time-code"
-              inputMode="numeric"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              required
-              autoFocus
-              value={code}
-              onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-            />
+            <CodeInput id="auth-code" required autoFocus autoSubmit value={code} onChange={setCode} />
           </Field>
           {error && <Callout tone="danger">{error}</Callout>}
           <Button type="submit" variant="primary" size="lg" block loading={busy}>

@@ -20,6 +20,8 @@ export { Card, DataTable, DescriptionList, Pagination, Stat } from "./Data";
 export type { CardProps, Column, DataTableProps, PaginationProps } from "./Data";
 export { Avatar, Badge, Callout, Kbd, Skeleton, Spinner } from "./Feedback";
 export type { AvatarProps, BadgeProps, BadgeTone, CalloutProps, CalloutTone, SkeletonProps } from "./Feedback";
+export { CodeInput } from "./CodeInput";
+export type { CodeInputProps } from "./CodeInput";
 export { Checkbox, Field, Input, RadioCards, SearchInput, Select, Switch, Textarea, ToggleRow } from "./Form";
 export type { FieldProps, InputProps, RadioCardOption, SelectOption, SelectProps, ToggleRowProps } from "./Form";
 export { AppShell, EcosystemFooter, PageHeader, SettingsSection, SidebarNav, SiteHeader } from "./Layout";

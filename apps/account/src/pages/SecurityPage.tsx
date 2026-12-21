@@ -11,6 +11,7 @@ import {
   Badge,
   Button,
   Callout,
+  CodeInput,
   CopyField,
   Dialog,
   DialogClose,
@@ -207,16 +208,7 @@ function MfaSection({ account, onChange }: { account: ProfileRecord; onChange: (
 
   const codeInput = (
     <Field label="Authenticator code">
-      <Input
-        mono
-        inputMode="numeric"
-        autoComplete="one-time-code"
-        pattern="[0-9]{6}"
-        maxLength={6}
-        required
-        value={code}
-        onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))}
-      />
+      <CodeInput required value={code} onChange={setCode} />
     </Field>
   );
   const passwordInput = (
