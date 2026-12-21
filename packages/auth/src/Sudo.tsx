@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ApiClientError } from "@hungernet/api-client";
+import { ApiClientError, settingsUrl } from "@hungernet/api-client";
 import { Button, Callout, CodeInput, Dialog, Field, Input, Spinner } from "@hungernet/ui";
 import { ShieldCheck } from "lucide-react";
 import { useAuth } from "./AuthProvider";
@@ -147,7 +147,7 @@ function SudoDialog({
   onCancel: () => void;
 }) {
   const { client, user } = useAuth();
-  const [step, setStep] = useState<"loading" | "password" | "code">("loading");
+  const [step, setStep] = useState<"loading" | "password" | "code" | "setup">("loading");
   const [passwordRequired, setPasswordRequired] = useState(true);
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
@@ -166,7 +166,8 @@ function SudoDialog({
         }
         const needsPassword = status.password_required !== false;
         setPasswordRequired(needsPassword);
-        setStep(needsPassword ? "password" : "code");
+        // Accounts with neither a password nor an authenticator have nothing to confirm with.
+        setStep(needsPassword ? "password" : status.mfa_required ? "code" : "setup");
       })
       .catch(() => active && setStep("password"));
     return () => {
@@ -197,7 +198,9 @@ function SudoDialog({
   };
 
   const description =
-    step === "code"
+    step === "setup"
+      ? `${reason ?? "This is a sensitive action."} To confirm it's you, your account needs a password or an authenticator app, and it has neither yet.`
+      : step === "code"
       ? passwordRequired
         ? "Enter the current six-digit code from your authenticator app."
         : `${reason ?? "This is a sensitive action."} Enter the code from your authenticator app to continue.`
@@ -218,14 +221,24 @@ function SudoDialog({
           <Button disabled={busy} onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" loading={busy} disabled={step === "loading"}>
-            {step === "code" ? "Confirm" : "Continue"}
-          </Button>
+          {step === "setup" ? (
+            <Button asChild variant="primary">
+              <a href={settingsUrl("security")} target="_blank" rel="noreferrer">
+                Open security settings
+              </a>
+            </Button>
+          ) : (
+            <Button type="submit" variant="primary" loading={busy} disabled={step === "loading"}>
+              {step === "code" ? "Confirm" : "Continue"}
+            </Button>
+          )}
         </>
       }
     >
       {step === "loading" ? (
         <Spinner label="Loading" />
+      ) : step === "setup" ? (
+        <p className="hn-hint">Add one under Sign-in &amp; security, then try again.</p>
       ) : step === "password" ? (
         <Field label="Password">
           <Input
@@ -244,7 +257,7 @@ function SudoDialog({
           <CodeInput id="sudo-code" autoFocus required autoSubmit value={code} onChange={setCode} />
         </Field>
       )}
-      <p className="hn-hint">Once confirmed, you won't be asked again for a few minutes.</p>
+      {step !== "setup" && <p className="hn-hint">Once confirmed, you won't be asked again for a few minutes.</p>}
       {error && <Callout tone="danger">{error}</Callout>}
     </Dialog>
   );

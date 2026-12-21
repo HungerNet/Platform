@@ -278,9 +278,11 @@ function ProfileTab({
     setSaving(true);
     setError("");
     try {
-      const sensitive = "email" in changes;
-      const run = () => client.patch<AdminUserDetail>(`/admin/users/${encodeURIComponent(user.id)}`, changes);
-      const updated = sensitive ? await withSudo(run, "Changing someone's email is a sensitive action.") : await run();
+      // The API asks for identity confirmation on every admin profile edit, not only email.
+      const updated = await withSudo(
+        () => client.patch<AdminUserDetail>(`/admin/users/${encodeURIComponent(user.id)}`, changes),
+        "Editing someone's account is a sensitive action.",
+      );
       onChange(updated);
       toast.success(
         "username" in changes && updated.username !== changes.username
