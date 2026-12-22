@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /auth/
+Disallow: /feed
+Disallow: /me/
+Disallow: /new
+Disallow: /notifications
+
+Sitemap: https://hungernet.dev/sitemap.xml

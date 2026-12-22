@@ -1,4 +1,4 @@
-import { AccountMenu, HungerNetAuthCallback, PageBoundary, useAuth } from "@hungernet/auth";
+import { AccountMenu, HungerNetAuthCallback, NotificationBell, PageBoundary, useAuth } from "@hungernet/auth";
 import { Button, EcosystemFooter, HungerNetLogo, NotFoundState, ScrollToTop, SiteHeader, ThemeToggle } from "@hungernet/ui";
 import { Plus } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
@@ -9,11 +9,18 @@ import { Home } from "./pages/Home";
 import { Hosting } from "./pages/Hosting";
 import { PrivacyPolicy, TermsOfService } from "./pages/Legal";
 import { MyProjects } from "./pages/MyProjects";
+import { Notifications } from "./pages/Notifications";
 import { ProjectEditorPage } from "./pages/ProjectEditor";
 import { ProjectPage } from "./pages/ProjectPage";
 import { Tools } from "./pages/Tools";
 import { EmailGuide } from "./pages/tools/EmailGuide";
+import { MotdEditor } from "./pages/tools/MotdEditor";
+import { NetherPortal } from "./pages/tools/NetherPortal";
+import { ServerIcon } from "./pages/tools/ServerIcon";
+import { ServerProperties } from "./pages/tools/ServerProperties";
+import { ServerStatus } from "./pages/tools/ServerStatus";
 import { SrvGenerator } from "./pages/tools/SrvGenerator";
+import { StartScript } from "./pages/tools/StartScript";
 import { MyTeams, TeamPage, TeamSettings } from "./pages/Teams";
 import { UserProfile } from "./pages/UserProfile";
 
@@ -41,6 +48,7 @@ export function App() {
               </Button>
             )}
             <ThemeToggle />
+            <NotificationBell />
             <AccountMenu clientId="hungernet" appName="HungerNet" showPresence />
           </>
         }
@@ -62,6 +70,7 @@ export function App() {
             <Route path="/p/:slug/edit" element={<ProjectEditorPage />} />
             <Route path="/new" element={<ProjectEditorPage />} />
             <Route path="/feed" element={<FollowingFeed />} />
+            <Route path="/notifications" element={<Notifications />} />
             <Route path="/me/projects" element={<MyProjects />} />
             <Route path="/me/teams" element={<MyTeams />} />
             <Route path="/team/:slug" element={<TeamPage />} />
@@ -70,6 +79,12 @@ export function App() {
             <Route path="/user/:username" element={<UserProfile />} />
             <Route path="/user/:username/:slug" element={<ProjectPage />} />
             <Route path="/tools" element={<Tools />} />
+            <Route path="/tools/server-status" element={<ServerStatus />} />
+            <Route path="/tools/motd" element={<MotdEditor />} />
+            <Route path="/tools/server-properties" element={<ServerProperties />} />
+            <Route path="/tools/start-script" element={<StartScript />} />
+            <Route path="/tools/server-icon" element={<ServerIcon />} />
+            <Route path="/tools/nether-portal" element={<NetherPortal />} />
             <Route path="/tools/srv-generator" element={<SrvGenerator />} />
             <Route path="/tools/email" element={<EmailGuide />} />
             <Route path="/hosting" element={<Hosting />} />

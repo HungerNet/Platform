@@ -44,6 +44,13 @@ The API accepts only the exact origins listed in `backend/app/core/config.py` (C
 | `adminUrl(path)` | `https://admin.hungernet.dev{path}` | local Admin |
 | `hubUrl(path)` / `projectUrl(slug)` | `https://hungernet.dev{path}` / `/p/{slug}` | local hub |
 
+## Sitemaps and robots.txt
+
+Every site has a `public/robots.txt`; Account's and Admin's keep search engines out.
+
+- **hungernet.dev/sitemap.xml** is made by its Worker (`apps/hungernet/src/sitemap.ts`): the site's own pages, plus published projects and the people and teams behind them from `GET /public/sitemap`. Private profiles are left out. A test compares `SITE_PAGES` with the app's routes, so a new page can't be forgotten.
+- The product sites have a plain `public/sitemap.xml`. Add new pages there by hand. Hunger SMP's player pages are left out on purpose ([minecraft.md](minecraft.md#leaderboards-and-player-pages)).
+
 ## Cookies
 
 - normal: session cookie on `.hungernet.dev` (shared by `*.hungernet.dev`); other domains use the app token + host-only refresh cookie set through their same-origin proxy.

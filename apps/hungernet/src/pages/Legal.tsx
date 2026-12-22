@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 // When either changes significantly, update its date here and its version in
 // backend/app/core/legal.py: signed-in people are then asked again (see LegalBanner).
 const TERMS_EFFECTIVE = "December 20, 2026";
-const PRIVACY_EFFECTIVE = "December 21, 2026";
+const PRIVACY_EFFECTIVE = "December 22, 2026";
 const CONTACT = "support@hungernet.dev";
 
 const SITES = [
@@ -73,7 +73,10 @@ export function PrivacyPolicy() {
     >
       <h2 id="summary">The short version</h2>
       <ul>
-        <li>You can read every HungerNet site without an account. We only collect personal information when you sign up.</li>
+        <li>
+          You can read every HungerNet site without an account. We only collect personal information when you sign up, or when you play on
+          the Hunger SMP Minecraft server.
+        </li>
         <li>We have no analytics, advertising or tracking cookies, and we don't sell or share your information for advertising.</li>
         <li>Our cookies keep you signed in, protect your account and remember your light or dark mode choice. That's all they do.</li>
         <li>
@@ -99,7 +102,7 @@ export function PrivacyPolicy() {
       <p>
         This policy covers our websites. The Vigil app has no accounts and sends nothing to HungerNet; its own{" "}
         <a href="https://vigilclient.com/privacy">privacy page</a> explains what it does on your computer. The Hunger SMP Minecraft server
-        has its own rules.
+        has its own rules, but this policy does cover the <a href="#minecraft">statistics it shows on our sites</a>.
       </p>
 
       <h2 id="collect">What we collect</h2>
@@ -109,6 +112,10 @@ export function PrivacyPolicy() {
         <li>Your email address, if you sign up with one or the sign-in service you use shares it.</li>
         <li>Your password, stored only as a one-way hash that we can't turn back into the password.</li>
         <li>If you turn on two-factor sign-in, the secret your authenticator app uses.</li>
+        <li>
+          If you add a passkey, its public key, the name you give it, and when you added and last used it. Your fingerprint, face or PIN
+          never leaves your device.
+        </li>
         <li>Which version of the terms of service you accepted and when, and which version of this policy you've been shown.</li>
         <li>
           If you sign in with Google, GitHub, Discord or Microsoft, the ID that service gives your account, the email address and the
@@ -118,7 +125,7 @@ export function PrivacyPolicy() {
       <h3>What you add</h3>
       <p>
         Your profile picture, background, bio, About text, links, colours and custom status. Also the projects, teams, gallery images,
-        releases, stars, follows and reports you create. Most of this is meant to be public: see{" "}
+        releases, stars, follows, watched projects and reports you create. Most of this is meant to be public: see{" "}
         <a href="#public">what other people can see</a>.
       </p>
       <h3>While you use the sites</h3>
@@ -151,13 +158,33 @@ export function PrivacyPolicy() {
           happened on, and the kind of browser and operating system. Reports aren't linked to your account, and we remove email
           addresses, IP addresses and sign-in tokens from them.
         </li>
+        <li>
+          <strong>Notifications:</strong> what the bell on hungernet.dev told you, such as a new release of a project you watch, and
+          whether you've seen it.
+        </li>
       </ul>
+      <h3 id="minecraft">When you play on Hunger SMP</h3>
+      <p>
+        The server sends us your Minecraft name and ID, when you first and last played, and the totals the game itself keeps, such as time
+        played, deaths, kills, distance travelled and blocks mined. This happens whether or not you have a HungerNet account. It never
+        sends chat, your position or your IP address.
+      </p>
+      <p>
+        hungersmp.com shows these on its leaderboards and on a page for each player. To take yours down, type <code>/link hide</code> on
+        the server, or switch off public statistics under <a href={settingsUrl("minecraft")}>Minecraft</a> in Account settings. We then
+        erase them, and take in no new ones until you show them again.
+      </p>
+      <p>
+        If you type <code>/link</code> and finish on our site, we record which HungerNet account the player belongs to. You choose
+        whether your profile and the player page point at each other, and you can undo the link at any time.
+      </p>
       <p>We don't collect payment details, precise location, government ID numbers or any other sensitive personal information.</p>
 
       <h2 id="use">How we use it</h2>
       <ul>
         <li>To create your account, sign you in and keep you signed in across our sites.</li>
         <li>To show your profile, projects and teams the way you set them up.</li>
+        <li>To show Hunger SMP's players, leaderboards and player count.</li>
         <li>
           To keep accounts safe: two-factor sign-in, the identity checks before sensitive changes, limits on repeated requests, and the
           activity log.
@@ -165,7 +192,7 @@ export function PrivacyPolicy() {
         <li>To review reports and enforce the <Link to="/terms">terms</Link>.</li>
         <li>
           To email you about your account: confirming your address, resetting your password, codes, security notices and, unless you turn
-          them off, new sign-ins and activity on your projects and teams. We don't send marketing.
+          them off, new sign-ins, activity on your projects and teams, and new releases of projects you watch. We don't send marketing.
         </li>
         <li>To find and fix problems with the sites.</li>
         <li>To answer you when you contact us.</li>
@@ -181,6 +208,10 @@ export function PrivacyPolicy() {
           <strong>Our legitimate interest in keeping the sites secure and free of abuse:</strong> rate limits, the activity log,
           security emails, error reports, backups and moderation.
         </li>
+        <li>
+          <strong>Our legitimate interest in running a community server:</strong> Hunger SMP's leaderboards and player pages, which you can
+          leave at any time.
+        </li>
       </ul>
 
       <h2 id="public">What other people can see</h2>
@@ -191,6 +222,10 @@ export function PrivacyPolicy() {
       <p>
         Your online status, custom status, teams and starred projects are also public, but you can hide each of them in{" "}
         <a href={settingsUrl("profile")}>your profile settings</a>. You can also appear offline for a while.
+      </p>
+      <p>
+        Hunger SMP players and their statistics are public unless <a href="#minecraft">hidden</a>. We ask search engines not to list the
+        player pages. A linked player shows your profile, and your profile shows the player, unless you turn that off.
       </p>
       <p>Your email address, sessions and sign-in details are never shown to other users.</p>
       <p>HungerNet administrators can see account details, sessions and the activity log so they can moderate and help with problems.</p>
@@ -235,10 +270,17 @@ export function PrivacyPolicy() {
           <strong>Public APIs your browser calls directly.</strong> No HungerNet account data is sent to any of them, but like any website
           they see your IP address and browser details:
           <ul>
-            <li>Hunger SMP asks mcsrvstat.us whether the server is online.</li>
+            <li>
+              Hunger SMP asks mcsrvstat.us whether the server is online. Our server status checker asks it too, and passes on the address
+              you enter.
+            </li>
+            <li>Pages that show a Minecraft player load their skin from Mojang (textures.minecraft.net).</li>
             <li>OptiFine for Fabric, iFamished and project pages ask Modrinth for download information.</li>
             <li>Vigil and project pages ask GitHub for releases.</li>
           </ul>
+        </li>
+        <li>
+          <strong>Mojang</strong> tells our server which skin a Hunger SMP player wears. We send it the player's Minecraft ID, nothing else.
         </li>
         <li>
           <strong>Other sites:</strong> links to Discord, Modrinth, GitHub, SparkedHost and other sites lead to services with their own
@@ -269,8 +311,8 @@ export function PrivacyPolicy() {
         Account settings. That deletes, straight away:
       </p>
       <ul>
-        <li>your profile, uploaded profile images, sign-in sessions and linked sign-in services;</li>
-        <li>your follows, stars, and team and project memberships;</li>
+        <li>your profile, uploaded profile images, sign-in sessions, passkeys and linked sign-in services;</li>
+        <li>your follows, stars, watched projects, notifications, and team and project memberships;</li>
         <li>reports other people filed about your profile;</li>
         <li>
           the projects you own, with their images and releases, and any team that has no one else in it. Before deleting, you can
@@ -279,7 +321,8 @@ export function PrivacyPolicy() {
       </ul>
       <p>
         Reports you filed and entries in the activity log stay, but are no longer linked to your account. The text of older entries
-        may still mention your username. Moderators can also delete an account that breaks the <Link to="/terms">terms</Link>.
+        may still mention your username. Your Minecraft player stays on Hunger SMP's leaderboards, no longer linked to you; hide it first if
+        you don't want that. Moderators can also delete an account that breaks the <Link to="/terms">terms</Link>.
       </p>
 
       <p>Some things we keep for a set time:</p>
@@ -288,6 +331,8 @@ export function PrivacyPolicy() {
           The record of emails we sent: 30 days. If an address turns out not to exist, we keep it on a list so we don't write to it again.
         </li>
         <li>Error reports: 90 days after the problem last happened.</li>
+        <li>Notifications: 60 days after you've seen them, or 180 days if you haven't.</li>
+        <li>Hunger SMP statistics: until you hide them. How many people were online, without names: about 13 months.</li>
         <li>
           Backups: about 30 days. They're encrypted and used only to recover from a failure, so a deleted account can stay in a backup
           until that backup is removed.

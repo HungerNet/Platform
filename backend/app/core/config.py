@@ -150,6 +150,11 @@ class Settings(BaseSettings):
     email_enabled: bool = True
     email_worker_enabled: bool = True
     email_dev_drop_dir: Path | None = None
+    # Read-only GitHub token for importing releases: raises GitHub's limit from 60 requests an
+    # hour to 5,000. Public repositories need no scopes.
+    github_token: SecretStr | None = None
+    # Measure Minecraft servers' player counts and uptime (app/services/minecraft/monitor.py).
+    minecraft_monitor_enabled: bool = True
     # Error tracking (app/services/error_tracking.py).
     error_tracking_enabled: bool = True
     client_error_reports_enabled: bool = True

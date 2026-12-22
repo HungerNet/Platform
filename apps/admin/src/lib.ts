@@ -2,6 +2,8 @@ import { SudoCancelledError, useAuth } from "@hungernet/auth";
 import { ApiClientError } from "@hungernet/api-client";
 import { useEffect, useState } from "react";
 
+export { relativeTime } from "@hungernet/ui";
+
 export interface AdminUser {
   id: string;
   username: string;
@@ -105,22 +107,6 @@ export function formatDateTime(value: string | null | undefined) {
 export function formatDate(value: string | null | undefined) {
   return value ? dateOnly.format(new Date(value)) : "—";
 }
-export function relativeTime(value: string | null | undefined): string {
-  if (!value) return "never";
-  const seconds = Math.round((new Date(value).getTime() - Date.now()) / 1000);
-  const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-    ["year", 31536000],
-    ["month", 2592000],
-    ["week", 604800],
-    ["day", 86400],
-    ["hour", 3600],
-    ["minute", 60],
-  ];
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-  for (const [unit, size] of units) if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
-  return "just now";
-}
-
 /** Debounced copy of a value (for search inputs). */
 export function useDebounced<T>(value: T, delay = 250): T {
   const [debounced, setDebounced] = useState(value);

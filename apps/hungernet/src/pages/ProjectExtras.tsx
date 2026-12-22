@@ -1,8 +1,8 @@
 import { ApiClientError, fetchProjectReleases, fetchProjectStats } from "@hungernet/api-client";
 import { beginAuthorization, resolveAccountBaseUrl, useApiQuery, useAuth, useLoader } from "@hungernet/auth";
-import type { ProjectImage, ProjectRelease, ProjectSummary, ReportReason, StarState } from "@hungernet/types";
+import type { ProjectImage, ProjectRelease, ProjectSummary, ReportReason, StarState, WatchState } from "@hungernet/types";
 import { Badge, Button, Dialog, Field, GithubIcon, IconButton, Markdown, ModrinthIcon, Select, Textarea, useToast } from "@hungernet/ui";
-import { ChevronLeft, ChevronRight, Download, Flag, Star } from "lucide-react";
+import { Bell, BellRing, ChevronLeft, ChevronRight, Download, Flag, Star } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { formatDate } from "../lib";
 
@@ -47,6 +47,46 @@ export function StarButton({ project }: { project: ProjectSummary }) {
     >
       {state.starred ? "Starred" : "Star"}
       <span className="hub-star-count">{formatCount(state.star_count)}</span>
+    </Button>
+  );
+}
+
+/* ── Watching ───────────────────────────────────────────────────────────────────────── */
+
+/** Watchers get a notification for every new release. */
+export function WatchButton({ project }: { project: ProjectSummary }) {
+  const { user, client } = useAuth();
+  const toast = useToast();
+  const path = `/projects/${project.id}/watch`;
+  const watch = useApiQuery<WatchState>(user ? path : null);
+  const watching = Boolean(watch.data?.watching);
+  const [busy, setBusy] = useState(false);
+
+  const toggle = async () => {
+    if (!user) return signIn();
+    setBusy(true);
+    try {
+      const next = await client.request<WatchState>(path, { method: watching ? "DELETE" : "PUT" });
+      watch.setData(next);
+      if (next.watching) toast.success(`Watching ${project.title}`, "You'll get a notification for each new release.");
+    } catch (cause) {
+      toast.error("Couldn't change that", cause instanceof Error ? cause.message : undefined);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Button
+      size="lg"
+      variant={watching ? "accent" : "secondary"}
+      leadingIcon={watching ? <BellRing /> : <Bell />}
+      aria-pressed={watching}
+      title={watching ? "Stop notifications about new releases" : "Get notified about new releases"}
+      disabled={busy}
+      onClick={() => void toggle()}
+    >
+      {watching ? "Watching" : "Watch"}
     </Button>
   );
 }

@@ -5,6 +5,7 @@ import { DeleteAccountSection } from "./DeleteAccount";
 import { DataExportSection } from "./security/DataExportSection";
 import { IdentitiesSection, type IdentityRecord } from "./security/IdentitiesSection";
 import { MfaSection } from "./security/MfaSection";
+import { PasskeysSection } from "./security/PasskeysSection";
 import { PasswordSection } from "./security/PasswordSection";
 
 export function SecurityPage() {
@@ -24,8 +25,9 @@ export function SecurityPage() {
 
   return (
     <>
-      <PageHeader title="Sign-in & security" description="Password, two-factor authentication, sign-in providers and your data." />
+      <PageHeader title="Sign-in & security" description="Password, passkeys, two-factor authentication, sign-in providers and your data." />
       {account ? <PasswordSection account={account} onChange={reloadAccount} /> : <SectionSkeleton title="Password" />}
+      <PasskeysSection />
       {account ? <MfaSection account={account} onChange={reloadAccount} /> : <SectionSkeleton title="Two-factor authentication" />}
       {identities ? (
         <IdentitiesSection identities={identities} onChange={reload} />

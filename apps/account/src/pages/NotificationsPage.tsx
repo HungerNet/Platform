@@ -17,6 +17,7 @@ import { failure } from "../lib";
 interface EmailPreferences {
   sign_in: boolean;
   activity: boolean;
+  releases: boolean;
   /** The platform can send email at all. */
   available: boolean;
   /** Only confirmed addresses get optional email. */
@@ -95,6 +96,14 @@ export function NotificationsPage() {
                 checked={data.activity}
                 disabled={busy}
                 onCheckedChange={(activity) => void save({ activity })}
+              />
+              <ToggleRow
+                control="switch"
+                label="New releases"
+                description="When a project you watch publishes a new version. The bell on hungernet.dev shows them either way."
+                checked={data.releases}
+                disabled={busy}
+                onCheckedChange={(releases) => void save({ releases })}
               />
             </>
           )}

@@ -3,6 +3,7 @@ import { ApiClientError, settingsUrl } from "@hungernet/api-client";
 import { Button, Callout, CodeInput, Dialog, Field, Input, Spinner } from "@hungernet/ui";
 import { ShieldCheck } from "lucide-react";
 import { useAuth } from "./AuthProvider";
+import { confirmWithPasskey, PasskeyCancelledError, passkeysSupported } from "./passkeys";
 import { EMPTY_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorReady } from "./SecondFactor";
 
 /**
@@ -10,7 +11,8 @@ import { EMPTY_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorR
  *
  * Backend: routes guarded by `require_sudo` answer `403 {code: "sudo_required"}` until the
  * session holds a grant from `POST /auth/sudo` (password or a code by email, then an
- * authenticator or recovery code when the account has MFA). Grants last `SUDO_WINDOW_MINUTES` (default 5) or until revoked.
+ * authenticator or recovery code when the account has MFA) or from a passkey, which is enough
+ * by itself. Grants last `SUDO_WINDOW_MINUTES` (default 5) or until revoked.
  *
  * Frontend: wrap any sensitive call in `withSudo`:
  *
@@ -39,6 +41,7 @@ interface SudoStatus {
   mfa_required: boolean;
   password_required?: boolean;
   email_code_available?: boolean;
+  passkey_available?: boolean;
 }
 
 interface SudoContextValue {
@@ -139,7 +142,7 @@ export function useSudo() {
   return context;
 }
 
-type SudoStep = "loading" | "password" | "email" | "code" | "setup";
+type SudoStep = "loading" | "passkey" | "password" | "email" | "code" | "setup";
 
 interface SudoBody {
   password?: string;
@@ -148,7 +151,7 @@ interface SudoBody {
   recovery_code?: string;
 }
 
-/** Where to start: what the account has, strongest known first. */
+/** Where to start without a passkey: what the account has, strongest known first. */
 function firstStep(status: SudoStatus): SudoStep {
   if (status.password_required !== false) return "password";
   if (status.mfa_required) return "code";
@@ -168,6 +171,9 @@ function SudoDialog({
   const { client, user } = useAuth();
   const [step, setStep] = useState<SudoStep>("loading");
   const [canEmail, setCanEmail] = useState(false);
+  const [hasPasskey, setHasPasskey] = useState(false);
+  /** What to offer someone who can't use their passkey right now. */
+  const [otherWay, setOtherWay] = useState<SudoStep>("password");
   /** The first factor, once accepted; the authenticator step sends it along again. */
   const [proof, setProof] = useState<SudoBody>({});
   const [password, setPassword] = useState("");
@@ -187,8 +193,11 @@ function SudoDialog({
           onGranted(status);
           return;
         }
+        const passkey = Boolean(status.passkey_available) && passkeysSupported();
         setCanEmail(Boolean(status.email_code_available));
-        setStep(firstStep(status));
+        setHasPasskey(passkey);
+        setOtherWay(firstStep(status));
+        setStep(passkey ? "passkey" : firstStep(status));
       })
       .catch(() => active && setStep("password"));
     return () => {
@@ -204,6 +213,7 @@ function SudoDialog({
     try {
       await action();
     } catch (cause) {
+      if (cause instanceof PasskeyCancelledError) return;
       setError(cause instanceof Error ? cause.message : "Your identity could not be confirmed.");
     } finally {
       setBusy(false);
@@ -219,6 +229,10 @@ function SudoDialog({
 
   const submit = () =>
     run(async () => {
+      if (step === "passkey") {
+        onGranted(await confirmWithPasskey<SudoStatus>(client));
+        return;
+      }
       const first: SudoBody =
         step === "password" ? { password } : step === "email" ? { email_code: emailCode } : proof;
       const body = step === "code" ? { ...first, ...secondFactorBody(factor) } : first;
@@ -240,6 +254,7 @@ function SudoDialog({
   const secondStep = step === "code" && Object.keys(proof).length > 0;
   const descriptions: Record<SudoStep, string> = {
     loading: "Checking your session…",
+    passkey: `${why} Use your passkey to continue.`,
     password: `${why} Enter your password${user ? ` for @${user.username}` : ""} to continue.`,
     email: sentTo
       ? `We sent a six-digit code to ${sentTo}. Enter it to continue.`
@@ -247,15 +262,17 @@ function SudoDialog({
     code: secondStep
       ? "Now enter the code from your authenticator app."
       : `${why} Enter the code from your authenticator app to continue.`,
-    setup: `${why} To confirm it's you, your account needs a password, an authenticator app or a verified email address, and it has none of them yet.`,
+    setup: `${why} To confirm it's you, your account needs a password, an authenticator app, a passkey or a verified email address, and it has none of them yet.`,
   };
   const waitingToSend = step === "email" && !sentTo;
   const ready =
-    step === "password"
-      ? Boolean(password)
-      : step === "email"
-        ? emailCode.length === 6
-        : step === "code" && secondFactorReady(factor);
+    step === "passkey"
+      ? true
+      : step === "password"
+        ? Boolean(password)
+        : step === "email"
+          ? emailCode.length === 6
+          : step === "code" && secondFactorReady(factor);
 
   return (
     <Dialog
@@ -280,7 +297,13 @@ function SudoDialog({
             </Button>
           ) : (
             <Button type="submit" variant="primary" loading={busy} disabled={!waitingToSend && !ready}>
-              {waitingToSend ? "Email me a code" : step === "code" ? "Confirm" : "Continue"}
+              {waitingToSend
+                ? "Email me a code"
+                : step === "passkey"
+                  ? "Use your passkey"
+                  : step === "code"
+                    ? "Confirm"
+                    : "Continue"}
             </Button>
           )}
         </>
@@ -288,6 +311,12 @@ function SudoDialog({
     >
       {step === "loading" ? (
         <Spinner label="Loading" />
+      ) : step === "passkey" ? (
+        otherWay !== "setup" && (
+          <button type="button" className="hn-btn hn-btn--link hn-auth-switch" disabled={busy} onClick={() => switchTo(otherWay)}>
+            Confirm another way
+          </button>
+        )
       ) : step === "setup" ? (
         <p className="hn-hint">Add one under Sign-in &amp; security, then try again.</p>
       ) : step === "password" ? (
@@ -323,6 +352,11 @@ function SudoDialog({
         )
       ) : (
         <SecondFactorField id="sudo-code" autoFocus autoSubmit value={factor} onChange={setFactor} />
+      )}
+      {hasPasskey && !secondStep && step !== "passkey" && step !== "loading" && (
+        <button type="button" className="hn-btn hn-btn--link hn-auth-switch" disabled={busy} onClick={() => switchTo("passkey")}>
+          Use your passkey instead
+        </button>
       )}
       {step !== "setup" && <p className="hn-hint">Once confirmed, you won't be asked again for a few minutes.</p>}
       {error && <Callout tone="danger">{error}</Callout>}

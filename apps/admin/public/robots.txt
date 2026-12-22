@@ -1,0 +1,3 @@
+# Settings pages for people who are signed in: nothing to find here.
+User-agent: *
+Disallow: /

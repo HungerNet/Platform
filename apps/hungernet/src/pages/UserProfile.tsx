@@ -12,6 +12,7 @@ import { useApiQuery, useAuth, useLoader } from "@hungernet/auth";
 import type {
   FollowState,
   ProfileLink,
+  ProfilePlayer,
   ProjectSummary,
   PublicProfile,
   UserReportReason,
@@ -24,12 +25,14 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  formatStat,
   GithubIcon,
   IconButton,
   LoadingState,
   Markdown,
   ModrinthIcon,
   NotFoundState,
+  PlayerHead,
   PRESENCE_LABELS,
   PresenceIndicator,
   Select,
@@ -253,6 +256,7 @@ export function UserProfile() {
                 ))}
               </ul>
             )}
+            {profile.minecraft && profile.minecraft.length > 0 && <MinecraftPlayers players={profile.minecraft} />}
             <ProfileStatsRow profile={profile} />
           </div>
         )}
@@ -386,6 +390,32 @@ export function UserProfile() {
         />
       </div>
     </div>
+  );
+}
+
+/* ── Minecraft ─────────────────────────────────────────────────────────────────────── */
+
+/** The players they linked and chose to show. */
+function MinecraftPlayers({ players }: { players: ProfilePlayer[] }) {
+  return (
+    <ul className="hub-profile-players" aria-label="Minecraft">
+      {players.map((player) => {
+        const body = (
+          <>
+            <PlayerHead name={player.name} skin={player.skin} size={32} />
+            <span>
+              <strong>{player.name}</strong>
+              <span className="hn-subtle">
+                {player.play_seconds != null && player.server
+                  ? `${formatStat(player.play_seconds, "duration")} on ${player.server}`
+                  : (player.server ?? "Minecraft")}
+              </span>
+            </span>
+          </>
+        );
+        return <li key={player.uuid}>{player.url ? <a href={player.url}>{body}</a> : <span>{body}</span>}</li>;
+      })}
+    </ul>
   );
 }
 

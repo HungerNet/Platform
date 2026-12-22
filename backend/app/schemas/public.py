@@ -79,6 +79,24 @@ class UserReportResponse(BaseModel):
     user_id: str
 
 
+class ProfilePlayer(BaseModel):
+    """A linked player on a HungerNet profile."""
+
+    uuid: str
+    name: str
+    edition: str
+    skin: str | None = None
+    server: str | None = None
+    play_seconds: int | None = None
+    # Their page on the server's site.
+    url: str | None = None
+
+
+class SitemapEntry(BaseModel):
+    path: str
+    updated_at: datetime | None = None
+
+
 class PublicProfileResponse(BaseModel):
     id: str
     username: str
@@ -98,6 +116,8 @@ class PublicProfileResponse(BaseModel):
     joined_at: datetime | None = None
     badges: list[ProfileBadge] = Field(default_factory=list)
     stats: ProfileStats = Field(default_factory=lambda: ProfileStats())
+    # Linked Minecraft accounts they chose to show.
+    minecraft: list[ProfilePlayer] = Field(default_factory=list)
     # Privacy switches, so clients skip sections the person hides.
     show_starred: bool = True
     show_teams: bool = True

@@ -209,6 +209,8 @@ class EmailPreferencesResponse(BaseModel):
     """Alerts about sign-ins from a new device."""
     activity: bool
     """Project offers, team invitations and the like."""
+    releases: bool
+    """New releases of projects they watch."""
     available: bool
     """Whether the platform can send email at all."""
     verified: bool
@@ -218,6 +220,7 @@ class EmailPreferencesResponse(BaseModel):
 class EmailPreferencesUpdate(BaseModel):
     sign_in: bool | None = None
     activity: bool | None = None
+    releases: bool | None = None
 
 
 class LinkedIdentityResponse(BaseModel):

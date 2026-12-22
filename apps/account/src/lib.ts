@@ -2,6 +2,8 @@ import type { ProfileGradient, ProfileLink } from "@hungernet/types";
 import { SudoCancelledError, useApiQuery } from "@hungernet/auth";
 import { ApiClientError } from "@hungernet/api-client";
 
+export { relativeTime } from "@hungernet/ui";
+
 export interface ProfileRecord {
   id?: string;
   username: string;
@@ -43,25 +45,6 @@ export function formatDateTime(value: string | null | undefined): string {
 
 export function formatDate(value: string | null | undefined): string {
   return value ? dateOnly.format(new Date(value)) : "—";
-}
-
-/** "3 minutes ago" style relative time. */
-export function relativeTime(value: string | null | undefined): string {
-  if (!value) return "never";
-  const seconds = Math.round((new Date(value).getTime() - Date.now()) / 1000);
-  const units: Array<[Intl.RelativeTimeFormatUnit, number]> = [
-    ["year", 31536000],
-    ["month", 2592000],
-    ["week", 604800],
-    ["day", 86400],
-    ["hour", 3600],
-    ["minute", 60],
-  ];
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-  for (const [unit, size] of units) {
-    if (Math.abs(seconds) >= size) return format.format(Math.round(seconds / size), unit);
-  }
-  return "just now";
 }
 
 /** User-facing message for a failed request; null for a cancelled sudo prompt. */

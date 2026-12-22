@@ -64,6 +64,20 @@ export interface PublicProfile {
   stats: ProfileStats;
   show_starred: boolean;
   show_teams: boolean;
+  /** Linked Minecraft accounts they chose to show. */
+  minecraft?: ProfilePlayer[];
+}
+
+/** A linked player on a HungerNet profile. */
+export interface ProfilePlayer {
+  uuid: string;
+  name: string;
+  edition: MinecraftEdition;
+  skin: string | null;
+  server: string | null;
+  play_seconds: number | null;
+  /** Their page on the server's site. */
+  url: string | null;
 }
 
 export type ProfileLinkKind =
@@ -298,6 +312,24 @@ export interface ProjectRelease {
   download_url: string | null;
   published_at: string;
   updated_at: string | null;
+  /** Where an imported release came from. */
+  source?: ReleaseSource | null;
+}
+
+export type ReleaseSource = "github" | "modrinth";
+
+/** `GET /projects/{id}/releases/source`: where a project's releases come from. */
+export interface ReleaseImport {
+  source: ReleaseSource | null;
+  /** The sources the project's links allow. */
+  available: ReleaseSource[];
+  checked_at: string | null;
+  error: string | null;
+}
+
+/** `GET /projects/{id}/watch`. */
+export interface WatchState {
+  watching: boolean;
 }
 
 export interface SourceStats {
@@ -385,6 +417,133 @@ export interface AppGrant {
   created_at: string;
   last_used_at: string;
   active_sessions: number;
+}
+
+/** `GET /auth/passkeys`. */
+export interface Passkey {
+  id: string;
+  name: string;
+  /** Synced by a password manager or platform account, rather than stuck on one device. */
+  backed_up: boolean;
+  created_at: string;
+  last_used_at: string | null;
+}
+
+/** Something in the bell (`GET /notifications`). */
+export interface InboxItem {
+  id: string;
+  /** `release`, `minecraft`, `transfer`, `team`, ...: decides the icon. */
+  kind: string;
+  title: string;
+  body: string | null;
+  url: string | null;
+  image_url: string | null;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface InboxPage {
+  items: InboxItem[];
+  unread: number;
+  more: boolean;
+}
+
+export type MinecraftEdition = "java" | "bedrock";
+/** How to show a statistic: seconds, centimetres, or a plain number. */
+export type StatUnit = "duration" | "distance" | "count";
+
+export interface MinecraftBoard {
+  key: string;
+  label: string;
+  unit: StatUnit;
+}
+
+/** `GET /minecraft/servers/{key}`. */
+export interface MinecraftServerStatus {
+  key: string;
+  name: string;
+  address: string | null;
+  /** `null`: not measured lately. */
+  online: boolean | null;
+  players: number | null;
+  max_players: number | null;
+  minecraft_version: string | null;
+  /** Players with statistics; 0 until the server's mod is connected. */
+  known_players: number;
+  boards: MinecraftBoard[];
+}
+
+export type HistoryRange = "24h" | "7d" | "30d" | "90d" | "1y";
+
+export interface PlayerCountPoint {
+  /** Start of the bucket. */
+  at: string;
+  average: number;
+  peak: number;
+  /** Share of the bucket the server was up, 0 to 1. */
+  uptime: number;
+}
+
+/** `GET /minecraft/servers/{key}/history`. */
+export interface PlayerCountHistory {
+  range: HistoryRange;
+  bucket_minutes: number;
+  points: PlayerCountPoint[];
+  uptime: number | null;
+  average: number | null;
+  peak: number | null;
+  peak_at: string | null;
+  since: string | null;
+}
+
+export interface MinecraftPlayer {
+  uuid: string;
+  name: string;
+  edition: MinecraftEdition;
+  /** The texture's id on textures.minecraft.net. */
+  skin: string | null;
+  /** Their HungerNet profile, when they show it. */
+  profile: ProfilePerson | null;
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  value: number;
+  player: MinecraftPlayer;
+}
+
+/** `GET /minecraft/servers/{key}/leaderboards/{board}`. */
+export interface Leaderboard {
+  board: MinecraftBoard;
+  total: number;
+  entries: LeaderboardEntry[];
+}
+
+/** `GET /minecraft/servers/{key}/players/{name}`. */
+export interface MinecraftPlayerDetail extends MinecraftPlayer {
+  server: string;
+  first_seen: string;
+  last_seen: string;
+  ranked_players: number;
+  stats: Array<MinecraftBoard & { value: number; rank: number | null }>;
+  jumps: number;
+  damage_dealt: number;
+  items_crafted: number;
+  /** The highest few, e.g. `{"minecraft:stone": 120}`. */
+  top_mined: Record<string, number>;
+  top_killed: Record<string, number>;
+}
+
+/** One of your linked players (`GET /users/me/minecraft`). */
+export interface LinkedPlayer {
+  uuid: string;
+  name: string;
+  edition: MinecraftEdition;
+  skin: string | null;
+  /** Off the leaderboards, with no player page. */
+  hidden: boolean;
+  show_on_profile: boolean;
+  linked_at: string | null;
 }
 
 export interface ApiError {

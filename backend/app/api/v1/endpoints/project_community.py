@@ -8,11 +8,14 @@ Signed in
   GET  /projects/pins                     ids you pinned to your profile (in order)
   PUT  /projects/pins                     replace them (up to 6 projects you own or maintain)
   GET|PUT|DELETE /projects/{id}/star      your star on a public project
+  GET|PUT|DELETE /projects/{id}/watch     hear about its releases (bell and email)
   POST /projects/{id}/reports             report a public project to moderators
 
 Editors (owner, maintainer, team member, moderator)
   GET    /projects/{id}/releases/all      every release, for the editor
   POST   /projects/{id}/releases          · PUT|DELETE /projects/{id}/releases/{release_id}
+  GET|PUT /projects/{id}/releases/source  import releases from GitHub or Modrinth
+  POST   /projects/{id}/releases/import   · check the source now
   POST   /projects/{id}/images            upload a screenshot (raw image body, ?caption=)
   PATCH  /projects/{id}/images/{image_id} caption · DELETE removes
   PUT    /projects/{id}/images/order      reorder
@@ -32,6 +35,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_db, require_csrf
 from app.db.models import (
+    RELEASE_SOURCES,
     AuditEvent,
     Project,
     ProjectImage,
@@ -39,6 +43,7 @@ from app.db.models import (
     ProjectRelease,
     ProjectReport,
     ProjectStar,
+    ProjectWatch,
     Team,
     User,
 )
@@ -50,11 +55,15 @@ from app.schemas.project import (
     ProjectStatsResponse,
     ProjectTeamRequest,
     ReleaseResponse,
+    ReleaseSourceRequest,
+    ReleaseSourceResponse,
     ReleaseWriteRequest,
     ReportRequest,
     SourceStats,
     StarResponse,
+    WatchResponse,
 )
+from app.services import inbox, release_import, throttle
 from app.services.media_service import delete_image, read_upload, write_image
 from app.services.project_service import (
     Viewer,
@@ -74,7 +83,8 @@ mutation = [Depends(require_csrf)]
 
 MAX_PINS = 6
 MAX_IMAGES = 24
-MAX_RELEASES = 500
+MAX_RELEASES = release_import.MAX_RELEASES
+MAX_WATCHED = 500
 # Reports one account may file per day, to keep the moderation queue usable.
 MAX_REPORTS_PER_DAY = 10
 
@@ -198,6 +208,51 @@ async def remove_star(
     return await _star_state(db, project.id, user.id)
 
 
+# Watching ---------------------------------------------------------------------------------
+
+
+@router.get("/projects/{project_id}/watch", response_model=WatchResponse)
+async def get_watch(
+    project_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> WatchResponse:
+    project = await _public_project(db, project_id)
+    return WatchResponse(watching=await db.get(ProjectWatch, (user.id, project.id)) is not None)
+
+
+@router.put("/projects/{project_id}/watch", response_model=WatchResponse, dependencies=mutation)
+async def watch(
+    project_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> WatchResponse:
+    user_id = user.id
+    project = await _public_project(db, project_id)
+    if await db.get(ProjectWatch, (user_id, project.id)) is None:
+        count = await db.scalar(
+            select(func.count()).select_from(ProjectWatch).where(ProjectWatch.user_id == user_id)
+        )
+        if (count or 0) >= MAX_WATCHED:
+            raise HTTPException(
+                status_code=422, detail=f"You can watch up to {MAX_WATCHED} projects"
+            )
+        db.add(ProjectWatch(user_id=user_id, project_id=project.id))
+        await db.commit()
+    return WatchResponse(watching=True)
+
+
+@router.delete("/projects/{project_id}/watch", response_model=WatchResponse, dependencies=mutation)
+async def unwatch(
+    project_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> WatchResponse:
+    user_id = user.id
+    project = await load_project(db, project_id)
+    await db.execute(
+        delete(ProjectWatch).where(
+            ProjectWatch.user_id == user_id, ProjectWatch.project_id == project.id
+        )
+    )
+    await db.commit()
+    return WatchResponse(watching=False)
+
+
 # Releases ---------------------------------------------------------------------------------
 
 
@@ -211,6 +266,7 @@ def _release(release: ProjectRelease) -> ReleaseResponse:
         download_url=release.download_url,
         published_at=release.published_at,
         updated_at=release.updated_at,
+        source=release.external_id.split(":", 1)[0] if release.external_id else None,
     )
 
 
@@ -237,6 +293,100 @@ async def editor_releases(
     project = await load_project(db, project_id)
     ensure_can_edit(project, viewer)  # type: ignore[arg-type]
     return await _releases(db, project.id)
+
+
+def _release_source(project: Project) -> ReleaseSourceResponse:
+    return ReleaseSourceResponse(
+        source=project.release_source,
+        available=[
+            source for source in RELEASE_SOURCES if release_import.linked_to(project, source)
+        ],
+        checked_at=project.releases_checked_at,
+        error=project.release_import_error,
+    )
+
+
+@router.get("/projects/{project_id}/releases/source", response_model=ReleaseSourceResponse)
+async def get_release_source(
+    project_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> ReleaseSourceResponse:
+    viewer = Viewer.of(user)
+    assert viewer is not None
+    project = await load_project(db, project_id)
+    ensure_can_edit(project, viewer)
+    return _release_source(project)
+
+
+@router.put(
+    "/projects/{project_id}/releases/source",
+    response_model=ReleaseSourceResponse,
+    dependencies=mutation,
+)
+async def set_release_source(
+    project_id: str,
+    payload: ReleaseSourceRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ReleaseSourceResponse:
+    """Start importing (the first import runs right away), switch source, or stop (``null``).
+
+    Stopping keeps what was imported. Switching drops the old source's releases nobody edited,
+    so a version published in both places isn't listed twice.
+    """
+    viewer = Viewer.of(user)
+    assert viewer is not None
+    project = await load_project(db, project_id)
+    ensure_can_edit(project, viewer)
+    source = payload.source
+    if source == project.release_source:
+        return _release_source(project)
+    if source and release_import.linked_to(project, source) is None:
+        name = release_import.SOURCE_NAMES[source]
+        raise HTTPException(status_code=422, detail=f"Add a {name} link to the project first")
+    if source:
+        await db.execute(
+            delete(ProjectRelease).where(
+                ProjectRelease.project_id == project.id,
+                ProjectRelease.external_id.is_not(None),
+                ProjectRelease.external_id.not_like(f"{source}:%"),
+                ProjectRelease.edited.is_(False),
+            )
+        )
+    project.release_source = source
+    project.release_import_error = None
+    project.releases_imported_from = None
+    _audit(
+        db,
+        viewer,
+        "project.release_source_changed",
+        project,
+        f"Imports releases from {release_import.SOURCE_NAMES[source]}"
+        if source
+        else "Stopped importing releases",
+    )
+    await db.commit()
+    await release_import.import_releases(db, project)
+    return _release_source(project)
+
+
+@router.post(
+    "/projects/{project_id}/releases/import",
+    response_model=ReleaseSourceResponse,
+    dependencies=mutation,
+)
+async def import_releases_now(
+    project_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> ReleaseSourceResponse:
+    viewer = Viewer.of(user)
+    assert viewer is not None
+    project = await load_project(db, project_id)
+    ensure_can_edit(project, viewer)
+    if project.release_source is None:
+        raise HTTPException(status_code=409, detail="Choose where to import releases from first")
+    if not await throttle.allow("release-import", project.id, limit=6, window_seconds=600):
+        raise throttle.too_many_attempts(await throttle.retry_after("release-import", project.id))
+    await release_import.import_releases(db, project)
+    return _release_source(project)
 
 
 async def _release_of(db: AsyncSession, project: Project, release_id: str) -> ProjectRelease:
@@ -281,6 +431,8 @@ async def create_release(
     )
     db.add(release)
     _audit(db, viewer, "project.release_created", project, f"Released {payload.version}")
+    await db.flush()
+    await inbox.announce_releases(db, project, [release], by=viewer.id)
     await db.commit()
     await db.refresh(release)
     return _release(release)
@@ -310,6 +462,8 @@ async def update_release(
     release.download_url = payload.download_url
     if payload.published_at is not None:
         release.published_at = payload.published_at
+    if release.external_id:
+        release.edited = True  # imports leave it alone from now on
     await db.commit()
     await db.refresh(release)
     return _release(release)
@@ -330,6 +484,9 @@ async def delete_release(
     ensure_can_edit(project, viewer)
     release = await _release_of(db, project, release_id)
     _audit(db, viewer, "project.release_deleted", project, f"Deleted release {release.version}")
+    if release.external_id:
+        # Or the next import would bring it back.
+        project.releases_ignored = [*(project.releases_ignored or []), release.external_id][-500:]
     await db.delete(release)
     await db.commit()
 

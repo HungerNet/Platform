@@ -20,7 +20,7 @@ from sqlalchemy import Table, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import Base
-from app.db.models import Project, ProjectMember, User
+from app.db.models import MinecraftServer, Project, ProjectMember, User
 from app.services.media_service import MediaKind, stored_file
 
 # Never exported, whatever table they're in: hashes, secrets, delivery internals.
@@ -57,6 +57,15 @@ SOURCES = (
     Source("user_roles", "user_id", "roles", "Roles you hold"),
     Source("user_permissions", "user_id", "permissions", "Extra permissions you were given"),
     Source("team_members", "user_id", "teams", "Teams you're in"),
+    Source("passkeys", "user_id", "passkeys", "Passkeys you added (their public details)"),
+    Source(
+        "minecraft_players",
+        "user_id",
+        "minecraft",
+        "Minecraft accounts you linked, and their statistics",
+    ),
+    Source("project_watches", "user_id", "watched_projects", "Projects you watch"),
+    Source("notifications", "user_id", "notifications", "Notifications from the last months"),
     Source("user_follows", "follower_id", "following", "People you follow"),
     Source("user_follows", "followee_id", "followers", "People who follow you"),
     Source("project_stars", "user_id", "starred_projects", "Projects you starred"),
@@ -176,6 +185,24 @@ async def _projects(
     return projects, images
 
 
+async def _add_statistics(db: AsyncSession, players: list[dict[str, Any]]) -> None:
+    """What each linked player did on each server. That table knows players, not accounts."""
+    table = Base.metadata.tables["minecraft_stats"]
+    result = await db.execute(
+        select(MinecraftServer.name.label("server"), *table.columns)
+        .join(MinecraftServer, MinecraftServer.id == table.c.server_id)
+        .where(table.c.player_uuid.in_([player["uuid"] for player in players]))
+        .order_by(MinecraftServer.name)
+    )
+    rows = [dict(row) for row in result.mappings()]
+    for player in players:
+        player["statistics"] = [
+            {key: value for key, value in row.items() if key not in ("server_id", "player_uuid")}
+            for row in rows
+            if row["player_uuid"] == player["uuid"]
+        ]
+
+
 async def collect(db: AsyncSession, user: User) -> tuple[dict[str, Any], list[Path]]:
     """Every JSON document of the export by file name, and the image files to include."""
     account = {
@@ -188,6 +215,7 @@ async def collect(db: AsyncSession, user: User) -> tuple[dict[str, Any], list[Pa
     documents["projects"], project_images = await _projects(db, user.id)
     for source in SOURCES:
         documents[source.file] = await _rows(db, source, user.id)
+    await _add_statistics(db, documents["minecraft"])
     wanted: list[tuple[str | None, MediaKind]] = [
         (user.avatar_url, "avatars"),
         (user.profile_background_url, "backgrounds"),

@@ -10,10 +10,11 @@ from typing import Any
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.db.models import BackupRun
-from app.services import error_tracking
+from app.db.models import BackupRun, MinecraftLinkCode, OAuthTransaction
+from app.services import error_tracking, inbox
 from app.services.backup import service as backups
 from app.services.email.service import purge as purge_email
+from app.services.minecraft import monitor as minecraft_monitor
 
 logger = logging.getLogger("hungernet.api")
 
@@ -25,6 +26,12 @@ async def purge(session_factory: Any) -> None:
     async with session_factory() as db:
         await purge_email(db)
         await error_tracking.purge(db)
+        await inbox.purge(db)
+        await minecraft_monitor.purge(db)
+        # Sign-in and linking steps nobody finished.
+        yesterday = datetime.now(UTC) - timedelta(days=1)
+        for model in (OAuthTransaction, MinecraftLinkCode):
+            await db.execute(delete(model).where(model.expires_at < yesterday))
         kept = select(BackupRun.id).order_by(BackupRun.started_at.desc()).limit(backups.RUNS_KEPT)
         ids = list(await db.scalars(kept))
         if len(ids) == backups.RUNS_KEPT:

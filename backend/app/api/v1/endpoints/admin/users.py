@@ -25,6 +25,7 @@ from app.db.models import (
     AppRefreshToken,
     AuditEvent,
     OAuthTransaction,
+    Passkey,
     Role,
     User,
 )
@@ -183,6 +184,8 @@ async def update_user(
     if updates.get("totp_enabled") is False and user.totp_enabled:
         await notifications.security_notice(db, user, "mfa_disabled")
         await mfa_service.disable_mfa(db, user)
+        if user.password_hash:  # or the account would have no way in
+            await db.execute(delete(Passkey).where(Passkey.user_id == user.id))
         # An MFA reset ends every session so the account signs in (and re-enrols) again.
         await AuthService.revoke_sessions(db, [user.id])
     if "email" in updates and updates["email"] != user.email:

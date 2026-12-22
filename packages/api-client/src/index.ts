@@ -540,6 +540,13 @@ export {
 export type { AppDefinition, AppId, AppKind, DeploymentMode, DomainConfig, ProjectLocation } from "./domains";
 export { reportError, startErrorReporting } from "./errors";
 export type { ErrorReportDetails } from "./errors";
+export {
+  fetchLeaderboard,
+  fetchMinecraftPlayer,
+  fetchMinecraftServer,
+  fetchPlayerCounts,
+  searchMinecraftPlayers,
+} from "./minecraft";
 export { applySiteTheme, isSiteId, SITES, siteName } from "./sites";
 export type { SiteId } from "./sites";
 export {

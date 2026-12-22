@@ -5,8 +5,10 @@ import { CopyIpButton } from "../components/CopyIp";
 import { JoinActions } from "../components/JoinActions";
 import { LiveStatusView } from "../components/LiveStatus";
 import { ServerCard } from "../components/ServerCard";
+import { TopPlayers } from "../components/TopPlayers";
 import { COMPARISON } from "../content";
 import { DISCORD_URL, SERVER_ADDRESS, useServerStatus } from "../server";
+import { useServer } from "../stats";
 
 const HIGHLIGHTS = [
   {
@@ -50,6 +52,8 @@ const COMPARE_PREVIEW = [
 export function Home() {
   usePageTitle("Hunger SMP");
   const status = useServerStatus();
+  // Only once the server reports its players.
+  const ranked = (useServer().data?.known_players ?? 0) > 0;
 
   return (
     <>
@@ -179,6 +183,22 @@ export function Home() {
           </div>
         </div>
       </section>
+
+      {ranked && (
+        <section className="hn-band smp-band">
+          <div className="hn-container smp-compare-teaser">
+            <div className="hn-band-head">
+              <span className="smp-label">Leaderboards</span>
+              <h2>Meet the regulars.</h2>
+              <p>Every player has a page with their play time, kills and more.</p>
+              <Button asChild variant="ghost" trailingIcon={<ArrowRight />} className="smp-compare-link">
+                <Link to="/leaderboards">See the leaderboards</Link>
+              </Button>
+            </div>
+            <TopPlayers board="playtime" />
+          </div>
+        </section>
+      )}
 
       <section className="hn-band smp-band">
         <div className="hn-container">

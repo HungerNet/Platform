@@ -1,0 +1,149 @@
+"""Minecraft servers, their players, and the players' linked HungerNet accounts.
+
+The server's own mod (Hunger SMP Link) reports players and statistics with the server's token;
+the API measures whether the server is up and how many people are on it.
+"""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from app.db.base import Base
+
+MINECRAFT_EDITIONS = ("java", "bedrock")
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+class MinecraftServer(Base):
+    __tablename__ = "minecraft_servers"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    # Used in URLs, e.g. ``hungersmp``.
+    key: Mapped[str] = mapped_column(String(48), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # Where its player pages are, e.g. ``https://hungersmp.com``.
+    website_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    monitored: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # The mod's bearer token, hashed. Null until one is made in the admin app.
+    token_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    token_created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # The mod's last report: the most direct answer to "is it up, and who's on".
+    reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reported_players: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reported_max_players: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    platform: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    minecraft_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    mod_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+
+
+class MinecraftSample(Base):
+    """One measurement of a server. No row means nobody was measuring, not that it was down."""
+
+    __tablename__ = "minecraft_samples"
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    # Minutes since 1970: compact, and groups into buckets the same way on every database.
+    minute: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    online: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    players: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_players: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+class MinecraftPlayer(Base):
+    __tablename__ = "minecraft_players"
+
+    uuid: Mapped[str] = mapped_column(String(36), primary_key=True)
+    name: Mapped[str] = mapped_column(String(32), nullable=False)
+    name_lower: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    edition: Mapped[str] = mapped_column(String(8), default="java", nullable=False)
+    # Hidden players have no statistics here and show up nowhere public.
+    hidden: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # The skin's id on textures.minecraft.net, looked up now and then.
+    skin: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    skin_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    linked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Whether the player page and the HungerNet profile point at each other.
+    show_on_profile: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+
+    user = relationship("User", lazy="joined")
+
+
+class MinecraftStats(Base):
+    """A player's totals on one server."""
+
+    __tablename__ = "minecraft_stats"
+    __table_args__ = tuple(
+        Index(f"ix_minecraft_stats_{column}", "server_id", column)
+        for column in (
+            "play_seconds",
+            "deaths",
+            "player_kills",
+            "mob_kills",
+            "distance_cm",
+            "blocks_mined",
+        )
+    )
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    player_uuid: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_players.uuid", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    first_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_seen: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    play_seconds: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    deaths: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    player_kills: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    mob_kills: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    distance_cm: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    blocks_mined: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    # Shown on the player's page only: jumps, damage dealt, most mined blocks, most killed mobs.
+    details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+
+    player: Mapped[MinecraftPlayer] = relationship(lazy="joined")
+
+
+class MinecraftLinkCode(Base):
+    """The code ``/link`` shows in game, to enter on the account site."""
+
+    __tablename__ = "minecraft_link_codes"
+
+    code_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    player_uuid: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_players.uuid", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_servers.id", ondelete="CASCADE"), nullable=False
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

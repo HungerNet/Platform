@@ -6,11 +6,16 @@ import { DISCORD_URL } from "./server";
 import { Faq } from "./pages/Faq";
 import { Home } from "./pages/Home";
 import { Info } from "./pages/Info";
+import { Leaderboards } from "./pages/Leaderboards";
+import { Player } from "./pages/Player";
+import { Players } from "./pages/Players";
 import { Rules } from "./pages/Rules";
 
 const NAV = [
   { to: "/", label: "Home", end: true },
   { to: "/info", label: "Info" },
+  { to: "/players", label: "Players" },
+  { to: "/leaderboards", label: "Leaderboards" },
   { to: "/rules", label: "Rules" },
   { to: "/faq", label: "FAQ" },
 ];
@@ -57,6 +62,9 @@ export function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/info" element={<Info />} />
+            <Route path="/players" element={<Players />} />
+            <Route path="/players/:name" element={<Player />} />
+            <Route path="/leaderboards" element={<Leaderboards />} />
             <Route path="/rules" element={<Rules />} />
             <Route path="/faq" element={<Faq />} />
             <Route path="*" element={<NotFoundState homeLabel="Back to Hunger SMP" />} />

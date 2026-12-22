@@ -25,7 +25,16 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -48,6 +57,7 @@ PROJECT_CATEGORIES = (
 )
 MEMBER_ROLES = ("owner", "maintainer")
 RELEASE_CHANNELS = ("release", "beta", "alpha")
+RELEASE_SOURCES = ("github", "modrinth")
 REPORT_REASONS = ("spam", "malware", "copyright", "inappropriate", "impersonation", "other")
 REPORT_STATUSES = ("open", "resolved", "dismissed")
 # How long an ownership offer stays open before it lapses.
@@ -229,6 +239,17 @@ class Project(Base):
     stats_fetched_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Where releases are imported from (``github`` or ``modrinth``, following that link), when
+    # that was last tried, and what went wrong. See ``release_import``.
+    release_source: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
+    releases_checked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # The repository or project the last successful import read; null until one succeeded.
+    releases_imported_from: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    release_import_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    # Imported releases an editor deleted: they stay deleted.
+    releases_ignored: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
 
     team = relationship("Team", lazy="joined")
     images: Mapped[list[ProjectImage]] = relationship(
@@ -269,6 +290,9 @@ class ProjectRelease(Base):
     """A version in a project's changelog."""
 
     __tablename__ = "project_releases"
+    __table_args__ = (
+        UniqueConstraint("project_id", "external_id", name="uq_project_releases_external_id"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     project_id: Mapped[str] = mapped_column(
@@ -283,6 +307,10 @@ class ProjectRelease(Base):
     author_id: Mapped[str | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
+    # Imported releases: which one it is at the source (``github:123``), and whether an editor
+    # changed it here (imports leave those alone).
+    external_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    edited: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     published_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, nullable=False, index=True
     )

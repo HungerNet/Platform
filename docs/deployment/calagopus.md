@@ -42,6 +42,8 @@ The API itself then seeds system roles and creates the superuser if it doesn't e
 | `SESSION_EXPIRY_DAYS`, `SUDO_WINDOW_MINUTES` | `90`, `5` | Session tuning |
 | `TRUSTED_PROXIES`, `PROXY_SHARED_SECRET` | `cloudflare`, empty | Finding the visitor's address ([../security.md](../security.md)) |
 | `EMAIL_ENABLED` | `true` | Email ([../email.md](../email.md)) |
+| `GITHUB_TOKEN` | empty | Optional: more GitHub requests for release imports ([../environment.md](../environment.md)) |
+| `MINECRAFT_MONITOR_ENABLED` | `true` | Player counts over time ([../minecraft.md](../minecraft.md)) |
 | `BACKUP_*` | on, daily, `/home/container/data/backups` | [../backups.md](../backups.md) |
 | `LOG_LEVEL` | `INFO` | Runtime |
 

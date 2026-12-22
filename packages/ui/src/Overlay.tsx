@@ -346,14 +346,16 @@ export interface PopoverProps {
   align?: "start" | "center" | "end";
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  className?: string;
+  "aria-label"?: string;
 }
 
-export function Popover({ trigger, children, align = "start", open, onOpenChange }: PopoverProps) {
+export function Popover({ trigger, children, align = "start", open, onOpenChange, className, ...aria }: PopoverProps) {
   return (
     <RadixPopover.Root open={open} onOpenChange={onOpenChange}>
       <RadixPopover.Trigger asChild>{trigger}</RadixPopover.Trigger>
       <RadixPopover.Portal>
-        <RadixPopover.Content className="hn-popover" align={align} sideOffset={6} collisionPadding={8}>
+        <RadixPopover.Content className={cx("hn-popover", className)} align={align} sideOffset={6} collisionPadding={8} {...aria}>
           {children}
         </RadixPopover.Content>
       </RadixPopover.Portal>

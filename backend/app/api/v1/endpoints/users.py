@@ -55,7 +55,7 @@ from app.schemas.user import (
     UserMeResponse,
     UserUpdateRequest,
 )
-from app.services import account_tokens, mfa_service, notifications, throttle
+from app.services import account_tokens, mfa_service, notifications, passkeys, throttle
 from app.services.account_deletion import DeletionPlan, delete_account, deletion_plan
 from app.services.auth_service import AuthFlowError, AuthService
 from app.services.email import email_available
@@ -517,7 +517,11 @@ async def unlink_identity(
     identity_count = await db.scalar(
         select(func.count()).select_from(Identity).where(Identity.user_id == user.id)
     )
-    if (identity_count or 0) <= 1 and not user.password_hash:
+    if (
+        (identity_count or 0) <= 1
+        and not user.password_hash
+        and not await passkeys.count_for(db, user.id)
+    ):
         raise HTTPException(status_code=409, detail="Cannot remove the last sign-in method")
     db.add(
         AuditEvent(

@@ -15,6 +15,7 @@ Tests run against in-memory SQLite with foreign keys on; `conftest.py` provides 
 | Username generation | `test_username_service.py` |
 | PKCE app authorization, tokens, refresh rotation | `test_app_authorization.py` |
 | OAuth providers incl. Microsoft tenants | `test_oauth_providers.py` |
+| Passkeys: adding, signing in, Sudo Mode, forged and replayed answers (`authenticator.py` is a software passkey) | `test_passkeys.py` |
 | Sudo Mode | `test_sudo_mode.py`, `test_user_email_update.py` |
 | Presence | `test_presence.py` |
 | Projects (catalog, publication, per-site order, taxonomy) | `test_projects.py` |
@@ -31,6 +32,8 @@ Tests run against in-memory SQLite with foreign keys on; `conftest.py` provides 
 | Error tracking | `test_error_tracking.py` |
 | Data export (including that no table is forgotten) · account deletion | `test_data_export.py`, `test_account_deletion.py` |
 | Terms acceptance · profiles · teams, releases and reports · ownership offers | `test_legal_acceptance.py`, `test_profiles.py`, `test_project_community.py`, `test_project_transfers.py` |
+| Importing releases, watching, the notification inbox | `test_releases.py` |
+| Minecraft: the mod's API, linking, leaderboards, pinging, player count history | `test_minecraft.py` |
 | Whole requests through the middleware · health · request schemas | `test_http.py`, `test_health.py`, `test_user_schemas.py` |
 
 Migrations: `uv run alembic upgrade head && uv run alembic check` against a real PostgreSQL verifies the squashed history matches the models.
@@ -51,7 +54,7 @@ pnpm e2e                                   # everything
 pnpm --filter @hungernet/e2e exec playwright test account --ui
 ```
 
-Starts a real API on port 8100 with an empty database and the Account, Admin and hub dev servers, then goes through whole journeys: sign-up and confirming an address, resetting a password, two-factor and recovery codes, downloading your data, setting up email in Admin, errors, backups, and publishing a project. Emails are read from the folder the API writes them to.
+Starts a real API on port 8100 with an empty database and the Account, Admin and hub dev servers, then goes through whole journeys: sign-up and confirming an address, resetting a password, two-factor and recovery codes, downloading your data, passkeys (with Chrome's virtual authenticator), setting up email in Admin, errors, backups, connecting a Minecraft server and linking a player, publishing a project, and hearing about a watched project's release. Emails are read from the folder the API writes them to.
 
 - Uses the Chrome on your computer (`E2E_BROWSER=msedge` for Edge); CI installs Chromium.
 - The database is SQLite, or the empty PostgreSQL database in `E2E_DATABASE_URL`, as in CI.

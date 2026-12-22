@@ -14,6 +14,7 @@ interface Subscription {
 const LABELS: Record<string, string> = {
   sign_in: "new sign-in alerts",
   activity: "project and team activity",
+  releases: "new releases of projects you watch",
 };
 
 /** `/unsubscribe#token=…`: stop one kind of optional email, without signing in. */

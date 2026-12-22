@@ -47,6 +47,9 @@ export {
   Sheet,
 } from "./Overlay";
 export type { ConfirmDialogProps, ConfirmOptions, DialogProps, MenuItemProps, MenuProps } from "./Overlay";
+export { formatStat, prettyId } from "./minecraft";
+export { PlayerHead } from "./PlayerHead";
+export type { PlayerHeadProps } from "./PlayerHead";
 export { CATEGORY_LABELS, ProjectCard, ProjectIcon, resolveProjectIconUrl } from "./ProjectCard";
 export type { ProjectCardProps } from "./ProjectCard";
 export { UIProvider, useConfirm, useToast } from "./Provider";
@@ -54,4 +57,5 @@ export type { ConfirmFn, ConfirmRequest, ToastFn, ToastOptions, ToastTone } from
 export { EmptyState, ErrorState, errorMessage, LoadingState, NotFoundState } from "./States";
 export type { ErrorStateProps, StateProps } from "./States";
 export { ThemeSegmented, ThemeToggle, useThemePreference } from "./ThemeToggle";
+export { parseTime, relativeTime } from "./time";
 export { Tooltip } from "./Tooltip";

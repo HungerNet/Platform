@@ -15,8 +15,9 @@
     "directory": "./dist",
     "binding": "ASSETS",
     // The Worker proxies /api/v1 same-origin to api.hungernet.dev (fixed in the shared
-    // worker), and adds link-preview tags to profile, project and team pages.
-    "run_worker_first": ["/api/v1", "/api/v1/*", "/user/*", "/p/*", "/team/*"],
+    // worker), adds link-preview tags to profile, project and team pages, and writes the
+    // sitemap.
+    "run_worker_first": ["/api/v1", "/api/v1/*", "/user/*", "/p/*", "/team/*", "/sitemap.xml"],
     "not_found_handling": "single-page-application"
   },
   "compatibility_flags": [

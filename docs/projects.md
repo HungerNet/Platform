@@ -44,12 +44,34 @@ Slugs stay globally unique, so a project keeps its slug when its listing changes
 | **Pins** | `project_pins`: up to 6 projects you own or maintain, shown first on your profile (`/me/projects` → pin icon). |
 | **Gallery** | `project_images` (ordered, captioned, up to 24), uploaded like icons; editor Media tab, project page Gallery tab with a lightbox. Files are deleted with the image or the project. |
 | **Releases** | `project_releases` (version, channel release/beta/alpha, Markdown notes, download link, date); editor Releases tab, project page Changelog tab and "Latest release". Public only for public projects. |
+| **Watching** | `project_watches`: signed-in people press Watch on a project to hear about its releases ([Watching and notifications](#watching-and-notifications)). |
 | **Reports** | `project_reports`: signed-in people report public projects (not their own; one open report per project; 10 a day). Admin → Projects → Reports: mark handled or dismiss. |
 | **Takedown** | `projects.taken_down_at` / `takedown_reason`: hides a project from every public surface whatever its state, and resolves its open reports. Editors see the reason in the editor. |
 | **Listing notes** | `projects.listing_note`: a moderator's note when declining or removing a directory listing; shown to editors, cleared when they ask again. |
 | **Live stats** | `GET /projects/{slug}/stats` reads `github.com/<owner>/<repo>` and `modrinth.com/<type>/<slug>` links and caches GitHub stars/forks/latest release and Modrinth downloads/followers/latest version on the project for an hour (`project_stats.py`). A failed fetch keeps the previous numbers. |
 
 Endpoints are listed at the top of `backend/app/api/v1/endpoints/project_community.py` and `teams.py`; moderation (`/admin/projects/{id}/takedown`, `/admin/project-reports`) is in `admin_projects.py`.
+
+## Importing releases
+
+An editor can let HungerNet fill in the changelog: editor → Releases → **Import releases**, then GitHub or Modrinth (`projects.release_source`). It reads the repository or project linked on the page (the same links as Live stats), so a project needs that link first.
+
+- `release_import.py` checks each such project every 30 minutes (`INTERVAL`), 20 per pass, up to 500 releases each. **Check now** does it at once.
+- **What an editor did by hand wins.** An imported release they edited is left alone from then on, one they deleted stays deleted (`projects.releases_ignored`), and a release already written for the same version is matched instead of added twice.
+- The first import only fills in the changelog. Later new releases are announced to watchers like any other.
+- When an import fails, the reason is shown in the editor (`release_import_error`) and the releases stay as they were.
+- GitHub allows 60 requests an hour without a token and 5,000 with one: set `GITHUB_TOKEN` ([environment.md](environment.md)) when many projects import from it. It needs no permissions.
+
+Endpoints: `GET`/`PUT /projects/{id}/releases/source`, `POST /projects/{id}/releases/import`.
+
+## Watching and notifications
+
+`GET`/`PUT`/`DELETE /projects/{id}/watch` reads, starts and stops watching. When a watched project gets a release, `inbox.announce_releases` puts a notification under the bell in the header of every signed-in site and emails those who have **New releases** on (Account → Notifications).
+
+- A release is news for 3 days (`NEWS_WINDOW`): older ones, such as a changelog being filled in, are added quietly. Several new ones at once make one notification.
+- Only projects a visitor could see are announced, and the person who published the release isn't told about it.
+- `GET /notifications`, `GET /notifications/unread`, `POST /notifications/read` and `DELETE /notifications/{id}` serve the bell and hungernet.dev/notifications. Read notifications are kept for 60 days, unread ones for 180.
+- For another kind of notification, call `inbox.add(…)` and commit.
 
 ## People
 

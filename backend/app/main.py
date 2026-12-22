@@ -25,9 +25,10 @@ from app.core.middleware import (
 )
 from app.core.observability import configure_logging
 from app.db.session import SessionLocal, engine
-from app.services import error_tracking, maintenance, throttle
+from app.services import error_tracking, maintenance, release_import, throttle
 from app.services.bootstrap import run_startup_bootstrap
 from app.services.email import EmailWorker
+from app.services.minecraft import monitor as minecraft_monitor
 
 configure_logging(settings.log_level)
 
@@ -40,7 +41,12 @@ async def lifespan(app: FastAPI):
         throttle.configure(redis)
     app.state.redis = redis
     await run_startup_bootstrap(SessionLocal)
-    tasks = [asyncio.create_task(maintenance.run(engine, SessionLocal), name="maintenance")]
+    tasks = [
+        asyncio.create_task(maintenance.run(engine, SessionLocal), name="maintenance"),
+        asyncio.create_task(release_import.run(SessionLocal), name="releases"),
+    ]
+    if settings.minecraft_monitor_enabled:
+        tasks.append(asyncio.create_task(minecraft_monitor.run(SessionLocal), name="minecraft"))
     if settings.email_worker_enabled:
         tasks.append(asyncio.create_task(EmailWorker(SessionLocal).run(), name="email"))
     try:

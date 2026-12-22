@@ -81,6 +81,10 @@ _AUTH_PATHS = {
     "/api/v1/auth/mfa/challenge/setup",
     "/api/v1/auth/mfa/challenge/verify",
     "/api/v1/auth/sudo",
+    "/api/v1/auth/sudo/passkey",
+    "/api/v1/auth/sudo/passkey/options",
+    "/api/v1/auth/passkeys/login",
+    "/api/v1/auth/passkeys/login/options",
     "/api/v1/users/me/password",
     "/api/v1/users/me/mfa/disable",
 }

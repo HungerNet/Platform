@@ -8,7 +8,7 @@ Start here. Each topic has exactly one page; other files link to these instead o
 | Run everything on my machine | [development.md](development.md) |
 | Look up an environment variable | [environment.md](environment.md) |
 | Know which URL an app calls (normal / local) | [routing.md](routing.md) |
-| Understand sign-in, sign-up, app authorization, MFA, the superuser | [authentication.md](authentication.md) |
+| Understand sign-in, sign-up, passkeys, app authorization, MFA, the superuser | [authentication.md](authentication.md) |
 | Protect a sensitive action with re-authentication | [sudo-mode.md](sudo-mode.md) |
 | Configure Google / Microsoft / GitHub / Discord sign-in | [sso.md](sso.md) |
 | Set up or change what the platform emails | [email.md](email.md) |
@@ -16,7 +16,8 @@ Start here. Each topic has exactly one page; other files link to these instead o
 | Make, check or restore a backup | [backups.md](backups.md) |
 | See errors from the API and the sites | [error-tracking.md](error-tracking.md) |
 | Work on profiles, backgrounds, presence and status | [profiles-and-presence.md](profiles-and-presence.md) |
-| Manage or render projects | [projects.md](projects.md) |
+| Manage or render projects, watch them, import their releases | [projects.md](projects.md) |
+| Connect a Minecraft server, link players, leaderboards, player counts | [minecraft.md](minecraft.md) |
 | Use or extend the admin app and permission nodes | [admin.md](admin.md) |
 | Use the design system, themes, light/dark | [theming.md](theming.md) |
 | Run or add tests | [testing.md](testing.md) |

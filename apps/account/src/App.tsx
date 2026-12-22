@@ -1,5 +1,5 @@
 import { hubUrl, profileUrl } from "@hungernet/api-client";
-import { AccountMenu, PageBoundary, useAuth } from "@hungernet/auth";
+import { AccountMenu, NotificationBell, PageBoundary, useAuth } from "@hungernet/auth";
 import {
   AppShell,
   HungerNetLogo,
@@ -9,13 +9,15 @@ import {
   ThemeToggle,
   type SidebarSection,
 } from "@hungernet/ui";
-import { AppWindow, ArrowUpRight, Bell, Fingerprint, MonitorSmartphone, Palette, UserRound } from "lucide-react";
-import type { ComponentType } from "react";
+import { AppWindow, ArrowUpRight, Bell, Fingerprint, Gamepad2, MonitorSmartphone, Palette, UserRound } from "lucide-react";
+import { useState, type ComponentType } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { VerifyEmailBanner } from "./components/VerifyEmailBanner";
+import { keepLinkCode } from "./linkCode";
 import { AppearancePage } from "./pages/AppearancePage";
 import { AuthorizePage } from "./pages/AuthorizePage";
 import { ConnectedAppsPage } from "./pages/ConnectedAppsPage";
+import { MinecraftPage } from "./pages/MinecraftPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordResetPages";
 import { ProfilePage } from "./pages/ProfilePage";
@@ -40,6 +42,7 @@ const SECTIONS: SidebarSection[] = [
       { to: "/profile", label: "Profile", icon: <UserRound /> },
       { to: "/appearance", label: "Appearance", icon: <Palette /> },
       { to: "/notifications", label: "Email notifications", icon: <Bell /> },
+      { to: "/minecraft", label: "Minecraft", icon: <Gamepad2 /> },
     ],
   },
   {
@@ -62,6 +65,7 @@ function AccountShell() {
       topbarActions={
         <>
           <ThemeToggle />
+          <NotificationBell />
           <AccountMenu compact showPresence onSignIn={() => window.location.assign("/signin")} />
         </>
       }
@@ -92,6 +96,7 @@ function AccountShell() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/appearance" element={<AppearancePage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/minecraft" element={<MinecraftPage />} />
           <Route path="/security" element={<SecurityPage />} />
           <Route path="/sessions" element={<SessionsPage />} />
           <Route path="/devices" element={<Navigate to="/sessions" replace />} />
@@ -108,6 +113,7 @@ function AccountShell() {
 export function App() {
   const { status } = useAuth();
   const location = useLocation();
+  useState(keepLinkCode); // before a sign-in form can take over the page
 
   const PublicPage = PUBLIC_PAGES[location.pathname];
   if (PublicPage) return <PublicPage />;

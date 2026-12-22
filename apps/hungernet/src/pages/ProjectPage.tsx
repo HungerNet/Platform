@@ -20,7 +20,7 @@ import { ArrowUpRight, Check, Globe, Link2, Package, Pencil, Users } from "lucid
 import { useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { canEditProject, formatDate, LINK_LABELS } from "../lib";
-import { Changelog, Gallery, LatestRelease, ReportButton, StarButton, StatsPanel, useReleases } from "./ProjectExtras";
+import { Changelog, Gallery, LatestRelease, ReportButton, StarButton, StatsPanel, useReleases, WatchButton } from "./ProjectExtras";
 
 const LINK_ICONS: Record<string, ReactNode> = {
   website: <Globe />,
@@ -38,7 +38,8 @@ export function ProjectPage() {
   const { user } = useAuth();
   const { data: project, error, reload } = useLoader(["project", slug], (signal) => fetchProject(slug, signal));
   const [copied, copy] = useCopy();
-  const [tab, setTab] = useState("overview");
+  // Links in release notifications open the changelog.
+  const [tab, setTab] = useState(() => (location.hash === "#changelog" ? "changelog" : "overview"));
   const releases = useReleases(slug);
   usePageTitle(project?.title ?? "Project", "HungerNet");
 
@@ -140,6 +141,7 @@ export function ProjectPage() {
               </Button>
             )}
             <StarButton project={project} />
+            <WatchButton project={project} />
             {canEditProject(user, project) && (
               <Button asChild size="lg" leadingIcon={<Pencil />}>
                 <Link to={`/p/${project.slug}/edit`}>Edit</Link>
@@ -150,7 +152,7 @@ export function ProjectPage() {
       </header>
       <div className="hn-container hn-container--wide hub-project-body">
         <div className="hub-project-main">
-          {tabs.length > 1 ? <Tabs aria-label="Project" items={tabs} value={tab} onValueChange={setTab} /> : overview}
+          {tabs.length > 1 ? <Tabs aria-label="Project" items={tabs} value={tabs.some((item) => item.value === tab) ? tab : "overview"} onValueChange={setTab} /> : overview}
         </div>
         <aside className="hub-project-side">
           {releases && releases[0] && <LatestRelease release={releases[0]} onOpen={() => setTab("changelog")} />}

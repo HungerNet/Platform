@@ -506,6 +506,27 @@ def _team_member_added(ctx: dict[str, Any], brand: Brand) -> EmailContent:
     )
 
 
+def _project_release(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    more = int(ctx.get("more") or 0)
+    also = f" and {more} more {'release' if more == 1 else 'releases'}" if more else ""
+    blocks: list[Block] = [
+        Heading(f"{ctx['project']} {ctx['version']}"),
+        _hi(ctx),
+        Paragraph(f"**{ctx['project']}** published **{ctx['version']}**{also}."),
+    ]
+    details = [("Title", ctx.get("title")), ("What's new", ctx.get("notes"))]
+    rows = [(label, str(value)) for label, value in details if value]
+    if rows:
+        blocks.append(Details(rows))
+    blocks.append(Button("See the release", ctx["url"]))
+    return EmailContent(
+        subject=f"{ctx['project']} {ctx['version']} is out",
+        preheader=str(ctx.get("title") or ctx.get("notes") or "A project you watch has news."),
+        blocks=blocks,
+        reason=f"You're receiving this because you watch {ctx['project']} on HungerNet.",
+    )
+
+
 def _admin_message(ctx: dict[str, Any], brand: Brand) -> EmailContent:
     paragraphs = [p.strip() for p in str(ctx.get("body", "")).split("\n\n") if p.strip()]
     return EmailContent(
@@ -580,6 +601,43 @@ _SAMPLE_URL = "https://account.hungernet.dev/example#token=sample"
 TEMPLATES: dict[str, Template] = {
     template.key: template
     for template in [
+        Template(
+            "project_release",
+            "releases",
+            "A watched project published a release",
+            _project_release,
+            {
+                "name": "Alex",
+                "project": "Vigil",
+                "version": "2.1.0",
+                "title": "Faster startup",
+                "more": 0,
+                "notes": "Starts twice as fast · Fixes a crash when changing worlds",
+                "url": "https://hungernet.dev/p/vigil",
+            },
+        ),
+        Template(
+            "passkey_added",
+            "security",
+            "A passkey was added",
+            _simple_security(
+                "A passkey was added to your account",
+                "New passkey",
+                "The passkey **{passkey}** can now sign in to your account.",
+            ),
+            {"name": "Alex", "passkey": "Chrome on Windows"},
+        ),
+        Template(
+            "passkey_removed",
+            "security",
+            "A passkey was removed",
+            _simple_security(
+                "A passkey was removed from your account",
+                "Passkey removed",
+                "The passkey **{passkey}** can no longer sign in to your account.",
+            ),
+            {"name": "Alex", "passkey": "Chrome on Windows"},
+        ),
         Template(
             "verify_email",
             "security",

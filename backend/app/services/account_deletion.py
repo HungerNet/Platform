@@ -21,6 +21,7 @@ from app.db.models import (
     AppRefreshToken,
     AuditEvent,
     EmailMessage,
+    MinecraftPlayer,
     OAuthTransaction,
     Project,
     ProjectMember,
@@ -98,6 +99,13 @@ async def delete_account(db: AsyncSession, user: User, plan: DeletionPlan) -> No
         await db.delete(team)
     await db.execute(delete(AppRefreshToken).where(AppRefreshToken.user_id == user.id))
     await db.execute(delete(OAuthTransaction).where(OAuthTransaction.user_id == user.id))
+    # Their Minecraft players stay on the servers' leaderboards, no longer tied to anyone.
+    await db.execute(
+        update(MinecraftPlayer)
+        .where(MinecraftPlayer.user_id == user.id)
+        .values(user_id=None, linked_at=None, show_on_profile=True)
+        .execution_options(synchronize_session=False)
+    )
     await db.execute(
         update(AuditEvent).where(AuditEvent.actor_user_id == user.id).values(actor_user_id=None)
     )

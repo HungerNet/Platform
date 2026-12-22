@@ -26,10 +26,12 @@ The backend reads settings from the process environment and, for local developme
 | `LOCKOUT_BASE_SECONDS` / `LOCKOUT_MAX_SECONDS` | `60` / `900` | First lockout, doubling up to the maximum. |
 | `TRUSTED_PROXIES` | `loopback` | Who may report a visitor's address: `cloudflare`, `private`, `loopback`, `none` or CIDRs. Never `*`. **Set this in production** ([security.md](security.md#the-visitors-address)). |
 | `PROXY_SHARED_SECRET` | empty | ≥ 32 characters, equal to the Workers' `API_PROXY_SECRET`. |
-| `ACCOUNT_URL` | `https://account.hungernet.dev` | Links in emails. |
+| `ACCOUNT_URL` | `https://account.hungernet.dev` | Links in emails, and the one `/link` shows in Minecraft. |
 | `EMAIL_ENABLED` | `true` | `false` sends nothing. Everything else is set in Admin → Email ([email.md](email.md)). |
 | `EMAIL_WORKER_ENABLED` | `true` | `false` queues mail without delivering it from this process. |
 | `EMAIL_DEV_DROP_DIR` | empty | Development: write emails to this folder and don't send them. |
+| `GITHUB_TOKEN` | empty | Optional, for [importing releases](projects.md#importing-releases) and project stats: raises GitHub's limit from 60 to 5,000 requests an hour. A token without any permissions is enough. |
+| `MINECRAFT_MONITOR_ENABLED` | `true` | `false` stops recording player counts and looking up skins ([minecraft.md](minecraft.md)). |
 | `ERROR_TRACKING_ENABLED` / `CLIENT_ERROR_REPORTS_ENABLED` | `true` / `true` | [error-tracking.md](error-tracking.md) |
 | `RELEASE` | empty | A version shown next to errors. |
 | `BACKUP_ENABLED` / `BACKUP_INTERVAL_HOURS` | `false` / `24` | Scheduled [backups](backups.md). |

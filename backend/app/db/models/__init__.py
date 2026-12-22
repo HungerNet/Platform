@@ -16,9 +16,19 @@ from app.db.models.email import (
     EmailTransport,
 )
 from app.db.models.identity import Identity
+from app.db.models.minecraft import (
+    MINECRAFT_EDITIONS,
+    MinecraftLinkCode,
+    MinecraftPlayer,
+    MinecraftSample,
+    MinecraftServer,
+    MinecraftStats,
+)
+from app.db.models.notification import Notification, ProjectWatch
 from app.db.models.oauth_provider_config import OAuthProviderConfig
 from app.db.models.oauth_transaction import OAuthTransaction
 from app.db.models.operations import BACKUP_STATUSES, ERROR_STATUSES, BackupRun, ErrorEvent
+from app.db.models.passkey import Passkey
 from app.db.models.permission import Permission, Role, RolePermission, UserPermission, UserRole
 from app.db.models.project import (
     MEMBER_ROLES,
@@ -28,6 +38,7 @@ from app.db.models.project import (
     PROJECT_STATES,
     PUBLIC_STATES,
     RELEASE_CHANNELS,
+    RELEASE_SOURCES,
     REPORT_REASONS,
     REPORT_STATUSES,
     TRANSFER_DAYS,
@@ -52,6 +63,16 @@ from app.db.models.team import TEAM_ROLES, Team, TeamMember
 from app.db.models.user import PRESENCE_STATUSES, User
 
 __all__ = [
+    "MINECRAFT_EDITIONS",
+    "MinecraftLinkCode",
+    "MinecraftPlayer",
+    "MinecraftSample",
+    "MinecraftServer",
+    "MinecraftStats",
+    "Notification",
+    "Passkey",
+    "ProjectWatch",
+    "RELEASE_SOURCES",
     "AccountToken",
     "BACKUP_STATUSES",
     "BackupRun",

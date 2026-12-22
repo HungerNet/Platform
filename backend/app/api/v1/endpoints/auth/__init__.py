@@ -6,12 +6,13 @@ local.py     email/password sign-up and sign-in, two-factor steps
 recovery.py  forgotten passwords, email verification
 session.py   session status, CSRF tokens, sign-out
 sudo.py      Sudo Mode (re-confirming identity before sensitive actions)
+passkeys.py  passkeys: sign-in, Sudo Mode, adding and removing them
 oauth.py     Google / GitHub / Discord / Microsoft sign-in and identity linking
 """
 
 from fastapi import APIRouter
 
-from app.api.v1.endpoints.auth import apps, local, oauth, recovery, session, sudo
+from app.api.v1.endpoints.auth import apps, local, oauth, passkeys, recovery, session, sudo
 from app.api.v1.endpoints.auth.apps import (
     authorization_details,
     authorize_application,
@@ -59,7 +60,7 @@ from app.api.v1.endpoints.auth.sudo import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
-for module in (apps, local, recovery, session, sudo, oauth):
+for module in (apps, local, passkeys, recovery, session, sudo, oauth):
     router.include_router(module.router)
 
 __all__ = [

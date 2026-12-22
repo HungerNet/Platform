@@ -207,6 +207,7 @@ async def test_email_preferences(client, db) -> None:
     assert (await client.get(url)).json() == {
         "sign_in": True,
         "activity": True,
+        "releases": True,
         "available": False,
         "verified": True,
     }

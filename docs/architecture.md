@@ -4,11 +4,11 @@
 
 ```text
 apps/
-  account/            Sign-in, /authorize, profile, appearance, security, sessions, connected apps
-  admin/              Overview, users, roles, project moderation, audit log, sign-in providers
+  account/            Sign-in, /authorize, profile, appearance, notifications, Minecraft, security, sessions, connected apps
+  admin/              Overview, users, roles, project moderation, audit log, sign-in providers, Minecraft
   hungernet/          Project directory, project pages + editor, public profiles, tools
   ifamished/          Creator portfolio (directory collection)
-  hungersmp/          Server site (live status via mcsrvstat.us)
+  hungersmp/          Server site (live status via mcsrvstat.us, players and leaderboards from the API)
   optifineforfabric/  Modpack site (live Modrinth data)
   vigilclient/        Vigil site (GitHub releases), optional sign-in (the app has none)
 packages/
@@ -24,6 +24,8 @@ egg/                  Calagopus / Pterodactyl egg for the backend
 docs/                 This documentation
 ```
 
+The Hunger SMP's server mod lives in its own repository, [HungerNet/Hunger-SMP-Link](https://github.com/HungerNet/Hunger-SMP-Link), and talks to the API over HTTPS ([minecraft.md](minecraft.md)).
+
 Package dependencies point one way: `types` ← `api-client` ← `ui`/`auth` ← apps. `styles` is CSS only. The backend never imports frontend code.
 
 ## Runtime picture
@@ -33,6 +35,8 @@ Package dependencies point one way: `types` ← `api-client` ← `ui`/`auth` ←
 - **API** (`api.hungernet.dev`) is one FastAPI service backed by PostgreSQL and Redis (rate limiting).
 - **Deployment modes**: normal (custom domains) and local (Vite dev servers). All URL decisions go through `packages/api-client/src/domains.ts`; see [routing.md](routing.md).
 - `legacy/pre-redesign/` is a read-only snapshot of the code before the December 2026 redesign; it is not built. See [`../legacy/README.md`](../legacy/README.md).
+
+- **In the background** the API process also delivers email, imports releases, samples Minecraft servers, makes backups and cleans up (`backend/app/main.py`).
 
 ## Backend layout
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ADMIN, mailTo, signIn, SUPERUSER, totp } from "./support";
+import { ACCOUNT, ADMIN, API, mailTo, signIn, SUPERUSER, totp } from "./support";
 
 let page: Page;
 let secret = "";
@@ -105,4 +105,51 @@ test("a backup is made, encrypted", async () => {
   await page.getByRole("button", { name: "Back up now" }).click();
   await expect(page.getByRole("cell", { name: "Succeeded" }).first()).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Backups aren't encrypted")).toHaveCount(0);
+});
+
+test("connect a Minecraft server, then link a player with the code from the game", async ({ browser, request }) => {
+  await page.goto(`${ADMIN}/minecraft`);
+  await page.getByRole("button", { name: "Add a server" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Add a server" });
+  await dialog.getByLabel("Name").fill("Test Realm");
+  await dialog.getByLabel("Key").fill("test-realm");
+  await dialog.getByRole("button", { name: "Add server" }).click();
+  const card = page.locator(".hn-card", { hasText: "Test Realm" });
+  // Sudo may still be on from before.
+  await card.or(page.getByRole("dialog", { name: "Confirm it's you" })).first().waitFor();
+  if (await page.getByRole("dialog", { name: "Confirm it's you" }).isVisible()) await confirmIdentity(2);
+  await expect(card.getByText("No mod connected")).toBeVisible();
+  await card.getByRole("button", { name: "Connect the mod" }).click();
+  const command = await page.locator(".hn-copy-value", { hasText: "smplink setup" }).innerText();
+  const token = command.replace("smplink setup ", "");
+  await page.getByRole("button", { name: "Done" }).click();
+
+  // What HungerSMPLink sends.
+  const uuid = "5c3b9c1e-6c2f-4c3a-9d5e-1f2a3b4c5d6e";
+  const mod = { headers: { Authorization: `Bearer ${token}` } };
+  const report = await request.post(`${API}/api/v1/minecraft/bridge/report`, {
+    ...mod,
+    data: { online: 1, max_players: 20, platform: "Paper", minecraft_version: "26.1.2", mod_version: "1.0.0", players: [] },
+  });
+  expect(report.ok()).toBe(true);
+  const answer = await request.post(`${API}/api/v1/minecraft/bridge/link-codes`, { ...mod, data: { uuid, name: "Steve_E2E" } });
+  const { code, url } = (await answer.json()) as { code: string; url: string };
+  expect(url).toBe(`${ACCOUNT}/minecraft#code=${code}`);
+  await expect(card.getByText("Paper 26.1.2, HungerSMPLink 1.0.0")).toBeVisible({ timeout: 40_000 });
+
+  // The player opens the link without being signed in.
+  const player = await browser.newPage();
+  await player.goto(url);
+  await player.getByRole("radio", { name: "Create account" }).click();
+  await player.getByLabel("Email").fill("steve@example.com");
+  await player.getByLabel("Display name").fill("Steve");
+  await player.getByLabel("Password").fill("pickaxe morning gravel! 77");
+  await player.getByRole("checkbox").click();
+  await player.getByRole("button", { name: "Create account" }).click();
+  await expect(player.getByText("on Test Realm")).toBeVisible();
+  await player.getByRole("button", { name: "Link Steve_E2E" }).click();
+  await expect(player.getByText("Steve_E2E is linked", { exact: true })).toBeVisible();
+  const state = await request.get(`${API}/api/v1/minecraft/bridge/players/${uuid}`, mod);
+  expect(await state.json()).toMatchObject({ hidden: false, linked_to: { username: expect.stringMatching(/^steve/) } });
+  await player.close();
 });

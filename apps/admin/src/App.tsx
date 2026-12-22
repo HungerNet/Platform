@@ -1,5 +1,5 @@
 import { hubUrl, settingsUrl } from "@hungernet/api-client";
-import { AccountMenu, beginAuthorization, canAccessAdmin, HungerNetAuthCallback, PageBoundary, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
+import { AccountMenu, beginAuthorization, canAccessAdmin, HungerNetAuthCallback, NotificationBell, PageBoundary, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
 import {
   AppShell,
   Button,
@@ -17,6 +17,7 @@ import {
   DatabaseBackup,
   Flag,
   FolderKanban,
+  Gamepad2,
   KeyRound,
   LayoutDashboard,
   LogIn,
@@ -32,6 +33,7 @@ import { AuditPage } from "./pages/AuditPage";
 import { BackupsPage } from "./pages/BackupsPage";
 import { EmailPage } from "./pages/email/EmailPage";
 import { ErrorDetailPage, ErrorsPage } from "./pages/ErrorsPage";
+import { MinecraftPage } from "./pages/MinecraftPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { RolesPage } from "./pages/RolesPage";
@@ -54,7 +56,10 @@ function AdminShell() {
     },
     {
       label: "Content",
-      items: can("admin.projects.manage") ? [{ to: "/projects", label: "Projects", icon: <FolderKanban /> }] : [],
+      items: [
+        ...(can("admin.projects.manage") ? [{ to: "/projects", label: "Projects", icon: <FolderKanban /> }] : []),
+        ...(can("admin.minecraft.manage") ? [{ to: "/minecraft", label: "Minecraft", icon: <Gamepad2 /> }] : []),
+      ],
     },
     {
       label: "Platform",
@@ -80,6 +85,7 @@ function AdminShell() {
       topbarActions={
         <>
           <ThemeToggle />
+          <NotificationBell />
           <AccountMenu clientId="admin" appName="HungerNet Admin" compact />
         </>
       }
@@ -109,6 +115,7 @@ function AdminShell() {
           {can("admin.users.read") && <Route path="/users/:id/*" element={<UserDetailPage />} />}
           {can("admin.users.read") && <Route path="/roles" element={<RolesPage />} />}
           {can("admin.projects.manage") && <Route path="/projects/*" element={<ProjectsPage />} />}
+          {can("admin.minecraft.manage") && <Route path="/minecraft" element={<MinecraftPage />} />}
           {can("admin.email.read") && <Route path="/email/*" element={<EmailPage />} />}
           {can("admin.errors.manage") && <Route path="/errors" element={<ErrorsPage />} />}
           {can("admin.errors.manage") && <Route path="/errors/:id" element={<ErrorDetailPage />} />}

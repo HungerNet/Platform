@@ -230,6 +230,26 @@
             "field_type": "text"
         },
         {
+            "name": "GitHub Token",
+            "description": "Optional. Raises GitHub's limit from 60 to 5,000 requests an hour when importing releases. A token without permissions is enough.",
+            "env_variable": "GITHUB_TOKEN",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": true,
+            "rules": "nullable|string",
+            "field_type": "text"
+        },
+        {
+            "name": "Minecraft Player Counts",
+            "description": "true = record player counts of the Minecraft servers in Admin every five minutes.",
+            "env_variable": "MINECRAFT_MONITOR_ENABLED",
+            "default_value": "true",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|in:true,false",
+            "field_type": "text"
+        },
+        {
             "name": "Scheduled Backups",
             "description": "true = back up the database and uploads on a schedule.",
             "env_variable": "BACKUP_ENABLED",

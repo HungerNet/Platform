@@ -1,0 +1,36 @@
+/** The server's statistics from HungerNet, which HungerSMPLink on the server reports. */
+import { ApiClientError, fetchLeaderboard, fetchMinecraftPlayer, fetchMinecraftServer, fetchPlayerCounts, searchMinecraftPlayers } from "@hungernet/api-client";
+import { useLoader } from "@hungernet/auth";
+import type { HistoryRange } from "@hungernet/types";
+import { useEffect } from "react";
+
+const SERVER = "hungersmp";
+export const PAGE = 25;
+
+export const useServer = () => useLoader(["mc-server"], (signal) => fetchMinecraftServer(SERVER, signal), { refetchInterval: 60_000 });
+
+export const useHistory = (range: HistoryRange) =>
+  useLoader(["mc-history", range], (signal) => fetchPlayerCounts(SERVER, range, signal), { keepPrevious: true, refetchInterval: 5 * 60_000 });
+
+export const useLeaderboard = (board: string, page = 1, limit = PAGE) =>
+  useLoader(["mc-board", board, page, limit], (signal) => fetchLeaderboard(SERVER, board, { limit, offset: (page - 1) * limit }, signal), { keepPrevious: true });
+
+export const usePlayer = (name: string) => useLoader(["mc-player", name.toLowerCase()], (signal) => fetchMinecraftPlayer(SERVER, name, signal));
+
+export const usePlayerSearch = (name: string) =>
+  useLoader(["mc-search", name.toLowerCase()], (signal) => searchMinecraftPlayers(SERVER, name, signal), { enabled: name.length > 0, keepPrevious: true });
+
+export const isNotFound = (error: unknown) => error instanceof ApiClientError && error.status === 404;
+
+export const playerPath = (name: string) => `/players/${encodeURIComponent(name)}`;
+
+/** Asks search engines to leave this page out (the site's `_headers` file does too). */
+export function useNoIndex() {
+  useEffect(() => {
+    const meta = document.createElement("meta");
+    meta.name = "robots";
+    meta.content = "noindex";
+    document.head.append(meta);
+    return () => meta.remove();
+  }, []);
+}

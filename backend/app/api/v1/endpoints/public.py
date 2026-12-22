@@ -3,6 +3,7 @@
 Public
   GET  /public/users/{username}               profile: links, About, badges, stats
   GET  /public/users/{username}/activity      recent public activity (?limit=, max 50)
+  GET  /public/sitemap                        pages worth listing in search engines
   GET  /public/users/{username}/followers     people following them · /following the reverse
 
 Signed in
@@ -16,7 +17,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -29,6 +30,7 @@ from app.schemas.public import (
     ProfilePerson,
     PublicProfileResponse,
     PublicRoleResponse,
+    SitemapEntry,
     UserReportRequest,
 )
 from app.schemas.user import ProfileGradient, ProfileLink
@@ -75,9 +77,17 @@ async def public_profile(
         joined_at=user.created_at,
         badges=await profile_service.badges(db, user),
         stats=await profile_service.stats(db, user),
+        minecraft=await profile_service.minecraft_accounts(db, user),
         show_starred=user.show_starred,
         show_teams=user.show_teams,
     )
+
+
+@router.get("/sitemap", response_model=list[SitemapEntry])
+async def sitemap(response: Response, db: AsyncSession = Depends(get_db)) -> list[SitemapEntry]:
+    """Paths on hungernet.dev for its sitemap (the site's Worker turns them into XML)."""
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return await profile_service.sitemap(db)
 
 
 @router.get("/users/{username}/activity", response_model=list[ActivityItem])

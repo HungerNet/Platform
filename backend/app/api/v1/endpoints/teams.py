@@ -35,7 +35,7 @@ from app.schemas.team import (
     TeamRoleRequest,
     TeamWriteRequest,
 )
-from app.services import notifications
+from app.services import inbox, notifications
 from app.services.project_service import Viewer, can_moderate, slugify
 
 router = APIRouter(tags=["teams"])
@@ -227,12 +227,20 @@ async def add_team_member(
         raise HTTPException(status_code=409, detail="That person is already in the team")
     team.members.append(TeamMember(user_id=member.id, role=payload.role))
     _audit(db, viewer, "team.member_added", team, f"Added @{member.username} ({payload.role})")
+    added_by = await notifications.name_of(db, viewer.id)
+    inbox.add(
+        db,
+        member.id,
+        "team",
+        f"{added_by} added you to {team.name}",
+        url=notifications.team_url(team.slug),
+    )
     await notifications.activity(
         db,
         member,
         "team_member_added",
         team=team.name,
-        added_by=await notifications.name_of(db, viewer.id),
+        added_by=added_by,
         role=payload.role,
         url=notifications.team_url(team.slug),
     )

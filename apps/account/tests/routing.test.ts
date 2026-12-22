@@ -12,6 +12,7 @@ import {
   resolveApiBaseUrl,
   settingsUrl,
 } from "@hungernet/api-client";
+import { SITE_PAGES } from "../../hungernet/src/sitemap";
 
 describe("deployment-mode URL resolution", () => {
   it("detects normal and local modes only", () => {
@@ -46,6 +47,28 @@ describe("deployment-mode URL resolution", () => {
     for (const app of APPS) {
       expect(app.origin.startsWith("https://")).toBe(true);
       expect(app.origin).not.toContain("workers.dev");
+    }
+  });
+});
+
+describe("search engines", () => {
+  const read = (path: string) => readFileSync(resolve(__dirname, "../..", path), "utf8");
+  /** The pages of an app that are the same for everyone: no parameters, not a redirect. */
+  const pages = (app: string) =>
+    [...read(`${app}/src/App.tsx`).matchAll(/<Route path="(\/[^":*]*)" element=\{<(?!Navigate)/g)].map((match) => match[1]);
+
+  it("keeps the account and admin apps out", () => {
+    for (const app of ["account", "admin"]) expect(read(`${app}/public/robots.txt`)).toMatch(/^Disallow: \/$/m);
+  });
+
+  it("lists every page of the public sites", () => {
+    for (const app of APPS.filter(({ id }) => id !== "account" && id !== "admin")) {
+      const robots = read(`${app.id}/public/robots.txt`);
+      expect(robots).toContain(`Sitemap: ${app.origin}/sitemap.xml`);
+      const hidden = [...robots.matchAll(/^Disallow: (\S+)$/gm)].map((match) => match[1]);
+      // hungernet.dev writes its own, with the projects in it (apps/hungernet/src/sitemap.ts).
+      const listed = app.id === "hungernet" ? SITE_PAGES : [...read(`${app.id}/public/sitemap.xml`).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname);
+      expect([...listed].sort(), app.id).toEqual(pages(app.id).filter((path) => !hidden.some((prefix) => path.startsWith(prefix))).sort());
     }
   });
 });

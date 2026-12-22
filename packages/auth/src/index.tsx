@@ -18,6 +18,8 @@ export { OAuthSignIn, SsoProviderButtons, useEnabledProviders, useSignInOptions 
 export type { OAuthSignInProps } from "./OAuthSignIn";
 export { AccountMenu } from "./AccountMenu";
 export type { AccountMenuProps } from "./AccountMenu";
+export { InboxEntry, NotificationBell, useMarkRead } from "./Inbox";
+export { createPasskey, PasskeyCancelledError, passkeysSupported } from "./passkeys";
 export { isSsoProvider, PROVIDER_LABELS, ProviderIcon, SSO_PROVIDERS } from "./providers";
 export type { SsoProvider } from "./providers";
 export { startPresenceHeartbeat } from "./presence";

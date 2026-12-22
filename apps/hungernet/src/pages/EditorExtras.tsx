@@ -21,6 +21,7 @@ import { ArrowDown, ArrowUp, Download, Pencil, Plus, Trash2 } from "lucide-react
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { formatDate } from "../lib";
+import { ReleaseImportCard, SOURCE_LABELS } from "./editor/ReleaseImportCard";
 import { CHANNEL_LABELS } from "./ProjectExtras";
 
 const MAX_IMAGES = 24;
@@ -202,7 +203,9 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
   const remove = async (release: ProjectRelease) => {
     const ok = await confirm({
       title: `Delete ${release.version}?`,
-      description: "It's removed from the changelog for everyone.",
+      description: release.source
+        ? `It's removed from the changelog for everyone, and isn't imported from ${SOURCE_LABELS[release.source]} again.`
+        : "It's removed from the changelog for everyone.",
       confirmLabel: "Delete release",
       tone: "danger",
     });
@@ -291,6 +294,7 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
           </Button>
         </div>
       )}
+      {!editing && <ReleaseImportCard project={project} onImported={list.reload} />}
       {list.error ? <ErrorState bordered error={list.error} onRetry={() => void list.reload()} /> : null}
       {releases && releases.length === 0 && !editing && <EmptyState bordered title="No releases yet" description="Publish one to start the changelog." />}
       {releases && releases.length > 0 && (
@@ -305,6 +309,7 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
                       {CHANNEL_LABELS[release.channel]}
                     </Badge>
                   )}
+                  {release.source && <Badge style={{ marginLeft: 8 }}>From {SOURCE_LABELS[release.source]}</Badge>}
                   <p className="hn-muted">
                     {formatDate(release.published_at)}
                     {release.title ? ` · ${release.title}` : ""}

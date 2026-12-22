@@ -3,7 +3,8 @@
 A grant lasts ``SUDO_WINDOW_MINUTES`` on the current session. Factor one is the password, or a
 six-digit code emailed to the verified address (accounts without a password, or a forgotten
 one). Accounts with two-factor on also give an authenticator code or a recovery code; accounts
-with an authenticator and no password give that alone. Wrong answers count toward a lockout of
+with an authenticator and no password give that alone. A passkey is enough by itself
+(``passkeys.py``). Wrong answers count toward a lockout of
 the account's Sudo Mode (``throttle``), separate from sign-in.
 """
 
@@ -20,7 +21,7 @@ from app.core.deps import get_current_session, get_db, require_csrf, sudo_active
 from app.core.security import verify_password
 from app.db.models import AuditEvent, Session, User
 from app.schemas.auth import SudoEmailCodeResponse, SudoRequest, SudoStatusResponse
-from app.services import account_tokens, mfa_service, notifications, throttle
+from app.services import account_tokens, mfa_service, notifications, passkeys, throttle
 from app.services.email import email_available, mask_email, verified_address
 
 router = APIRouter()
@@ -43,6 +44,7 @@ async def _sudo_status(db: AsyncSession, session: Session, user: User) -> SudoSt
         mfa_required=mfa_service.mfa_enabled(user),
         password_required=bool(user.password_hash),
         email_code_available=await email_code_available(db, user),
+        passkey_available=await passkeys.count_for(db, user.id) > 0,
     )
 
 
@@ -122,6 +124,7 @@ async def enter_sudo_mode(
                 mfa_required=True,
                 password_required=bool(user.password_hash),
                 email_code_available=by_email,
+                passkey_available=await passkeys.count_for(db, user.id) > 0,
             )
         factor = await mfa_service.verify_second_factor(
             db, user, code=payload.code, recovery_code=payload.recovery_code

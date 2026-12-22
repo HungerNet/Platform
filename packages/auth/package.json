@@ -12,6 +12,7 @@
     "@hungernet/api-client": "workspace:*",
     "@hungernet/types": "workspace:*",
     "@hungernet/ui": "workspace:*",
+    "@simplewebauthn/browser": "^14",
     "@tanstack/react-query": "^5",
     "lucide-react": "^1.94.0",
     "react": "^19.0.0",

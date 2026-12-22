@@ -31,8 +31,8 @@ class User(Base):
     email_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    # Which optional emails the person wants: ``{"sign_in": bool, "activity": bool}``. Missing
-    # keys mean the default (on). Security notices can't be turned off.
+    # Which optional emails the person wants: ``{"sign_in": bool, "activity": bool,
+    # "releases": bool}``. Missing keys mean the default (on). Security notices can't be turned off.
     email_preferences: Mapped[dict[str, bool]] = mapped_column(JSON, default=dict, nullable=False)
     password_hash: Mapped[str | None] = mapped_column(String(256), nullable=True)
     totp_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)

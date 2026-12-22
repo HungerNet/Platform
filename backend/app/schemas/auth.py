@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import json
 import re
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -137,6 +139,53 @@ class SudoStatusResponse(BaseModel):
     password_required: bool = True
     # A code can be emailed instead of typing the password (verified address, email set up).
     email_code_available: bool = False
+    # The account has a passkey, which confirms on its own (on hungernet.dev sites).
+    passkey_available: bool = False
+
+
+class PasskeyCredentialRequest(BaseModel):
+    """What the browser made: ``PublicKeyCredential`` as JSON."""
+
+    credential: dict[str, Any]
+
+    @field_validator("credential")
+    @classmethod
+    def limit_size(cls, value: dict[str, Any]) -> dict[str, Any]:
+        if len(json.dumps(value)) > 20_000:
+            raise ValueError("Credential is too large")
+        return value
+
+
+class PasskeyRegisterRequest(PasskeyCredentialRequest):
+    # Defaults to the browser and system, e.g. "Chrome on Windows".
+    name: str | None = Field(default=None, max_length=80)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
+
+
+class PasskeyRenameRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("name")
+    @classmethod
+    def strip_name(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Name is required")
+        return value.strip()
+
+
+class PasskeyResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    # Synced by a password manager or platform account, rather than stuck on one device.
+    backed_up: bool
+    created_at: datetime
+    last_used_at: datetime | None = None
 
 
 class SudoEmailCodeResponse(BaseModel):

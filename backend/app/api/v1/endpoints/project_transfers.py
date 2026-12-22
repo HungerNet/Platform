@@ -34,7 +34,7 @@ from app.schemas.project import (
     ProjectTransferInbox,
     ProjectTransferRequest,
 )
-from app.services import notifications
+from app.services import inbox, notifications
 from app.services.project_service import (
     MAX_OWNED_PROJECTS,
     Viewer,
@@ -93,6 +93,17 @@ async def _tell_owner(
 ) -> None:
     if transfer.from_user is None:
         return
+    verb = "accepted" if accepted else "declined"
+    inbox.add(
+        db,
+        transfer.from_user.id,
+        "transfer",
+        f"{transfer.to_user.display_name} {verb} {project.title}",
+        body="They own it now, and you stay on as a maintainer." if accepted else None,
+        url=notifications.projects_url(),
+        image_url=project.icon_url,
+        project_id=project.id,
+    )
     await notifications.activity(
         db,
         transfer.from_user,
@@ -164,11 +175,22 @@ async def offer_transfer(
         )
     )
     _audit(db, viewer.id, "project.transfer_offered", project, f"Offered to @{recipient.username}")
+    from_name = await notifications.name_of(db, viewer.id)
+    inbox.add(
+        db,
+        recipient.id,
+        "transfer",
+        f"{from_name} offered you {project.title}",
+        body=payload.message,
+        url=notifications.projects_url(),
+        image_url=project.icon_url,
+        project_id=project.id,
+    )
     await notifications.activity(
         db,
         recipient,
         "project_transfer_offered",
-        from_name=await notifications.name_of(db, viewer.id),
+        from_name=from_name,
         project=project.title,
         message=payload.message,
         days=TRANSFER_DAYS,

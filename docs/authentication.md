@@ -7,7 +7,26 @@
 - **Email address**: confirmed through an emailed link (48 hours). A new address takes effect only once its link is used, and the old one is told. Accounts from before December 2026 start unconfirmed.
 - **Forgotten password**: "Forgot your password?" on the sign-in page emails a link that works once, for 60 minutes. The answer is the same whether or not the account exists. Setting a new password ends every session. Accounts made through Google, GitHub, Discord or Microsoft can add a password under Sign-in & security.
 - **MFA**: TOTP authenticator, with 10 single-use recovery codes shown at setup. Optional for members; mandatory for the superuser and any role with `requires_mfa` (enrollment happens during sign-in). Seeds are encrypted at rest.
+- **Passkeys**: a fingerprint, face or device PIN instead of a password. See [below](#passkeys).
 - **Sign-in** accepts e-mail or username. Repeated failures lock the account's sign-in for a while ([security.md](security.md#limits)). A sign-in from a new browser is emailed to the account.
+
+## Passkeys
+
+Account → Sign-in & security → **Passkeys** adds one (up to 20; adding and removing need [Sudo Mode](sudo-mode.md)). The sign-in page then offers **Sign in with a passkey**, and browsers that can fill passkeys in suggest it in the username field.
+
+- A passkey counts as **two factors**: the device that holds it and the fingerprint, face or PIN that unlocks it. User verification is always required. So it signs in without an authenticator code, also for the superuser and roles with `requires_mfa`, and it confirms Sudo Mode on its own.
+- The relying party is `hungernet.dev`, so one passkey works on Account, Admin and the hub. Locally it is `localhost`; passkeys made there don't work in production.
+- Every step starts with a challenge that works once, for 5 minutes (`oauth_transactions`, `provider = "passkey"`). The API stores the public key, the signature counter and a name, never anything that could sign in.
+- Adding or removing a passkey is emailed to the account. Removing it here doesn't delete it from the device or password manager.
+
+| Request | Does |
+| --- | --- |
+| `POST /auth/passkeys/login/options` · `POST /auth/passkeys/login` | sign in |
+| `POST /auth/sudo/passkey/options` · `POST /auth/sudo/passkey` | confirm Sudo Mode |
+| `GET /auth/passkeys` · `POST /auth/passkeys/options` · `POST /auth/passkeys` | list, start adding, finish adding |
+| `PATCH` / `DELETE /auth/passkeys/{id}` | rename, remove |
+
+Logic: `backend/app/services/passkeys.py` (the `webauthn` library checks the signatures) and `packages/auth/src/passkeys.ts`.
 
 ## Accepting the terms
 

@@ -87,6 +87,7 @@ async def _preferences(db: AsyncSession, user: User) -> EmailPreferencesResponse
     return EmailPreferencesResponse(
         sign_in=wants(user, "sign_in"),
         activity=wants(user, "activity"),
+        releases=wants(user, "releases"),
         available=await email_available(db),
         verified=user.email_verified_at is not None,
     )

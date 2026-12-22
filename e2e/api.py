@@ -34,6 +34,8 @@ os.environ.update(
         "DATABASE_URL": database_url or f"sqlite+aiosqlite:///{(state / 'e2e.db').as_posix()}",
         "JWT_SECRET": "e2e-only-secret-not-for-production-1234567890",
         "RATE_LIMIT_ENABLED": "false",
+        # The database CI makes knows a real server; leave it alone.
+        "MINECRAFT_MONITOR_ENABLED": "false",
         "LOG_LEVEL": "WARNING",
         "ACCOUNT_URL": "http://localhost:4174",
         "AVATAR_STORAGE_DIR": str(state / "media"),

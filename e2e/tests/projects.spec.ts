@@ -32,3 +32,37 @@ test("make a project, publish it, and find it on the profile", async ({ page }) 
   await page.getByRole("link", { name: "@kim" }).or(page.locator('a[href^="/user/"]')).first().click();
   await expect(page.getByRole("link", { name: /Night Lights/ }).first()).toBeVisible();
 });
+
+test("watch a project and hear about its next release", async ({ browser }) => {
+  const owner = await browser.newPage();
+  const fan = await browser.newPage();
+  await register(owner, { email: "lee@example.com", name: "Lee Hart", password: "saffron meadow kettle! 23" });
+  await owner.goto(`${HUB}/new`);
+  await owner.getByLabel("Name").fill("Tide Clock");
+  await owner.getByLabel("Summary").fill("Shows when the tide turns.");
+  await owner.getByRole("button", { name: "Create draft" }).click();
+  await owner.getByRole("tab", { name: "Visibility" }).click();
+  await owner.getByRole("listitem").filter({ hasText: "Shown on your profile" }).getByRole("button", { name: "Switch" }).click();
+  await expect(owner.getByRole("link", { name: "View page" })).toBeVisible();
+
+  await register(fan, { email: "max@example.com", name: "Max Reed", password: "timber falcon ribbon! 45" });
+  await fan.goto(`${HUB}/p/tide-clock`);
+  await fan.getByRole("button", { name: "Watch" }).click();
+  await expect(fan.getByRole("button", { name: "Watching" })).toBeVisible();
+
+  await owner.getByRole("tab", { name: "Releases" }).click();
+  await owner.getByRole("button", { name: "New release" }).click();
+  await owner.getByLabel("Version").fill("2.0.0");
+  await owner.getByRole("button", { name: "Publish release" }).click();
+  await expect(owner.getByText("2.0.0", { exact: true })).toBeVisible();
+
+  await fan.reload();
+  await fan.getByRole("button", { name: "Notifications, 1 new" }).click();
+  await expect(fan.getByText("Tide Clock 2.0.0")).toBeVisible();
+  await fan.getByRole("link", { name: "See all notifications" }).click();
+  await expect(fan.getByRole("heading", { name: "Notifications" })).toBeVisible();
+  await expect(fan.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
+  await expect(fan.getByRole("link", { name: /Tide Clock 2\.0\.0/ })).toHaveAttribute("href", /\/user\/lee[^/]*\/tide-clock#changelog$/);
+  await owner.close();
+  await fan.close();
+});

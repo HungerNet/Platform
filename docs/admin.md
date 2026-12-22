@@ -16,6 +16,7 @@ The admin app (and every `/admin/*` API route, via `require_admin_access`) requi
 | `admin.email.read` / `admin.email.manage` / `admin.email.send` | Email: look / configure / write to people ([email.md](email.md)) |
 | `admin.errors.manage` | Errors ([error-tracking.md](error-tracking.md)) |
 | `admin.backups.manage` | Backups ([backups.md](backups.md)) |
+| `admin.minecraft.manage` | Minecraft servers and their tokens ([minecraft.md](minecraft.md)) |
 | `admin.projects.manage` | Project moderation, collections, taxonomy ([projects.md](projects.md)) |
 | `projects.submit` / `projects.official` | Not admin nodes: ask for / get a place in the official directory for your own projects (anyone can publish to their profile) |
 
@@ -32,7 +33,7 @@ Safeguards:
 - **Grant ceiling.** Only superusers can grant anything. Everyone else can only create, edit, assign or revoke roles whose nodes they hold themselves, and never the `superuser` role. The role editor disables nodes you don't hold, and the API enforces it (`permission_service`).
 - **Protected superusers.** Non-superusers can't edit, suspend, delete, reset or change the roles of a superuser account.
 - System roles can't be edited. You can't remove your own superuser role, disable or delete yourself, or remove, disable or delete the last active superuser.
-- **Sudo Mode** is required for: user suspend/restore/delete, sign-out-everywhere, 2FA reset, role assignment changes, role create/edit/delete, provider changes, email connections, senders and settings, project owner transfer and project deletion ([sudo-mode.md](sudo-mode.md)).
+- **Sudo Mode** is required for: user suspend/restore/delete, sign-out-everywhere, 2FA reset, role assignment changes, role create/edit/delete, provider changes, email connections, senders and settings, Minecraft servers and tokens, project owner transfer and project deletion ([sudo-mode.md](sudo-mode.md)).
 - Everything is written to the audit log (actor, target, action, request id; never secrets).
 
 ## Sections
@@ -42,6 +43,7 @@ Safeguards:
 - **Roles:** list, permission matrix, editor with grouped nodes, colour, requires-MFA.
 - **Projects:** moderation (state, owner transfer, delete), featured collections (drag to order), tags/credits/statuses. Editing happens on hungernet.dev.
 - **Email:** delivery at a glance, connections and their domains, senders, outbox, blocked addresses, template previews, compose, settings.
+- **Minecraft:** servers, whether their mod is reporting, tokens for it.
 - **Errors:** failures in the API and in browsers, grouped.
 - **Backups:** past runs and "Back up now". Restoring is a command on the server.
 - **Audit:** search, actor, action, target and date-range filters.

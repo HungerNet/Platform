@@ -7,6 +7,7 @@ taken down. Privacy switches are respected (``show_starred``, ``show_teams``).
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from urllib.parse import quote
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -14,6 +15,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.models import (
+    MinecraftPlayer,
+    MinecraftServer,
+    MinecraftStats,
     Project,
     ProjectMember,
     ProjectRelease,
@@ -29,7 +33,9 @@ from app.schemas.public import (
     ActivityProject,
     ProfileBadge,
     ProfilePerson,
+    ProfilePlayer,
     ProfileStats,
+    SitemapEntry,
 )
 from app.services.permission_service import PermissionService, is_superuser
 
@@ -145,6 +151,83 @@ def _activity_project(project: Project) -> ActivityProject:
         owner=owner.user.username if owner else None,
         team=project.team.slug if project.team else None,
     )
+
+
+async def minecraft_accounts(db: AsyncSession, user: User) -> list[ProfilePlayer]:
+    """Linked players the person shows, with the server they've played on most."""
+    players = await db.scalars(
+        select(MinecraftPlayer)
+        .where(
+            MinecraftPlayer.user_id == user.id,
+            MinecraftPlayer.show_on_profile.is_(True),
+            MinecraftPlayer.hidden.is_(False),
+        )
+        .order_by(MinecraftPlayer.linked_at)
+    )
+    result: list[ProfilePlayer] = []
+    for player in players.all():
+        most_played = (
+            await db.execute(
+                select(MinecraftStats, MinecraftServer)
+                .join(MinecraftServer, MinecraftServer.id == MinecraftStats.server_id)
+                .where(MinecraftStats.player_uuid == player.uuid)
+                .order_by(MinecraftStats.play_seconds.desc())
+                .limit(1)
+            )
+        ).first()
+        item = ProfilePlayer(
+            uuid=player.uuid, name=player.name, edition=player.edition, skin=player.skin
+        )
+        if most_played is not None:
+            row, server = most_played
+            item.server, item.play_seconds = server.name, row.play_seconds
+            if server.website_url:
+                item.url = f"{server.website_url}/players/{quote(player.name)}"
+        result.append(item)
+    return result
+
+
+SITEMAP_LIMIT = 10_000
+
+
+async def sitemap(db: AsyncSession) -> list[SitemapEntry]:
+    """Published projects, and the people and teams behind them.
+
+    A profile without a published project isn't listed: having an account doesn't mean wanting
+    to be found in a search engine.
+    """
+    projects = (
+        (
+            await db.scalars(
+                select(Project)
+                .where(_public_project())
+                .order_by(Project.updated_at.desc())
+                .limit(SITEMAP_LIMIT)
+            )
+        )
+        .unique()
+        .all()
+    )
+    entries: dict[str, SitemapEntry] = {}
+
+    def add(path: str, updated_at: datetime) -> None:
+        # Newest project first, so the first date for a person or team is their latest.
+        entries.setdefault(path, SitemapEntry(path=path, updated_at=updated_at))
+
+    for project in projects:
+        owner = next((m.user for m in project.members if m.role == "owner" and m.user), None)
+        shown = owner is not None and owner.is_active and owner.profile_visibility == "public"
+        if project.listing == "official":
+            add(f"/p/{project.slug}", project.updated_at)
+        elif project.team is not None:
+            add(f"/team/{project.team.slug}/{project.slug}", project.updated_at)
+        elif owner is not None and shown:
+            add(f"/user/{owner.username}/{project.slug}", project.updated_at)
+        if owner is not None and shown:
+            add(f"/user/{owner.username}", project.updated_at)
+        if project.team is not None:
+            add(f"/team/{project.team.slug}", project.updated_at)
+    return list(entries.values())
 
 
 async def activity(db: AsyncSession, users: list[User], limit: int = 20) -> list[ActivityItem]:

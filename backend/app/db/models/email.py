@@ -29,8 +29,8 @@ MESSAGE_STATUSES = ("queued", "sending", "sent", "failed", "cancelled", "suppres
 # account: messages from an administrator about the account (always sent).
 # sign_in / activity: optional, the person can turn them off.
 # system: alerts for administrators. test: test messages from the admin app.
-EMAIL_CATEGORIES = ("security", "account", "sign_in", "activity", "system", "test")
-OPTIONAL_CATEGORIES = ("sign_in", "activity")
+EMAIL_CATEGORIES = ("security", "account", "sign_in", "activity", "releases", "system", "test")
+OPTIONAL_CATEGORIES = ("sign_in", "activity", "releases")
 
 
 def _now() -> datetime:

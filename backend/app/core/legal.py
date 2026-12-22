@@ -7,4 +7,4 @@ privacy policy, which needs notice rather than consent, until they've seen the u
 """
 
 TERMS_VERSION = "2026-12-20"
-PRIVACY_VERSION = "2026-12-21"
+PRIVACY_VERSION = "2026-12-22"

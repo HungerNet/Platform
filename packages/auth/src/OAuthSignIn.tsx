@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ApiClientError, createApiClient, hubUrl, resolveApiBaseUrl } from "@hungernet/api-client";
 import { Button, Callout, Checkbox, CodeInput, CopyField, Field, Input, SegmentedControl } from "@hungernet/ui";
 import { isSsoProvider, PROVIDER_LABELS, ProviderIcon, type SsoProvider } from "./providers";
+import { PasskeySignIn } from "./PasskeySignIn";
 import { useLoader } from "./query";
 import { RecoveryCodes } from "./RecoveryCodes";
 import { EMPTY_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorReady } from "./SecondFactor";
@@ -83,7 +84,7 @@ export interface OAuthSignInProps {
 }
 
 /**
- * Account's sign-in / registration form (password, SSO providers, MFA challenge and
+ * Account's sign-in / registration form (password, passkey, SSO providers, MFA challenge and
  * first-time authenticator enrollment). After success it navigates to `returnPath`.
  */
 export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context }: OAuthSignInProps) {
@@ -344,7 +345,7 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
               <Field label="Email or username">
                 <Input
                   id="auth-identifier"
-                  autoComplete="username"
+                  autoComplete="username webauthn"
                   required
                   autoFocus
                   value={identifier}
@@ -392,6 +393,7 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
             >
               {mode === "register" ? "Create account" : mode === "setup" ? "Continue" : "Sign in"}
             </Button>
+            {mode === "signin" && <PasskeySignIn onSignedIn={finishSignIn} onError={setError} disabled={busy} />}
             {mode === "setup" && (
               <Button variant="ghost" block disabled={busy} onClick={backToSignIn}>
                 Back to sign in

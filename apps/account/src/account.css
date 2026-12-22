@@ -301,3 +301,46 @@
 .account-delete-list li + li {
   margin-top: var(--space-1);
 }
+
+/* Linking a Minecraft player: join, then type /link */
+.account-steps {
+  display: grid;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.account-steps > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  font-size: var(--text-sm);
+  counter-increment: step;
+}
+.account-steps > li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+.account-steps > li > :not(:first-child) {
+  grid-column: 2;
+}
+.account-steps code {
+  padding: 0.1em 0.35em;
+  border-radius: var(--radius-xs);
+  background: var(--surface-raised);
+  font-family: var(--font-mono);
+}
+.account-link-code {
+  max-width: 12rem;
+  letter-spacing: 0.08em;
+}

@@ -291,6 +291,26 @@ class ReleaseResponse(BaseModel):
     download_url: str | None = None
     published_at: datetime
     updated_at: datetime | None = None
+    # ``github`` or ``modrinth`` for an imported release.
+    source: str | None = None
+
+
+class ReleaseSourceRequest(BaseModel):
+    source: Literal["github", "modrinth"] | None
+
+
+class ReleaseSourceResponse(BaseModel):
+    """Where a project's releases come from, for its editors."""
+
+    source: str | None = None
+    # The sources its links allow.
+    available: list[str] = Field(default_factory=list)
+    checked_at: datetime | None = None
+    error: str | None = None
+
+
+class WatchResponse(BaseModel):
+    watching: bool
 
 
 class ImageCaptionRequest(BaseModel):

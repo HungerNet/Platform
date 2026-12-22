@@ -15,6 +15,7 @@ The hub page has a header (avatar, names, Follow, Report, Edit profile), then ba
 | Accent colour | `accent_color` (`#rrggbb` or `null`). Colours the avatar ring, badges, tab underline and link hover. Unset: the banner gradient's start colour, else neutral. |
 | Stats | `stats` in the profile response: public projects, stars on them, Modrinth downloads summed from cached project stats (`null` when none link Modrinth), followers, following, plus `joined_at`. |
 | Badges | Earned, never assigned: **HungerNet staff** (superuser or `admin.access`), **Official creator** (member of a published, official, not-taken-down project), **Early member** (one of the first `EARLY_MEMBERS` = 100 accounts, in `profile_service.py`). |
+| Minecraft | Linked players the person chose to show (`show_on_profile`) and hasn't hidden, with their time played ([minecraft.md](minecraft.md)). |
 | Follows | `GET/PUT/DELETE /public/users/{username}/follow` (signed in; up to 1,000). `GET /public/users/{username}/followers` and `/following` list up to 200 people. |
 | Activity | `GET /public/users/{username}/activity?limit=` (max 50): projects published, releases, teams joined, projects starred. Built from existing rows; only public projects count. |
 | Following feed | `GET /public/feed` (signed in): the same entries for everyone you follow. Shown at `/feed` ("Following" in the hub nav when signed in). |
