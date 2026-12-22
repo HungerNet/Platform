@@ -1,7 +1,7 @@
 /** Linking a Minecraft player, and what's public about it. */
 import { AppProviders } from "@hungernet/auth";
 import { fakeApi, refuse, reply, signedInSession, type FakeRequest } from "@hungernet/testing";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../src/App";
@@ -96,9 +96,23 @@ describe("a linked player", () => {
     await userEvent.click(screen.getByRole("button", { name: "Hide" }));
     await waitFor(() => expect(api.sent("PATCH /users/me/minecraft/u-1")).toEqual([{ hidden: true }]));
 
-    await userEvent.click(screen.getByRole("button", { name: /Unlink/ }));
-    await userEvent.click(await screen.findByRole("button", { name: "Unlink" }));
+    // The page is out of reach until the question is gone, and the button until that's saved.
+    await waitFor(() => expect(screen.getByRole("button", { name: "Unlink" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Unlink" }));
+    const question = within(await screen.findByRole("dialog"));
+    await userEvent.click(question.getByRole("button", { name: "Unlink" }));
     expect(await screen.findByText("Alex is unlinked")).toBeInTheDocument();
     expect(screen.getByText("No players linked yet")).toBeInTheDocument();
+  });
+
+  it("only says the statistics are back when they are", async () => {
+    open("/minecraft", {
+      "GET /users/me/minecraft": [{ ...player, hidden: true }],
+      "PATCH /users/me/minecraft/u-1": refuse(503, "unavailable", "Try again in a minute."),
+    });
+    await userEvent.click(await screen.findByRole("switch", { name: /statistics/i }));
+    expect(await screen.findByText("Try again in a minute.")).toBeInTheDocument();
+    expect(screen.queryByText("Statistics are on again")).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: /statistics/i })).not.toBeChecked();
   });
 });

@@ -210,14 +210,17 @@ function PlayerCard({
   const replace = (next: LinkedPlayer) =>
     onChange((current) => current?.map((item) => (item.uuid === next.uuid ? next : item)));
 
-  async function save(change: Partial<Pick<LinkedPlayer, "hidden" | "show_on_profile">>) {
+  /** Whether it was saved; a failure has been shown already. */
+  async function save(change: Partial<Pick<LinkedPlayer, "hidden" | "show_on_profile">>): Promise<boolean> {
     setBusy(true);
     replace({ ...player, ...change });
     try {
       replace(await client.patch<LinkedPlayer>(`/users/me/minecraft/${player.uuid}`, change));
+      return true;
     } catch (cause) {
       replace(player);
       toast.error("Couldn't save that", failure(cause, "Please try again.") ?? undefined);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -225,8 +228,9 @@ function PlayerCard({
 
   async function setStatistics(shown: boolean) {
     if (shown) {
-      await save({ hidden: false });
-      toast.success("Statistics are on again", `They come back the next time ${player.name} plays.`);
+      if (await save({ hidden: false })) {
+        toast.success("Statistics are on again", `They come back the next time ${player.name} plays.`);
+      }
       return;
     }
     await confirm({
@@ -234,7 +238,7 @@ function PlayerCard({
       description:
         "HungerNet deletes them, and the player leaves the leaderboards and gets no page on hungersmp.com. In the game nothing changes, and you can turn this on again.",
       confirmLabel: "Hide",
-      onConfirm: () => save({ hidden: true }),
+      onConfirm: async () => void (await save({ hidden: true })),
     });
   }
 
