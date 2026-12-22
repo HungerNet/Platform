@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { Milestones } from "../components/Milestones";
 import { ProfileLink } from "../components/PlayerRow";
+import { Wins } from "../components/Wins";
 import { isNotFound, useNoIndex, usePlayer } from "../stats";
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -81,6 +82,7 @@ function PlayerDetails({ player }: { player: MinecraftPlayerDetail }) {
         ))}
       </ul>
 
+      <Wins wins={player.wins ?? []} />
       <Milestones player={player} />
 
       <div className="smp-player-more">

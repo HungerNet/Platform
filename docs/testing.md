@@ -33,7 +33,7 @@ Tests run against in-memory SQLite with foreign keys on; `conftest.py` provides 
 | Data export (including that no table is forgotten) · account deletion | `test_data_export.py`, `test_account_deletion.py` |
 | Terms acceptance · profiles · teams, releases and reports · ownership offers | `test_legal_acceptance.py`, `test_profiles.py`, `test_project_community.py`, `test_project_transfers.py` |
 | Importing releases, watching, the notification inbox | `test_releases.py` |
-| Minecraft: the mod's API, linking, leaderboards by week and month, milestones, the bot's list, pinging, player count history | `test_minecraft.py` |
+| Minecraft: the mod's API, linking, leaderboards by week and month, past winners, milestones, what the bot reads, pinging, player count history | `test_minecraft.py` |
 | Whole requests through the middleware · health · request schemas | `test_http.py`, `test_health.py`, `test_user_schemas.py` |
 
 Migrations: `uv run alembic upgrade head && uv run alembic check` against a real PostgreSQL verifies the squashed history matches the models.

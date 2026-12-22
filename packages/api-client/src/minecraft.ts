@@ -6,6 +6,7 @@ import type {
   MinecraftPlayer,
   MinecraftPlayerDetail,
   MinecraftServerStatus,
+  PastWinner,
   PlayerCountHistory,
   RecentMilestone,
 } from "@hungernet/types";
@@ -35,6 +36,10 @@ export function fetchLeaderboard(server: string, board: string, query: Leaderboa
   }
   return get<Leaderboard>(server, `/leaderboards/${encodeURIComponent(board)}?${params}`, signal);
 }
+
+/** Who won each week or month, newest first. */
+export const fetchPastWinners = (server: string, board: string, kind: "week" | "month", limit: number, signal?: AbortSignal) =>
+  get<PastWinner[]>(server, `/winners/${encodeURIComponent(board)}?period=${kind}&limit=${limit}`, signal);
 
 /** What players reached lately, newest first. */
 export const fetchRecentMilestones = (server: string, limit: number, signal?: AbortSignal) =>

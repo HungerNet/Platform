@@ -92,6 +92,8 @@ class ProfilePlayer(BaseModel):
     url: str | None = None
     # The best few, e.g. "100 hours played".
     milestones: list[str] = Field(default_factory=list)
+    # Whether they won the latest week and month: theirs until the next winners are known.
+    titles: list[Literal["week", "month"]] = Field(default_factory=list)
 
 
 class SitemapEntry(BaseModel):

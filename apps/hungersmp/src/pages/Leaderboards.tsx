@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageHero } from "../components/PageHero";
 import { PlayerName, ProfileLink } from "../components/PlayerRow";
+import { PastWinners } from "../components/Wins";
 import { dayName, spanName, startsOver } from "../periods";
 import { isNotFound, PAGE, useLeaderboard, useServer } from "../stats";
 
@@ -102,6 +103,7 @@ export function Leaderboards() {
             {data.total > PAGE && <Pagination offset={(page - 1) * PAGE} limit={PAGE} total={data.total} noun="players" onChange={(offset) => openPage(offset / PAGE + 1)} />}
           </>
         )}
+        {data?.period && <PastWinners board={data.board.key} unit={data.board.unit} kind={data.period.kind} />}
         {data?.period?.counted_from && <p className="smp-note">Counted from {dayName(data.period.counted_from)}, when weeks and months began.</p>}
         <p className="smp-note">
           Is this you? Type <code>/link</code> on the server to connect your player to your HungerNet account. Then you can show it on your profile, or{" "}

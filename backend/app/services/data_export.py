@@ -191,6 +191,7 @@ async def _add_statistics(db: AsyncSession, players: list[dict[str, Any]]) -> No
         ("minecraft_stats", "statistics"),
         ("minecraft_days", "statistics_by_day"),
         ("minecraft_milestones", "milestones"),
+        ("minecraft_wins", "wins"),
     ):
         table = Base.metadata.tables[name]
         result = await db.execute(

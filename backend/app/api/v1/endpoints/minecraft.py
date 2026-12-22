@@ -4,6 +4,7 @@ Public
   GET /minecraft/servers/{key}                      status now, and what's ranked
   GET /minecraft/servers/{key}/history?range=       player counts and uptime (24h 7d 30d 90d 1y)
   GET /minecraft/servers/{key}/leaderboards/{board} highest first; ?period=week|month&date=
+  GET /minecraft/servers/{key}/winners/{board}      who won each ?period=week|month
   GET /minecraft/servers/{key}/milestones           what players reached lately
   GET /minecraft/servers/{key}/players?q=           find a player by the start of their name
   GET /minecraft/servers/{key}/players/{player}     one player, by name or UUID
@@ -23,6 +24,7 @@ The server's mod (``Authorization: Bearer hnmc_…``)
 
 HungerNet Bot (``Authorization: Bearer hnmb_…``)
   GET    /minecraft/bot/links                       Discord accounts with a linked player
+  GET    /minecraft/bot/leaderboards/{board}        the top of one, for /<server> top
 """
 
 from __future__ import annotations
@@ -47,6 +49,8 @@ from app.db.models import (
 )
 from app.schemas.minecraft import (
     BoardInfo,
+    BotLeaderboardEntry,
+    BotLeaderboardResponse,
     BotLinksResponse,
     BridgeLinkRequest,
     BridgeLinkResponse,
@@ -64,16 +68,18 @@ from app.schemas.minecraft import (
     LinkedPlayerUpdate,
     LinkPreview,
     LinkRequest,
+    PastWinner,
     PeriodInfo,
     PlayerMilestone,
     PlayerResponse,
     PlayerStat,
     PlayerSummary,
+    PlayerWins,
     RecentMilestone,
     ServerResponse,
 )
 from app.services import inbox, throttle
-from app.services.minecraft import milestones, monitor, players, rankings
+from app.services.minecraft import milestones, monitor, players, rankings, winners
 from app.services.profile_service import person
 
 router = APIRouter(tags=["minecraft"])
@@ -178,6 +184,25 @@ async def server_history(
     )
 
 
+async def _span(
+    db: AsyncSession, server: MinecraftServer, kind: str, day: date | None = None
+) -> tuple[rankings.Period | None, PeriodInfo | None]:
+    """The week or month ``day`` (today by default) is in; nothing for all time."""
+    if kind == "all":
+        return None, None
+    today = rankings.today()
+    span = rankings.period(kind, min(day or today, today))
+    first = await rankings.first_day(db, server.id)
+    return span, PeriodInfo(
+        kind=span.kind,
+        start=span.start,
+        end=span.end,
+        previous=span.before if first is not None and first <= span.before else None,
+        next=span.after if span.after <= today else None,
+        counted_from=first if first is not None and first > span.start else None,
+    )
+
+
 @router.get("/minecraft/servers/{key}/leaderboards/{board}", response_model=LeaderboardResponse)
 async def server_leaderboard(
     key: str,
@@ -192,19 +217,7 @@ async def server_leaderboard(
     """Of all time, or of the week or month that ``date`` (today by default) is in."""
     server = await _server(db, key)
     chosen = _board(board)
-    span = info = None
-    if period != "all":
-        today = rankings.today()
-        span = rankings.period(period, min(day or today, today))
-        first = await rankings.first_day(db, server.id)
-        info = PeriodInfo(
-            kind=span.kind,
-            start=span.start,
-            end=span.end,
-            previous=span.before if first is not None and first <= span.before else None,
-            next=span.after if span.after <= today else None,
-            counted_from=first if first is not None and first > span.start else None,
-        )
+    span, info = await _span(db, server, period, day)
     found, total = await rankings.leaderboard(
         db, server.id, chosen, span, limit=limit, offset=offset
     )
@@ -218,6 +231,27 @@ async def server_leaderboard(
             for entry in found
         ],
     )
+
+
+@router.get("/minecraft/servers/{key}/winners/{board}", response_model=list[PastWinner])
+async def past_winners(
+    key: str,
+    board: str,
+    response: Response,
+    period: Literal["week", "month"] = "week",
+    limit: Annotated[int, Query(ge=1, le=60)] = 10,
+    db: AsyncSession = Depends(get_db),
+) -> list[PastWinner]:
+    """Newest first. Several for one week or month if they tied."""
+    server = await _server(db, key)
+    found = await winners.past(db, server.id, _board(board), period, limit)
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return [
+        PastWinner(
+            kind=span.kind, start=span.start, end=span.end, value=value, player=_summary(player)
+        )
+        for span, value, player in found
+    ]
 
 
 @router.get("/minecraft/servers/{key}/milestones", response_model=list[RecentMilestone])
@@ -317,6 +351,18 @@ async def player_page(
             )
             for steps in milestones.MILESTONES.values()
             for milestone in steps
+        ],
+        wins=[
+            PlayerWins(
+                board=won.board.key,
+                label=won.board.label,
+                weeks=won.weeks,
+                months=won.months,
+                kind=won.latest.kind,
+                start=won.latest.start,
+                end=won.latest.end,
+            )
+            for won in await winners.by_board(db, server.id, row.player_uuid)
         ],
         **{
             name: details[name]
@@ -566,19 +612,54 @@ async def unlink_player(
 # The Discord bot -----------------------------------------------------------------------------
 
 
-@router.get("/minecraft/bot/links", response_model=BotLinksResponse)
-async def discord_links(
+async def bot_server(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
-) -> BotLinksResponse:
-    """The Discord accounts to give the role for linked players. Nothing else about them."""
+) -> MinecraftServer:
     server = await players.server_for_bot(db, credentials.credentials) if credentials else None
     if server is None:
         raise HTTPException(status_code=401, detail="Unknown or replaced bot token")
+    return server
+
+
+@router.get("/minecraft/bot/links", response_model=BotLinksResponse)
+async def discord_links(
+    server: MinecraftServer = Depends(bot_server), db: AsyncSession = Depends(get_db)
+) -> BotLinksResponse:
+    """The Discord accounts to give the role for linked players. Nothing else about them."""
     server.bot_seen_at = datetime.now(UTC)
     result = BotLinksResponse(server=server.name, discord_ids=await players.linked_discord_ids(db))
     await db.commit()
     return result
+
+
+@router.get("/minecraft/bot/leaderboards/{board}", response_model=BotLeaderboardResponse)
+async def discord_leaderboard(
+    board: str,
+    period: Literal["all", "week", "month"] = "all",
+    limit: Annotated[int, Query(ge=1, le=25)] = 10,
+    server: MinecraftServer = Depends(bot_server),
+    db: AsyncSession = Depends(get_db),
+) -> BotLeaderboardResponse:
+    chosen = _board(board)
+    span, info = await _span(db, server, period)
+    found, total = await rankings.leaderboard(db, server.id, chosen, span, limit=limit)
+    return BotLeaderboardResponse(
+        server=server.name,
+        board=_info(chosen),
+        period=info,
+        total=total,
+        url=players.board_url(server, chosen.key, period),
+        entries=[
+            BotLeaderboardEntry(
+                rank=entry.rank,
+                name=entry.player.name,
+                value=entry.value,
+                url=players.page_url(server, entry.player.name),
+            )
+            for entry in found
+        ],
+    )
 
 
 router.include_router(bridge)

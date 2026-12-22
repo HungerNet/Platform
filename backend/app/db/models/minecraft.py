@@ -64,6 +64,8 @@ class MinecraftServer(Base):
         DateTime(timezone=True), nullable=True
     )
     bot_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Weeks and months that ended by this day have their winners stored.
+    settled_through: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, nullable=False
     )
@@ -181,6 +183,24 @@ class MinecraftMilestone(Base):
     value: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
     # ``None``: it was reached before the platform was counting.
     reached_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MinecraftWin(Base):
+    """First on a leaderboard when a week or month was over (``services/minecraft/winners.py``)."""
+
+    __tablename__ = "minecraft_wins"
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)
+    start: Mapped[date] = mapped_column(Date, primary_key=True)
+    board: Mapped[str] = mapped_column(String(24), primary_key=True)
+    # Several, if they had the same.
+    player_uuid: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_players.uuid", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    value: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
 
 class MinecraftLinkCode(Base):

@@ -171,8 +171,8 @@ export function PrivacyPolicy() {
         sends chat, your position or your IP address.
       </p>
       <p>
-        We also keep what you added each day, for the weekly and monthly leaderboards, for about 13 months, and when you reached a
-        milestone such as 100 hours played.
+        We also keep what you added each day, for the weekly and monthly leaderboards, for about 13 months, when you reached a
+        milestone such as 100 hours played, and which weeks and months you won.
       </p>
       <p>
         hungersmp.com shows these on its leaderboards and on a page for each player, and the server announces milestones in the game. To take yours down, type <code>/link hide</code> on

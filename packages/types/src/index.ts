@@ -80,6 +80,8 @@ export interface ProfilePlayer {
   url: string | null;
   /** The best few, e.g. "100 hours played". */
   milestones?: string[];
+  /** Whether they won the latest week and month: theirs until the next winners are known. */
+  titles?: Array<"week" | "month">;
 }
 
 export type ProfileLinkKind =
@@ -559,6 +561,20 @@ export interface RecentMilestone {
   reached_at: string;
 }
 
+/** `GET /minecraft/servers/{key}/winners/{board}`: first when a week or month was over. */
+export interface PastWinner extends Pick<LeaderboardSpan, "kind" | "start" | "end"> {
+  value: number;
+  player: MinecraftPlayer;
+}
+
+/** How often a player won one leaderboard, and the last week or month they did. */
+export interface PlayerWins extends Pick<LeaderboardSpan, "kind" | "start" | "end"> {
+  board: string;
+  label: string;
+  weeks: number;
+  months: number;
+}
+
 /** `GET /minecraft/servers/{key}/players/{name}`. */
 export interface MinecraftPlayerDetail extends MinecraftPlayer {
   server: string;
@@ -569,6 +585,8 @@ export interface MinecraftPlayerDetail extends MinecraftPlayer {
   stats: Array<MinecraftBoard & { value: number; rank: number | null; this_week?: number }>;
   /** Every one there is, lowest first per board. */
   milestones?: PlayerMilestone[];
+  /** Only the leaderboards they've won. */
+  wins?: PlayerWins[];
   jumps: number;
   damage_dealt: number;
   items_crafted: number;

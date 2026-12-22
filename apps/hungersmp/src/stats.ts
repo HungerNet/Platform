@@ -4,6 +4,7 @@ import {
   fetchLeaderboard,
   fetchMinecraftPlayer,
   fetchMinecraftServer,
+  fetchPastWinners,
   fetchPlayerCounts,
   fetchRecentMilestones,
   searchMinecraftPlayers,
@@ -32,6 +33,9 @@ export const useLeaderboard = (board: string, { page = 1, limit = PAGE, period =
   useLoader(["mc-board", board, period, date, page, limit], (signal) => fetchLeaderboard(SERVER, board, { limit, offset: (page - 1) * limit, period, date }, signal), {
     keepPrevious: true,
   });
+
+export const usePastWinners = (board: string, kind: "week" | "month", limit = 5) =>
+  useLoader(["mc-winners", board, kind, limit], (signal) => fetchPastWinners(SERVER, board, kind, limit, signal));
 
 export const useRecentMilestones = (limit = 5) => useLoader(["mc-milestones", limit], (signal) => fetchRecentMilestones(SERVER, limit, signal));
 

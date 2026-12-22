@@ -24,13 +24,14 @@ from app.db.models import (
     MinecraftSample,
     MinecraftServer,
     MinecraftStats,
+    MinecraftWin,
     Notification,
     User,
 )
 from app.services import maintenance
 from app.services.account_deletion import delete_account, deletion_plan
 from app.services.data_export import collect
-from app.services.minecraft import milestones, monitor, ping, players, rankings, skins
+from app.services.minecraft import milestones, monitor, ping, players, rankings, skins, winners
 from app.tests.helpers import make_user, sign_in
 
 API = "/api/v1"
@@ -362,7 +363,7 @@ async def test_downloaded_data_includes_what_your_players_did(client, db, server
     [totals] = player["statistics"]
     assert (player["name"], totals["server"], totals["deaths"]) == ("Steve", "Hunger SMP", 7)
     assert not {"server_id", "player_uuid"} & totals.keys()
-    assert player["statistics_by_day"] == [] and player["milestones"] == []
+    assert player["statistics_by_day"] == player["milestones"] == player["wins"] == []
     # What they do from now on, by day, and what it got them.
     await _report(client, _player("Steve", play_seconds=11 * HOUR, deaths=10))
     [player] = (await collect(db, steve))[0]["minecraft"]
@@ -595,6 +596,146 @@ async def test_hiding_erases_days_and_milestones(client, db, server) -> None:
     assert (await client.get(f"{API}/minecraft/servers/hungersmp/milestones")).json() == []
 
 
+# Past winners --------------------------------------------------------------------------------
+
+MONDAY = date(2026, 11, 30)
+
+
+def _at(day: date, hour: int = 12) -> datetime:
+    return datetime(day.year, day.month, day.day, hour, tzinfo=UTC)
+
+
+async def _played(db, server, day: date, **hours: int) -> None:
+    for name, amount in hours.items():
+        player = await players.remember_player(db, _uuid(name), name)
+        db.add(
+            MinecraftDay(
+                server_id=server.id, day=day, player_uuid=player.uuid, play_seconds=amount * HOUR
+            )
+        )
+        if await db.get(MinecraftStats, (server.id, player.uuid)) is None:
+            db.add(
+                MinecraftStats(
+                    server_id=server.id,
+                    player_uuid=player.uuid,
+                    play_seconds=100 * HOUR,
+                    first_seen=_at(day),
+                    last_seen=_at(day),
+                )
+            )
+    await db.commit()
+
+
+async def _winners(client, board: str = "playtime", **params) -> list[tuple[str, str, int]]:
+    url = f"{API}/minecraft/servers/hungersmp/winners/{board}"
+    response = await client.get(url, params=params)
+    assert response.status_code == 200, response.text
+    return [(row["start"], row["player"]["name"], row["value"] // HOUR) for row in response.json()]
+
+
+async def _titles(client, username: str) -> list[str]:
+    [shown] = (await client.get(f"{API}/public/users/{username}")).json()["minecraft"]
+    return shown["titles"]
+
+
+@pytest.mark.asyncio
+async def test_a_week_is_won_once_it_is_over(client, db, server) -> None:
+    ann = await make_user(db, "ann")
+    await sign_in(client, db, ann)
+    await _link(client, "Ann")
+    await db.execute(delete(Notification))
+    await _played(db, server, MONDAY, Ann=3, Bob=5)
+    await _played(db, server, MONDAY + timedelta(days=6), Ann=3)
+    monday_after = MONDAY + timedelta(days=7)
+    # Not on the last day, nor in the night after it: late reports still come in.
+    for now in (_at(MONDAY + timedelta(days=6), 23), _at(monday_after, 5)):
+        await winners.settle(db, now)
+        assert await _winners(client) == []
+    for _ in range(2):
+        await winners.settle(db, _at(monday_after, 6))
+        assert await _winners(client) == [("2026-11-30", "Ann", 6)]
+    [told] = await db.scalars(select(Notification))
+    assert (told.user_id, told.title) == (ann.id, "Ann won the week")
+    assert told.body == "First on Hunger SMP, November 30 to December 6: Time played."
+    assert told.url == "https://hungersmp.com/players/Ann"
+    # Days that are missing (the API was off) don't lose a week, and an empty one has no winner.
+    await _played(db, server, MONDAY + timedelta(days=21), Bob=2)
+    await winners.settle(db, _at(MONDAY + timedelta(days=36)))
+    assert await _winners(client) == [("2026-12-21", "Bob", 2), ("2026-11-30", "Ann", 6)]
+    assert await _winners(client, limit=1) == [("2026-12-21", "Bob", 2)]
+    assert await _winners(client, period="month") == [
+        ("2026-12-01", "Ann", 3),
+        ("2026-11-01", "Bob", 5),
+    ]
+    assert await _winners(client, "deaths") == []
+
+
+@pytest.mark.asyncio
+async def test_a_tie_has_several_winners(client, db, server) -> None:
+    await _played(db, server, MONDAY, Bob=4, Ann=4, Cat=3)
+    await winners.settle(db, _at(MONDAY + timedelta(days=8)))
+    assert await _winners(client) == [("2026-11-30", "Ann", 4), ("2026-11-30", "Bob", 4)]
+
+
+@pytest.mark.asyncio
+async def test_wins_are_on_the_player_page_and_profile(client, db, server) -> None:
+    ann = await make_user(db, "ann")
+    await sign_in(client, db, ann)
+    await _link(client, "Ann")
+    for week in range(5):
+        await _played(db, server, MONDAY + timedelta(days=7 * week), Ann=3, Bob=1)
+    await winners.settle(db, _at(date(2027, 1, 4)))
+    page = (await client.get(f"{API}/minecraft/servers/hungersmp/players/Ann")).json()
+    assert page["wins"] == [
+        {
+            "board": "playtime",
+            "label": "Time played",
+            "weeks": 5,
+            "months": 2,
+            "kind": "week",
+            "start": "2026-12-28",
+            "end": "2027-01-03",
+        }
+    ]
+    assert (await client.get(f"{API}/minecraft/servers/hungersmp/players/Bob")).json()["wins"] == []
+    assert await _titles(client, "ann") == ["week", "month"]
+    [player] = (await collect(db, ann))[0]["minecraft"]
+    assert len(player["wins"]) == 7 and player["wins"][0]["value"] == 3 * HOUR
+
+
+@pytest.mark.asyncio
+async def test_a_title_lasts_until_the_next_winner(client, db, server) -> None:
+    for name in ("Ann", "Bob"):
+        user = await make_user(db, name.lower())
+        player = await players.remember_player(db, _uuid(name), name)
+        player.user_id, player.linked_at = user.id, _at(MONDAY)
+    second = MONDAY + timedelta(days=7)
+    await _played(db, server, MONDAY, Ann=5, Bob=1)
+    await _played(db, server, second, Ann=1, Bob=5)
+    assert await _titles(client, "ann") == []
+    await winners.settle(db, _at(second, 6))
+    # November 30 is part of that week, and all of November that was counted.
+    assert await _titles(client, "ann") == ["week", "month"]
+    # Theirs until the next week has a winner, not just until it's over.
+    await winners.settle(db, _at(second + timedelta(days=7), 5))
+    assert await _titles(client, "ann") == ["week", "month"]
+    await winners.settle(db, _at(second + timedelta(days=7), 6))
+    assert (await _titles(client, "ann"), await _titles(client, "bob")) == (["month"], ["week"])
+    # Nobody played in the third week, so nobody has that title.
+    await winners.settle(db, _at(second + timedelta(days=14), 6))
+    assert (await _titles(client, "ann"), await _titles(client, "bob")) == (["month"], [])
+
+
+@pytest.mark.asyncio
+async def test_hiding_erases_wins_and_passes_them_to_nobody(client, db, server) -> None:
+    await _played(db, server, MONDAY, Steve=9, Bob=1)
+    await winners.settle(db, _at(MONDAY + timedelta(days=8)))
+    url = f"{API}/minecraft/bridge/players/{_uuid('Steve')}/privacy"
+    await client.put(url, json={"name": "Steve", "hidden": True}, headers=MOD)
+    await winners.settle(db, _at(MONDAY + timedelta(days=9)))
+    assert (await db.scalars(select(MinecraftWin))).all() == []
+
+
 @pytest.mark.asyncio
 async def test_details_are_kept_small(client, db, server) -> None:
     mined = {f"minecraft:block_{n}": n for n in range(1, 30)}
@@ -790,6 +931,45 @@ async def test_the_bot_gets_the_discord_accounts_of_linked_players(client, db, s
     report = {"online": 0, "max_players": 1, "players": []}
     refused = await client.post(f"{API}/minecraft/bridge/report", json=report, headers=bot)
     assert refused.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_the_bot_reads_leaderboards_of_its_server(client, db, server) -> None:
+    token = players.new_bot_token()
+    server.bot_token_hash = hash_token(token)
+    db.add(MinecraftServer(key="other", name="Other"))
+    await db.commit()
+    await _report(client, _player("Steve"), _player("Ann_B", play_seconds=2 * HOUR))
+    await _report(client, _player("Steve", play_seconds=4 * HOUR))
+    url = f"{API}/minecraft/bot/leaderboards/playtime"
+    bot = {"Authorization": f"Bearer {token}"}
+    top = (await client.get(url, headers=bot)).json()
+    assert (top["server"], top["total"], top["period"]) == ("Hunger SMP", 2, None)
+    assert top["url"] == "https://hungersmp.com/leaderboards?board=playtime&period=all"
+    assert top["entries"] == [
+        {
+            "rank": 1,
+            "name": "Steve",
+            "value": 4 * HOUR,
+            "url": "https://hungersmp.com/players/Steve",
+        },
+        {
+            "rank": 2,
+            "name": "Ann_B",
+            "value": 2 * HOUR,
+            "url": "https://hungersmp.com/players/Ann_B",
+        },
+    ]
+    week = (await client.get(url, params={"period": "week", "limit": 1}, headers=bot)).json()
+    assert [entry["value"] for entry in week["entries"]] == [3 * HOUR]
+    assert week["period"]["kind"] == "week" and week["total"] == 1
+    # Reading them doesn't mean that the bot gives the role.
+    status = (await client.get(f"{API}/minecraft/servers/hungersmp")).json()
+    assert status["discord_role"] is False
+    for headers in ({}, MOD):
+        assert (await client.get(url, headers=headers)).status_code == 401
+    nothing = await client.get(f"{API}/minecraft/bot/leaderboards/nothing", headers=bot)
+    assert nothing.status_code == 404
 
 
 # Admin ---------------------------------------------------------------------------------------

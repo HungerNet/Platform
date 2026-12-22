@@ -118,6 +118,7 @@ describe("a player's page", () => {
           { board: "playtime", value: 900_000, title: "250 hours played", reached: false, reached_at: null },
           { board: "deaths", value: 10, title: "10 deaths", reached: false, reached_at: null },
         ],
+        wins: [{ board: "playtime", label: "Play time", weeks: 2, months: 1, kind: "week", start: "2026-12-14", end: "2026-12-20" }],
         jumps: 1000,
         damage_dealt: 200,
         items_crafted: 5,
@@ -129,6 +130,9 @@ describe("a player's page", () => {
     expect(screen.getByText("Bedrock")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Play time/ })).toHaveTextContent("Play time4 d 4 h#1 of 60+2 h this week");
     expect(screen.getByRole("link", { name: /Deaths/ })).toHaveTextContent("Not ranked");
+    const wins = within(screen.getByRole("region", { name: "Wins" }));
+    expect(wins.getByRole("listitem")).toHaveTextContent(/^Play timeWon 2 weeks and 1 monthLast: Dec 14\s–\s20, 2026$/);
+    expect(wins.getByRole("link")).toHaveAttribute("href", "/leaderboards?board=playtime&period=week&date=2026-12-14");
     const milestones = within(screen.getByRole("region", { name: "Milestones" }));
     expect(milestones.getByText("2 of 4 reached")).toBeInTheDocument();
     const [playtime, deaths] = milestones.getAllByRole("listitem");
@@ -188,6 +192,18 @@ describe("leaderboards", () => {
     expect(await screen.findByText("900")).toBeInTheDocument();
     expect(window.location.search).toBe("?board=deaths");
     expect(api.calls.at(-1)?.query.has("period")).toBe(false);
+  });
+
+  it("say who won the weeks before", async () => {
+    const span = { kind: "week", start: "2026-12-21", end: "2026-12-27", previous: null, next: null, counted_from: null };
+    const api = open("/leaderboards?period=week", {
+      "GET /minecraft/servers/hungersmp/leaderboards/playtime": { board: boards[0], period: span, total: 1, entries: [entries[1]] },
+      "GET /minecraft/servers/hungersmp/winners/playtime": [{ kind: "week", start: "2026-12-14", end: "2026-12-20", value: 90_000, player: person("Alex") }],
+    });
+    const winners = within(await screen.findByRole("region", { name: "Past winners" }));
+    expect(winners.getByRole("listitem")).toHaveTextContent(/^.*Alex.*Dec 14\s–\s20, 20261 d 1 h$/);
+    expect(winners.getByRole("link", { name: /Dec 14/ })).toHaveAttribute("href", "/leaderboards?board=playtime&period=week&date=2026-12-14");
+    expect(api.calls.find((call) => call.path.includes("/winners/"))?.query.get("period")).toBe("week");
   });
 
   it("doesn't pass all time off as a week while the API can't tell them apart", async () => {

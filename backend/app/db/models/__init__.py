@@ -25,6 +25,7 @@ from app.db.models.minecraft import (
     MinecraftSample,
     MinecraftServer,
     MinecraftStats,
+    MinecraftWin,
 )
 from app.db.models.notification import Notification, ProjectWatch
 from app.db.models.oauth_provider_config import OAuthProviderConfig
@@ -73,6 +74,7 @@ __all__ = [
     "MinecraftSample",
     "MinecraftServer",
     "MinecraftStats",
+    "MinecraftWin",
     "Notification",
     "Passkey",
     "ProjectWatch",

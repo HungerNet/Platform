@@ -60,6 +60,7 @@ import {
   Shield,
   Sparkles,
   Star,
+  Trophy,
   Tv,
   UserMinus,
   UserPlus,
@@ -402,6 +403,7 @@ function MinecraftPlayers({ players }: { players: ProfilePlayer[] }) {
   return (
     <ul className="hub-profile-players" aria-label="Minecraft">
       {players.map((player) => {
+        const { titles = [], milestones = [] } = player;
         const body = (
           <>
             <PlayerHead name={player.name} skin={player.skin} size={32} />
@@ -412,9 +414,14 @@ function MinecraftPlayers({ players }: { players: ProfilePlayer[] }) {
                   ? `${formatStat(player.play_seconds, "duration")} on ${player.server}`
                   : (player.server ?? "Minecraft")}
               </span>
-              {!!player.milestones?.length && (
+              {titles.length + milestones.length > 0 && (
                 <span className="hub-profile-milestones">
-                  {player.milestones.map((title) => (
+                  {titles.map((period) => (
+                    <Badge key={period} tone="warning" icon={<Trophy />}>
+                      Winner of the {period}
+                    </Badge>
+                  ))}
+                  {milestones.map((title) => (
                     <Badge key={title} icon={<Award />}>
                       {title}
                     </Badge>

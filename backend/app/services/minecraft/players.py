@@ -11,7 +11,7 @@ import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +26,7 @@ from app.db.models import (
     MinecraftPlayer,
     MinecraftServer,
     MinecraftStats,
+    MinecraftWin,
     User,
 )
 from app.schemas.minecraft import BridgePlayer
@@ -243,11 +244,18 @@ def page_url(server: MinecraftServer, name: str) -> str | None:
     return f"{server.website_url}/players/{quote(name)}" if server.website_url else None
 
 
+def board_url(server: MinecraftServer, board: str, period: str) -> str | None:
+    """The leaderboard on the server's site."""
+    if not server.website_url:
+        return None
+    return f"{server.website_url}/leaderboards?{urlencode({'board': board, 'period': period})}"
+
+
 async def set_hidden(db: AsyncSession, player: MinecraftPlayer, hidden: bool) -> None:
     """Hiding erases the player's statistics; the mod sends them again once they're back."""
     player.hidden = hidden
     if hidden:
-        for model in (MinecraftStats, MinecraftDay, MinecraftMilestone):
+        for model in (MinecraftStats, MinecraftDay, MinecraftMilestone, MinecraftWin):
             await db.execute(delete(model).where(model.player_uuid == player.uuid))
 
 

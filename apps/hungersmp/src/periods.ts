@@ -6,7 +6,7 @@ const DAY_MS = 86_400_000;
 const day = (date: string) => new Date(`${date}T00:00:00Z`);
 
 /** "Dec 14 – 20, 2026" or "December 2026". */
-export function spanName(span: LeaderboardSpan, locale?: string): string {
+export function spanName(span: Pick<LeaderboardSpan, "kind" | "start" | "end">, locale?: string): string {
   if (span.kind === "month") {
     return new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone: "UTC" }).format(day(span.start));
   }
@@ -15,6 +15,15 @@ export function spanName(span: LeaderboardSpan, locale?: string): string {
 
 export function dayName(date: string): string {
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", timeZone: "UTC" }).format(day(date));
+}
+
+/** "Won 3 weeks and 1 month". */
+export function wonText(weeks: number, months: number): string {
+  const parts = [
+    [weeks, "week"],
+    [months, "month"],
+  ] as const;
+  return `Won ${parts.filter(([count]) => count > 0).map(([count, unit]) => `${count} ${unit}${count === 1 ? "" : "s"}`).join(" and ")}`;
 }
 
 /** How long until the next one starts: "in 3 days", "in 5 hours". */

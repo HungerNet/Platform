@@ -179,7 +179,7 @@ describe("a profile", () => {
           links: [],
           roles: [],
           stats: { projects: 0, stars: 0, followers: 0, following: 0 },
-          minecraft: [{ uuid: "u", name: "SamPlays", edition: "java", skin: null, server: "Hunger SMP", play_seconds: 93_600, url: "https://hungersmp.com/players/SamPlays" }],
+          minecraft: [{ uuid: "u", name: "SamPlays", edition: "java", skin: null, server: "Hunger SMP", play_seconds: 93_600, url: "https://hungersmp.com/players/SamPlays", milestones: ["10 hours played"], titles: ["week", "month"] }],
         },
         "GET /projects": [],
         "GET /public/users/sam/activity": [],
@@ -189,6 +189,6 @@ describe("a profile", () => {
     );
     const link = await screen.findByRole("link", { name: /SamPlays/ });
     expect(link).toHaveAttribute("href", "https://hungersmp.com/players/SamPlays");
-    expect(link).toHaveTextContent("1 d 2 h on Hunger SMP");
+    expect(link).toHaveTextContent("1 d 2 h on Hunger SMPWinner of the weekWinner of the month10 hours played");
   });
 });

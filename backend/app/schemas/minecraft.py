@@ -107,6 +107,26 @@ class BotLinksResponse(BaseModel):
     discord_ids: list[str] = Field(default_factory=list)
 
 
+class BotLeaderboardEntry(BaseModel):
+    rank: int
+    name: str
+    value: int
+    # Their page on the server's site.
+    url: str | None = None
+
+
+class BotLeaderboardResponse(BaseModel):
+    """The top of a leaderboard, for a Discord message."""
+
+    server: str
+    board: BoardInfo
+    # ``None`` for all time.
+    period: PeriodInfo | None = None
+    total: int
+    url: str | None = None
+    entries: list[BotLeaderboardEntry] = Field(default_factory=list)
+
+
 # Your linked players -------------------------------------------------------------------------
 
 
@@ -247,6 +267,29 @@ class RecentMilestone(BaseModel):
     reached_at: datetime
 
 
+class PastWinner(BaseModel):
+    """First when a week or month was over."""
+
+    kind: str
+    start: date
+    end: date
+    value: int
+    player: PlayerSummary
+
+
+class PlayerWins(BaseModel):
+    """How often a player won one leaderboard."""
+
+    board: str
+    label: str
+    weeks: int
+    months: int
+    # The last one they won.
+    kind: str
+    start: date
+    end: date
+
+
 class PlayerResponse(PlayerSummary):
     server: str
     first_seen: datetime
@@ -255,6 +298,8 @@ class PlayerResponse(PlayerSummary):
     stats: list[PlayerStat] = Field(default_factory=list)
     # Every one there is, lowest first per board.
     milestones: list[PlayerMilestone] = Field(default_factory=list)
+    # Only the leaderboards they've won.
+    wins: list[PlayerWins] = Field(default_factory=list)
     jumps: int = 0
     damage_dealt: int = 0
     items_crafted: int = 0

@@ -36,7 +36,7 @@ from app.schemas.public import (
     ProfileStats,
     SitemapEntry,
 )
-from app.services.minecraft import milestones
+from app.services.minecraft import milestones, winners
 from app.services.minecraft.players import page_url
 from app.services.permission_service import PermissionService, is_superuser
 
@@ -189,6 +189,7 @@ async def minecraft_accounts(db: AsyncSession, user: User) -> list[ProfilePlayer
             had = await milestones.stored(db, server.id, [player.uuid])
             best = milestones.highest(row, had[player.uuid])
             item.milestones = [milestone.title for milestone in best[:PROFILE_MILESTONES]]
+            item.titles = await winners.titles(db, server, player.uuid)
         result.append(item)
     return result
 

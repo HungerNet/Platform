@@ -544,6 +544,7 @@ export {
   fetchLeaderboard,
   fetchMinecraftPlayer,
   fetchMinecraftServer,
+  fetchPastWinners,
   fetchRecentMilestones,
   fetchPlayerCounts,
   searchMinecraftPlayers,

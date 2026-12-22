@@ -9,7 +9,7 @@ HungerNet knows about Minecraft servers: how many people are on, how that change
 | Players, leaderboards, player count history | hungersmp.com: `/players`, `/leaderboards`, `/players/<name>` |
 | Linking a player | Account → Minecraft (`/minecraft`) |
 | Servers and tokens | Admin → Minecraft (`admin.minecraft.manage`) |
-| The Discord role for linked players | [HungerNet Bot](https://github.com/HungerNet/Bot), a repository of its own |
+| `/<server> top` and the role for linked players on Discord | [HungerNet Bot](https://github.com/HungerNet/Bot), a repository of its own |
 
 ## Connecting a server
 
@@ -61,6 +61,12 @@ Each report is compared with the totals before it, and the difference goes to th
 
 Days can't be worked out afterwards, so weeks and months begin when this version was first deployed.
 
+### Past winners
+
+Whoever is first on a leaderboard when a week or month ends has won it; people who tie have all won. The API stores that once, in `minecraft_wins`, 6 hours after midnight UTC so that late reports still count (`services/minecraft/winners.py`), and puts it in a linked account's notifications. If the API was off at the time, it catches up later.
+
+The HungerNet profile has a badge, *Winner of the week* or *Winner of the month*, for being first on any of the leaderboards. It is a title: it goes when the next week or month has its winners, or has none because nobody played. The record stays, below the leaderboard (`GET …/winners/{board}?period=week|month`) and under *Wins* on player pages. Hiding a player deletes their wins, and nobody else moves up.
+
 ### Milestones
 
 `MILESTONES` in `services/minecraft/milestones.py` are round numbers such as 100 hours played. When a report takes a player past one, it is stored with the time (`minecraft_milestones`), announced in the game, and put in the linked account's notifications. Of several at once on the same board only the highest is news. One reached before the platform was counting has no date and isn't announced. They stay when the world starts over, and a milestone is never announced twice.
@@ -75,16 +81,27 @@ The hungersmp.com Worker writes a title, description and picture for every page 
 
 Faces come from the player's skin. `skins.py` asks Mojang for its address every 3 days, 25 players per pass, and the browser loads the image from `textures.minecraft.net`. Bedrock players (through Floodgate) have no such skin and show their initials.
 
-## The role on Discord
+## Discord
 
-HungerNet Bot gives a role to everyone who has linked a player and connected Discord to the same HungerNet account, and takes it back after unlinking. Every 5 minutes it asks `GET /minecraft/bot/links`, which returns Discord user IDs and nothing else.
+HungerNet Bot can show a server's leaderboards and give a role to linked players. Both need a token:
 
-1. Admin → Minecraft → the server → **Connect the Discord bot** makes a token (`hnmb_…`), shown once.
+1. Admin → Minecraft → the server → **Connect the Discord bot** makes one (`hnmb_…`), shown once.
 2. Add the line it shows to the server's entry in the bot's `data/server.yaml`, and restart the bot.
-3. Give the bot's role **Manage Roles** on Discord and drag it above the role to give.
-4. On Discord, run `/<bot-id> linked-role set <role>`.
 
-To stop, run `/<bot-id> linked-role clear` first: it takes the role back. This token can't report statistics or link players, and the mod's token can't read the list.
+This token can't report statistics or link players, and the mod's token can't read the list of linked players.
+
+### `/<bot-id> top`
+
+Shows the first ten of a leaderboard for this week, this month or all time, from `GET /minecraft/bot/leaderboards/{board}`. It only answers when someone asks; the bot doesn't post statistics by itself. Until the bot's `data/permissions.yaml` gives members `<bot-id>.top`, only the Discord server's owner and administrators can use it. The bot's README has an example for everyone.
+
+### The role for linked players
+
+The bot gives a role to everyone who has linked a player and connected Discord to the same HungerNet account, and takes it back after unlinking. Every 5 minutes it asks `GET /minecraft/bot/links`, which returns Discord user IDs and nothing else.
+
+1. Give the bot's role **Manage Roles** on Discord and drag it above the role to give.
+2. On Discord, run `/<bot-id> linked-role set <role>`.
+
+To stop, run `/<bot-id> linked-role clear` first: it takes the role back.
 
 ## Player count history
 
@@ -94,7 +111,7 @@ To stop, run `/<bot-id> linked-role clear` first: it takes the role back. This t
 
 ## Privacy
 
-- **Hiding** (`/link hide`, or the switch in Account) deletes the player's statistics here, days and milestones included, and stops the mod from sending them. Showing again brings the totals back, because the server still has them.
+- **Hiding** (`/link hide`, or the switch in Account) deletes the player's statistics here, days, milestones and wins included, and stops the mod from sending them. Showing again brings the totals back, because the server still has them.
 - **Deleting an account** unlinks its players. The statistics stay: they belong to the player on the server, who can hide them in the game without an account.
 - The [data export](authentication.md#downloading-your-data) includes linked players and their statistics.
 - Player pages are `noindex` and not in the sitemap: people come from the leaderboards, not from searching a player's name.
