@@ -10,6 +10,7 @@ apps/
   ifamished/          Creator portfolio (directory collection)
   hungersmp/          Server site (live status via mcsrvstat.us, players and leaderboards from the API)
   optifineforfabric/  Modpack site (live Modrinth data)
+  status/             Status page with its own monitor; uses neither the API nor its Worker
   vigilclient/        Vigil site (GitHub releases), optional sign-in (the app has none)
 packages/
   api-client/         fetch wrapper, CSRF + app-token handling, domains, site registry
@@ -31,6 +32,7 @@ Package dependencies point one way: `types` ← `api-client` ← `ui`/`auth` ←
 ## Runtime picture
 
 - **Frontends** are static Vite builds served by Cloudflare. Each app's Worker (`apps/*/worker.ts` → `packages/api-client/src/worker.ts`) serves the SPA and proxies `/api/v1/*` to the API from the same origin, so browsers always talk to `<site>/api/v1`.
+- **Status** (`status.hungernet.dev`) is the exception: its Worker checks everything itself every minute and never calls the API for the page. See [status.md](status.md).
 - **Account** (`account.*`) is the identity provider for every app: it hosts sign-in/sign-up and the `/authorize` consent page of a PKCE flow. Other apps receive an app-scoped profile token plus a refresh cookie. See [authentication.md](authentication.md).
 - **API** (`api.hungernet.dev`) is one FastAPI service backed by PostgreSQL and Redis (rate limiting).
 - **Deployment modes**: normal (custom domains) and local (Vite dev servers). All URL decisions go through `packages/api-client/src/domains.ts`; see [routing.md](routing.md).

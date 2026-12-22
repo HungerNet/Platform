@@ -27,6 +27,7 @@ Each app builds independently and deploys with its `wrangler.jsonc` (static asse
 | hungersmp | `pnpm --filter @hungernet/hungersmp build` | `apps/hungersmp/dist` |
 | ifamished | `pnpm --filter @hungernet/ifamished build` | `apps/ifamished/dist` |
 | optifineforfabric | `pnpm --filter @hungernet/optifineforfabric build` | `apps/optifineforfabric/dist` |
+| status | `pnpm --filter @hungernet/status build` | `apps/status/dist` |
 | vigilclient | `pnpm --filter @hungernet/vigilclient build` | `apps/vigilclient/dist` |
 
 For the admin project, use `pnpm --filter @hungernet/admin run deploy` as the deploy command. This invokes the version of Wrangler pinned in the workspace and requires these encrypted build variables; do not use browser OAuth in CI:
@@ -38,4 +39,16 @@ Run from the repository root.
 
 **From GitHub:** Actions → *Deploy sites* → Run workflow builds, tests and deploys one site or all of them from `master`. Create the environment `production-sites` with the two variables above as secrets first.
 
-The built sites contain no secrets. Each Worker has one, `API_PROXY_SECRET`, equal to the API's `PROXY_SHARED_SECRET` ([../security.md](../security.md#the-workers-shared-secret)): `pnpm --filter @hungernet/admin exec wrangler secret put API_PROXY_SECRET --config <full path>/apps/<app>/wrangler.jsonc`.
+The built sites contain no secrets. Each Worker except status has one, `API_PROXY_SECRET`, equal to the API's `PROXY_SHARED_SECRET` ([../security.md](../security.md#the-workers-shared-secret)): `pnpm --filter @hungernet/admin exec wrangler secret put API_PROXY_SECRET --config <full path>/apps/<app>/wrangler.jsonc`.
+
+### The status page
+
+Its Worker has to be created once. In the Cloudflare dashboard, in the account that has hungernet.dev:
+
+1. **Workers & Pages** → **Create application** → **GitHub** → this repository.
+2. Name `status`, production branch `master`, root directory `apps/status`, build command `pnpm build`, deploy command `npx wrangler deploy`. No variables or secrets.
+3. **Save and Deploy**. This also creates the domain status.hungernet.dev, the storage and the Cron Trigger from `apps/status/wrangler.jsonc`.
+
+Cloudflare can take up to 15 minutes to start the Cron Trigger. Until then the page says that the first check hasn't run yet. From then on every push to `master` deploys it, like the other sites. Running *Deploy sites* for `status` creates it too, but then later pushes don't deploy it until the repository is connected.
+
+How it works: [../status.md](../status.md).

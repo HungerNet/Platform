@@ -1,18 +1,11 @@
 /**
- * Link previews for hungernet.dev. The SPA's index.html has one generic <title> and
- * description; chat apps and social sites don't run JavaScript, so the Worker fills in
- * per-page tags (title, description, Open Graph, Twitter card) for profiles, projects and
- * teams before serving the page. Pure functions, so they are unit tested without a Worker.
+ * Link previews for hungernet.dev: which pages get their own (profiles, projects and teams), and
+ * what they say. The tags themselves are written by @hungernet/api-client/preview. Pure
+ * functions, so they are unit tested without a Worker.
  */
+import { clip, text, type PageMeta } from "@hungernet/api-client/preview";
 
-export interface PageMeta {
-  title: string;
-  description: string;
-  url: string;
-  image?: string | null;
-  /** Open Graph type: "profile" for people, "website" otherwise. */
-  type?: "profile" | "website";
-}
+export { escapeHtml, injectMeta } from "@hungernet/api-client/preview";
 
 export type PreviewRoute =
   | { kind: "profile"; username: string }
@@ -70,15 +63,6 @@ export function previewApiPath(route: PreviewRoute): string {
   }
 }
 
-function text(value: unknown): string | null {
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function clip(value: string, max = 200): string {
-  const flat = value.replace(/\s+/g, " ").trim();
-  return flat.length > max ? `${flat.slice(0, max - 1).trimEnd()}…` : flat;
-}
-
 function absolute(value: string | null, origin: string): string | null {
   if (!value) return null;
   try {
@@ -128,35 +112,4 @@ export function metaFor(route: PreviewRoute, data: Record<string, unknown>, page
     description: clip(text(data.description) ?? `${members} ${members === 1 ? "member" : "members"} on HungerNet.`),
     url: pageUrl,
   };
-}
-
-export function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-/** Swaps the generic title and description in index.html and adds social tags. */
-export function injectMeta(html: string, meta: PageMeta): string {
-  const title = escapeHtml(meta.title);
-  const description = escapeHtml(meta.description);
-  const tags = [
-    `<meta property="og:site_name" content="HungerNet" />`,
-    `<meta property="og:type" content="${meta.type ?? "website"}" />`,
-    `<meta property="og:title" content="${title}" />`,
-    `<meta property="og:description" content="${description}" />`,
-    `<meta property="og:url" content="${escapeHtml(meta.url)}" />`,
-    ...(meta.image ? [`<meta property="og:image" content="${escapeHtml(meta.image)}" />`] : []),
-    `<meta name="twitter:card" content="summary" />`,
-    `<meta name="twitter:title" content="${title}" />`,
-    `<meta name="twitter:description" content="${description}" />`,
-    `<link rel="canonical" href="${escapeHtml(meta.url)}" />`,
-  ].join("\n    ");
-  return html
-    .replace(/<title>[^<]*<\/title>/, `<title>${title}</title>`)
-    .replace(/<meta name="description" content="[^"]*"\s*\/?>/, `<meta name="description" content="${description}" />`)
-    .replace("</head>", `    ${tags}\n  </head>`);
 }

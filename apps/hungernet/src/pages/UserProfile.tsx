@@ -19,6 +19,7 @@ import type {
 } from "@hungernet/types";
 import {
   Avatar,
+  Badge,
   Button,
   Dialog,
   DiscordIcon,
@@ -46,6 +47,7 @@ import {
 } from "@hungernet/ui";
 import {
   AtSign,
+  Award,
   BadgeCheck,
   Check,
   Circle,
@@ -410,6 +412,15 @@ function MinecraftPlayers({ players }: { players: ProfilePlayer[] }) {
                   ? `${formatStat(player.play_seconds, "duration")} on ${player.server}`
                   : (player.server ?? "Minecraft")}
               </span>
+              {!!player.milestones?.length && (
+                <span className="hub-profile-milestones">
+                  {player.milestones.map((title) => (
+                    <Badge key={title} icon={<Award />}>
+                      {title}
+                    </Badge>
+                  ))}
+                </span>
+              )}
             </span>
           </>
         );

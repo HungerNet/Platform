@@ -3,11 +3,11 @@
   "copies": [
     {
       "from": "hungernet/favicons/",
-      "to": ["apps/hungernet/public/favicons/", "apps/account/public/favicons/", "apps/admin/public/favicons/"]
+      "to": ["apps/hungernet/public/favicons/", "apps/account/public/favicons/", "apps/admin/public/favicons/", "apps/status/public/favicons/"]
     },
     {
       "from": "hungernet/logo/hungernet-circle.svg",
-      "to": ["apps/hungernet/public/favicon.svg", "apps/account/public/favicon.svg", "apps/admin/public/favicon.svg"]
+      "to": ["apps/hungernet/public/favicon.svg", "apps/account/public/favicon.svg", "apps/admin/public/favicon.svg", "apps/status/public/favicon.svg"]
     },
     { "from": "hunger-smp/favicons/", "to": ["apps/hungersmp/public/favicons/"] },
     { "from": "hunger-smp/logo/png/hunger-smp-square-512.png", "to": ["apps/hungersmp/public/brand/hunger-smp.png"] },
@@ -24,7 +24,7 @@
     {
       "$comment": "Root /favicon.ico, which browsers, search engines and link previews ask for without reading the page.",
       "from": "hungernet/favicons/favicon.ico",
-      "to": ["apps/hungernet/public/favicon.ico", "apps/account/public/favicon.ico", "apps/admin/public/favicon.ico"]
+      "to": ["apps/hungernet/public/favicon.ico", "apps/account/public/favicon.ico", "apps/admin/public/favicon.ico", "apps/status/public/favicon.ico"]
     },
     { "from": "hunger-smp/favicons/favicon.ico", "to": ["apps/hungersmp/public/favicon.ico"] },
     { "from": "optifineforfabric/favicons/favicon.ico", "to": ["apps/optifineforfabric/public/favicon.ico"] },

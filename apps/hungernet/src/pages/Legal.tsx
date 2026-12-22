@@ -12,13 +12,14 @@ import { Link } from "react-router-dom";
 // When either changes significantly, update its date here and its version in
 // backend/app/core/legal.py: signed-in people are then asked again (see LegalBanner).
 const TERMS_EFFECTIVE = "December 20, 2026";
-const PRIVACY_EFFECTIVE = "December 22, 2026";
+const PRIVACY_EFFECTIVE = "December 23, 2026";
 const CONTACT = "support@hungernet.dev";
 
 const SITES = [
   ["hungernet.dev", "projects, profiles and teams"],
   ["account.hungernet.dev", "sign-in and account settings"],
   ["admin.hungernet.dev", "moderation, for HungerNet staff"],
+  ["status.hungernet.dev", "whether everything is working"],
   ["hungersmp.com", "the Hunger SMP Minecraft server"],
   ["optifineforfabric.com", "OptiFine for Fabric"],
   ["vigilclient.com", "Vigil"],
@@ -170,13 +171,21 @@ export function PrivacyPolicy() {
         sends chat, your position or your IP address.
       </p>
       <p>
-        hungersmp.com shows these on its leaderboards and on a page for each player. To take yours down, type <code>/link hide</code> on
+        We also keep what you added each day, for the weekly and monthly leaderboards, for about 13 months, and when you reached a
+        milestone such as 100 hours played.
+      </p>
+      <p>
+        hungersmp.com shows these on its leaderboards and on a page for each player, and the server announces milestones in the game. To take yours down, type <code>/link hide</code> on
         the server, or switch off public statistics under <a href={settingsUrl("minecraft")}>Minecraft</a> in Account settings. We then
         erase them, and take in no new ones until you show them again.
       </p>
       <p>
         If you type <code>/link</code> and finish on our site, we record which HungerNet account the player belongs to. You choose
         whether your profile and the player page point at each other, and you can undo the link at any time.
+      </p>
+      <p>
+        If you've also connected Discord, our Discord bot gets your Discord ID and gives you a role for linked players in the Hunger SMP
+        Discord, where other members can see it. Undoing the link, or disconnecting Discord, takes the role away.
       </p>
       <p>We don't collect payment details, precise location, government ID numbers or any other sensitive personal information.</p>
 

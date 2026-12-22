@@ -40,8 +40,9 @@ pnpm --filter @hungernet/account dev          # one app
 | hungersmp | <http://localhost:4182> |
 | optifineforfabric | <http://localhost:4183> |
 | vigilclient | <http://localhost:4184> |
+| status | <http://localhost:4185> |
 
-Each Vite server proxies `/api/v1` to `VITE_API_PROXY_TARGET` (default `http://localhost:8000`). Cross-app links resolve to these local URLs (local mode, [routing.md](routing.md)). Cookies aren't port-scoped, so one Account sign-in signs you in everywhere locally.
+Each Vite server except status ([status.md](status.md#working-on-it)) proxies `/api/v1` to `VITE_API_PROXY_TARGET` (default `http://localhost:8000`). Cross-app links resolve to these local URLs (local mode, [routing.md](routing.md)). Cookies aren't port-scoped, so one Account sign-in signs you in everywhere locally.
 
 `.env.example` already points links and images at localhost and writes emails to `backend/backups/mail` instead of sending them.
 

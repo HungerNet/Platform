@@ -39,7 +39,7 @@ The account limit (`backend/app/services/throttle.py`) stops guessing spread ove
 
 - Password reset links last 60 minutes, address confirmations 48 hours and emailed codes 10 minutes with 5 tries. All work once and are stored as hashes. Links carry the token after `#`, so it stays out of server logs.
 - Passkeys are tied to `hungernet.dev`, so a look-alike site can't use them, and each sign-in answers a challenge that works once ([authentication.md](authentication.md#passkeys)).
-- Codes for linking a Minecraft player last 10 minutes and work once. A Minecraft server's token is stored as a hash, can be replaced in Admin, and gives access to that server's players only.
+- Codes for linking a Minecraft player last 10 minutes and work once. A Minecraft server's token is stored as a hash, can be replaced in Admin, and gives access to that server's players only. The Discord bot has a token of its own that only reads which Discord accounts have linked a player.
 - An authenticator code works once. Two-factor comes with 10 single-use recovery codes.
 - App refresh tokens are replaced on every use. If a replaced token comes back after its replacement was used, someone else has a copy, and the whole session ends. If the replacement was never used, the reply was lost (a page closed at the wrong moment) and a new one is issued.
 

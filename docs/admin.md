@@ -43,7 +43,7 @@ Safeguards:
 - **Roles:** list, permission matrix, editor with grouped nodes, colour, requires-MFA.
 - **Projects:** moderation (state, owner transfer, delete), featured collections (drag to order), tags/credits/statuses. Editing happens on hungernet.dev.
 - **Email:** delivery at a glance, connections and their domains, senders, outbox, blocked addresses, template previews, compose, settings.
-- **Minecraft:** servers, whether their mod is reporting, tokens for it.
+- **Minecraft:** servers, whether their mod and the Discord bot are connected, and a token for each.
 - **Errors:** failures in the API and in browsers, grouped.
 - **Backups:** past runs and "Back up now". Restoring is a command on the server.
 - **Audit:** search, actor, action, target and date-range filters.

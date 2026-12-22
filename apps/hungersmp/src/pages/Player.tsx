@@ -2,6 +2,7 @@ import { Badge, ErrorState, formatStat, NotFoundState, parseTime, PlayerHead, pr
 import type { MinecraftPlayerDetail } from "@hungernet/types";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { Milestones } from "../components/Milestones";
 import { ProfileLink } from "../components/PlayerRow";
 import { isNotFound, useNoIndex, usePlayer } from "../stats";
 
@@ -74,10 +75,13 @@ function PlayerDetails({ player }: { player: MinecraftPlayerDetail }) {
               <span className="smp-player-rank" data-rank={stat.rank ?? undefined}>
                 {stat.rank ? `#${stat.rank.toLocaleString()} of ${player.ranked_players.toLocaleString()}` : "Not ranked"}
               </span>
+              {!!stat.this_week && <span className="smp-player-week">+{formatStat(stat.this_week, stat.unit)} this week</span>}
             </Link>
           </li>
         ))}
       </ul>
+
+      <Milestones player={player} />
 
       <div className="smp-player-more">
         <Bars title="Mined the most" values={player.top_mined} empty="Nothing mined yet." />

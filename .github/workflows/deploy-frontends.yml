@@ -9,7 +9,7 @@ on:
         description: Which site
         type: choice
         default: all
-        options: [all, account, admin, hungernet, hungersmp, ifamished, optifineforfabric, vigilclient]
+        options: [all, account, admin, hungernet, hungersmp, ifamished, optifineforfabric, status, vigilclient]
 
 permissions:
   contents: read
@@ -41,7 +41,7 @@ jobs:
         run: |
           apps="$APP"
           if [ "$APP" = all ]; then
-            apps="account admin hungernet hungersmp ifamished optifineforfabric vigilclient"
+            apps="account admin hungernet hungersmp ifamished optifineforfabric status vigilclient"
           fi
           for app in $apps; do
             echo "::group::$app"

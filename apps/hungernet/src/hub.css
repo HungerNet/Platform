@@ -876,6 +876,12 @@ a.hn-badge:hover {
 .hub-profile-players .hn-subtle {
   font-size: var(--text-xs);
 }
+.hub-profile-milestones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
 .hub-role-list {
   display: flex;
   flex-wrap: wrap;

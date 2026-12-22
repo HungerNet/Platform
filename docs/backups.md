@@ -21,6 +21,8 @@ The API backs itself up: every table and the uploaded files in one encrypted arc
 
 Without a bucket, backups stay on the same server as the data and are lost with it.
 
+**Is a bucket needed when the hosting panel already backs up the server?** Not if the panel keeps its backups on another machine. PostgreSQL usually runs as a server of its own, so the panel's backup of the API alone doesn't contain the database. It does contain `BACKUP_DIR`, and with it the last `BACKUP_KEEP_LOCAL` archives with everything in them. Leave the `BACKUP_S3_*` variables empty, and set `BACKUP_ENABLED=true`: a new archive is made every `BACKUP_INTERVAL_HOURS`.
+
 ## Commands
 
 Run in `backend/` with the API's environment (`uv run python …` on a panel, `docker compose … run --rm api python …` on a VPS):

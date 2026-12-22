@@ -7,26 +7,30 @@ import base64
 import json
 import re
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from app.core.security import hash_token
 from app.db.models import (
     AuditEvent,
+    Identity,
+    MinecraftDay,
     MinecraftLinkCode,
+    MinecraftMilestone,
     MinecraftPlayer,
     MinecraftSample,
     MinecraftServer,
     MinecraftStats,
     Notification,
+    User,
 )
 from app.services import maintenance
 from app.services.account_deletion import delete_account, deletion_plan
 from app.services.data_export import collect
-from app.services.minecraft import monitor, ping, players, skins
+from app.services.minecraft import milestones, monitor, ping, players, rankings, skins
 from app.tests.helpers import make_user, sign_in
 
 API = "/api/v1"
@@ -106,7 +110,7 @@ async def test_only_the_servers_mod_can_report(client, db, server) -> None:
     for token in ("hnmc_wrong", "", hash_token(TOKEN), TOKEN[:-1]):
         response = await client.post(url, json=body, headers={"Authorization": f"Bearer {token}"})
         assert response.status_code in (401, 403), token
-    assert await _report(client) == {"server": "Hunger SMP", "accepted": 0}
+    assert await _report(client) == {"server": "Hunger SMP", "accepted": 0, "milestones": []}
 
 
 @pytest.mark.asyncio
@@ -358,6 +362,16 @@ async def test_downloaded_data_includes_what_your_players_did(client, db, server
     [totals] = player["statistics"]
     assert (player["name"], totals["server"], totals["deaths"]) == ("Steve", "Hunger SMP", 7)
     assert not {"server_id", "player_uuid"} & totals.keys()
+    assert player["statistics_by_day"] == [] and player["milestones"] == []
+    # What they do from now on, by day, and what it got them.
+    await _report(client, _player("Steve", play_seconds=11 * HOUR, deaths=10))
+    [player] = (await collect(db, steve))[0]["minecraft"]
+    [day] = player["statistics_by_day"]
+    assert (day["day"], day["deaths"], day["play_seconds"]) == (NOW.date(), 3, 10 * HOUR)
+    assert {(m["board"], m["value"]) for m in player["milestones"]} == {
+        ("playtime", 10 * HOUR),
+        ("deaths", 10),
+    }
 
 
 # Rankings ------------------------------------------------------------------------------------
@@ -388,6 +402,197 @@ async def test_leaderboards_and_ranks(client, db, server) -> None:
     found = (await client.get(f"{url}/players", params={"q": "b"})).json()
     assert [player["name"] for player in found] == ["Bob"]
     assert (await client.get(f"{url}/players", params={"q": "%"})).json() == []
+
+
+def _seen(name: str, at: datetime, **stats) -> dict:
+    return _player(name, **stats) | {"last_seen": at.isoformat()}
+
+
+async def _board(client, board: str = "playtime", **params) -> dict:
+    url = f"{API}/minecraft/servers/hungersmp/leaderboards/{board}"
+    response = await client.get(url, params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def _values(board: dict) -> dict[str, int]:
+    return {entry["player"]["name"]: entry["value"] for entry in board["entries"]}
+
+
+def test_weeks_start_on_monday_and_months_on_the_first() -> None:
+    week = rankings.period("week", date(2026, 12, 27))  # a Sunday
+    assert (week.start, week.end) == (date(2026, 12, 21), date(2026, 12, 27))
+    assert (week.before, week.after) == (date(2026, 12, 20), date(2026, 12, 28))
+    assert rankings.period("week", week.after).start == week.after
+    month = rankings.period("month", date(2028, 2, 10))
+    assert (month.start, month.end) == (date(2028, 2, 1), date(2028, 2, 29))
+    assert rankings.period("month", date(2026, 12, 31)).after == date(2027, 1, 1)
+
+
+@pytest.mark.asyncio
+async def test_weekly_and_monthly_leaderboards_count_what_was_added(client, db, server) -> None:
+    last_week = NOW - timedelta(days=7)
+    # Years on the server before the platform knew them: in the totals, not in any week.
+    veteran = _seen("Vet", last_week, play_seconds=900 * HOUR, deaths=50)
+    await _report(client, veteran | {"first_seen": (NOW - timedelta(days=700)).isoformat()})
+    await _report(client, _seen("Ann", last_week, play_seconds=100 * HOUR))
+    for period in ("week", "month"):
+        assert (await _board(client, period=period))["entries"] == []
+
+    await _report(client, _seen("Ann", last_week, play_seconds=105 * HOUR))
+    await _report(client, _seen("Vet", last_week, play_seconds=902 * HOUR, deaths=51))
+    await _report(client, _player("Vet", play_seconds=903 * HOUR, deaths=51))
+    # Reported twice, as after a lost answer: it counts once.
+    await _report(client, _player("Vet", play_seconds=903 * HOUR, deaths=51))
+
+    now = await _board(client, period="week")
+    assert _values(now) == {"Vet": HOUR} and now["total"] == 1
+    this_week = rankings.period("week", NOW.date())
+    assert now["period"]["start"] == this_week.start.isoformat()
+    assert now["period"]["next"] is None
+    before = await _board(client, period="week", date=now["period"]["previous"])
+    assert _values(before) == {"Ann": 5 * HOUR, "Vet": 2 * HOUR}
+    assert [entry["rank"] for entry in before["entries"]] == [1, 2]
+    assert before["period"]["next"] == this_week.start.isoformat()
+    assert before["period"]["previous"] is None  # nothing was counted by day before that
+    assert _values(await _board(client, "deaths", period="week")) == {}
+    # All time doesn't care when it was, and has no dates.
+    ever = await _board(client)
+    assert _values(ever) == {"Vet": 903 * HOUR, "Ann": 105 * HOUR} and ever["period"] is None
+
+    page = (await client.get(f"{API}/minecraft/servers/hungersmp/players/Vet")).json()
+    playtime = next(stat for stat in page["stats"] if stat["key"] == "playtime")
+    assert (playtime["value"], playtime["this_week"]) == (903 * HOUR, HOUR)
+
+
+@pytest.mark.asyncio
+async def test_ties_share_a_place_in_a_week_too(client, db, server) -> None:
+    names = ("Ann", "Bob", "Cat")
+    await _report(client, *(_player(name) for name in names))
+    kills = {"Ann": 3, "Bob": 3, "Cat": 1}
+    await _report(client, *(_player(name, mob_kills=n) for name, n in kills.items()))
+    board = await _board(client, "mob-kills", period="month")
+    assert sorted(entry["rank"] for entry in board["entries"]) == [1, 1, 3]
+    second = await _board(client, "mob-kills", period="month", limit=1, offset=1)
+    assert second["entries"][0]["rank"] == 1 and second["total"] == 3
+
+
+@pytest.mark.asyncio
+async def test_a_new_player_counts_from_the_first_minute(client, db, server) -> None:
+    joined = {"first_seen": (NOW - timedelta(minutes=20)).isoformat()}
+    await _report(client, _player("New", play_seconds=1100, blocks_mined=40) | joined)
+    assert _values(await _board(client, "blocks-mined", period="week")) == {"New": 40}
+    # Files copied to a new machine look new; hours played there can't be from today.
+    await _report(client, _player("Moved", play_seconds=500 * HOUR, blocks_mined=9000) | joined)
+    assert "Moved" not in _values(await _board(client, "blocks-mined", period="week"))
+
+
+@pytest.mark.asyncio
+async def test_what_cannot_be_dated_only_counts_toward_the_totals(client, db, server) -> None:
+    await _report(client, _player("Steve", play_seconds=10 * HOUR))
+    # The mod was gone for a month.
+    await _report(client, _player("Steve", play_seconds=60 * HOUR, deaths=900))
+    assert (await _board(client, period="week"))["entries"] == []
+    # The world started over, then went on.
+    await _report(client, _player("Steve", play_seconds=HOUR, deaths=0))
+    assert (await _board(client, period="week"))["entries"] == []
+    await _report(client, _player("Steve", play_seconds=3 * HOUR, deaths=2))
+    assert _values(await _board(client, period="week")) == {"Steve": 2 * HOUR}
+    assert _values(await _board(client, "deaths", period="week")) == {"Steve": 2}
+
+
+@pytest.mark.asyncio
+async def test_odd_dates_are_handled(client, db, server) -> None:
+    url = f"{API}/minecraft/servers/hungersmp/leaderboards/playtime"
+    ahead = await _board(client, period="month", date="2999-01-01")
+    assert ahead["period"]["start"] == rankings.period("month", rankings.today()).start.isoformat()
+    for params in (
+        {"period": "week", "date": "0001-01-01"},
+        {"period": "week", "date": "yesterday"},
+        {"period": "year"},
+    ):
+        assert (await client.get(url, params=params)).status_code == 422, params
+
+
+# Milestones ----------------------------------------------------------------------------------
+
+
+def test_milestones_go_up_and_read_well() -> None:
+    assert milestones.MILESTONES.keys() == rankings.BOARDS.keys()
+    for steps in milestones.MILESTONES.values():
+        assert [m.value for m in steps] == sorted({m.value for m in steps})
+    titles = {m.title for steps in milestones.MILESTONES.values() for m in steps}
+    assert {"100 hours played", "1,000 mob kills", "100 km travelled", "10 deaths"} <= titles
+
+
+@pytest.mark.asyncio
+async def test_reaching_a_milestone_is_announced_once(client, db, server) -> None:
+    # Reached before anyone was counting: not news.
+    first = await _report(client, _player("Steve", play_seconds=99 * HOUR, mob_kills=150))
+    assert first["milestones"] == []
+    steve = await make_user(db, "steve")
+    await sign_in(client, db, steve)
+    await _link(client)
+
+    passed = _player("Steve", play_seconds=100 * HOUR, mob_kills=5500)
+    news = (await _report(client, passed))["milestones"]
+    page_url = "https://hungersmp.com/players/Steve"
+    assert news == [
+        {"uuid": _uuid("Steve"), "name": "Steve", "title": title, "url": page_url}
+        for title in ("100 hours played", "5,000 mob kills")  # only the highest of each kind
+    ]
+    assert (await _report(client, passed))["milestones"] == []
+    inbox = list(await db.scalars(select(Notification).order_by(Notification.title)))
+    assert [item.title for item in inbox] == [
+        "Steve reached 100 hours played",
+        "Steve reached 5,000 mob kills",
+    ]
+    assert inbox[0].url == page_url and inbox[0].user_id == steve.id
+
+    page = (await client.get(f"{API}/minecraft/servers/hungersmp/players/Steve")).json()
+    have = {m["title"]: m["reached_at"] for m in page["milestones"] if m["reached"]}
+    assert have["50 hours played"] is None and have["100 mob kills"] is None
+    assert have["100 hours played"] and have["1,000 mob kills"]
+    assert "250 hours played" not in have and len(page["milestones"]) == sum(
+        len(steps) for steps in milestones.MILESTONES.values()
+    )
+    recent = (await client.get(f"{API}/minecraft/servers/hungersmp/milestones")).json()
+    assert {item["title"] for item in recent} == {
+        "100 hours played",
+        "1,000 mob kills",
+        "5,000 mob kills",
+    }
+    profile = (await client.get(f"{API}/public/users/steve")).json()
+    assert profile["minecraft"][0]["milestones"] == ["100 hours played", "5,000 mob kills"]
+
+    # A new world: they're kept, and passing them again is not news.
+    await _report(client, _player("Steve", play_seconds=95 * HOUR))
+    assert (await _report(client, _player("Steve", play_seconds=101 * HOUR)))["milestones"] == []
+    page = (await client.get(f"{API}/minecraft/servers/hungersmp/players/Steve")).json()
+    assert next(m for m in page["milestones"] if m["title"] == "5,000 mob kills")["reached"]
+
+
+@pytest.mark.asyncio
+async def test_totals_from_before_milestones_existed_still_count(client, db, server) -> None:
+    await _report(client, _player("Steve", play_seconds=60 * HOUR))
+    await db.execute(delete(MinecraftMilestone))
+    await db.commit()
+    url = f"{API}/minecraft/servers/hungersmp/players/Steve"
+    have = [m["title"] for m in (await client.get(url)).json()["milestones"] if m["reached"]]
+    assert have == ["10 hours played", "50 hours played"]
+    assert (await _report(client, _player("Steve", play_seconds=61 * HOUR)))["milestones"] == []
+
+
+@pytest.mark.asyncio
+async def test_hiding_erases_days_and_milestones(client, db, server) -> None:
+    await _report(client, _player("Steve"))
+    await _report(client, _player("Steve", play_seconds=11 * HOUR))
+    assert _values(await _board(client, period="week")) == {"Steve": 10 * HOUR}
+    url = f"{API}/minecraft/bridge/players/{_uuid('Steve')}/privacy"
+    await client.put(url, json={"name": "Steve", "hidden": True}, headers=MOD)
+    for model in (MinecraftStats, MinecraftDay, MinecraftMilestone):
+        assert (await db.scalars(select(model))).all() == [], model
+    assert (await client.get(f"{API}/minecraft/servers/hungersmp/milestones")).json() == []
 
 
 @pytest.mark.asyncio
@@ -527,12 +732,64 @@ async def test_maintenance_clears_what_is_old(db, server, sessions) -> None:
     for minute in (monitor.current_minute(), monitor.current_minute() - 401 * day):
         db.add(MinecraftSample(server_id=server.id, minute=minute, online=True, players=1))
     player = await players.remember_player(db, _uuid("Steve"), "Steve")
+    for age in (0, 401):
+        on = rankings.today() - timedelta(days=age)
+        db.add(MinecraftDay(server_id=server.id, day=on, player_uuid=player.uuid, deaths=1))
     await players.issue_code(db, server, player)
     await db.execute(update(MinecraftLinkCode).values(expires_at=NOW - timedelta(days=2)))
     await db.commit()
     await maintenance.purge(sessions)
     assert len((await db.scalars(select(MinecraftSample))).all()) == 1
     assert (await db.scalars(select(MinecraftLinkCode))).all() == []
+    assert [row.day for row in await db.scalars(select(MinecraftDay))] == [rankings.today()]
+
+
+# The Discord bot -----------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_the_bot_gets_the_discord_accounts_of_linked_players(client, db, server) -> None:
+    token = players.new_bot_token()
+    server.bot_token_hash = hash_token(token)
+    await db.commit()
+    url = f"{API}/minecraft/bot/links"
+    bot = {"Authorization": f"Bearer {token}"}
+    status_url = f"{API}/minecraft/servers/hungersmp"
+    assert (await client.get(status_url)).json()["discord_role"] is False
+
+    async def linked() -> list[str]:
+        response = await client.get(url, headers=bot)
+        assert response.status_code == 200, response.text
+        assert response.json().keys() == {"server", "discord_ids"}
+        return response.json()["discord_ids"]
+
+    for name, discord in (("ann", "111"), ("bob", "222"), ("cat", None)):
+        user = await make_user(db, name)
+        if discord:
+            db.add(Identity(user_id=user.id, provider="discord", provider_subject=discord))
+            db.add(Identity(user_id=user.id, provider="github", provider_subject=f"9{discord}"))
+        await db.commit()
+        await sign_in(client, db, user)
+        if name != "bob":  # Bob connected Discord but has no player
+            await _link(client, name)
+    assert await linked() == ["111"]
+    assert (await client.get(status_url)).json()["discord_role"] is True
+
+    # Two players are still one person, and a suspended account loses the role.
+    ann = await db.scalar(select(User).where(User.username == "ann"))
+    await sign_in(client, db, ann)
+    await _link(client, "Second")
+    assert await linked() == ["111"]
+    ann.is_active = False
+    await db.commit()
+    assert await linked() == []
+
+    # The mod's token isn't the bot's, and the other way around.
+    assert (await client.get(url, headers=MOD)).status_code == 401
+    assert (await client.get(url)).status_code == 401
+    report = {"online": 0, "max_players": 1, "players": []}
+    refused = await client.post(f"{API}/minecraft/bridge/report", json=report, headers=bot)
+    assert refused.status_code == 401
 
 
 # Admin ---------------------------------------------------------------------------------------
@@ -575,6 +832,21 @@ async def test_managing_servers(client, db) -> None:
     assert listed["has_token"] is True and second not in json.dumps(listed)
     assert (await client.delete(f"{url}/{server_id}/token")).status_code == 204
     assert not await works(second)
+
+    # The Discord bot's token is separate.
+    links = f"{API}/minecraft/bot/links"
+    old = (await client.post(f"{url}/{server_id}/bot-token")).json()["token"]
+    new = (await client.post(f"{url}/{server_id}/bot-token")).json()["token"]
+    assert (await client.get(links, headers={"Authorization": f"Bearer {old}"})).status_code == 401
+    assert (await client.get(links, headers={"Authorization": f"Bearer {new}"})).status_code == 200
+    [listed] = (await client.get(url)).json()
+    assert listed["has_bot_token"] is True and listed["bot_seen_at"] is not None
+    assert new not in json.dumps(listed)
+    assert (await client.delete(f"{url}/{server_id}/bot-token")).status_code == 204
+    assert (await client.get(links, headers={"Authorization": f"Bearer {new}"})).status_code == 401
+    [listed] = (await client.get(url)).json()
+    assert listed["has_bot_token"] is False and listed["bot_seen_at"] is None
+
     assert (await client.delete(f"{url}/{server_id}")).status_code == 204
     assert (await client.get(url)).json() == []
 

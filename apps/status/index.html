@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" data-site="status" data-theme="platform" data-mode="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      /* Theme boot: apply the saved light/dark preference, or dark, before first paint (see docs/theming.md). */
+      (function () {
+        try {
+          var m = document.cookie.match(/(?:^|;\s*)hn_theme=(system|light|dark)/);
+          var p = m ? m[1] : localStorage.getItem("hn_theme");
+          if (p === "system") p = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+          if (p !== "light") p = "dark";
+          document.documentElement.dataset.mode = p;
+          document.documentElement.style.colorScheme = p;
+        } catch (e) {}
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicons/favicon-32x32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/favicons/apple-touch-icon.png" />
+    <link rel="manifest" href="/favicons/site.webmanifest" />
+    <meta name="theme-color" content="#0b0b0c" />
+    <meta name="description" content="Is HungerNet or the Hunger SMP down? What works right now, and every outage of the last 90 days." />
+    <title>HungerNet status</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

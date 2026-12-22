@@ -1,4 +1,4 @@
-"""Minecraft servers: which are watched, and the tokens their mods sign in with."""
+"""Minecraft servers: which are watched, and the tokens their mods and the Discord bot use."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from app.schemas.minecraft import (
     ServerTokenResponse,
     ServerWriteRequest,
 )
-from app.services.minecraft.players import new_server_token
+from app.services.minecraft.players import new_bot_token, new_server_token
 
 router = APIRouter(prefix="/minecraft/servers")
 MANAGE = Depends(require_permission("admin.minecraft.manage"))
@@ -35,12 +35,14 @@ async def _response(db: AsyncSession, server: MinecraftServer) -> ServerAdminRes
     ).one()
     fields = ServerAdminResponse.model_fields.keys() - {
         "has_token",
+        "has_bot_token",
         "known_players",
         "linked_players",
     }
     return ServerAdminResponse(
         **{name: getattr(server, name) for name in fields},
         has_token=server.token_hash is not None,
+        has_bot_token=server.bot_token_hash is not None,
         known_players=known,
         linked_players=linked,
     )
@@ -127,6 +129,37 @@ async def revoke_token(
     server.token_hash = None
     server.token_created_at = None
     audit(db, actor, "minecraft.token_revoked", "minecraft_server", server.id, server.name)
+    await db.commit()
+
+
+@router.post(
+    "/{server_id}/bot-token", response_model=ServerTokenResponse, dependencies=[*SENSITIVE, MANAGE]
+)
+async def replace_bot_token(
+    server_id: str,
+    actor: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ServerTokenResponse:
+    """A new token for HungerNet Bot, shown once. The old one stops working."""
+    server = await _load(db, server_id)
+    token = new_bot_token()
+    server.bot_token_hash = hash_token(token)
+    server.bot_token_created_at = datetime.now(UTC)
+    server.bot_seen_at = None
+    audit(db, actor, "minecraft.bot_token_replaced", "minecraft_server", server.id, server.name)
+    await db.commit()
+    return ServerTokenResponse(token=token)
+
+
+@router.delete("/{server_id}/bot-token", status_code=204, dependencies=[*SENSITIVE, MANAGE])
+async def revoke_bot_token(
+    server_id: str,
+    actor: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    server = await _load(db, server_id)
+    server.bot_token_hash = server.bot_token_created_at = server.bot_seen_at = None
+    audit(db, actor, "minecraft.bot_token_revoked", "minecraft_server", server.id, server.name)
     await db.commit()
 
 

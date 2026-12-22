@@ -1,5 +1,5 @@
-import { getDomainConfig } from "@hungernet/api-client";
-import { useApiQuery, useAuth } from "@hungernet/auth";
+import { fetchMinecraftServer, getDomainConfig } from "@hungernet/api-client";
+import { useApiQuery, useAuth, useLoader } from "@hungernet/auth";
 import type { LinkedPlayer } from "@hungernet/types";
 import {
   Button,
@@ -21,6 +21,7 @@ import {
 } from "@hungernet/ui";
 import { Gamepad2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { failure, formatDate } from "../lib";
 import { formatLinkCode, keepLinkCode, takeLinkCode } from "../linkCode";
 
@@ -54,10 +55,30 @@ export function MinecraftPage() {
         ) : players.data.length === 0 ? (
           <EmptyState bordered icon={<Gamepad2 />} title="No players linked yet" />
         ) : (
-          players.data.map((player) => <PlayerCard key={player.uuid} player={player} onChange={players.setData} />)
+          <>
+            {players.data.map((player) => (
+              <PlayerCard key={player.uuid} player={player} onChange={players.setData} />
+            ))}
+            <DiscordRole />
+          </>
         )}
       </SettingsSection>
     </>
+  );
+}
+
+/** With a linked player and Discord connected, HungerNet Bot gives a role. Says what's missing. */
+function DiscordRole() {
+  const server = useLoader(["mc-server"], (signal) => fetchMinecraftServer("hungersmp", signal));
+  const identities = useApiQuery<Array<{ provider: string }>>("/users/me/identities");
+  if (!server.data?.discord_role || !identities.data) return null;
+  if (identities.data.some((identity) => identity.provider === "discord")) {
+    return <p className="hn-subtle">In the Hunger SMP Discord, you get the role for linked players within a few minutes.</p>;
+  }
+  return (
+    <Callout tone="info" title="Get the role for linked players on Discord">
+      <Link to="/security">Connect Discord</Link> to your account, and HungerNet Bot gives you the role in the Hunger SMP Discord.
+    </Callout>
   );
 }
 

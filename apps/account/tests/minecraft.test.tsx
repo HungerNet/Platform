@@ -53,6 +53,27 @@ describe("the code from the game", () => {
   });
 });
 
+describe("the role on Discord", () => {
+  const server = { key: "hungersmp", name: "Hunger SMP", online: true, players: 1, max_players: 20, known_players: 1, boards: [], discord_role: true };
+
+  it("needs Discord to be connected, and says so", async () => {
+    open("/minecraft", { "GET /users/me/minecraft": [player], "GET /minecraft/servers/hungersmp": server, "GET /users/me/identities": [{ provider: "github" }] });
+    expect(await screen.findByRole("link", { name: "Connect Discord" })).toHaveAttribute("href", "/security");
+  });
+
+  it("comes by itself once it is", async () => {
+    open("/minecraft", { "GET /users/me/minecraft": [player], "GET /minecraft/servers/hungersmp": server, "GET /users/me/identities": [{ provider: "discord" }] });
+    expect(await screen.findByText(/you get the role for linked players/)).toBeInTheDocument();
+  });
+
+  it("isn't mentioned while no bot gives it", async () => {
+    const api = open("/minecraft", { "GET /users/me/minecraft": [player], "GET /minecraft/servers/hungersmp": { ...server, discord_role: false }, "GET /users/me/identities": [] });
+    await screen.findByText("Alex");
+    await waitFor(() => expect(api.calls.some((call) => call.path === "/minecraft/servers/hungersmp")).toBe(true));
+    expect(screen.queryByText(/role for linked players/)).not.toBeInTheDocument();
+  });
+});
+
 describe("linking a player", () => {
   it("shows whose code it is first, then links it", async () => {
     const api = open("/minecraft#code=BCDF-2345", { "POST /users/me/minecraft/check": { ...preview, moves: true }, "POST /users/me/minecraft": player });

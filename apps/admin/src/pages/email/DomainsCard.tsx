@@ -130,7 +130,7 @@ export function DomainsCard({ transport }: { transport: Transport }) {
               <EmptyState
                 icon={<Globe />}
                 title="The token can't see any zones"
-                description="Give it Zone: Read for the zones you want to send from. Domains already set up at Cloudflare still work."
+                description="In Cloudflare, add a Zone policy to the token, next to its Account policy: Zone: Read and DNS: Edit for the domains you want to send from. They have to be in the same Cloudflare account. Domains already set up there for Email Sending work without this."
               />
             }
           />

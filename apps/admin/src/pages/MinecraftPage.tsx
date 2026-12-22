@@ -38,12 +38,28 @@ interface MinecraftServer {
   mod_version: string | null;
   known_players: number;
   linked_players: number;
+  /** HungerNet Bot, which gives linked players a role on Discord. */
+  has_bot_token: boolean;
+  bot_token_created_at: string | null;
+  bot_seen_at: string | null;
 }
+
+/** The two programs that sign in with a token of their own. */
+type Program = "mod" | "bot";
+const TOKEN_PATH = { mod: "token", bot: "bot-token" } as const;
 
 const PATH = "/admin/minecraft/servers";
 const WHY = "Minecraft servers decide whose statistics are shown and which players get linked.";
 /** The mod reports every minute; a few may get lost. */
 const SILENT_AFTER_MS = 5 * 60_000;
+/** The bot asks every 5 minutes. */
+const BOT_SILENT_AFTER_MS = 20 * 60_000;
+
+function botConnection(server: MinecraftServer): string {
+  if (!server.has_bot_token) return "Not connected";
+  if (!server.bot_seen_at) return "Waiting for the bot";
+  return Date.now() - parseTime(server.bot_seen_at) < BOT_SILENT_AFTER_MS ? "Given by HungerNet Bot" : `HungerNet Bot is silent since ${relativeTime(server.bot_seen_at)}`;
+}
 
 function connection(server: MinecraftServer) {
   if (!server.has_token) return { tone: "neutral" as const, label: "No mod connected" };
@@ -92,7 +108,7 @@ function ServerCard({ server, onEdit, reload }: { server: MinecraftServer; onEdi
   const { withSudo } = useSudo();
   const confirm = useConfirm();
   const toast = useToast();
-  const [token, setToken] = useState<string | null>(null);
+  const [token, setToken] = useState<{ program: Program; value: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const status = connection(server);
 
@@ -112,27 +128,32 @@ function ServerCard({ server, onEdit, reload }: { server: MinecraftServer; onEdi
     }
   };
 
-  const createToken = async () => {
-    if (server.has_token) {
+  const createToken = async (program: Program) => {
+    if (program === "mod" ? server.has_token : server.has_bot_token) {
       const ok = await confirm({
         title: "Replace the token?",
-        description: `The mod on ${server.name} stops reporting until you give it the new one.`,
+        description:
+          program === "mod" ? `The mod on ${server.name} stops reporting until you give it the new one.` : "HungerNet Bot stops giving and taking the role until you give it the new one.",
         confirmLabel: "Replace token",
         tone: "danger",
       });
       if (!ok) return;
     }
-    await run("Couldn't create a token", async () => setToken((await client.post<{ token: string }>(`${PATH}/${server.id}/token`)).token));
+    await run("Couldn't create a token", async () => {
+      const made = await client.post<{ token: string }>(`${PATH}/${server.id}/${TOKEN_PATH[program]}`);
+      setToken({ program, value: made.token });
+    });
   };
 
-  const revoke = async () => {
+  const revoke = async (program: Program) => {
     const ok = await confirm({
-      title: "Disconnect the mod?",
-      description: "Its token stops working. Statistics and linked players stay.",
+      title: program === "mod" ? "Disconnect the mod?" : "Disconnect HungerNet Bot?",
+      description:
+        program === "mod" ? "Its token stops working. Statistics and linked players stay." : "Its token stops working. Players keep the role they have until you clear it on Discord.",
       confirmLabel: "Disconnect",
       tone: "danger",
     });
-    if (ok && (await run("Couldn't disconnect the mod", () => client.delete(`${PATH}/${server.id}/token`)))) toast.success("Mod disconnected");
+    if (ok && (await run("Couldn't disconnect it", () => client.delete(`${PATH}/${server.id}/${TOKEN_PATH[program]}`)))) toast.success(program === "mod" ? "Mod disconnected" : "Bot disconnected");
   };
 
   const remove = async () => {
@@ -168,11 +189,11 @@ function ServerCard({ server, onEdit, reload }: { server: MinecraftServer; onEdi
           </Button>
           <span className="hn-cluster">
             {server.has_token && (
-              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void revoke()}>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => void revoke("mod")}>
                 Disconnect the mod
               </Button>
             )}
-            <Button size="sm" variant={server.has_token ? "secondary" : "primary"} leadingIcon={<KeyRound />} loading={busy} onClick={() => void createToken()}>
+            <Button size="sm" variant={server.has_token ? "secondary" : "primary"} leadingIcon={<KeyRound />} loading={busy} onClick={() => void createToken("mod")}>
               {server.has_token ? "New token" : "Connect the mod"}
             </Button>
           </span>
@@ -189,22 +210,50 @@ function ServerCard({ server, onEdit, reload }: { server: MinecraftServer; onEdi
             detail: server.platform ? `${server.platform} ${server.minecraft_version ?? ""}, HungerSMPLink ${server.mod_version ?? "?"}` : "Unknown until the mod reports",
           },
           { term: "Players", detail: `${server.known_players.toLocaleString()} with statistics, ${server.linked_players.toLocaleString()} linked` },
+          {
+            term: "Discord role",
+            detail: (
+              <span className="hn-cluster">
+                {botConnection(server)}
+                <Button size="sm" variant="secondary" disabled={busy} onClick={() => void createToken("bot")}>
+                  {server.has_bot_token ? "New bot token" : "Connect the Discord bot"}
+                </Button>
+                {server.has_bot_token && (
+                  <Button size="sm" variant="ghost" disabled={busy} onClick={() => void revoke("bot")}>
+                    Disconnect the bot
+                  </Button>
+                )}
+              </span>
+            ),
+          },
         ]}
       />
       <Dialog
         open={token !== null}
         onOpenChange={(open) => !open && setToken(null)}
-        title={`Connect the mod on ${server.name}`}
-        description="Run this in the server's console. The token is only shown now."
+        title={token?.program === "bot" ? `Give linked players of ${server.name} a role` : `Connect the mod on ${server.name}`}
+        description={
+          token?.program === "bot"
+            ? "Add this line to the server's entry in HungerNet Bot's data/server.yaml, and restart the bot. The token is only shown now."
+            : "Run this in the server's console. The token is only shown now."
+        }
         footer={
           <Button variant="primary" onClick={() => setToken(null)}>
             Done
           </Button>
         }
       >
-        {token && (
+        {token?.program === "bot" && (
           <div className="hn-stack">
-            <CopyField label="command" value={`smplink setup ${token}`} />
+            <CopyField label="line" value={`hungernet: {token: ${token.value}}`} />
+            <Callout tone="info">
+              Then choose the role on Discord with <code>linked-role set</code>, one of the bot&apos;s commands for this server. Whoever has this token can see which Discord accounts have linked a player.
+            </Callout>
+          </div>
+        )}
+        {token?.program === "mod" && (
+          <div className="hn-stack">
+            <CopyField label="command" value={`smplink setup ${token.value}`} />
             <Callout tone="warning">Whoever has this token can report statistics and link players for this server. Don&apos;t share it.</Callout>
           </div>
         )}

@@ -156,7 +156,7 @@ export function TransportEditor({
             hint={
               stored
                 ? "Leave blank to keep the stored token."
-                : "Create one in the Cloudflare dashboard with Email Sending: Edit. Add Zone: Read and DNS: Edit to manage sending domains here."
+                : "Create one in the Cloudflare dashboard with Email Sending: Edit (an Account policy). To manage sending domains here, add a Zone policy with Zone: Read and DNS: Edit."
             }
           >
             <Input

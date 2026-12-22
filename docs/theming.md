@@ -23,7 +23,7 @@ Fonts: Inter (variable, optical sizes, which give Inter Display at large sizes) 
 
 | Theme | Apps | Modes |
 | --- | --- | --- |
-| `platform` (Ink neutral, blue accent) | account, admin, hungernet | light + dark |
+| `platform` (Ink neutral, blue accent) | account, admin, hungernet, status | light + dark |
 | `hungersmp` (indigo night, violet) | hungersmp | dark |
 | `optifineforfabric` (warm charcoal, amber) | optifineforfabric | dark |
 | `ifamished` (near-black, cyan) | ifamished | dark |
@@ -34,7 +34,7 @@ Every `index.html` ships the right `data-site`/`data-theme` so the first paint i
 ### Light and dark (platform apps)
 
 - Preference `system | light | dark`, default `dark` (`DEFAULT_THEME`), chosen with `ThemeToggle` (header) or Account → Appearance.
-- Stored in the `hn_theme` cookie on `.hungernet.dev` (shared by account, admin and the hub) and in `localStorage`; managed by `packages/api-client/src/theme-mode.ts`.
+- Stored in the `hn_theme` cookie on `.hungernet.dev` (shared by account, admin, status and the hub) and in `localStorage`; managed by `packages/api-client/src/theme-mode.ts`.
 - **No flash:** an inline script at the top of each platform `index.html` reads the preference and sets `data-mode` before the stylesheet loads. Keep it in sync with `theme-mode.ts` if the storage or the default changes.
 - Product sites are dark-first and don't offer a toggle.
 

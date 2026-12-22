@@ -9,6 +9,7 @@ HungerNet knows about Minecraft servers: how many people are on, how that change
 | Players, leaderboards, player count history | hungersmp.com: `/players`, `/leaderboards`, `/players/<name>` |
 | Linking a player | Account → Minecraft (`/minecraft`) |
 | Servers and tokens | Admin → Minecraft (`admin.minecraft.manage`) |
+| The Discord role for linked players | [HungerNet Bot](https://github.com/HungerNet/Bot), a repository of its own |
 
 ## Connecting a server
 
@@ -34,6 +35,8 @@ The mod only makes requests, so the server opens no port. Every request carries 
 
 Statistics are totals from Minecraft's own files, not differences, so a lost or repeated report does no harm. The mod sends everyone once after setup, and again after `smplink sync`.
 
+The answer to a report lists the milestones its players just reached. The mod (1.1.0 and later) announces them in the game.
+
 ## Linking a player
 
 1. In the game, `/link` asks the API for a code: eight characters without look-alikes, valid once for 10 minutes, at most 5 per player in 10 minutes. Only its hash is stored.
@@ -44,11 +47,44 @@ The code proves both halves: the server vouches for the player, the sign-in for 
 
 ## Leaderboards and player pages
 
-`BOARDS` in `services/minecraft/players.py` lists what is ranked: time played, player kills, mob kills, deaths, distance and blocks mined. Adding one means adding a column to `minecraft_stats`, a field to `BridgeStats`, and the mod sending it. Everything else a player page shows is in `minecraft_stats.details`.
+`BOARDS` in `services/minecraft/rankings.py` lists what is ranked: time played, player kills, mob kills, deaths, distance and blocks mined. Adding one means adding a column to `minecraft_stats` and `minecraft_days`, a field to `BridgeStats`, its milestones, and the mod sending it. Everything else a player page shows is in `minecraft_stats.details`.
+
+### By week and month
+
+`GET …/leaderboards/{board}?period=week|month` ranks what players added in a calendar week (from Monday) or month; `date` picks an earlier one by any day in it. Days are UTC for everybody, so the board starts over at the same moment everywhere.
+
+Each report is compared with the totals before it, and the difference goes to the day the player was last seen (`minecraft_days`, kept for 400 days). Some differences can't be dated and only count toward the totals:
+
+- a player's first report, unless they first joined within the last day
+- more than a day's play at once: the mod was away for a while
+- totals that went down: the world started over, and counting goes on from there
+
+Days can't be worked out afterwards, so weeks and months begin when this version was first deployed.
+
+### Milestones
+
+`MILESTONES` in `services/minecraft/milestones.py` are round numbers such as 100 hours played. When a report takes a player past one, it is stored with the time (`minecraft_milestones`), announced in the game, and put in the linked account's notifications. Of several at once on the same board only the highest is news. One reached before the platform was counting has no date and isn't announced. They stay when the world starts over, and a milestone is never announced twice.
+
+Player pages show all of them with the way to the next, `/players` the latest few, and a HungerNet profile the best three of each linked player.
+
+### Link previews
+
+The hungersmp.com Worker writes a title, description and picture for every page (`apps/hungersmp/src/preview.ts`), so a shared link shows the player's numbers or the top three of the leaderboard. The picture is the player's face, which the Worker cuts out of the skin itself (`src/head.ts`, `/heads/<skin>.png`). If the API doesn't answer within 1.5 seconds, the page is served with general text.
+
+### Faces
 
 Faces come from the player's skin. `skins.py` asks Mojang for its address every 3 days, 25 players per pass, and the browser loads the image from `textures.minecraft.net`. Bedrock players (through Floodgate) have no such skin and show their initials.
 
-Player pages are `noindex` and are not in the sitemap: people come from the leaderboards, not from searching a player's name.
+## The role on Discord
+
+HungerNet Bot gives a role to everyone who has linked a player and connected Discord to the same HungerNet account, and takes it back after unlinking. Every 5 minutes it asks `GET /minecraft/bot/links`, which returns Discord user IDs and nothing else.
+
+1. Admin → Minecraft → the server → **Connect the Discord bot** makes a token (`hnmb_…`), shown once.
+2. Add the line it shows to the server's entry in the bot's `data/server.yaml`, and restart the bot.
+3. Give the bot's role **Manage Roles** on Discord and drag it above the role to give.
+4. On Discord, run `/<bot-id> linked-role set <role>`.
+
+To stop, run `/<bot-id> linked-role clear` first: it takes the role back. This token can't report statistics or link players, and the mod's token can't read the list.
 
 ## Player count history
 
@@ -58,9 +94,10 @@ Player pages are `noindex` and are not in the sitemap: people come from the lead
 
 ## Privacy
 
-- **Hiding** (`/link hide`, or the switch in Account) deletes the player's statistics here and stops the mod from sending them. Showing again brings the totals back, because the server still has them.
+- **Hiding** (`/link hide`, or the switch in Account) deletes the player's statistics here, days and milestones included, and stops the mod from sending them. Showing again brings the totals back, because the server still has them.
 - **Deleting an account** unlinks its players. The statistics stay: they belong to the player on the server, who can hide them in the game without an account.
 - The [data export](authentication.md#downloading-your-data) includes linked players and their statistics.
+- Player pages are `noindex` and not in the sitemap: people come from the leaderboards, not from searching a player's name.
 - The mod sends no chat, positions, inventories or IP addresses.
 
 The privacy policy describes this (`apps/hungernet/src/pages/Legal.tsx`, section `#minecraft`). Change both together.

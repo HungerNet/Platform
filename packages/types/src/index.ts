@@ -78,6 +78,8 @@ export interface ProfilePlayer {
   play_seconds: number | null;
   /** Their page on the server's site. */
   url: string | null;
+  /** The best few, e.g. "100 hours played". */
+  milestones?: string[];
 }
 
 export type ProfileLinkKind =
@@ -470,6 +472,8 @@ export interface MinecraftServerStatus {
   minecraft_version: string | null;
   /** Players with statistics; 0 until the server's mod is connected. */
   known_players: number;
+  /** HungerNet Bot gives linked players a role in the server's Discord. */
+  discord_role?: boolean;
   boards: MinecraftBoard[];
 }
 
@@ -512,11 +516,47 @@ export interface LeaderboardEntry {
   player: MinecraftPlayer;
 }
 
+export type LeaderboardPeriod = "all" | "week" | "month";
+
+/** The week (from Monday) or month a leaderboard covers. All dates are UTC days. */
+export interface LeaderboardSpan {
+  kind: "week" | "month";
+  start: string;
+  /** The last day. */
+  end: string;
+  /** A day in the one before; `null` when nothing was counted then. */
+  previous: string | null;
+  next: string | null;
+  /** When counting by day began, if that was after `start`. */
+  counted_from: string | null;
+}
+
 /** `GET /minecraft/servers/{key}/leaderboards/{board}`. */
 export interface Leaderboard {
   board: MinecraftBoard;
+  /** `null` for all time. */
+  period: LeaderboardSpan | null;
   total: number;
   entries: LeaderboardEntry[];
+}
+
+/** A round number in a player's totals. */
+export interface PlayerMilestone {
+  board: string;
+  value: number;
+  /** Reads after "reached": "100 hours played". */
+  title: string;
+  reached: boolean;
+  /** `null` when it was reached before the platform was counting. */
+  reached_at: string | null;
+}
+
+/** `GET /minecraft/servers/{key}/milestones`. */
+export interface RecentMilestone {
+  player: MinecraftPlayer;
+  board: string;
+  title: string;
+  reached_at: string;
 }
 
 /** `GET /minecraft/servers/{key}/players/{name}`. */
@@ -525,7 +565,10 @@ export interface MinecraftPlayerDetail extends MinecraftPlayer {
   first_seen: string;
   last_seen: string;
   ranked_players: number;
-  stats: Array<MinecraftBoard & { value: number; rank: number | null }>;
+  /** `this_week`: of `value`, what was added since Monday. */
+  stats: Array<MinecraftBoard & { value: number; rank: number | null; this_week?: number }>;
+  /** Every one there is, lowest first per board. */
+  milestones?: PlayerMilestone[];
   jumps: number;
   damage_dealt: number;
   items_crafted: number;

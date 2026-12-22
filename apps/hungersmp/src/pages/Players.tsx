@@ -2,6 +2,7 @@ import { Button, SearchInput, Skeleton, usePageTitle } from "@hungernet/ui";
 import { ArrowRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { RecentMilestones } from "../components/Milestones";
 import { PageHero } from "../components/PageHero";
 import { PlayerCounts } from "../components/PlayerCounts";
 import { PlayerName, ProfileLink } from "../components/PlayerRow";
@@ -24,6 +25,7 @@ export function Players() {
           </div>
           <TopPlayers board="playtime" />
         </section>
+        <RecentMilestones />
       </div>
     </>
   );

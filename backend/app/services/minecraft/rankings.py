@@ -1,0 +1,175 @@
+"""What is ranked, over all time and by calendar week and month.
+
+All-time boards sort the totals in ``minecraft_stats``. Weeks and months add up
+``minecraft_days``, which ``players.record`` fills with what each report adds to a player's
+totals. Days are UTC and weeks start on Monday, for every visitor alike.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+
+from sqlalchemy import Select, delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.models import MinecraftDay, MinecraftPlayer, MinecraftStats
+
+DAYS_KEPT = 400
+
+
+@dataclass(frozen=True)
+class Board:
+    key: str
+    column: str
+    label: str
+    unit: str
+    """How to show the value: ``duration`` (seconds), ``distance`` (centimetres), ``count``."""
+
+
+BOARDS = {
+    board.key: board
+    for board in (
+        Board("playtime", "play_seconds", "Time played", "duration"),
+        Board("player-kills", "player_kills", "Player kills", "count"),
+        Board("mob-kills", "mob_kills", "Mob kills", "count"),
+        Board("deaths", "deaths", "Deaths", "count"),
+        Board("distance", "distance_cm", "Distance travelled", "distance"),
+        Board("blocks-mined", "blocks_mined", "Blocks mined", "count"),
+    )
+}
+
+
+# Weeks and months ----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Period:
+    kind: str
+    start: date
+    end: date
+    """The last day of it."""
+
+    @property
+    def before(self) -> date:
+        """A day in the period before this one."""
+        return self.start - timedelta(days=1)
+
+    @property
+    def after(self) -> date:
+        return self.end + timedelta(days=1)
+
+
+def today() -> date:
+    return datetime.now(UTC).date()
+
+
+def period(kind: str, day: date) -> Period:
+    """The week or month ``day`` is in."""
+    if kind == "week":
+        monday = day - timedelta(days=day.weekday())
+        return Period(kind, monday, monday + timedelta(days=6))
+    first = day.replace(day=1)
+    following = (first + timedelta(days=31)).replace(day=1)
+    return Period(kind, first, following - timedelta(days=1))
+
+
+async def first_day(db: AsyncSession, server_id: str) -> date | None:
+    """When counting by day started. ``None`` before anybody played."""
+    return await db.scalar(
+        select(func.min(MinecraftDay.day)).where(MinecraftDay.server_id == server_id)
+    )
+
+
+async def purge(db: AsyncSession) -> None:
+    await db.execute(
+        delete(MinecraftDay).where(MinecraftDay.day < today() - timedelta(days=DAYS_KEPT))
+    )
+
+
+# Leaderboards --------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Entry:
+    rank: int
+    """The same for equal values."""
+    value: int
+    player: MinecraftPlayer
+
+
+def _values(server_id: str, board: Board, span: Period | None) -> Select[Any]:
+    """Everyone on ``board`` with their value. Nobody is ranked for having none."""
+    if span is None:
+        column = getattr(MinecraftStats, board.column)
+        return select(MinecraftStats.player_uuid, column.label("value")).where(
+            MinecraftStats.server_id == server_id, column > 0
+        )
+    total = func.sum(getattr(MinecraftDay, board.column))
+    return (
+        select(MinecraftDay.player_uuid, total.label("value"))
+        .where(
+            MinecraftDay.server_id == server_id,
+            MinecraftDay.day >= span.start,
+            MinecraftDay.day <= span.end,
+        )
+        .group_by(MinecraftDay.player_uuid)
+        .having(total > 0)
+    )
+
+
+async def leaderboard(
+    db: AsyncSession,
+    server_id: str,
+    board: Board,
+    span: Period | None = None,
+    *,
+    limit: int,
+    offset: int = 0,
+) -> tuple[list[Entry], int]:
+    """A page of ``board``, highest first, and how many players are on it."""
+    values = _values(server_id, board, span).subquery()
+    total = await db.scalar(select(func.count()).select_from(values)) or 0
+    rank = func.rank().over(order_by=values.c.value.desc())
+    ranked = select(values.c.player_uuid, values.c.value, rank.label("rank")).subquery()
+    rows = await db.execute(
+        select(ranked.c.rank, ranked.c.value, MinecraftPlayer)
+        .join(MinecraftPlayer, MinecraftPlayer.uuid == ranked.c.player_uuid)
+        .order_by(ranked.c.rank, ranked.c.player_uuid)
+        .offset(offset)
+        .limit(limit)
+    )
+    return [Entry(row[0], int(row[1]), row[2]) for row in rows], total
+
+
+async def rank(db: AsyncSession, row: MinecraftStats, board: Board) -> int | None:
+    """The player's place of all time. ``None`` for a value of zero."""
+    value = getattr(row, board.column)
+    if value <= 0:
+        return None
+    ahead = await db.scalar(
+        select(func.count())
+        .select_from(MinecraftStats)
+        .where(
+            MinecraftStats.server_id == row.server_id,
+            getattr(MinecraftStats, board.column) > value,
+        )
+    )
+    return (ahead or 0) + 1
+
+
+async def gained(db: AsyncSession, row: MinecraftStats, span: Period) -> dict[str, int]:
+    """What one player added in ``span``, by board."""
+    sums = await db.execute(
+        select(
+            *(func.sum(getattr(MinecraftDay, b.column)).label(b.column) for b in BOARDS.values())
+        ).where(
+            MinecraftDay.server_id == row.server_id,
+            MinecraftDay.player_uuid == row.player_uuid,
+            MinecraftDay.day >= span.start,
+            MinecraftDay.day <= span.end,
+        )
+    )
+    found = sums.mappings().one()
+    return {board.key: int(found[board.column] or 0) for board in BOARDS.values()}

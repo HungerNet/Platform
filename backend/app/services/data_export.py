@@ -186,21 +186,26 @@ async def _projects(
 
 
 async def _add_statistics(db: AsyncSession, players: list[dict[str, Any]]) -> None:
-    """What each linked player did on each server. That table knows players, not accounts."""
-    table = Base.metadata.tables["minecraft_stats"]
-    result = await db.execute(
-        select(MinecraftServer.name.label("server"), *table.columns)
-        .join(MinecraftServer, MinecraftServer.id == table.c.server_id)
-        .where(table.c.player_uuid.in_([player["uuid"] for player in players]))
-        .order_by(MinecraftServer.name)
-    )
-    rows = [dict(row) for row in result.mappings()]
-    for player in players:
-        player["statistics"] = [
-            {key: value for key, value in row.items() if key not in ("server_id", "player_uuid")}
-            for row in rows
-            if row["player_uuid"] == player["uuid"]
-        ]
+    """What each linked player did on each server. Those tables know players, not accounts."""
+    for name, key in (
+        ("minecraft_stats", "statistics"),
+        ("minecraft_days", "statistics_by_day"),
+        ("minecraft_milestones", "milestones"),
+    ):
+        table = Base.metadata.tables[name]
+        result = await db.execute(
+            select(MinecraftServer.name.label("server"), *table.columns)
+            .join(MinecraftServer, MinecraftServer.id == table.c.server_id)
+            .where(table.c.player_uuid.in_([player["uuid"] for player in players]))
+            .order_by(MinecraftServer.name, *table.primary_key.columns)
+        )
+        rows = [dict(row) for row in result.mappings()]
+        for player in players:
+            player[key] = [
+                {k: v for k, v in row.items() if k not in ("server_id", "player_uuid")}
+                for row in rows
+                if row["player_uuid"] == player["uuid"]
+            ]
 
 
 async def collect(db: AsyncSession, user: User) -> tuple[dict[str, Any], list[Path]]:

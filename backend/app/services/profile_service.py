@@ -7,7 +7,6 @@ taken down. Privacy switches are respected (``show_starred``, ``show_teams``).
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from urllib.parse import quote
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
@@ -37,6 +36,8 @@ from app.schemas.public import (
     ProfileStats,
     SitemapEntry,
 )
+from app.services.minecraft import milestones
+from app.services.minecraft.players import page_url
 from app.services.permission_service import PermissionService, is_superuser
 
 # The first accounts ever created get the "Early member" badge.
@@ -153,6 +154,9 @@ def _activity_project(project: Project) -> ActivityProject:
     )
 
 
+PROFILE_MILESTONES = 3
+
+
 async def minecraft_accounts(db: AsyncSession, user: User) -> list[ProfilePlayer]:
     """Linked players the person shows, with the server they've played on most."""
     players = await db.scalars(
@@ -181,8 +185,10 @@ async def minecraft_accounts(db: AsyncSession, user: User) -> list[ProfilePlayer
         if most_played is not None:
             row, server = most_played
             item.server, item.play_seconds = server.name, row.play_seconds
-            if server.website_url:
-                item.url = f"{server.website_url}/players/{quote(player.name)}"
+            item.url = page_url(server, player.name)
+            had = await milestones.stored(db, server.id, [player.uuid])
+            best = milestones.highest(row, had[player.uuid])
+            item.milestones = [milestone.title for milestone in best[:PROFILE_MILESTONES]]
         result.append(item)
     return result
 

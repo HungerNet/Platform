@@ -90,6 +90,8 @@ class ProfilePlayer(BaseModel):
     play_seconds: int | None = None
     # Their page on the server's site.
     url: str | None = None
+    # The best few, e.g. "100 hours played".
+    milestones: list[str] = Field(default_factory=list)
 
 
 class SitemapEntry(BaseModel):

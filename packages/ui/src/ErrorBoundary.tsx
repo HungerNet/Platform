@@ -50,7 +50,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         description={
           stale
             ? "Reload to get the new version."
-            : "It's a problem on our side and has been reported. Try again, or reload the page."
+            : `It's a problem on our side${this.props.onError ? " and has been reported" : ""}. Try again, or reload the page.`
         }
         onRetry={stale ? undefined : () => this.setState({ error: null })}
         actions={

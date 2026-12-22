@@ -3,7 +3,7 @@
 Monorepo for the HungerNet sites, the shared Account (sign-in) and Admin apps, shared frontend packages, and the FastAPI backend.
 
 ```text
-apps/       account · admin · hungernet · ifamished · hungersmp · optifineforfabric · vigilclient
+apps/       account · admin · hungernet · ifamished · hungersmp · optifineforfabric · status · vigilclient
 packages/   api-client · auth · ui · styles · types · config-*
 backend/    FastAPI API (PostgreSQL, Redis)
 e2e/        Browser journeys (Playwright)

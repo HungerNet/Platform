@@ -18,7 +18,9 @@ from app.db.models.email import (
 from app.db.models.identity import Identity
 from app.db.models.minecraft import (
     MINECRAFT_EDITIONS,
+    MinecraftDay,
     MinecraftLinkCode,
+    MinecraftMilestone,
     MinecraftPlayer,
     MinecraftSample,
     MinecraftServer,
@@ -64,7 +66,9 @@ from app.db.models.user import PRESENCE_STATUSES, User
 
 __all__ = [
     "MINECRAFT_EDITIONS",
+    "MinecraftDay",
     "MinecraftLinkCode",
+    "MinecraftMilestone",
     "MinecraftPlayer",
     "MinecraftSample",
     "MinecraftServer",

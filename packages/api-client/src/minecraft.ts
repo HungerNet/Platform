@@ -1,5 +1,14 @@
 /** Public statistics of the platform's Minecraft servers. */
-import type { HistoryRange, Leaderboard, MinecraftPlayer, MinecraftPlayerDetail, MinecraftServerStatus, PlayerCountHistory } from "@hungernet/types";
+import type {
+  HistoryRange,
+  Leaderboard,
+  LeaderboardPeriod,
+  MinecraftPlayer,
+  MinecraftPlayerDetail,
+  MinecraftServerStatus,
+  PlayerCountHistory,
+  RecentMilestone,
+} from "@hungernet/types";
 import { createApiClient } from "./index";
 
 const get = <T>(server: string, path: string, signal?: AbortSignal) =>
@@ -10,8 +19,26 @@ export const fetchMinecraftServer = (server: string, signal?: AbortSignal) => ge
 export const fetchPlayerCounts = (server: string, range: HistoryRange, signal?: AbortSignal) =>
   get<PlayerCountHistory>(server, `/history?range=${range}`, signal);
 
-export const fetchLeaderboard = (server: string, board: string, page: { limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
-  get<Leaderboard>(server, `/leaderboards/${encodeURIComponent(board)}?limit=${page.limit ?? 25}&offset=${page.offset ?? 0}`, signal);
+export interface LeaderboardQuery {
+  limit?: number;
+  offset?: number;
+  period?: LeaderboardPeriod;
+  /** Any day of the week or month, as `2026-12-22`. The current one without it. */
+  date?: string | null;
+}
+
+export function fetchLeaderboard(server: string, board: string, query: LeaderboardQuery = {}, signal?: AbortSignal) {
+  const params = new URLSearchParams({ limit: String(query.limit ?? 25), offset: String(query.offset ?? 0) });
+  if (query.period && query.period !== "all") {
+    params.set("period", query.period);
+    if (query.date) params.set("date", query.date);
+  }
+  return get<Leaderboard>(server, `/leaderboards/${encodeURIComponent(board)}?${params}`, signal);
+}
+
+/** What players reached lately, newest first. */
+export const fetchRecentMilestones = (server: string, limit: number, signal?: AbortSignal) =>
+  get<RecentMilestone[]>(server, `/milestones?limit=${limit}`, signal);
 
 /** Players whose name starts with `name`, those seen last first. */
 export const searchMinecraftPlayers = (server: string, name: string, signal?: AbortSignal) =>

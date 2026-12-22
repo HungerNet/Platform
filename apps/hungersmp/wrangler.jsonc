@@ -14,8 +14,9 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // The Worker proxies /api/v1 same-origin to api.hungernet.dev (fixed in worker.ts).
-    "run_worker_first": ["/api/v1", "/api/v1/*"],
+    // The Worker proxies /api/v1 same-origin to api.hungernet.dev (fixed in the shared
+    // worker), adds link-preview tags to the pages, and draws players' heads for them.
+    "run_worker_first": ["/api/v1", "/api/v1/*", "/players", "/players/*", "/leaderboards", "/info", "/rules", "/faq", "/heads/*"],
     "not_found_handling": "single-page-application"
   },
   "compatibility_flags": [

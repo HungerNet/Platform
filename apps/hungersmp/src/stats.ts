@@ -1,7 +1,15 @@
 /** The server's statistics from HungerNet, which HungerSMPLink on the server reports. */
-import { ApiClientError, fetchLeaderboard, fetchMinecraftPlayer, fetchMinecraftServer, fetchPlayerCounts, searchMinecraftPlayers } from "@hungernet/api-client";
+import {
+  ApiClientError,
+  fetchLeaderboard,
+  fetchMinecraftPlayer,
+  fetchMinecraftServer,
+  fetchPlayerCounts,
+  fetchRecentMilestones,
+  searchMinecraftPlayers,
+} from "@hungernet/api-client";
 import { useLoader } from "@hungernet/auth";
-import type { HistoryRange } from "@hungernet/types";
+import type { HistoryRange, LeaderboardPeriod } from "@hungernet/types";
 import { useEffect } from "react";
 
 const SERVER = "hungersmp";
@@ -12,8 +20,20 @@ export const useServer = () => useLoader(["mc-server"], (signal) => fetchMinecra
 export const useHistory = (range: HistoryRange) =>
   useLoader(["mc-history", range], (signal) => fetchPlayerCounts(SERVER, range, signal), { keepPrevious: true, refetchInterval: 5 * 60_000 });
 
-export const useLeaderboard = (board: string, page = 1, limit = PAGE) =>
-  useLoader(["mc-board", board, page, limit], (signal) => fetchLeaderboard(SERVER, board, { limit, offset: (page - 1) * limit }, signal), { keepPrevious: true });
+interface BoardView {
+  page?: number;
+  limit?: number;
+  period?: LeaderboardPeriod;
+  /** A day in the week or month to show; the current one without it. */
+  date?: string | null;
+}
+
+export const useLeaderboard = (board: string, { page = 1, limit = PAGE, period = "all", date = null }: BoardView = {}) =>
+  useLoader(["mc-board", board, period, date, page, limit], (signal) => fetchLeaderboard(SERVER, board, { limit, offset: (page - 1) * limit, period, date }, signal), {
+    keepPrevious: true,
+  });
+
+export const useRecentMilestones = (limit = 5) => useLoader(["mc-milestones", limit], (signal) => fetchRecentMilestones(SERVER, limit, signal));
 
 export const usePlayer = (name: string) => useLoader(["mc-player", name.toLowerCase()], (signal) => fetchMinecraftPlayer(SERVER, name, signal));
 

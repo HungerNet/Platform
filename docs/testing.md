@@ -33,7 +33,7 @@ Tests run against in-memory SQLite with foreign keys on; `conftest.py` provides 
 | Data export (including that no table is forgotten) · account deletion | `test_data_export.py`, `test_account_deletion.py` |
 | Terms acceptance · profiles · teams, releases and reports · ownership offers | `test_legal_acceptance.py`, `test_profiles.py`, `test_project_community.py`, `test_project_transfers.py` |
 | Importing releases, watching, the notification inbox | `test_releases.py` |
-| Minecraft: the mod's API, linking, leaderboards, pinging, player count history | `test_minecraft.py` |
+| Minecraft: the mod's API, linking, leaderboards by week and month, milestones, the bot's list, pinging, player count history | `test_minecraft.py` |
 | Whole requests through the middleware · health · request schemas | `test_http.py`, `test_health.py`, `test_user_schemas.py` |
 
 Migrations: `uv run alembic upgrade head && uv run alembic check` against a real PostgreSQL verifies the squashed history matches the models.
@@ -44,6 +44,7 @@ Migrations: `uv run alembic upgrade head && uv run alembic check` against a real
 
 - `tests/*.test.ts` run in Node: helpers, the API client, the Worker proxy, URL resolution, the app registry.
 - `tests/*.test.tsx` render components in jsdom with Testing Library.
+- The status page's checks run against made-up sites and a made-up Minecraft server (`apps/status/tests`). [status.md](status.md#working-on-it) has how to run them for real.
 
 `scripts/vitest-projects.ts` defines both. [`@hungernet/testing`](../packages/testing/README.md) has the shared setup and `fakeApi`, which answers API calls in a component test. Wrap what you render in `AppProviders` from `@hungernet/auth` to get the same providers the real apps have.
 

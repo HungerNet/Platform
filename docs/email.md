@@ -5,7 +5,7 @@ The API sends its own mail: address confirmations, password resets, six-digit co
 ## Setting it up
 
 1. **Cloudflare:** Email Sending has to be available on the account, with the sending domain on Cloudflare DNS.
-2. **Make a token** with the permission *Email Sending: Edit*. Add *Zone: Read* and *DNS: Edit* if you want to add domains and repair their DNS records from the admin app. Account tokens (`cfat_…`) and user tokens (`cfut_…`) both work.
+2. **Make a token** with the permission *Email Sending: Edit*. That goes in an Account policy. To add domains and repair their DNS records from the admin app, add a second, Zone policy with *Zone: Read* and *DNS: Edit* for those domains; without it, the admin app says that the token can't see any zones. Account tokens (`cfat_…`) and user tokens (`cfut_…`) both work.
 3. **Admin → Email → Connections → Add connection.** Paste the token. The app checks it, finds the account and saves it encrypted. Any other provider works as an *SMTP server* connection (host, port, encryption, username, password).
 4. **Open the connection → Domains.** Add the domains or subdomains to send from. Cloudflare's DNS records are shown and can be repaired there.
 5. **Senders → Add sender,** for example `no-reply@hungernet.dev`, then **Send a test** from its menu.

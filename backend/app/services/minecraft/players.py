@@ -1,4 +1,4 @@
-"""Players: what the server's mod reports about them, linking accounts, and rankings.
+"""Players: what the server's mod reports about them, and linking accounts.
 
 The mod signs in with the server's token (``servers.token_hash``) and calls ``/minecraft/bridge``.
 It vouches for who a player is: it asks for a link code on behalf of the player who typed
@@ -10,21 +10,29 @@ from __future__ import annotations
 import secrets
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from urllib.parse import quote
 
-from sqlalchemy import ColumnElement, delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.core.security import hash_token, keyed_hash
 from app.db.models import (
+    Identity,
+    MinecraftDay,
     MinecraftLinkCode,
+    MinecraftMilestone,
     MinecraftPlayer,
     MinecraftServer,
     MinecraftStats,
     User,
 )
 from app.schemas.minecraft import BridgePlayer
+from app.services import inbox
+from app.services.minecraft import milestones
+from app.services.minecraft.milestones import Milestone
+from app.services.minecraft.rankings import BOARDS
 
 CODE_LIFETIME = timedelta(minutes=10)
 MAX_LINKED = 5
@@ -33,28 +41,8 @@ _ALPHABET = "BCDFGHJKMNPQRSTVWXZ23456789"
 CODE_LENGTH = 8
 _CODE_PURPOSE = "minecraft-link"
 _TOKEN_PREFIX = "hnmc_"
-
-
-@dataclass(frozen=True)
-class Board:
-    key: str
-    column: str
-    label: str
-    unit: str
-    """How to show the value: ``duration`` (seconds), ``distance`` (centimetres), ``count``."""
-
-
-BOARDS = {
-    board.key: board
-    for board in (
-        Board("playtime", "play_seconds", "Time played", "duration"),
-        Board("player-kills", "player_kills", "Player kills", "count"),
-        Board("mob-kills", "mob_kills", "Mob kills", "count"),
-        Board("deaths", "deaths", "Deaths", "count"),
-        Board("distance", "distance_cm", "Distance travelled", "distance"),
-        Board("blocks-mined", "blocks_mined", "Blocks mined", "count"),
-    )
-}
+_BOT_TOKEN_PREFIX = "hnmb_"
+_DAY = 24 * 3600
 
 
 # Servers and tokens --------------------------------------------------------------------------
@@ -69,6 +57,18 @@ async def server_for_token(db: AsyncSession, token: str) -> MinecraftServer | No
         return None
     return await db.scalar(
         select(MinecraftServer).where(MinecraftServer.token_hash == hash_token(token))
+    )
+
+
+def new_bot_token() -> str:
+    return _BOT_TOKEN_PREFIX + secrets.token_urlsafe(32)
+
+
+async def server_for_bot(db: AsyncSession, token: str) -> MinecraftServer | None:
+    if not token.startswith(_BOT_TOKEN_PREFIX):
+        return None
+    return await db.scalar(
+        select(MinecraftServer).where(MinecraftServer.bot_token_hash == hash_token(token))
     )
 
 
@@ -90,15 +90,53 @@ async def remember_player(db: AsyncSession, uuid: str, name: str) -> MinecraftPl
     return player
 
 
-def _aware(value: datetime) -> datetime:
+def aware(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=UTC)
 
 
-async def record(db: AsyncSession, server: MinecraftServer, reports: Iterable[BridgePlayer]) -> int:
+@dataclass(frozen=True)
+class Recorded:
+    accepted: int
+    milestones: list[tuple[MinecraftPlayer, Milestone]]
+    """What players just reached, to announce in the game."""
+
+
+@dataclass(frozen=True)
+class _Update:
+    player: MinecraftPlayer
+    row: MinecraftStats
+    """With the new totals."""
+    before: dict[str, int]
+    """The totals of the last report, by column."""
+    at: datetime | None
+    """When the difference was played. ``None`` when nobody knows."""
+
+
+def _is_dated(report: BridgePlayer, last_seen: datetime, row: MinecraftStats | None) -> bool:
+    """Whether what's new in ``report`` was played on the day of ``last_seen``.
+
+    Not when it's more than a day's play at once: the mod was away for a while. Nor for somebody
+    new to us with years behind them. That counts toward the totals, but not toward a week.
+    """
+    if row is not None:
+        return report.stats.play_seconds - row.play_seconds <= _DAY
+    if report.first_seen is None:
+        return False
+    stay = (last_seen - aware(report.first_seen)).total_seconds()
+    return 0 <= stay <= _DAY and report.stats.play_seconds <= stay + 600
+
+
+async def record(
+    db: AsyncSession, server: MinecraftServer, reports: Iterable[BridgePlayer]
+) -> Recorded:
     """Take in a batch from the mod (the caller commits). Hidden players are skipped."""
     by_uuid = {str(report.uuid): report for report in reports}
     if not by_uuid:
-        return 0
+        return Recorded(0, [])
+    # One report at a time: a repeated one must see the first one's totals, or it counts twice.
+    await db.execute(
+        select(MinecraftServer.id).where(MinecraftServer.id == server.id).with_for_update()
+    )
     known = {
         player.uuid: player
         for player in await db.scalars(
@@ -114,7 +152,7 @@ async def record(db: AsyncSession, server: MinecraftServer, reports: Iterable[Br
         )
     }
     now = datetime.now(UTC)
-    taken = 0
+    updates: list[_Update] = []
     for uuid, report in by_uuid.items():
         player = known.get(uuid)
         if player is not None and player.hidden:
@@ -123,27 +161,94 @@ async def record(db: AsyncSession, server: MinecraftServer, reports: Iterable[Br
             player = MinecraftPlayer(uuid=uuid, edition=edition_of(uuid), hidden=False)
             db.add(player)
         player.name, player.name_lower = report.name, report.name.lower()
-        last_seen = min(_aware(report.last_seen), now)
+        last_seen = min(aware(report.last_seen), now)
         row = stats.get(uuid)
+        at = last_seen if _is_dated(report, last_seen, row) else None
+        before = {b.column: getattr(row, b.column) if row else 0 for b in BOARDS.values()}
         if row is None:
-            first_seen = min(_aware(report.first_seen or last_seen), last_seen)
+            first_seen = min(aware(report.first_seen or last_seen), last_seen)
             row = MinecraftStats(server_id=server.id, player=player, first_seen=first_seen)
             db.add(row)
-        row.last_seen = max(last_seen, _aware(row.last_seen)) if row.last_seen else last_seen
+        row.last_seen = max(last_seen, aware(row.last_seen)) if row.last_seen else last_seen
         # Totals as they are now, not increments: the world was reset if they went down.
         for board in BOARDS.values():
             setattr(row, board.column, getattr(report.stats, board.column))
         row.details = report.stats.details()
-        taken += 1
+        updates.append(_Update(player, row, before, at))
     await db.flush()
-    return taken
+    await _add_to_days(db, server, updates)
+    return Recorded(len(updates), await _reach_milestones(db, server, updates))
+
+
+async def _add_to_days(
+    db: AsyncSession, server: MinecraftServer, updates: Iterable[_Update]
+) -> None:
+    gains: dict[tuple[date, str], dict[str, int]] = {}
+    for update in updates:
+        gained = {
+            column: getattr(update.row, column) - value
+            for column, value in update.before.items()
+            if getattr(update.row, column) > value
+        }
+        if update.at is not None and gained:
+            gains[(update.at.astimezone(UTC).date(), update.player.uuid)] = gained
+    if not gains:
+        return
+    days = {
+        (row.day, row.player_uuid): row
+        for row in await db.scalars(
+            select(MinecraftDay).where(
+                MinecraftDay.server_id == server.id,
+                MinecraftDay.day.in_({day for day, _ in gains}),
+                MinecraftDay.player_uuid.in_({uuid for _, uuid in gains}),
+            )
+        )
+    }
+    for (day, uuid), gained in gains.items():
+        row = days.get((day, uuid))
+        if row is None:
+            row = MinecraftDay(server_id=server.id, day=day, player_uuid=uuid)
+            db.add(row)
+        for board in BOARDS.values():
+            total = (getattr(row, board.column) or 0) + gained.get(board.column, 0)
+            setattr(row, board.column, total)
+
+
+async def _reach_milestones(
+    db: AsyncSession, server: MinecraftServer, updates: list[_Update]
+) -> list[tuple[MinecraftPlayer, Milestone]]:
+    had = await milestones.stored(db, server.id, [update.player.uuid for update in updates])
+    news = [
+        (update.player, milestone)
+        for update in updates
+        for milestone in milestones.reach(
+            db, update.row, before=update.before, had=had[update.player.uuid], at=update.at
+        )
+    ]
+    for player, milestone in news:
+        if player.user_id is not None:
+            inbox.add(
+                db,
+                player.user_id,
+                "minecraft",
+                f"{player.name} reached {milestone.title}",
+                body=f"On {server.name}.",
+                url=page_url(server, player.name),
+            )
+    return news
+
+
+def page_url(server: MinecraftServer, name: str) -> str | None:
+    """The player's page on the server's site."""
+    return f"{server.website_url}/players/{quote(name)}" if server.website_url else None
 
 
 async def set_hidden(db: AsyncSession, player: MinecraftPlayer, hidden: bool) -> None:
     """Hiding erases the player's statistics; the mod sends them again once they're back."""
     player.hidden = hidden
     if hidden:
-        await db.execute(delete(MinecraftStats).where(MinecraftStats.player_uuid == player.uuid))
+        for model in (MinecraftStats, MinecraftDay, MinecraftMilestone):
+            await db.execute(delete(model).where(model.player_uuid == player.uuid))
 
 
 # Linking -------------------------------------------------------------------------------------
@@ -213,49 +318,24 @@ async def linked_players(db: AsyncSession, user_id: str) -> list[MinecraftPlayer
     return list(rows)
 
 
+async def linked_discord_ids(db: AsyncSession) -> list[str]:
+    """Discord accounts of everyone who has linked a player and connected Discord."""
+    rows = await db.scalars(
+        select(Identity.provider_subject)
+        .join(User, User.id == Identity.user_id)
+        .where(
+            Identity.provider == "discord",
+            User.is_active.is_(True),
+            select(MinecraftPlayer.uuid).where(MinecraftPlayer.user_id == User.id).exists(),
+        )
+        .order_by(Identity.provider_subject)
+    )
+    return [subject for subject in rows if subject.isascii() and subject.isdigit()]
+
+
 def profile_link(player: MinecraftPlayer) -> User | None:
     """The HungerNet profile to show next to a player, if they want that and it's public."""
     user = player.user
     if user is None or not player.show_on_profile:
         return None
     return user if user.is_active and user.profile_visibility == "public" else None
-
-
-# Rankings ------------------------------------------------------------------------------------
-
-
-def _ranked(server_id: str, column: str) -> tuple[ColumnElement[bool], ...]:
-    return (MinecraftStats.server_id == server_id, getattr(MinecraftStats, column) > 0)
-
-
-async def leaderboard(
-    db: AsyncSession, server_id: str, board: Board, *, limit: int, offset: int
-) -> tuple[list[MinecraftStats], int]:
-    """A page of ``board``, highest first, and how many players are on it."""
-    value = getattr(MinecraftStats, board.column)
-    where = _ranked(server_id, board.column)
-    total = await db.scalar(select(func.count()).select_from(MinecraftStats).where(*where)) or 0
-    rows = await db.scalars(
-        select(MinecraftStats)
-        .where(*where)
-        .order_by(value.desc(), MinecraftStats.player_uuid)
-        .offset(offset)
-        .limit(limit)
-    )
-    return list(rows), total
-
-
-async def rank(db: AsyncSession, row: MinecraftStats, board: Board) -> int | None:
-    """1 for the highest; the same place for equal values. ``None`` for zero."""
-    value = getattr(row, board.column)
-    if value <= 0:
-        return None
-    ahead = await db.scalar(
-        select(func.count())
-        .select_from(MinecraftStats)
-        .where(
-            MinecraftStats.server_id == row.server_id,
-            getattr(MinecraftStats, board.column) > value,
-        )
-    )
-    return (ahead or 0) + 1

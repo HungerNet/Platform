@@ -4,7 +4,7 @@ Logos and colours for every HungerNet site and brand, one folder each.
 
 | Folder | Brand | Used by |
 |---|---|---|
-| `hungernet/` | HungerNet | hungernet.dev, Account, Admin |
+| `hungernet/` | HungerNet | hungernet.dev, Account, Admin, Status |
 | `hungernet-labs/` | HungerNet Labs | Labs pages |
 | `hunger-smp/` | Hunger SMP | apps/hungersmp |
 | `optifineforfabric/` | OptiFine for Fabric | apps/optifineforfabric |

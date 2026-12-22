@@ -157,9 +157,15 @@ const ECOSYSTEM: ReadonlyArray<{ id: AppId; label: string }> = [
   { id: "account", label: "Account" },
 ];
 
+/**
+ * Not in the app registry: it has no sign-in and doesn't use the API, so that it works while the
+ * API is down. There is only the real one, also in local development.
+ */
+const STATUS_URL = "https://status.hungernet.dev/";
+
 export interface EcosystemFooterProps {
   /** The app rendering the footer (its own link is omitted). */
-  current: AppId;
+  current: AppId | "status";
   /** Optional product-specific content above the ecosystem row. */
   children?: ReactNode;
   /** Small print on the right (e.g. affiliate disclosure, license). */
@@ -188,6 +194,7 @@ export function EcosystemFooter({ current, children, note, container = "wide" }:
                 {entry.label}
               </a>
             ))}
+            {current !== "status" && <a href={STATUS_URL}>Status</a>}
           </nav>
           {note && <div>{note}</div>}
         </div>

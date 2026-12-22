@@ -15,6 +15,7 @@ from app.services import error_tracking, inbox
 from app.services.backup import service as backups
 from app.services.email.service import purge as purge_email
 from app.services.minecraft import monitor as minecraft_monitor
+from app.services.minecraft import rankings as minecraft_rankings
 
 logger = logging.getLogger("hungernet.api")
 
@@ -28,6 +29,7 @@ async def purge(session_factory: Any) -> None:
         await error_tracking.purge(db)
         await inbox.purge(db)
         await minecraft_monitor.purge(db)
+        await minecraft_rankings.purge(db)
         # Sign-in and linking steps nobody finished.
         yesterday = datetime.now(UTC) - timedelta(days=1)
         for model in (OAuthTransaction, MinecraftLinkCode):

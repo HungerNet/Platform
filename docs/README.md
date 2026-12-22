@@ -18,6 +18,7 @@ Start here. Each topic has exactly one page; other files link to these instead o
 | Work on profiles, backgrounds, presence and status | [profiles-and-presence.md](profiles-and-presence.md) |
 | Manage or render projects, watch them, import their releases | [projects.md](projects.md) |
 | Connect a Minecraft server, link players, leaderboards, player counts | [minecraft.md](minecraft.md) |
+| Change what the status page checks | [status.md](status.md) |
 | Use or extend the admin app and permission nodes | [admin.md](admin.md) |
 | Use the design system, themes, light/dark | [theming.md](theming.md) |
 | Run or add tests | [testing.md](testing.md) |

@@ -20,6 +20,9 @@ const server = {
   mod_version: null,
   known_players: 0,
   linked_players: 0,
+  has_bot_token: false,
+  bot_token_created_at: null,
+  bot_seen_at: null,
 };
 
 function open(routes: Record<string, unknown> = {}, permissions = ["admin.access", "admin.minecraft.manage"]) {
@@ -49,6 +52,23 @@ describe("Minecraft servers", () => {
     await userEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByText(/hnmc_secret/)).not.toBeInTheDocument());
     expect(await screen.findByText("Waiting for the mod")).toBeInTheDocument();
+  });
+
+  it("give the Discord bot a token of its own", async () => {
+    const api = open({ "POST /admin/minecraft/servers/s1/bot-token": { token: "hnmb_secret" }, "DELETE /admin/minecraft/servers/s1/bot-token": reply(204) });
+    expect(await screen.findByText("Not connected")).toBeInTheDocument();
+    api.on({ "GET /admin/minecraft/servers": [{ ...server, has_bot_token: true }] });
+    await userEvent.click(screen.getByRole("button", { name: "Connect the Discord bot" }));
+    expect(await screen.findByText("hungernet: {token: hnmb_secret}")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(await screen.findByText("Waiting for the bot")).toBeInTheDocument();
+    expect(screen.getByText("No mod connected")).toBeInTheDocument();
+
+    api.on({ "GET /admin/minecraft/servers": [server] });
+    await userEvent.click(screen.getByRole("button", { name: "Disconnect the bot" }));
+    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Disconnect" }));
+    expect(await screen.findByText("Not connected")).toBeInTheDocument();
+    expect(api.sent("DELETE /admin/minecraft/servers/s1/bot-token")).toHaveLength(1);
   });
 
   it("ask before a token is replaced or a server deleted", async () => {

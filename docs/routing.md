@@ -23,6 +23,9 @@ The former **workers** mode (`*.millered001.workers.dev` hosts talking to `api.h
 | OptiFine for Fabric | `https://optifineforfabric.com` | `http://localhost:4183` |
 | Vigil | `https://vigilclient.com` | `http://localhost:4184` |
 | API upstream | `https://api.hungernet.dev` | `http://localhost:8000` |
+| Status | `https://status.hungernet.dev` | `http://localhost:4185` |
+
+Status isn't in `apps.json`: it has no sign-in and no `/api/v1` ([status.md](status.md)). Footers link to the real one, also locally.
 
 ## API calls
 
@@ -49,7 +52,7 @@ The API accepts only the exact origins listed in `backend/app/core/config.py` (C
 Every site has a `public/robots.txt`; Account's and Admin's keep search engines out.
 
 - **hungernet.dev/sitemap.xml** is made by its Worker (`apps/hungernet/src/sitemap.ts`): the site's own pages, plus published projects and the people and teams behind them from `GET /public/sitemap`. Private profiles are left out. A test compares `SITE_PAGES` with the app's routes, so a new page can't be forgotten.
-- The product sites have a plain `public/sitemap.xml`. Add new pages there by hand. Hunger SMP's player pages are left out on purpose ([minecraft.md](minecraft.md#leaderboards-and-player-pages)).
+- The product sites have a plain `public/sitemap.xml`. Add new pages there by hand. Hunger SMP's player pages are left out on purpose ([minecraft.md](minecraft.md#privacy)).
 
 ## Cookies
 

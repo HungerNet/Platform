@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -64,9 +64,19 @@ class BridgeReport(BaseModel):
     players: list[BridgePlayer] = Field(default_factory=list, max_length=200)
 
 
+class BridgeMilestone(BaseModel):
+    """For the mod to announce: "<name> reached <title>"."""
+
+    uuid: str
+    name: str
+    title: str
+    url: str | None = None
+
+
 class BridgeReportResponse(BaseModel):
     server: str
     accepted: int
+    milestones: list[BridgeMilestone] = Field(default_factory=list)
 
 
 class BridgeLinkRequest(BaseModel):
@@ -88,6 +98,13 @@ class BridgePlayerState(BaseModel):
 class BridgePrivacyRequest(BaseModel):
     name: PlayerName
     hidden: bool
+
+
+class BotLinksResponse(BaseModel):
+    """Who gets the role for linked players on Discord."""
+
+    server: str
+    discord_ids: list[str] = Field(default_factory=list)
 
 
 # Your linked players -------------------------------------------------------------------------
@@ -156,6 +173,8 @@ class ServerResponse(BaseModel):
     minecraft_version: str | None = None
     # Players with statistics. 0 until the server's mod is connected.
     known_players: int = 0
+    # HungerNet Bot gives linked players a role in the server's Discord.
+    discord_role: bool = False
     boards: list[BoardInfo] = Field(default_factory=list)
 
 
@@ -183,8 +202,24 @@ class LeaderboardEntry(BaseModel):
     player: PlayerSummary
 
 
+class PeriodInfo(BaseModel):
+    """The week (from Monday) or month a leaderboard covers, in UTC days."""
+
+    kind: str
+    start: date
+    # The last day.
+    end: date
+    # A day in the one before and after, for ``date``. ``None`` when there's nothing there.
+    previous: date | None = None
+    next: date | None = None
+    # When counting by day began, if that was after ``start``.
+    counted_from: date | None = None
+
+
 class LeaderboardResponse(BaseModel):
     board: BoardInfo
+    # ``None`` for all time.
+    period: PeriodInfo | None = None
     total: int
     entries: list[LeaderboardEntry] = Field(default_factory=list)
 
@@ -192,6 +227,24 @@ class LeaderboardResponse(BaseModel):
 class PlayerStat(BoardInfo):
     value: int
     rank: int | None = None
+    # Of ``value``, what was added since Monday.
+    this_week: int = 0
+
+
+class PlayerMilestone(BaseModel):
+    board: str
+    value: int
+    title: str
+    reached: bool
+    # ``None`` when it was reached before the platform was counting.
+    reached_at: datetime | None = None
+
+
+class RecentMilestone(BaseModel):
+    player: PlayerSummary
+    board: str
+    title: str
+    reached_at: datetime
 
 
 class PlayerResponse(PlayerSummary):
@@ -200,6 +253,8 @@ class PlayerResponse(PlayerSummary):
     last_seen: datetime
     ranked_players: int
     stats: list[PlayerStat] = Field(default_factory=list)
+    # Every one there is, lowest first per board.
+    milestones: list[PlayerMilestone] = Field(default_factory=list)
     jumps: int = 0
     damage_dealt: int = 0
     items_crafted: int = 0
@@ -227,6 +282,9 @@ class ServerAdminResponse(BaseModel):
     mod_version: str | None = None
     known_players: int = 0
     linked_players: int = 0
+    has_bot_token: bool = False
+    bot_token_created_at: datetime | None = None
+    bot_seen_at: datetime | None = None
 
 
 class ServerWriteRequest(BaseModel):

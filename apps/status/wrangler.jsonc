@@ -1,0 +1,28 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "status",
+  "main": "./worker.ts",
+  "compatibility_date": "2026-06-20",
+  "observability": {
+    "enabled": true
+  },
+  // Production only: the app is served on its custom domain. workers.dev and preview URLs
+  // are disabled (the preview routing mode was removed; see docs/routing.md).
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "status.hungernet.dev", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // Unlike the other sites there is no /api/v1 proxy: this page has to work without the API.
+    "run_worker_first": ["/status.json"],
+    "not_found_handling": "single-page-application"
+  },
+  // Every minute: check everything (docs/status.md).
+  "triggers": { "crons": ["* * * * *"] },
+  // Where the results are kept: one object with its own small database.
+  "durable_objects": { "bindings": [{ "name": "MONITOR", "class_name": "StatusMonitor" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StatusMonitor"] }],
+  // The checks take the same way as a visitor's request, also to other hungernet.dev hosts.
+  "compatibility_flags": ["global_fetch_strictly_public"]
+}

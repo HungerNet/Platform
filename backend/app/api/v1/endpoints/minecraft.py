@@ -3,7 +3,8 @@
 Public
   GET /minecraft/servers/{key}                      status now, and what's ranked
   GET /minecraft/servers/{key}/history?range=       player counts and uptime (24h 7d 30d 90d 1y)
-  GET /minecraft/servers/{key}/leaderboards/{board} highest first
+  GET /minecraft/servers/{key}/leaderboards/{board} highest first; ?period=week|month&date=
+  GET /minecraft/servers/{key}/milestones           what players reached lately
   GET /minecraft/servers/{key}/players?q=           find a player by the start of their name
   GET /minecraft/servers/{key}/players/{player}     one player, by name or UUID
 
@@ -19,12 +20,15 @@ The server's mod (``Authorization: Bearer hnmc_…``)
   GET    /minecraft/bridge/players/{uuid}           linked? hidden?
   PUT    /minecraft/bridge/players/{uuid}/privacy   hide or show
   DELETE /minecraft/bridge/players/{uuid}/link      unlink
+
+HungerNet Bot (``Authorization: Bearer hnmb_…``)
+  GET    /minecraft/bot/links                       Discord accounts with a linked player
 """
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
-from typing import Annotated
+from datetime import UTC, date, datetime, timedelta
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -43,8 +47,10 @@ from app.db.models import (
 )
 from app.schemas.minecraft import (
     BoardInfo,
+    BotLinksResponse,
     BridgeLinkRequest,
     BridgeLinkResponse,
+    BridgeMilestone,
     BridgePlayerState,
     BridgePrivacyRequest,
     BridgeReport,
@@ -58,19 +64,23 @@ from app.schemas.minecraft import (
     LinkedPlayerUpdate,
     LinkPreview,
     LinkRequest,
+    PeriodInfo,
+    PlayerMilestone,
     PlayerResponse,
     PlayerStat,
     PlayerSummary,
+    RecentMilestone,
     ServerResponse,
 )
 from app.services import inbox, throttle
-from app.services.minecraft import monitor, players
+from app.services.minecraft import milestones, monitor, players, rankings
 from app.services.profile_service import person
 
 router = APIRouter(tags=["minecraft"])
 mutation = [Depends(require_csrf)]
 
 CODES_PER_10_MINUTES = 5
+BOT_SILENT_AFTER = timedelta(days=1)
 
 
 # Public --------------------------------------------------------------------------------------
@@ -83,14 +93,14 @@ async def _server(db: AsyncSession, key: str) -> MinecraftServer:
     return server
 
 
-def _board(key: str) -> players.Board:
-    board = players.BOARDS.get(key)
+def _board(key: str) -> rankings.Board:
+    board = rankings.BOARDS.get(key)
     if board is None:
         raise HTTPException(status_code=404, detail="Leaderboard not found")
     return board
 
 
-def _info(board: players.Board) -> BoardInfo:
+def _info(board: rankings.Board) -> BoardInfo:
     return BoardInfo(key=board.key, label=board.label, unit=board.unit)
 
 
@@ -127,7 +137,9 @@ async def server_status(
         address=server.address,
         minecraft_version=server.minecraft_version,
         known_players=await _known_players(db, server.id),
-        boards=[_info(board) for board in players.BOARDS.values()],
+        boards=[_info(board) for board in rankings.BOARDS.values()],
+        discord_role=server.bot_seen_at is not None
+        and datetime.now(UTC) - players.aware(server.bot_seen_at) < BOT_SILENT_AFTER,
     )
     if monitor.reported_recently(server):
         result.online = True
@@ -171,25 +183,58 @@ async def server_leaderboard(
     key: str,
     board: str,
     response: Response,
+    period: Literal["all", "week", "month"] = "all",
+    day: Annotated[date | None, Query(alias="date", ge=date(2020, 1, 1))] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 25,
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
     db: AsyncSession = Depends(get_db),
 ) -> LeaderboardResponse:
+    """Of all time, or of the week or month that ``date`` (today by default) is in."""
     server = await _server(db, key)
     chosen = _board(board)
-    rows, total = await players.leaderboard(db, server.id, chosen, limit=limit, offset=offset)
-    entries: list[LeaderboardEntry] = []
-    for position, row in enumerate(rows):
-        value = getattr(row, chosen.column)
-        if entries and entries[-1].value == value:
-            place = entries[-1].rank
-        elif position == 0:
-            place = await players.rank(db, row, chosen) or 1
-        else:
-            place = offset + position + 1
-        entries.append(LeaderboardEntry(rank=place, value=value, player=_summary(row.player)))
+    span = info = None
+    if period != "all":
+        today = rankings.today()
+        span = rankings.period(period, min(day or today, today))
+        first = await rankings.first_day(db, server.id)
+        info = PeriodInfo(
+            kind=span.kind,
+            start=span.start,
+            end=span.end,
+            previous=span.before if first is not None and first <= span.before else None,
+            next=span.after if span.after <= today else None,
+            counted_from=first if first is not None and first > span.start else None,
+        )
+    found, total = await rankings.leaderboard(
+        db, server.id, chosen, span, limit=limit, offset=offset
+    )
     response.headers["Cache-Control"] = "public, max-age=60"
-    return LeaderboardResponse(board=_info(chosen), total=total, entries=entries)
+    return LeaderboardResponse(
+        board=_info(chosen),
+        period=info,
+        total=total,
+        entries=[
+            LeaderboardEntry(rank=entry.rank, value=entry.value, player=_summary(entry.player))
+            for entry in found
+        ],
+    )
+
+
+@router.get("/minecraft/servers/{key}/milestones", response_model=list[RecentMilestone])
+async def recent_milestones(
+    key: str,
+    response: Response,
+    limit: Annotated[int, Query(ge=1, le=50)] = 10,
+    db: AsyncSession = Depends(get_db),
+) -> list[RecentMilestone]:
+    server = await _server(db, key)
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return [
+        RecentMilestone(
+            player=_summary(player), board=milestone.board, title=milestone.title, reached_at=at
+        )
+        for player, milestone, at in await milestones.latest(db, server.id, limit)
+    ]
 
 
 @router.get("/minecraft/servers/{key}/players", response_model=list[PlayerSummary])
@@ -241,13 +286,17 @@ async def player_page(
     server = await _server(db, key)
     row = await _stats_of(db, server, player[:64])
     details = row.details or {}
+    gained = await rankings.gained(db, row, rankings.period("week", rankings.today()))
+    stored = await milestones.stored(db, server.id, [row.player_uuid])
+    reached = milestones.reached(row, stored[row.player_uuid])
     stats = []
-    for board in players.BOARDS.values():
+    for board in rankings.BOARDS.values():
         stats.append(
             PlayerStat(
                 **_info(board).model_dump(),
                 value=getattr(row, board.column),
-                rank=await players.rank(db, row, board),
+                rank=await rankings.rank(db, row, board),
+                this_week=gained[board.key],
             )
         )
     response.headers["Cache-Control"] = "public, max-age=60"
@@ -258,6 +307,17 @@ async def player_page(
         last_seen=row.last_seen,
         ranked_players=await _known_players(db, server.id),
         stats=stats,
+        milestones=[
+            PlayerMilestone(
+                board=milestone.board,
+                value=milestone.value,
+                title=milestone.title,
+                reached=(milestone.board, milestone.value) in reached,
+                reached_at=reached.get((milestone.board, milestone.value)),
+            )
+            for steps in milestones.MILESTONES.values()
+            for milestone in steps
+        ],
         **{
             name: details[name]
             for name in ("jumps", "damage_dealt", "items_crafted", "top_mined", "top_killed")
@@ -415,9 +475,21 @@ async def report(
     server.platform = payload.platform
     server.minecraft_version = payload.minecraft_version
     server.mod_version = payload.mod_version
-    accepted = await players.record(db, server, payload.players)
+    recorded = await players.record(db, server, payload.players)
     await db.commit()
-    return BridgeReportResponse(server=server.name, accepted=accepted)
+    return BridgeReportResponse(
+        server=server.name,
+        accepted=recorded.accepted,
+        milestones=[
+            BridgeMilestone(
+                uuid=player.uuid,
+                name=player.name,
+                title=milestone.title,
+                url=players.page_url(server, player.name),
+            )
+            for player, milestone in recorded.milestones
+        ],
+    )
 
 
 @bridge.post("/link-codes", response_model=BridgeLinkResponse)
@@ -489,6 +561,24 @@ async def unlink_player(
     players.unlink(player)
     await db.commit()
     return BridgePlayerState(hidden=player.hidden)
+
+
+# The Discord bot -----------------------------------------------------------------------------
+
+
+@router.get("/minecraft/bot/links", response_model=BotLinksResponse)
+async def discord_links(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> BotLinksResponse:
+    """The Discord accounts to give the role for linked players. Nothing else about them."""
+    server = await players.server_for_bot(db, credentials.credentials) if credentials else None
+    if server is None:
+        raise HTTPException(status_code=401, detail="Unknown or replaced bot token")
+    server.bot_seen_at = datetime.now(UTC)
+    result = BotLinksResponse(server=server.name, discord_ids=await players.linked_discord_ids(db))
+    await db.commit()
+    return result
 
 
 router.include_router(bridge)

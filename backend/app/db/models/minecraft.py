@@ -6,18 +6,20 @@ the API measures whether the server is up and how many people are on it.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
     BigInteger,
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Index,
     Integer,
     String,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -32,6 +34,9 @@ def _now() -> datetime:
 
 class MinecraftServer(Base):
     __tablename__ = "minecraft_servers"
+    __table_args__ = (
+        UniqueConstraint("bot_token_hash", name="uq_minecraft_servers_bot_token_hash"),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     # Used in URLs, e.g. ``hungersmp``.
@@ -53,6 +58,12 @@ class MinecraftServer(Base):
     platform: Mapped[str | None] = mapped_column(String(32), nullable=True)
     minecraft_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
     mod_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # For HungerNet Bot, which gives linked players a role on Discord. It can read nothing else.
+    bot_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    bot_token_created_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    bot_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, nullable=False
     )
@@ -132,6 +143,44 @@ class MinecraftStats(Base):
     details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
     player: Mapped[MinecraftPlayer] = relationship(lazy="joined")
+
+
+class MinecraftDay(Base):
+    """What a player added to their totals on one day (UTC)."""
+
+    __tablename__ = "minecraft_days"
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    player_uuid: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_players.uuid", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    play_seconds: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    deaths: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    player_kills: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    mob_kills: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    distance_cm: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    blocks_mined: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+
+
+class MinecraftMilestone(Base):
+    """A round number a player reached (``services/minecraft/milestones.py``)."""
+
+    __tablename__ = "minecraft_milestones"
+    __table_args__ = (Index("ix_minecraft_milestones_reached_at", "server_id", "reached_at"),)
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    player_uuid: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_players.uuid", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    board: Mapped[str] = mapped_column(String(24), primary_key=True)
+    value: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=False)
+    # ``None``: it was reached before the platform was counting.
+    reached_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class MinecraftLinkCode(Base):
