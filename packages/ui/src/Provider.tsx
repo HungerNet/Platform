@@ -127,7 +127,8 @@ export function UIProvider({ children, motion }: { children: ReactNode; motion?:
               setConfirmOpen(open);
               if (!open) {
                 pending.resolve(confirmedRef.current);
-                window.setTimeout(() => setPending(null), 200);
+                // Once it has faded out, unless another question took its place meanwhile.
+                window.setTimeout(() => setPending((current) => (current === pending ? null : current)), 200);
               }
             }}
             onConfirm={async () => {
