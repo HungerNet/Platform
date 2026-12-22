@@ -1,4 +1,4 @@
-import { DiscordIcon, GithubIcon, ModrinthIcon, usePageTitle, YoutubeIcon } from "@hungernet/ui";
+import { DiscordIcon, GithubIcon, ModrinthIcon, usePageTitle } from "@hungernet/ui";
 import { getDomainConfig } from "@hungernet/api-client";
 import { ArrowUpRight, Mail } from "lucide-react";
 import type { ReactNode } from "react";
@@ -12,7 +12,6 @@ export function Contact() {
     { label: "Email", href: SOCIALS.email, description: "For longer thoughts, proposals, or anything detailed.", icon: <Mail size={20} /> },
     { label: "GitHub", href: SOCIALS.github, description: "Source code, experiments, and backend tooling.", icon: <GithubIcon size={20} /> },
     { label: "Modrinth", href: SOCIALS.modrinth, description: "Minecraft mods, server tooling, and releases.", icon: <ModrinthIcon size={20} /> },
-    { label: "YouTube", href: SOCIALS.youtube, description: "Videos, showcases, and dev content.", icon: <YoutubeIcon size={20} /> },
   ];
   const sites = [
     { label: "hungernet.dev", href: domains.hungernet, description: "The HungerNet project directory and tools." },
