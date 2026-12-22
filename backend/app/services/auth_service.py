@@ -4,7 +4,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import ColumnElement, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -16,7 +16,15 @@ from app.core.security import (
     hash_token,
     validate_password,
 )
-from app.db.models import AuditEvent, Identity, OAuthTransaction, Session, User, UserRole
+from app.db.models import (
+    AppRefreshToken,
+    AuditEvent,
+    Identity,
+    OAuthTransaction,
+    Session,
+    User,
+    UserRole,
+)
 from app.integrations.oauth import OAuthIdentity
 from app.services.permission_service import PermissionService
 from app.services.username_service import generate_username
@@ -191,6 +199,14 @@ class AuthService:
             if user is None or not user.is_active:
                 raise AuthFlowError("user_unavailable", "Account is unavailable", 401)
             identity.last_login_at = now
+            if (
+                user.email_verified_at is None
+                and identity_data.email_verified
+                and user.email
+                and identity_data.email
+                and user.email.lower() == identity_data.email.lower()
+            ):
+                user.email_verified_at = now  # the provider vouches for the same address
             await db.commit()
             return user
 
@@ -212,6 +228,7 @@ class AuthService:
             id=str(uuid4()),
             username=username,
             email=normalized_email,
+            email_verified_at=now if normalized_email and identity_data.email_verified else None,
             display_name=identity_data.display_name[:120],
             # The provider buttons sit under a notice that continuing creates an account and
             # accepts the terms, so a provider sign-up records acceptance the same way.
@@ -245,6 +262,26 @@ class AuthService:
         await db.commit()
         await db.refresh(user)
         return user
+
+    @staticmethod
+    async def revoke_sessions(
+        db: AsyncSession, user_ids: list[str], *, keep_session_id: str | None = None
+    ) -> None:
+        """Sign accounts out everywhere (except ``keep_session_id``). The caller commits."""
+        if not user_ids:
+            return
+        now = datetime.now(UTC)
+        for model, session_column in (
+            (Session, Session.id),
+            (AppRefreshToken, AppRefreshToken.session_id),
+        ):
+            conditions: list[ColumnElement[bool]] = [
+                model.user_id.in_(user_ids),
+                model.revoked_at.is_(None),
+            ]
+            if keep_session_id is not None:
+                conditions.append(session_column != keep_session_id)
+            await db.execute(update(model).where(*conditions).values(revoked_at=now))
 
     @staticmethod
     async def issue_session(

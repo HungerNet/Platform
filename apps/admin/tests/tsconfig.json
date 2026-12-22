@@ -1,0 +1,5 @@
+{
+  "extends": "../../../packages/config-typescript/react-app.json",
+  "compilerOptions": { "composite": false, "declaration": false, "declarationMap": false, "types": ["vite/client"] },
+  "include": [".", "../src", "../worker.ts"]
+}

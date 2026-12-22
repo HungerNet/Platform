@@ -1,6 +1,6 @@
 import { ApiClientError, fetchProjects, fetchTeam } from "@hungernet/api-client";
-import { beginAuthorization, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
-import type { ProjectSummary, Team, TeamRole } from "@hungernet/types";
+import { beginAuthorization, resolveAccountBaseUrl, useApiQuery, useAuth, useLoader } from "@hungernet/auth";
+import type { Team, TeamRole } from "@hungernet/types";
 import {
   Avatar,
   Badge,
@@ -26,7 +26,7 @@ import {
   useToast,
 } from "@hungernet/ui";
 import { Crown, LogIn, MoreHorizontal, Plus, Settings, ShieldCheck, Trash2, UserMinus, UserPlus, Users } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CardGridSkeleton, ProjectGrid } from "./Home";
 
@@ -59,39 +59,19 @@ function SignInPrompt({ title }: { title: string }) {
 
 export function TeamPage() {
   const { slug = "" } = useParams();
-  const { user, client } = useAuth();
-  const [team, setTeam] = useState<Team | null>(null);
-  const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [canManage, setCanManage] = useState(false);
+  const { user } = useAuth();
+  const { data: team, error, reload } = useLoader(["team", slug], (signal) => fetchTeam(slug, signal));
+  const listing = useLoader(["projects", { team: slug }], (signal) => fetchProjects({ team: slug }, signal));
+  const projects = listing.data ?? (listing.error ? [] : null);
+  const mine = useApiQuery<Team[]>(user ? "/teams/mine" : null);
+  const role = mine.data?.find((item) => item.slug === slug)?.viewer_role;
+  const canManage = role === "owner" || role === "admin";
   usePageTitle(team?.name ?? "Team", "HungerNet");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setTeam(null);
-    setProjects(null);
-    setError(null);
-    fetchTeam(slug, controller.signal)
-      .then(setTeam)
-      .catch((cause: unknown) => !controller.signal.aborted && setError(cause));
-    fetchProjects({ team: slug }, controller.signal)
-      .then(setProjects)
-      .catch(() => !controller.signal.aborted && setProjects([]));
-    return () => controller.abort();
-  }, [slug]);
-
-  useEffect(() => {
-    if (!user) return setCanManage(false);
-    client
-      .get<Team[]>("/teams/mine")
-      .then((teams) => setCanManage(teams.some((item) => item.slug === slug && (item.viewer_role === "owner" || item.viewer_role === "admin"))))
-      .catch(() => setCanManage(false));
-  }, [user, client, slug]);
 
   if (error instanceof ApiClientError && error.status === 404) {
     return <NotFoundState title="Team not found" description={`There's no HungerNet team called ${slug}.`} />;
   }
-  if (error) return <ErrorState page error={error} />;
+  if (error) return <ErrorState page error={error} onRetry={() => void reload()} />;
 
   return (
     <div className="hn-container hn-container--wide hub-page">
@@ -150,18 +130,12 @@ export function MyTeams() {
   const { status, user, client } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
-  const [teams, setTeams] = useState<Team[] | null>(null);
-  const [error, setError] = useState<unknown>(null);
+  const { data: teams, error, reload } = useApiQuery<Team[]>(user ? "/teams/mine" : null);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState(false);
   usePageTitle("Your teams", "HungerNet");
-
-  useEffect(() => {
-    if (status !== "authenticated") return;
-    client.get<Team[]>("/teams/mine").then(setTeams).catch(setError);
-  }, [status, client]);
 
   if (status !== "loading" && !user) return <SignInPrompt title="Sign in to see your teams" />;
 
@@ -191,7 +165,7 @@ export function MyTeams() {
         }
       />
       {error ? (
-        <ErrorState bordered error={error} />
+        <ErrorState bordered error={error} onRetry={() => void reload()} />
       ) : !teams ? (
         <LoadingState label="Loading teams…" />
       ) : teams.length === 0 ? (
@@ -259,39 +233,40 @@ export function MyTeams() {
 export function TeamSettings() {
   const { slug = "" } = useParams();
   const { status, user, client } = useAuth();
-  const navigate = useNavigate();
-  const toast = useToast();
-  const confirm = useConfirm();
-  const [team, setTeam] = useState<Team | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [username, setUsername] = useState("");
-  const [role, setRole] = useState<"member" | "admin">("member");
-  const [busy, setBusy] = useState(false);
+  // Your own teams say what you may do there; moderators get theirs from the public page.
+  const { data: team, error, reload, setData } = useLoader(
+    ["api", user?.id, "team-settings", slug],
+    async (signal) => {
+      const mine = await client.get<Team[]>("/teams/mine", { signal });
+      return mine.find((item) => item.slug === slug) ?? (await fetchTeam(slug, signal));
+    },
+    { enabled: Boolean(user), fresh: true },
+  );
   usePageTitle(team ? `Manage ${team.name}` : "Manage team", "HungerNet");
-
-  const load = (next: Team) => {
-    setTeam(next);
-    setName(next.name);
-    setDescription(next.description ?? "");
-  };
-
-  useEffect(() => {
-    if (status !== "authenticated") return;
-    client
-      .get<Team[]>("/teams/mine")
-      .then(async (teams) => {
-        const mine = teams.find((item) => item.slug === slug);
-        load(mine ?? (await fetchTeam(slug)));
-      })
-      .catch(setError);
-  }, [status, client, slug]);
 
   if (status !== "loading" && !user) return <SignInPrompt title="Sign in to manage teams" />;
   if (error instanceof ApiClientError && error.status === 404) return <NotFoundState title="Team not found" />;
-  if (error) return <ErrorState page error={error} />;
+  if (error) return <ErrorState page error={error} onRetry={() => void reload()} />;
   if (!team) return <LoadingState page />;
+  return <TeamEditor key={slug} slug={slug} team={team} onChange={setData} />;
+}
+
+function TeamEditor({ slug, team, onChange }: { slug: string; team: Team; onChange: (team: Team) => void }) {
+  const { user, client } = useAuth();
+  const navigate = useNavigate();
+  const toast = useToast();
+  const confirm = useConfirm();
+  const [name, setName] = useState(team.name);
+  const [description, setDescription] = useState(team.description ?? "");
+  const [username, setUsername] = useState("");
+  const [role, setRole] = useState<"member" | "admin">("member");
+  const [busy, setBusy] = useState(false);
+
+  const load = (next: Team) => {
+    onChange(next);
+    setName(next.name);
+    setDescription(next.description ?? "");
+  };
 
   const viewer = team.viewer_role;
   const isOwner = viewer === "owner" || viewer === "moderator";

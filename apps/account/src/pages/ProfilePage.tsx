@@ -1,5 +1,5 @@
 import { ApiClientError, profileUrl } from "@hungernet/api-client";
-import { useAuth, useSudo } from "@hungernet/auth";
+import { useApiQuery, useAuth } from "@hungernet/auth";
 import type { PresenceState, PresenceStatus } from "@hungernet/types";
 import {
   Avatar,
@@ -22,7 +22,8 @@ import {
 import { ArrowUpRight } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { AvatarCropper } from "../components/AvatarCropper";
-import { failure, type ProfileRecord } from "../lib";
+import { failure, useAccount, type ProfileRecord } from "../lib";
+import { EmailForm } from "./EmailForm";
 import { LinksForm, PrivacySection, ReadmeForm } from "./ProfileExtras";
 
 const INVISIBLE_DURATIONS = [
@@ -39,22 +40,18 @@ export function ProfilePage() {
   usePageTitle("Profile", "HungerNet Account");
   const { client, updateUser } = useAuth();
   const toast = useToast();
-  const [record, setRecord] = useState<ProfileRecord | null>(null);
-  const [loadError, setLoadError] = useState<unknown>(null);
-
-  const load = () => {
-    setLoadError(null);
-    client
-      .get<ProfileRecord>("/users/me")
-      .then(setRecord)
-      .catch((cause: unknown) => setLoadError(cause));
-  };
-  useEffect(load, [client]);
+  const { data: record, error: loadError, reload, setData: setRecord } = useAccount();
 
   const apply = (profile: ProfileRecord) => {
     setRecord(profile);
     updateUser({ username: profile.username, displayName: profile.display_name, avatarUrl: profile.avatar_url });
   };
+
+  // Links like /profile#email arrive before the sections exist, so scroll once they do.
+  const loaded = Boolean(record);
+  useEffect(() => {
+    if (loaded && window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
+  }, [loaded]);
 
   async function uploadAvatar(file: File, onProgress: (percent: number) => void) {
     const result = await client.request<{ avatar_url: string }>("/users/me/avatar", {
@@ -68,7 +65,7 @@ export function ProfilePage() {
     toast.success("Profile picture updated");
   }
 
-  if (loadError) return <ErrorState page error={loadError} onRetry={load} title="Couldn't load your profile" />;
+  if (loadError) return <ErrorState page error={loadError} onRetry={() => void reload()} title="Couldn't load your profile" />;
 
   return (
     <>
@@ -200,54 +197,6 @@ function IdentityForm({ record, onSaved }: { record: ProfileRecord; onSaved: (pr
   );
 }
 
-function EmailForm({ record, onSaved }: { record: ProfileRecord; onSaved: (profile: ProfileRecord) => void }) {
-  const { client } = useAuth();
-  const { withSudo } = useSudo();
-  const toast = useToast();
-  const [email, setEmail] = useState(record.email ?? "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const changed = (email.trim().toLowerCase() || null) !== (record.email ?? null);
-
-  async function save(event: FormEvent) {
-    event.preventDefault();
-    if (!changed || !email.trim()) return;
-    setSaving(true);
-    setError("");
-    try {
-      const profile = await withSudo(
-        () => client.patch<ProfileRecord>("/users/me", { email: email.trim() }),
-        "Changing your email address is a sensitive action.",
-      );
-      onSaved(profile);
-      toast.success("Email address updated");
-    } catch (cause) {
-      const message =
-        cause instanceof ApiClientError && cause.status === 409
-          ? "That email address is already in use."
-          : failure(cause, "Couldn't change your email address.");
-      if (message) setError(message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <SettingsSection title="Email address" description="Used to sign in. Never shown publicly. You'll confirm it's you before it changes.">
-      <form className="hn-stack" onSubmit={save}>
-        <Field label="Email" error={error || undefined}>
-          <Input type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-        </Field>
-        <div className="hn-cluster" style={{ justifyContent: "flex-end" }}>
-          <Button type="submit" loading={saving} disabled={!changed || !email.trim()}>
-            Change email
-          </Button>
-        </div>
-      </form>
-    </SettingsSection>
-  );
-}
-
 function formatUntil(value: string | null) {
   if (!value) return "until you turn it off";
   return `until ${new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", weekday: "short" }).format(new Date(value))}`;
@@ -256,23 +205,20 @@ function formatUntil(value: string | null) {
 function StatusSection() {
   const { client, updateUser } = useAuth();
   const toast = useToast();
-  const [presence, setPresence] = useState<PresenceState | null>(null);
+  const { data: presence, setData: setPresence } = useApiQuery<PresenceState>("/users/me/presence", { fresh: true });
   const [customStatus, setCustomStatus] = useState("");
   const [invisibleFor, setInvisibleFor] = useState<InvisibleDuration>("60");
   const [busy, setBusy] = useState(false);
 
+  // The saved status fills the field; typing in it afterwards doesn't touch the saved one.
+  useEffect(() => {
+    if (presence) setCustomStatus(presence.custom_status ?? "");
+  }, [presence]);
+
   const apply = (next: PresenceState) => {
     setPresence(next);
-    setCustomStatus(next.custom_status ?? "");
     updateUser({ presence: next.status, customStatus: next.custom_status });
   };
-
-  useEffect(() => {
-    client
-      .get<PresenceState>("/users/me/presence")
-      .then(apply)
-      .catch(() => undefined);
-  }, [client]);
 
   async function save(body: Record<string, unknown>, message?: string) {
     setBusy(true);

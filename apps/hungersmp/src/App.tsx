@@ -1,4 +1,4 @@
-import { AccountMenu, HungerNetAuthCallback } from "@hungernet/auth";
+import { AccountMenu, HungerNetAuthCallback, PageBoundary } from "@hungernet/auth";
 import { Button, DiscordIcon, EcosystemFooter, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { CopyIpButton } from "./components/CopyIp";
@@ -53,13 +53,15 @@ export function App() {
       />
       <ScrollToTop />
       <main id="main" className="hn-site-main">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/info" element={<Info />} />
-          <Route path="/rules" element={<Rules />} />
-          <Route path="/faq" element={<Faq />} />
-          <Route path="*" element={<NotFoundState homeLabel="Back to Hunger SMP" />} />
-        </Routes>
+        <PageBoundary>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/info" element={<Info />} />
+            <Route path="/rules" element={<Rules />} />
+            <Route path="/faq" element={<Faq />} />
+            <Route path="*" element={<NotFoundState homeLabel="Back to Hunger SMP" />} />
+          </Routes>
+        </PageBoundary>
       </main>
       <EcosystemFooter
         current="hungersmp"

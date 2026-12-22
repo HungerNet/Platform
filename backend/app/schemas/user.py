@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.security import validate_password
+from app.schemas.auth import RECOVERY_CODE_FIELD, SIX_DIGITS
 from app.schemas.project import ProjectRef
 from app.services.presence_service import INVISIBLE_DURATIONS_MINUTES
 
@@ -63,6 +64,11 @@ class UserMeResponse(BaseModel):
     id: str
     username: str
     email: str | None = None
+    email_verified: bool = False
+    # A requested new address that hasn't been confirmed yet.
+    pending_email: str | None = None
+    # Whether the platform can send email at all (hides what depends on it).
+    email_available: bool = False
     display_name: str
     avatar_url: str | None = None
     bio: str | None = None
@@ -165,9 +171,53 @@ class PasswordChangeRequest(BaseModel):
         return validate_password(value)
 
 
+class PasswordSetupRequest(BaseModel):
+    new_password: str = Field(max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, value: str) -> str:
+        return validate_password(value)
+
+
 class MfaDisableRequest(BaseModel):
-    current_password: str = Field(min_length=1, max_length=128)
-    code: str = Field(pattern=r"^\d{6}$")
+    """The password (accounts that have one) plus an authenticator code or a recovery code."""
+
+    current_password: str | None = Field(default=None, min_length=1, max_length=128)
+    code: str | None = Field(default=None, pattern=SIX_DIGITS)
+    recovery_code: str | None = RECOVERY_CODE_FIELD
+
+
+class RecoveryCodesStatus(BaseModel):
+    total: int
+    remaining: int
+    generated_at: datetime | None = None
+
+
+class RecoveryCodesResponse(BaseModel):
+    """Shown once; only hashes are stored."""
+
+    codes: list[str]
+
+
+class VerificationSentResponse(BaseModel):
+    email: str
+
+
+class EmailPreferencesResponse(BaseModel):
+    sign_in: bool
+    """Alerts about sign-ins from a new device."""
+    activity: bool
+    """Project offers, team invitations and the like."""
+    available: bool
+    """Whether the platform can send email at all."""
+    verified: bool
+    """Only confirmed addresses get these emails."""
+
+
+class EmailPreferencesUpdate(BaseModel):
+    sign_in: bool | None = None
+    activity: bool | None = None
 
 
 class LinkedIdentityResponse(BaseModel):

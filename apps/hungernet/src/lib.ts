@@ -1,5 +1,6 @@
-import type { User } from "@hungernet/types";
-import type { ProjectSummary } from "@hungernet/types";
+import { fetchDirectoryMeta } from "@hungernet/api-client";
+import { useLoader } from "@hungernet/auth";
+import type { ProjectSummary, User } from "@hungernet/types";
 
 export function canModerate(user: User | null | undefined) {
   return Boolean(user?.permissions?.includes("admin.projects.manage"));
@@ -26,4 +27,9 @@ export const LINK_LABELS: Record<string, string> = {
 const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 export function formatDate(value: string | null | undefined) {
   return value ? dateOnly.format(new Date(value)) : "—";
+}
+
+/** Categories, tags, status labels and credits; they rarely change, so reuse them for a while. */
+export function useDirectoryMeta() {
+  return useLoader(["directory-meta"], fetchDirectoryMeta, { staleTime: 5 * 60_000 });
 }

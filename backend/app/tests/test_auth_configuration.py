@@ -1,3 +1,5 @@
+import json
+import re
 from pathlib import Path
 
 import pytest
@@ -86,13 +88,10 @@ def test_only_production_and_local_hosts_are_hardcoded() -> None:
     )
 
 
-def test_account_origin_passes_cors_preflight() -> None:
-    from fastapi.testclient import TestClient
-
-    from app.main import app
-
+@pytest.mark.asyncio
+async def test_account_origin_passes_cors_preflight(client) -> None:
     origin = "https://account.hungernet.dev"
-    response = TestClient(app).options(
+    response = await client.options(
         "/api/v1/auth/session",
         headers={
             "Origin": origin,
@@ -105,7 +104,8 @@ def test_account_origin_passes_cors_preflight() -> None:
     assert response.headers["access-control-allow-origin"] == origin
 
 
-def test_password_hash_and_totp_validation() -> None:
+def test_password_hash_and_totp_validation(production_password_iterations: int) -> None:
+    assert production_password_iterations >= 600_000
     password = "cobalt river lantern! 82"
     encoded = hash_password(password)
     assert verify_password(password, encoded)
@@ -170,3 +170,30 @@ async def test_csrf_accepts_app_cookie_when_signed_in_through_shared_session() -
     with pytest.raises(HTTPException) as mismatch:
         await require_csrf(request(cookies, "forged"))
     assert mismatch.value.status_code == 403
+
+
+def test_empty_variables_count_as_unset(monkeypatch: pytest.MonkeyPatch) -> None:
+    for name in ("PROXY_SHARED_SECRET", "BACKUP_ENCRYPTION_KEY", "EMAIL_DEV_DROP_DIR"):
+        monkeypatch.setenv(name, "")
+    settings = Settings(_env_file=None, jwt_secret="x" * 40)
+    assert settings.proxy_shared_secret is None
+    assert settings.backup_encryption_key is None
+    assert settings.email_dev_drop_dir is None
+
+
+def test_every_variable_the_panel_and_compose_pass_is_a_setting() -> None:
+    root = Path(__file__).resolve().parents[3]
+    egg = json.loads((root / "egg/egg-hungernet-backend.json").read_text(encoding="utf-8"))
+    install_only = {
+        "GIT_ADDRESS",
+        "GIT_BRANCH",
+        "GIT_USERNAME",
+        "GIT_ACCESS_TOKEN",
+        "AUTO_UPDATE",
+        "SUPERUSER_ROTATE_ON_START",
+    }
+    compose = (root / "infra/docker-compose.yml").read_text(encoding="utf-8").split("services:")[0]
+    names = {item["env_variable"] for item in egg["variables"]} - install_only
+    names |= set(re.findall(r"^  ([A-Z0-9_]+):", compose, re.MULTILINE))
+    assert {name.lower() for name in names} <= set(Settings.model_fields)
+    assert "forwarded-allow-ips" not in json.dumps(egg)

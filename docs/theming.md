@@ -33,9 +33,9 @@ Every `index.html` ships the right `data-site`/`data-theme` so the first paint i
 
 ### Light and dark (platform apps)
 
-- Preference `system | light | dark`, default `system`, chosen with `ThemeToggle` (header) or Account → Appearance.
+- Preference `system | light | dark`, default `dark` (`DEFAULT_THEME`), chosen with `ThemeToggle` (header) or Account → Appearance.
 - Stored in the `hn_theme` cookie on `.hungernet.dev` (shared by account, admin and the hub) and in `localStorage`; managed by `packages/api-client/src/theme-mode.ts`.
-- **No flash:** an inline script at the top of each platform `index.html` reads the preference and sets `data-mode` before the stylesheet loads. Keep it in sync with `theme-mode.ts` if the storage changes.
+- **No flash:** an inline script at the top of each platform `index.html` reads the preference and sets `data-mode` before the stylesheet loads. Keep it in sync with `theme-mode.ts` if the storage or the default changes.
 - Product sites are dark-first and don't offer a toggle.
 
 To add a theme: create `themes/<name>.css` with a `[data-theme="<name>"]` block that sets the colour tokens, import it in `index.css`, and reference it from `apps.json`.

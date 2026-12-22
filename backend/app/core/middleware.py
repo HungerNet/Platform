@@ -10,6 +10,7 @@ from redis.exceptions import RedisError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import JSONResponse, Response
 
+from app.core.client_ip import client_ip, rate_limit_key
 from app.core.config import settings
 
 logger = logging.getLogger("hungernet.api")
@@ -72,35 +73,59 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Sign-in steps: passwords and codes. Each is also limited per account (app/services/throttle).
+_AUTH_PATHS = {
+    "/api/v1/auth/login",
+    "/api/v1/auth/mfa/setup",
+    "/api/v1/auth/mfa/verify",
+    "/api/v1/auth/mfa/challenge/setup",
+    "/api/v1/auth/mfa/challenge/verify",
+    "/api/v1/auth/sudo",
+    "/api/v1/users/me/password",
+    "/api/v1/users/me/mfa/disable",
+}
+# Things that create accounts or send email: a handful per minute is plenty for a person.
+_STRICT_PATHS = {
+    "/api/v1/auth/register",
+    "/api/v1/auth/password/forgot",
+    "/api/v1/auth/password/reset",
+    "/api/v1/auth/password/reset/check",
+    "/api/v1/auth/email/verify",
+    "/api/v1/auth/sudo/email-code",
+    "/api/v1/users/me/email/verification",
+    "/api/v1/users/me/export",
+}
+
+
 class RedisRateLimitMiddleware(BaseHTTPMiddleware):
-    def _bucket(self, request: Request) -> str | None:
+    def _bucket(self, request: Request) -> tuple[str, int] | None:
+        """The bucket a request counts against, and that bucket's limit per window."""
         path = request.url.path
         method = request.method.upper()
         if path.startswith("/api/v1/auth/oauth/"):
-            return f"oauth:{path}"
-        if method == "POST" and path in {
-            "/api/v1/auth/register",
-            "/api/v1/auth/login",
-            "/api/v1/auth/mfa/setup",
-            "/api/v1/auth/mfa/verify",
-            "/api/v1/auth/sudo",
-        }:
-            return f"auth:{path}"
+            return f"oauth:{path}", settings.rate_limit_auth_requests
+        if method == "POST" and path in _AUTH_PATHS:
+            return f"auth:{path}", settings.rate_limit_auth_requests
+        if method in {"POST", "GET"} and path in _STRICT_PATHS:
+            return f"strict:{path}", settings.rate_limit_strict_requests
+        if path in {"/api/v1/telemetry/errors", "/api/v1/email/unsubscribe"}:
+            return f"public:{path}", settings.rate_limit_auth_requests
         if path == "/api/v1/users/me/presence/heartbeat":
-            return "presence-heartbeat"
+            return "presence-heartbeat", settings.rate_limit_requests
         if method in {"POST", "PATCH", "PUT", "DELETE"} and path.startswith("/api/v1/users/me"):
-            return "user-mutations"
+            return "user-mutations", settings.rate_limit_requests
         if path.startswith("/api/v1/admin/"):
-            return "admin"
+            return "admin", settings.rate_limit_requests
         return None
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         if not settings.rate_limit_enabled:
             return await call_next(request)
 
-        bucket = self._bucket(request)
-        if bucket is None:
+        match = self._bucket(request)
+        if match is None:
             return await call_next(request)
+        bucket, limit = match
 
         redis: Any = getattr(request.app.state, "redis", None)
         if redis is None:
@@ -113,10 +138,10 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
                 },
             )
 
-        client_ip = request.client.host if request.client else "unknown"
+        address = rate_limit_key(client_ip(request))
         window_ms = settings.rate_limit_window_seconds * 1000
         now_ms = int(time.time() * 1000)
-        key = f"hungernet:ratelimit:{bucket}:{client_ip}"
+        key = f"hungernet:ratelimit:{bucket}:{address}"
         try:
             count = await redis.eval(
                 _RATE_SCRIPT,
@@ -124,7 +149,7 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
                 key,
                 now_ms,
                 window_ms,
-                settings.rate_limit_requests,
+                limit,
                 uuid.uuid4().hex,
             )
         except RedisError:

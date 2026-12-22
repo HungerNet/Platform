@@ -2,7 +2,7 @@
 
 Working checklist for the 2026-12 redesign. If a session is interrupted, resume from
 the first unchecked item. Baseline: tag `pre-redesign` / branch `pre-redesign-backup`
-(commit `c3a1861`). Legacy snapshot: [`legacy/pre-redesign/`](legacy/README.md).
+(commit `c3a1861`). Legacy snapshot: [`legacy/pre-redesign/`](../../legacy/README.md).
 
 ## 0. Preservation
 - [x] Inspect working tree (clean apart from two untracked icon PNGs, left untouched)

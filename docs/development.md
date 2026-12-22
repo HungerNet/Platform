@@ -43,13 +43,14 @@ pnpm --filter @hungernet/account dev          # one app
 
 Each Vite server proxies `/api/v1` to `VITE_API_PROXY_TARGET` (default `http://localhost:8000`). Cross-app links resolve to these local URLs (local mode, [routing.md](routing.md)). Cookies aren't port-scoped, so one Account sign-in signs you in everywhere locally.
 
-For profile images to load locally set `AVATAR_PUBLIC_BASE_URL=http://localhost:8000`.
+`.env.example` already points links and images at localhost and writes emails to `backend/backups/mail` instead of sending them.
 
 ## Checks
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
-cd backend && uv run ruff check . && uv run ruff format --check . && uv run pytest
+cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest -n auto
+pnpm e2e                         # browser journeys; stop pnpm dev first
 ```
 
 See [testing.md](testing.md).

@@ -1,10 +1,13 @@
 from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+SameSite = Literal["lax", "strict", "none"]
 
 
 @dataclass(frozen=True)
@@ -78,7 +81,9 @@ LOCAL_DEV_ALLOWED_ORIGINS = tuple(
 CORS_ORIGINS = NORMAL_ALLOWED_ORIGINS + LOCAL_DEV_ALLOWED_ORIGINS
 ACCOUNT_ORIGINS = APPLICATIONS["account"].origins
 RETURN_ORIGINS = CORS_ORIGINS
-OAUTH_CALLBACK_ENDPOINT = "https://api.hungernet.dev/api/v1"
+# The API as the internet reaches it (links in emails, OAuth callbacks).
+PUBLIC_API_URL = "https://api.hungernet.dev/api/v1"
+OAUTH_CALLBACK_ENDPOINT = PUBLIC_API_URL
 NORMAL_SHARED_COOKIE_DOMAIN = ".hungernet.dev"
 API_ROUTE_PREFIX = "/api/v1"
 
@@ -114,19 +119,67 @@ class Settings(BaseSettings):
     session_cookie_name: str = "hungernet_session"
     csrf_cookie_name: str = "hungernet_csrf"
     session_cookie_secure: bool = True
-    session_cookie_same_site: str = "lax"
+    session_cookie_same_site: SameSite = "lax"
     redis_url: str = "redis://redis:6379/0"
     rate_limit_enabled: bool = True
-    rate_limit_requests: int = 60
-    rate_limit_window_seconds: int = 60
+    # Per-IP sliding windows (see app/core/middleware.py for which routes use which limit).
+    rate_limit_requests: int = Field(default=60, ge=1)
+    rate_limit_auth_requests: int = Field(default=20, ge=1)
+    rate_limit_strict_requests: int = Field(default=5, ge=1)
+    rate_limit_window_seconds: int = Field(default=60, ge=1)
+    # Per-account protection for passwords and codes (app/services/throttle.py): this many
+    # failures inside the window locks the account's sign-in for ``lockout_base_seconds``,
+    # doubling with each further failure up to ``lockout_max_seconds``.
+    auth_failure_limit: int = Field(default=5, ge=1, le=100)
+    auth_failure_window_seconds: int = Field(default=900, ge=60)
+    lockout_base_seconds: int = Field(default=60, ge=1)
+    lockout_max_seconds: int = Field(default=900, ge=1)
+    # Who may tell the API the visitor's address (X-Forwarded-For / CF-Connecting-IP): a comma
+    # list of CIDRs and the keywords ``cloudflare``, ``private``, ``loopback`` or ``none``.
+    # Never ``*``: that let anyone pick their own address and dodge rate limits.
+    trusted_proxies: str = "loopback"
+    # Shared with the frontend Workers (their API_PROXY_SECRET): with it, the Workers' own
+    # client-address header is trusted and nothing else from a Workers address is.
+    proxy_shared_secret: SecretStr | None = None
     avatar_storage_dir: Path = Path("media")
     avatar_public_base_url: str = "https://api.hungernet.dev"
+    # The Account app, for links in emails (password reset, verification, unsubscribe).
+    account_url: str = APPLICATIONS["account"].origin
+    # Email (app/services/email). Credentials and senders are configured in the admin app;
+    # these only switch delivery on or off and, for development, drop mail into a folder.
+    email_enabled: bool = True
+    email_worker_enabled: bool = True
+    email_dev_drop_dir: Path | None = None
+    # Error tracking (app/services/error_tracking.py).
+    error_tracking_enabled: bool = True
+    client_error_reports_enabled: bool = True
+    release: str | None = None
+    # Backups (app/services/backup). Off unless enabled; uploads when a bucket is configured.
+    backup_enabled: bool = False
+    backup_interval_hours: int = Field(default=24, ge=1, le=24 * 30)
+    backup_dir: Path = Path("backups")
+    backup_keep_local: int = Field(default=3, ge=0, le=100)
+    backup_retention_days: int = Field(default=30, ge=1, le=3650)
+    backup_encryption_key: SecretStr | None = None
+    backup_s3_endpoint: str | None = None
+    backup_s3_bucket: str | None = None
+    backup_s3_region: str = "auto"
+    backup_s3_access_key_id: str | None = None
+    backup_s3_secret_access_key: SecretStr | None = None
+    backup_s3_prefix: str = "hungernet/"
     log_level: str = "INFO"
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[3] / ".env",
         env_file_encoding="utf-8",
+        # Panels and Compose pass unset options as empty strings.
+        env_ignore_empty=True,
         extra="ignore",
     )
+
+    @field_validator("session_cookie_same_site", mode="before")
+    @classmethod
+    def lower_same_site(cls, value: object) -> object:
+        return value.lower() if isinstance(value, str) else value
 
     @model_validator(mode="after")
     def require_production_security(self) -> "Settings":
@@ -134,10 +187,20 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET must be a unique secret of at least 32 characters")
         if not self.session_cookie_secure:
             raise ValueError("SESSION_COOKIE_SECURE must be true")
-        if self.session_cookie_same_site.lower() not in {"lax", "strict", "none"}:
-            raise ValueError("SESSION_COOKIE_SAME_SITE must be lax, strict, or none")
-        if self.session_cookie_same_site.lower() == "none" and not self.session_cookie_secure:
-            raise ValueError("SameSite=None cookies require secure transport")
+        if "*" in self.trusted_proxies:
+            raise ValueError(
+                "TRUSTED_PROXIES must list proxy addresses (e.g. cloudflare, private), not *"
+            )
+        if (
+            self.proxy_shared_secret is not None
+            and len(self.proxy_shared_secret.get_secret_value()) < 32
+        ):
+            raise ValueError("PROXY_SHARED_SECRET must be at least 32 characters")
+        if (
+            self.backup_encryption_key is not None
+            and len(self.backup_encryption_key.get_secret_value()) < 32
+        ):
+            raise ValueError("BACKUP_ENCRYPTION_KEY must be at least 32 characters")
         return self
 
 

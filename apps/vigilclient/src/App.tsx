@@ -1,4 +1,4 @@
-import { AccountMenu, HungerNetAuthCallback } from "@hungernet/auth";
+import { AccountMenu, HungerNetAuthCallback, PageBoundary } from "@hungernet/auth";
 import { Button, EcosystemFooter, GithubIcon, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
 import { Download as DownloadIcon } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
@@ -56,15 +56,17 @@ export function App() {
       />
       <ScrollToTop />
       <main id="main" className="hn-site-main">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/features" element={<Features />} />
-          <Route path="/privacy" element={<Privacy />} />
-          <Route path="/download" element={<Download />} />
-          <Route path="/install" element={<Install />} />
-          <Route path="/changelog" element={<Changelog />} />
-          <Route path="*" element={<NotFoundState homeLabel="Back to Vigil" />} />
-        </Routes>
+        <PageBoundary>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/features" element={<Features />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/download" element={<Download />} />
+            <Route path="/install" element={<Install />} />
+            <Route path="/changelog" element={<Changelog />} />
+            <Route path="*" element={<NotFoundState homeLabel="Back to Vigil" />} />
+          </Routes>
+        </PageBoundary>
       </main>
       <EcosystemFooter
         current="vigilclient"

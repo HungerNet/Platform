@@ -1,6 +1,6 @@
 import { ApiClientError, fetchProjectReleases, fetchProjectStats } from "@hungernet/api-client";
-import { beginAuthorization, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
-import type { ProjectImage, ProjectRelease, ProjectStats, ProjectSummary, ReportReason, StarState } from "@hungernet/types";
+import { beginAuthorization, resolveAccountBaseUrl, useApiQuery, useAuth, useLoader } from "@hungernet/auth";
+import type { ProjectImage, ProjectRelease, ProjectSummary, ReportReason, StarState } from "@hungernet/types";
 import { Badge, Button, Dialog, Field, GithubIcon, IconButton, Markdown, ModrinthIcon, Select, Textarea, useToast } from "@hungernet/ui";
 import { ChevronLeft, ChevronRight, Download, Flag, Star } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
@@ -18,24 +18,16 @@ export function signIn() {
 export function StarButton({ project }: { project: ProjectSummary }) {
   const { user, client } = useAuth();
   const toast = useToast();
-  const [state, setState] = useState<StarState>({ starred: false, star_count: project.star_count ?? 0 });
+  const path = `/projects/${project.id}/star`;
+  const star = useApiQuery<StarState>(user ? path : null);
+  const state = star.data ?? { starred: false, star_count: project.star_count ?? 0 };
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!user) return;
-    const controller = new AbortController();
-    client
-      .get<StarState>(`/projects/${project.id}/star`, { signal: controller.signal })
-      .then(setState)
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [user, client, project.id]);
 
   const toggle = async () => {
     if (!user) return signIn();
     setBusy(true);
     try {
-      setState(await client.request<StarState>(`/projects/${project.id}/star`, { method: state.starred ? "DELETE" : "PUT" }));
+      star.setData(await client.request<StarState>(path, { method: state.starred ? "DELETE" : "PUT" }));
     } catch (cause) {
       toast.error("Couldn't update your star", cause instanceof Error ? cause.message : undefined);
     } finally {
@@ -187,17 +179,10 @@ export function Gallery({ images, title }: { images: ProjectImage[]; title: stri
 
 export const CHANNEL_LABELS = { release: "Release", beta: "Beta", alpha: "Alpha" } as const;
 
-export function useReleases(slug: string) {
-  const [releases, setReleases] = useState<ProjectRelease[] | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    setReleases(null);
-    fetchProjectReleases(slug, controller.signal)
-      .then(setReleases)
-      .catch(() => !controller.signal.aborted && setReleases([]));
-    return () => controller.abort();
-  }, [slug]);
-  return releases;
+/** `null` while loading; none when they can't be loaded (the rest of the page still works). */
+export function useReleases(slug: string): ProjectRelease[] | null {
+  const releases = useLoader(["project-releases", slug], (signal) => fetchProjectReleases(slug, signal));
+  return releases.data ?? (releases.error ? [] : null);
 }
 
 export function Changelog({ releases }: { releases: ProjectRelease[] }) {
@@ -252,17 +237,8 @@ export function LatestRelease({ release, onOpen }: { release: ProjectRelease; on
 /* ── Live stats ─────────────────────────────────────────────────────────────────────── */
 
 export function StatsPanel({ project }: { project: ProjectSummary }) {
-  const [stats, setStats] = useState<ProjectStats | null>(null);
   const linked = Boolean(project.links.github || project.links.modrinth);
-
-  useEffect(() => {
-    if (!linked) return;
-    const controller = new AbortController();
-    fetchProjectStats(project.slug, controller.signal)
-      .then(setStats)
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [project.slug, linked]);
+  const stats = useLoader(["project-stats", project.slug], (signal) => fetchProjectStats(project.slug, signal), { enabled: linked }).data;
 
   if (!stats || (!stats.github && !stats.modrinth)) return null;
   const rows: Array<{ icon: React.ReactNode; label: string; value: string; href: string }> = [];

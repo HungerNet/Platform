@@ -14,6 +14,8 @@ from cryptography.fernet import Fernet, InvalidToken
 from app.core.config import settings
 
 _ENCRYPTED_SECRET_PREFIX = "fernet:v1:"
+# OWASP's recommendation for PBKDF2-SHA256.
+PASSWORD_ITERATIONS = 600_000
 _COMMON_PASSWORDS = frozenset(
     {
         "123456",
@@ -140,8 +142,8 @@ def hash_token(token: str) -> str:
 
 def hash_password(password: str) -> str:
     salt = secrets.token_bytes(16)
-    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, 600_000)
-    return f"pbkdf2_sha256$600000${_b64url_encode(salt)}${_b64url_encode(digest)}"
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PASSWORD_ITERATIONS)
+    return f"pbkdf2_sha256${PASSWORD_ITERATIONS}${_b64url_encode(salt)}${_b64url_encode(digest)}"
 
 
 def verify_password(password: str, encoded: str | None) -> bool:
@@ -149,7 +151,7 @@ def verify_password(password: str, encoded: str | None) -> bool:
         return False
     try:
         algorithm, iterations, salt, expected = encoded.split("$")
-        if algorithm != "pbkdf2_sha256" or int(iterations) != 600_000:
+        if algorithm != "pbkdf2_sha256" or int(iterations) != PASSWORD_ITERATIONS:
             return False
         digest = hashlib.pbkdf2_hmac(
             "sha256", password.encode("utf-8"), _b64url_decode(salt), int(iterations)
@@ -207,20 +209,63 @@ def decrypt_totp_secret(value: str) -> str:
 
 
 def verify_totp(secret: str, code: str, *, at_time: int | None = None) -> bool:
+    return totp_step(secret, code, at_time=at_time) is not None
+
+
+def totp_step(secret: str, code: str, *, at_time: int | None = None) -> int | None:
+    """The 30-second step ``code`` is valid for (one step of clock drift allowed), or None.
+
+    Callers that sign someone in store the step and refuse it next time, so a code that was
+    seen (over a shoulder, in a phishing proxy) can't be used a second time.
+    """
     if len(code) != 6 or not code.isdigit():
-        return False
+        return None
     try:
         key = base64.b32decode(secret + "=" * (-len(secret) % 8), casefold=True)
     except (ValueError, TypeError):
-        return False
+        return None
     counter = int((time.time() if at_time is None else at_time) // 30)
+    matched: int | None = None
     for offset in (-1, 0, 1):
         digest = hmac.new(key, struct.pack(">Q", counter + offset), hashlib.sha1).digest()
         position = digest[-1] & 0x0F
         value = struct.unpack(">I", digest[position : position + 4])[0] & 0x7FFFFFFF
         if hmac.compare_digest(f"{value % 1_000_000:06d}", code):
-            return True
-    return False
+            matched = counter + offset
+    return matched
+
+
+def keyed_hash(value: str, purpose: str) -> str:
+    """HMAC-SHA256 of ``value`` under a key derived from ``JWT_SECRET`` for ``purpose``.
+
+    Used for emailed tokens, short codes and recovery codes: without the server key a copy of
+    the database is not enough to test guesses offline.
+    """
+    context = b"HungerNet keyed hash v1\0" + purpose.encode("utf-8") + b"\0"
+    key = hashlib.sha256(context + settings.jwt_secret.encode()).digest()
+    return hmac.new(key, value.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def new_token() -> str:
+    """A URL-safe secret for emailed links (256 bits)."""
+    return secrets.token_urlsafe(32)
+
+
+def new_numeric_code(digits: int = 6) -> str:
+    return "".join(secrets.choice("0123456789") for _ in range(digits))
+
+
+# No 0/O, 1/l/i: recovery codes are read off paper and typed by hand.
+_RECOVERY_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
+
+
+def new_recovery_code() -> str:
+    raw = "".join(secrets.choice(_RECOVERY_ALPHABET) for _ in range(10))
+    return f"{raw[:5]}-{raw[5:]}"
+
+
+def normalize_recovery_code(code: str) -> str:
+    return "".join(character for character in code.lower() if character.isalnum())
 
 
 def create_pkce_pair() -> tuple[str, str]:

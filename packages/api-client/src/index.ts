@@ -101,6 +101,11 @@ function isXhrBody(
   );
 }
 
+/** The name in a `Content-Disposition: attachment; filename="..."` header. */
+function attachmentName(header: string | null): string | undefined {
+  return header?.match(/filename="([^"]+)"/)?.[1];
+}
+
 async function parseJsonResponse<T>(response: Response): Promise<T> {
   const contentType = response.headers.get("content-type") ?? "";
   const payload = contentType.includes("application/json")
@@ -243,10 +248,7 @@ export function createApiClient({
     }
   };
 
-  const request = async <T>(
-    path: string,
-    init: ApiRequestInit = {},
-  ): Promise<T> => {
+  const send = async (path: string, init: ApiRequestInit = {}): Promise<Response> => {
     const method = (init.method ?? "GET").toUpperCase();
     const { onUploadProgress, ...requestInit } = init;
     const normalizedPath = path.startsWith("/") ? path : `/${path}`;
@@ -355,17 +357,40 @@ export function createApiClient({
       }
     }
 
-    return parseJsonResponse<T>(response);
+    return response;
+  };
+
+  const request = async <T>(path: string, init: ApiRequestInit = {}): Promise<T> =>
+    parseJsonResponse<T>(await send(path, init));
+
+  /** A file the API builds on request (e.g. an account export). */
+  const download = async (
+    path: string,
+    init: ApiRequestInit = {},
+  ): Promise<{ blob: Blob; filename?: string }> => {
+    const response = await send(path, init);
+    if (!response.ok) await parseJsonResponse(response);
+    return {
+      blob: await response.blob(),
+      filename: attachmentName(response.headers.get("Content-Disposition")),
+    };
   };
 
   return {
     request,
+    download,
     get: <T>(path: string, init: RequestInit = {}) =>
       request<T>(path, { ...init, method: "GET" }),
-    post: <T>(path: string, body: unknown, init: RequestInit = {}) =>
+    post: <T>(path: string, body?: unknown, init: RequestInit = {}) =>
       request<T>(path, {
         ...init,
         method: "POST",
+        body: JSON.stringify(body),
+      }),
+    put: <T>(path: string, body: unknown, init: RequestInit = {}) =>
+      request<T>(path, {
+        ...init,
+        method: "PUT",
         body: JSON.stringify(body),
       }),
     patch: <T>(path: string, body: unknown, init: RequestInit = {}) =>
@@ -513,6 +538,8 @@ export {
   settingsUrl,
 } from "./domains";
 export type { AppDefinition, AppId, AppKind, DeploymentMode, DomainConfig, ProjectLocation } from "./domains";
+export { reportError, startErrorReporting } from "./errors";
+export type { ErrorReportDetails } from "./errors";
 export { applySiteTheme, isSiteId, SITES, siteName } from "./sites";
 export type { SiteId } from "./sites";
 export {

@@ -21,6 +21,8 @@ class AppRefreshToken(Base):
     )
     client_id: Mapped[str] = mapped_column(String(48), nullable=False, index=True)
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    # The token this one replaced. Not a foreign key: backups restore rows in any order.
+    parent_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(UTC), nullable=False

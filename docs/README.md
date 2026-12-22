@@ -11,6 +11,10 @@ Start here. Each topic has exactly one page; other files link to these instead o
 | Understand sign-in, sign-up, app authorization, MFA, the superuser | [authentication.md](authentication.md) |
 | Protect a sensitive action with re-authentication | [sudo-mode.md](sudo-mode.md) |
 | Configure Google / Microsoft / GitHub / Discord sign-in | [sso.md](sso.md) |
+| Set up or change what the platform emails | [email.md](email.md) |
+| Know what limits guessing and abuse, and what a deployment must set | [security.md](security.md) |
+| Make, check or restore a backup | [backups.md](backups.md) |
+| See errors from the API and the sites | [error-tracking.md](error-tracking.md) |
 | Work on profiles, backgrounds, presence and status | [profiles-and-presence.md](profiles-and-presence.md) |
 | Manage or render projects | [projects.md](projects.md) |
 | Use or extend the admin app and permission nodes | [admin.md](admin.md) |
@@ -35,4 +39,4 @@ Documentation describes; these files decide. When they disagree, the code wins a
 | Design tokens and themes | `packages/styles/src/foundations.css`, `packages/styles/src/themes/*.css` |
 | Backend deployment on panels | `egg/egg-hungernet-backend.json` |
 
-The implementation log for the November 2026 feature pass lives in [`../PLAN.md`](../PLAN.md); the December 2026 redesign checklist is [`../REDESIGN_PROGRESS.md`](../REDESIGN_PROGRESS.md).
+The implementation log for the November 2026 feature pass is in [history/2026-11-feature-pass.md](history/2026-11-feature-pass.md); the December 2026 redesign checklist is [history/2026-12-redesign.md](history/2026-12-redesign.md).

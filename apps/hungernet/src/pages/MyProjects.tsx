@@ -1,5 +1,5 @@
 import { projectPath } from "@hungernet/api-client";
-import { beginAuthorization, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
+import { beginAuthorization, resolveAccountBaseUrl, useApiQuery, useAuth } from "@hungernet/auth";
 import type { ProjectDetail } from "@hungernet/types";
 import {
   Badge,
@@ -15,10 +15,10 @@ import {
   useToast,
 } from "@hungernet/ui";
 import { FolderPlus, LogIn, Pin, PinOff, Plus, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { canCreateProjects, formatDate } from "../lib";
-import { LISTING_LABELS, LISTING_TONES, STATE_LABELS, STATE_TONES } from "./ProjectEditor";
+import { LISTING_LABELS, LISTING_TONES, STATE_LABELS, STATE_TONES } from "./editor/labels";
 import { OwnershipOffers } from "./Transfers";
 
 type Filter = "all" | "live" | "drafts" | "archived";
@@ -26,20 +26,13 @@ type Filter = "all" | "live" | "drafts" | "archived";
 export function MyProjects() {
   const { status, user, client } = useAuth();
   const navigate = useNavigate();
-  const [projects, setProjects] = useState<ProjectDetail[] | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [attempt, setAttempt] = useState(0);
+  const list = useApiQuery<ProjectDetail[]>(user ? "/projects/mine" : null);
+  const projects = list.data;
   const [filter, setFilter] = useState<Filter>("all");
-  const [pins, setPins] = useState<string[]>([]);
+  const pinned = useApiQuery<string[]>(user ? "/projects/pins" : null);
+  const pins = pinned.data ?? [];
   const toast = useToast();
   usePageTitle("Your projects", "HungerNet");
-
-  useEffect(() => {
-    if (status !== "authenticated") return;
-    setError(null);
-    client.get<ProjectDetail[]>("/projects/mine").then(setProjects).catch(setError);
-    client.get<string[]>("/projects/pins").then(setPins).catch(() => undefined);
-  }, [status, client, attempt]);
 
   const togglePin = async (project: ProjectDetail) => {
     const next = pins.includes(project.id) ? pins.filter((id) => id !== project.id) : [...pins, project.id];
@@ -48,7 +41,7 @@ export function MyProjects() {
       return;
     }
     try {
-      setPins(await client.request<string[]>("/projects/pins", { method: "PUT", body: JSON.stringify({ project_ids: next }) }));
+      pinned.setData(await client.put<string[]>("/projects/pins", { project_ids: next }));
     } catch (cause) {
       toast.error("Couldn't update your pins", cause instanceof Error ? cause.message : undefined);
     }
@@ -95,9 +88,9 @@ export function MyProjects() {
           </>
         }
       />
-      <OwnershipOffers onAccepted={() => setAttempt((n) => n + 1)} />
-      {error ? (
-        <ErrorState bordered error={error} onRetry={() => setAttempt((n) => n + 1)} />
+      <OwnershipOffers onAccepted={() => void list.reload()} />
+      {list.error ? (
+        <ErrorState bordered error={list.error} onRetry={() => void list.reload()} />
       ) : projects && projects.length === 0 ? (
         <EmptyState
           bordered
@@ -185,13 +178,13 @@ export function MyProjects() {
                 header: "Pin",
                 actions: true,
                 cell: (project) => {
-                  const pinned = pins.includes(project.id);
+                  const isPinned = pins.includes(project.id);
                   return project.viewer_role === "moderator" ? null : (
                     <IconButton
                       size="sm"
-                      label={pinned ? "Unpin from your profile" : "Pin to your profile"}
-                      icon={pinned ? <PinOff /> : <Pin />}
-                      data-active={pinned || undefined}
+                      label={isPinned ? "Unpin from your profile" : "Pin to your profile"}
+                      icon={isPinned ? <PinOff /> : <Pin />}
+                      data-active={isPinned || undefined}
                       onClick={(event) => {
                         event.stopPropagation();
                         void togglePin(project);

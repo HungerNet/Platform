@@ -140,6 +140,7 @@
 
     /* Layers */
     --z-header: 40;
+    --z-banner: 60;
     --z-overlay: 80;
     --z-toast: 100;
     --z-tooltip: 110;

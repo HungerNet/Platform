@@ -1,4 +1,4 @@
-import { useAuth, useSudo } from "@hungernet/auth";
+import { useApiQuery, useAuth, useSudo } from "@hungernet/auth";
 import {
   Badge,
   Button,
@@ -21,7 +21,7 @@ import {
 } from "@hungernet/ui";
 import { Check, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { useState, type CSSProperties } from "react";
-import { failure, SUPERUSER_ROLE, useHasPermission, useResource, type PermissionCatalog, type Role } from "../lib";
+import { failure, SUPERUSER_ROLE, useHasPermission, type PermissionCatalog, type Role } from "../lib";
 
 const COLORS = ["#8b8b94", "#3b82f6", "#06b6d4", "#10b981", "#84cc16", "#eab308", "#f97316", "#ef4444", "#ec4899", "#a855f7"];
 
@@ -36,10 +36,9 @@ interface Draft {
 
 export function RolesPage() {
   usePageTitle("Roles & permissions", "HungerNet Admin");
-  const { client } = useAuth();
   const can = useHasPermission();
-  const roles = useResource(() => client.get<Role[]>("/admin/roles"), [client]);
-  const catalog = useResource(() => client.get<PermissionCatalog>("/admin/permissions"), [client]);
+  const roles = useApiQuery<Role[]>("/admin/roles");
+  const catalog = useApiQuery<PermissionCatalog>("/admin/permissions");
   const [editing, setEditing] = useState<Role | "new" | null>(null);
 
   const columns: Column<Role>[] = [

@@ -1,4 +1,4 @@
-import { AccountMenu, HungerNetAuthCallback } from "@hungernet/auth";
+import { AccountMenu, HungerNetAuthCallback, PageBoundary } from "@hungernet/auth";
 import { Button, DiscordIcon, EcosystemFooter, GithubIcon, ModrinthIcon, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
 import { Download as DownloadIcon } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
@@ -53,15 +53,17 @@ export function App() {
       />
       <ScrollToTop />
       <main id="main" className="hn-site-main">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/features" element={<Features />} />
-          <Route path="/download" element={<Download />} />
-          <Route path="/download/:version" element={<DownloadVersion />} />
-          <Route path="/install" element={<Install />} />
-          <Route path="/help" element={<Help />} />
-          <Route path="*" element={<NotFoundState homeLabel="Back to OptiFine for Fabric" />} />
-        </Routes>
+        <PageBoundary>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/features" element={<Features />} />
+            <Route path="/download" element={<Download />} />
+            <Route path="/download/:version" element={<DownloadVersion />} />
+            <Route path="/install" element={<Install />} />
+            <Route path="/help" element={<Help />} />
+            <Route path="*" element={<NotFoundState homeLabel="Back to OptiFine for Fabric" />} />
+          </Routes>
+        </PageBoundary>
       </main>
       <EcosystemFooter
         current="optifineforfabric"

@@ -1,24 +1,14 @@
 import { fetchGithubReleases, type GithubRelease, type GithubReleaseAsset } from "@hungernet/api-client";
-import { useEffect, useState } from "react";
+import { useLoader } from "@hungernet/auth";
 
 export const REPOSITORY = "HungerNet/Vigil";
 export const REPO_URL = `https://github.com/${REPOSITORY}`;
 export const RELEASES_URL = `${REPO_URL}/releases`;
 
+/** GitHub allows 60 unsigned requests an hour per address, so reuse what's loaded for a while. */
 export function useReleases() {
-  const [state, setState] = useState<{ data?: GithubRelease[]; error?: unknown }>({});
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    setState({});
-    fetchGithubReleases(REPOSITORY)
-      .then((data) => !cancelled && setState({ data }))
-      .catch((error: unknown) => !cancelled && setState({ error }));
-    return () => {
-      cancelled = true;
-    };
-  }, [attempt]);
-  return { ...state, retry: () => setAttempt((n) => n + 1) };
+  const { data, error, reload } = useLoader(["releases", REPOSITORY], () => fetchGithubReleases(REPOSITORY), { staleTime: 5 * 60_000 });
+  return { data, error, retry: () => void reload() };
 }
 
 export function installerOf(release: GithubRelease): GithubReleaseAsset | undefined {

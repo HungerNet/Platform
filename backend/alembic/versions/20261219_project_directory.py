@@ -132,9 +132,7 @@ def upgrade() -> None:
         sa.Column("project_id", sa.String(length=36), nullable=False),
         sa.Column("position", sa.Integer(), nullable=False),
         sa.Column("added_at", sa.DateTime(timezone=True), nullable=False),
-        sa.ForeignKeyConstraint(
-            ["collection_id"], ["project_collections.id"], ondelete="CASCADE"
-        ),
+        sa.ForeignKeyConstraint(["collection_id"], ["project_collections.id"], ondelete="CASCADE"),
         sa.ForeignKeyConstraint(["project_id"], ["projects.id"], ondelete="CASCADE"),
         sa.PrimaryKeyConstraint("collection_id", "project_id"),
     )
@@ -320,9 +318,7 @@ def downgrade() -> None:
         sa.PrimaryKeyConstraint("project_id", "site"),
         sa.UniqueConstraint("site", "project_id", name="uq_project_publication_site"),
     )
-    op.create_index(
-        "ix_project_publications_site", "project_publications", ["site"], unique=False
-    )
+    op.create_index("ix_project_publications_site", "project_publications", ["site"], unique=False)
     bind = op.get_bind()
     # Collections become publications again (only projects that were publicly visible).
     bind.execute(
@@ -336,9 +332,7 @@ def downgrade() -> None:
         )
     )
     op.drop_table("app_grants")
-    op.drop_index(
-        "ix_project_collection_items_project_id", table_name="project_collection_items"
-    )
+    op.drop_index("ix_project_collection_items_project_id", table_name="project_collection_items")
     op.drop_table("project_collection_items")
     op.drop_index("ix_project_collections_key", table_name="project_collections")
     op.drop_table("project_collections")

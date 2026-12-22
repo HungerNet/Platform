@@ -2,31 +2,43 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ApiClientError, createApiClient, hubUrl, resolveApiBaseUrl } from "@hungernet/api-client";
 import { Button, Callout, Checkbox, CodeInput, CopyField, Field, Input, SegmentedControl } from "@hungernet/ui";
 import { isSsoProvider, PROVIDER_LABELS, ProviderIcon, type SsoProvider } from "./providers";
+import { useLoader } from "./query";
+import { RecoveryCodes } from "./RecoveryCodes";
+import { EMPTY_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorReady } from "./SecondFactor";
 
 type Mode = "signin" | "register" | "setup" | "mfa";
 
-/**
- * Providers that are configured *and* enabled in the admin app. The API only lists those,
- * so nothing is shown for providers without credentials.
- */
-export function useEnabledProviders(): SsoProvider[] {
-  const apiUrl = resolveApiBaseUrl();
-  const [providers, setProviders] = useState<SsoProvider[]>([]);
-  useEffect(() => {
-    let active = true;
-    fetch(`${apiUrl}/auth/providers`, { credentials: "include" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((payload: { providers?: unknown } | null) => {
-        if (active && Array.isArray(payload?.providers)) {
-          setProviders(payload.providers.filter(isSsoProvider));
-        }
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
+interface MfaResult {
+  authenticated: boolean;
+  recoveryCodes?: string[];
+}
+
+interface SignInOptions {
+  /** Providers that are configured *and* enabled in the admin app; no others are listed. */
+  providers: SsoProvider[];
+  /** The platform can send email, so a forgotten password can be reset. */
+  passwordReset: boolean;
+}
+
+const NO_OPTIONS: SignInOptions = { providers: [], passwordReset: false };
+
+/** What the sign-in page can offer right now. Empty while loading and if it can't be read. */
+export function useSignInOptions(): SignInOptions {
+  const { data } = useLoader(["sign-in-options"], async (signal): Promise<SignInOptions> => {
+    const payload = await createApiClient({ credentials: "include" }).get<{
+      providers?: unknown;
+      password_reset?: unknown;
+    }>("/auth/providers", { signal });
+    return {
+      providers: Array.isArray(payload.providers) ? payload.providers.filter(isSsoProvider) : [],
+      passwordReset: payload.password_reset === true,
     };
-  }, [apiUrl]);
-  return providers;
+  }, { staleTime: 5 * 60_000 });
+  return data ?? NO_OPTIONS;
+}
+
+export function useEnabledProviders(): SsoProvider[] {
+  return useSignInOptions().providers;
 }
 
 export function SsoProviderButtons({ returnTo }: { returnTo: string }) {
@@ -89,7 +101,10 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
   const [password, setPassword] = useState("");
   const [identifier, setIdentifier] = useState("");
   const [code, setCode] = useState("");
+  const [factor, setFactor] = useState(EMPTY_SECOND_FACTOR);
   const [setupSecret, setSetupSecret] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const { passwordReset } = useSignInOptions();
   const [pendingIdentifier, setPendingIdentifier] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -109,6 +124,11 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
   }, [oauthChallenge, oauthSetupRequired]);
 
   const finishSignIn = () => window.location.assign(returnTo);
+  /** Turning on two-factor comes with recovery codes; they're shown before moving on. */
+  const finishMfa = (result: MfaResult) => {
+    if (result.recoveryCodes?.length) setRecoveryCodes(result.recoveryCodes);
+    else finishSignIn();
+  };
 
   const startMfaSetup = async (client: ReturnType<typeof createApiClient>, account: string) => {
     const setup = await client.post<{ setupSecret: string }>("/auth/mfa/setup", {
@@ -127,18 +147,16 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
     const client = createApiClient({ credentials: "include" });
     try {
       if (oauthChallenge) {
-        await client.post("/auth/mfa/challenge/verify", { challenge: oauthChallenge, code });
-        finishSignIn();
+        const proof = setupSecret ? { code } : secondFactorBody(factor);
+        finishMfa(await client.post<MfaResult>("/auth/mfa/challenge/verify", { challenge: oauthChallenge, ...proof }));
         return;
       }
       if (setupSecret) {
-        await client.post("/auth/mfa/verify", { identifier: pendingIdentifier, password, code });
-        finishSignIn();
+        finishMfa(await client.post<MfaResult>("/auth/mfa/verify", { identifier: pendingIdentifier, password, code }));
         return;
       }
       if (mode === "mfa") {
-        await client.post("/auth/mfa/verify", { identifier, password, code });
-        finishSignIn();
+        finishMfa(await client.post<MfaResult>("/auth/mfa/verify", { identifier, password, ...secondFactorBody(factor) }));
         return;
       }
       if (mode === "register") {
@@ -162,7 +180,7 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
         await startMfaSetup(client, identifier);
       } else if (result.mfaRequired) {
         setMode("mfa");
-        setCode("");
+        setFactor(EMPTY_SECOND_FACTOR);
       }
     } catch (cause) {
       if (cause instanceof ApiClientError && cause.fields?.length) {
@@ -205,7 +223,9 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
   const subtitle = setupSecret
     ? "Add this key to your authenticator app, then enter the six-digit code it shows."
     : mode === "mfa"
-      ? "Enter the six-digit code from your authenticator app."
+      ? factor.recovery
+        ? "Enter one of your recovery codes."
+        : "Enter the six-digit code from your authenticator app."
       : mode === "register"
         ? "One account for every HungerNet app."
         : mode === "setup"
@@ -217,7 +237,25 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
     setMode("signin");
     setSetupSecret("");
     setCode("");
+    setFactor(EMPTY_SECOND_FACTOR);
   };
+
+  if (recoveryCodes) {
+    return (
+      <div className="hn-auth-card">
+        <div className="hn-stack" style={{ gap: "var(--space-2)" }}>
+          <h1 className="hn-auth-title">Two-factor is on</h1>
+          <p className="hn-muted" style={{ fontSize: "var(--text-sm)" }}>
+            Save your recovery codes, then continue.
+          </p>
+        </div>
+        <RecoveryCodes codes={recoveryCodes} />
+        <Button variant="primary" size="lg" block onClick={finishSignIn}>
+          I've saved them
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="hn-auth-card">
@@ -234,11 +272,22 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
           {setupSecret && (
             <CopyField label="authenticator key" value={setupSecret} />
           )}
-          <Field label="Authenticator code">
-            <CodeInput id="auth-code" required autoFocus autoSubmit value={code} onChange={setCode} />
-          </Field>
+          {setupSecret ? (
+            <Field label="Authenticator code">
+              <CodeInput id="auth-code" required autoFocus autoSubmit value={code} onChange={setCode} />
+            </Field>
+          ) : (
+            <SecondFactorField id="auth-code" autoFocus autoSubmit value={factor} onChange={setFactor} />
+          )}
           {error && <Callout tone="danger">{error}</Callout>}
-          <Button type="submit" variant="primary" size="lg" block loading={busy}>
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            block
+            loading={busy}
+            disabled={setupSecret ? code.length !== 6 : !secondFactorReady(factor)}
+          >
             Verify and continue
           </Button>
           {!oauthChallenge && (
@@ -318,6 +367,11 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
                 onChange={(event) => setPassword(event.target.value)}
               />
             </Field>
+            {mode === "signin" && passwordReset && (
+              <a className="hn-auth-switch" href="/forgot-password">
+                Forgot your password?
+              </a>
+            )}
             {mode === "register" && (
               <div className="hn-auth-terms">
                 <Checkbox id="auth-terms" checked={acceptTerms} onCheckedChange={setAcceptTerms} />

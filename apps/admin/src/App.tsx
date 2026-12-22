@@ -1,5 +1,5 @@
 import { hubUrl, settingsUrl } from "@hungernet/api-client";
-import { AccountMenu, beginAuthorization, canAccessAdmin, HungerNetAuthCallback, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
+import { AccountMenu, beginAuthorization, canAccessAdmin, HungerNetAuthCallback, PageBoundary, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
 import {
   AppShell,
   Button,
@@ -13,11 +13,14 @@ import {
 } from "@hungernet/ui";
 import {
   ArrowUpRight,
+  Bug,
+  DatabaseBackup,
   Flag,
   FolderKanban,
   KeyRound,
   LayoutDashboard,
   LogIn,
+  Mail,
   ScrollText,
   ShieldCheck,
   Users,
@@ -26,6 +29,9 @@ import type { ReactNode } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { useHasPermission } from "./lib";
 import { AuditPage } from "./pages/AuditPage";
+import { BackupsPage } from "./pages/BackupsPage";
+import { EmailPage } from "./pages/email/EmailPage";
+import { ErrorDetailPage, ErrorsPage } from "./pages/ErrorsPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { RolesPage } from "./pages/RolesPage";
@@ -49,6 +55,14 @@ function AdminShell() {
     {
       label: "Content",
       items: can("admin.projects.manage") ? [{ to: "/projects", label: "Projects", icon: <FolderKanban /> }] : [],
+    },
+    {
+      label: "Platform",
+      items: [
+        ...(can("admin.email.read") ? [{ to: "/email", label: "Email", icon: <Mail /> }] : []),
+        ...(can("admin.errors.manage") ? [{ to: "/errors", label: "Errors", icon: <Bug /> }] : []),
+        ...(can("admin.backups.manage") ? [{ to: "/backups", label: "Backups", icon: <DatabaseBackup /> }] : []),
+      ],
     },
     {
       label: "Security",
@@ -87,18 +101,24 @@ function AdminShell() {
       }
     >
       <ScrollToTop />
-      <Routes>
-        <Route path="/" element={<OverviewPage />} />
-        {can("admin.users.read") && <Route path="/users" element={<UsersPage />} />}
-        {can("admin.users.update") && <Route path="/users/reports" element={<UserReportsPage />} />}
-        {can("admin.users.read") && <Route path="/users/:id/*" element={<UserDetailPage />} />}
-        {can("admin.users.read") && <Route path="/roles" element={<RolesPage />} />}
-        {can("admin.projects.manage") && <Route path="/projects/*" element={<ProjectsPage />} />}
-        {can("admin.audit.read") && <Route path="/audit" element={<AuditPage />} />}
-        {can("admin.sso.manage") && <Route path="/sign-in" element={<SignInProvidersPage />} />}
-        {can("admin.sso.manage") && <Route path="/sso" element={<SignInProvidersPage />} />}
-        <Route path="*" element={<NotFoundState title="Not found or not permitted" homeLabel="Back to overview" />} />
-      </Routes>
+      <PageBoundary>
+        <Routes>
+          <Route path="/" element={<OverviewPage />} />
+          {can("admin.users.read") && <Route path="/users" element={<UsersPage />} />}
+          {can("admin.users.update") && <Route path="/users/reports" element={<UserReportsPage />} />}
+          {can("admin.users.read") && <Route path="/users/:id/*" element={<UserDetailPage />} />}
+          {can("admin.users.read") && <Route path="/roles" element={<RolesPage />} />}
+          {can("admin.projects.manage") && <Route path="/projects/*" element={<ProjectsPage />} />}
+          {can("admin.email.read") && <Route path="/email/*" element={<EmailPage />} />}
+          {can("admin.errors.manage") && <Route path="/errors" element={<ErrorsPage />} />}
+          {can("admin.errors.manage") && <Route path="/errors/:id" element={<ErrorDetailPage />} />}
+          {can("admin.backups.manage") && <Route path="/backups" element={<BackupsPage />} />}
+          {can("admin.audit.read") && <Route path="/audit" element={<AuditPage />} />}
+          {can("admin.sso.manage") && <Route path="/sign-in" element={<SignInProvidersPage />} />}
+          {can("admin.sso.manage") && <Route path="/sso" element={<SignInProvidersPage />} />}
+          <Route path="*" element={<NotFoundState title="Not found or not permitted" homeLabel="Back to overview" />} />
+        </Routes>
+      </PageBoundary>
     </AppShell>
   );
 }

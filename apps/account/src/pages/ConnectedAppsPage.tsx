@@ -1,4 +1,4 @@
-import { useAuth } from "@hungernet/auth";
+import { useApiQuery, useAuth } from "@hungernet/auth";
 import type { AppGrant } from "@hungernet/types";
 import {
   Button,
@@ -13,7 +13,6 @@ import {
   useToast,
 } from "@hungernet/ui";
 import { AppWindow, ArrowUpRight } from "lucide-react";
-import { useEffect, useState } from "react";
 import { formatDate, relativeTime } from "../lib";
 
 export function ConnectedAppsPage() {
@@ -21,21 +20,7 @@ export function ConnectedAppsPage() {
   const { client } = useAuth();
   const confirm = useConfirm();
   const toast = useToast();
-  const [grants, setGrants] = useState<AppGrant[] | null>(null);
-  const [loadError, setLoadError] = useState<unknown>(null);
-
-  const load = async () => {
-    try {
-      setGrants(await client.get<AppGrant[]>("/auth/grants"));
-      setLoadError(null);
-    } catch (cause) {
-      setLoadError(cause);
-    }
-  };
-
-  useEffect(() => {
-    void load();
-  }, [client]);
+  const { data: grants, error: loadError, reload } = useApiQuery<AppGrant[]>("/auth/grants");
 
   const disconnect = async (grant: AppGrant) => {
     const ok = await confirm({
@@ -47,7 +32,7 @@ export function ConnectedAppsPage() {
     });
     if (ok) {
       toast.success(`${grant.name} disconnected`);
-      await load();
+      await reload();
     }
   };
 
@@ -62,7 +47,7 @@ export function ConnectedAppsPage() {
       </Callout>
       <div style={{ height: "var(--space-5)" }} />
       {loadError ? (
-        <ErrorState bordered error={loadError} onRetry={() => void load()} />
+        <ErrorState bordered error={loadError} onRetry={() => void reload()} />
       ) : !grants ? (
         <Card flush>
           {[0, 1].map((index) => (

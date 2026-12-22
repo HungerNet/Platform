@@ -1,8 +1,12 @@
+import { adminUrl } from "@hungernet/api-client";
+import { canAccessAdmin, useAuth } from "@hungernet/auth";
 import { Breadcrumbs, Button, Callout, Card, CopyField, Field, Input, PageHeader, SegmentedControl, usePageTitle } from "@hungernet/ui";
 import { RotateCcw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 
+/** Cloudflare API tokens: made for a user, or for a whole account. */
+const TOKEN = /^cf[ua]t_./;
 const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
 /**
@@ -14,6 +18,7 @@ const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
  */
 export function EmailGuide() {
   usePageTitle("Email setup", "HungerNet");
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const provider = params.get("provider") === "hungernet" ? "hungernet" : "cloudflare";
   const [email, setEmail] = useState(params.get("email") ?? "");
@@ -24,7 +29,7 @@ export function EmailGuide() {
 
   const validEmail = EMAIL.test(email.trim());
   const validName = name.trim().length > 0;
-  const validToken = token.trim().startsWith("cfut_");
+  const validToken = TOKEN.test(token.trim());
   const ready = validEmail && validName && validToken;
 
   const submit = (event: FormEvent) => {
@@ -65,6 +70,14 @@ export function EmailGuide() {
           )
         }
       />
+      {canAccessAdmin(user) && user?.permissions?.includes("admin.email.manage") && (
+        <div style={{ marginBottom: "var(--space-5)" }}>
+          <Callout tone="info" title="Setting up the platform's own email?">
+            This guide is for a personal mailbox. Password resets and alerts use the token you add under{" "}
+            <a href={adminUrl("/email/connections")}>Admin, Email, Connections</a>.
+          </Callout>
+        </div>
+      )}
       {!generated ? (
         <Card>
           <form className="hn-stack" style={{ gap: "var(--space-4)" }} onSubmit={submit} noValidate>
@@ -76,8 +89,8 @@ export function EmailGuide() {
             </Field>
             <Field
               label="SMTP API token"
-              hint="Starts with cfut_. It stays in this tab only. It isn't saved, sent anywhere or added to the link."
-              error={showErrors && !validToken ? "The token must begin with cfut_" : undefined}
+              hint="Starts with cfut_ or cfat_. It stays in this tab only. It isn't saved, sent anywhere or added to the link."
+              error={showErrors && !validToken ? "The token must begin with cfut_ or cfat_" : undefined}
             >
               <Input type="password" mono value={token} placeholder="cfut_…" autoComplete="off" spellCheck={false} onChange={(e) => setToken(e.target.value)} />
             </Field>
@@ -118,7 +131,7 @@ export function EmailGuide() {
               <CopyField label="SMTP server" value="smtp.mx.cloudflare.net" />
               <CopyField label="Port" value="465" />
               <CopyField label="Username" value="api_token" />
-              <CopyField label="Password" value={token.trim()} displayValue="cfut_••••••••••••••••" />
+              <CopyField label="Password" value={token.trim()} displayValue={`${token.trim().slice(0, 5)}••••••••••••••••`} />
               <CopyField label="Security" value="SSL" />
             </div>
             <p className="hn-hint">Select Add account. Google sends a confirmation email. Open it and confirm.</p>

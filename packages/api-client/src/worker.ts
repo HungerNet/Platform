@@ -8,14 +8,21 @@
  *
  * The upstream is fixed to the production API. There is deliberately no environment
  * override: a stray variable must never point production traffic at another host.
+ *
+ * Rate limits need the visitor's address, but the API sees this Worker's. With the
+ * `API_PROXY_SECRET` secret set (the API's `PROXY_SHARED_SECRET`), the Worker vouches for the
+ * address it got from Cloudflare. See docs/security.md.
  */
 interface ApiProxyEnvironment {
   ASSETS: {
     fetch(request: Request): Promise<Response>;
   };
+  API_PROXY_SECRET?: string;
 }
 
 export const API_ORIGIN = "https://api.hungernet.dev";
+const CLIENT_IP_HEADER = "X-HungerNet-Client-IP";
+const PROXY_SECRET_HEADER = "X-HungerNet-Proxy-Secret";
 
 export default {
   async fetch(request: Request, env: ApiProxyEnvironment): Promise<Response> {
@@ -29,6 +36,14 @@ export default {
     headers.set("Origin", incomingUrl.origin);
     headers.delete("Host");
     headers.delete("Content-Length");
+    // Only this Worker may speak for the visitor's address.
+    headers.delete(CLIENT_IP_HEADER);
+    headers.delete(PROXY_SECRET_HEADER);
+    const clientIp = request.headers.get("CF-Connecting-IP");
+    if (env.API_PROXY_SECRET && clientIp) {
+      headers.set(CLIENT_IP_HEADER, clientIp);
+      headers.set(PROXY_SECRET_HEADER, env.API_PROXY_SECRET);
+    }
 
     const init: RequestInit = {
       method: request.method,

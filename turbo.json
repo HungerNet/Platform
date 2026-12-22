@@ -1,5 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["eslint.config.js", "tsconfig.json", "scripts/vitest-projects.ts"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
@@ -17,7 +18,7 @@
     },
     "test": {
       "dependsOn": ["^build"],
-      "outputs": ["coverage/**"]
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/*/index.html"]
     }
   }
 }

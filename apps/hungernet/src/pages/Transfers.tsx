@@ -1,8 +1,8 @@
-import { SudoCancelledError, useAuth, useSudo } from "@hungernet/auth";
+import { SudoCancelledError, useApiQuery, useAuth, useSudo } from "@hungernet/auth";
 import type { ProjectDetail, ProjectTransfer, ProjectTransferInbox } from "@hungernet/types";
 import { Avatar, Button, Card, Field, Input, ProjectIcon, Textarea, useConfirm, useToast } from "@hungernet/ui";
 import { ArrowRightLeft, Check, X } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { formatDate } from "../lib";
 
@@ -103,23 +103,17 @@ export function TransferCard({ project, onChange }: { project: ProjectDetail; on
 
 /** Your projects: ownership offers made to you, to accept or decline. */
 export function OwnershipOffers({ onAccepted }: { onAccepted: () => void }) {
-  const { client, status } = useAuth();
+  const { client, user } = useAuth();
   const confirm = useConfirm();
   const toast = useToast();
   const navigate = useNavigate();
-  const [offers, setOffers] = useState<ProjectTransfer[]>([]);
+  const inbox = useApiQuery<ProjectTransferInbox>(user ? "/project-transfers" : null);
+  const offers = inbox.data?.incoming ?? [];
   const [busy, setBusy] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (status !== "authenticated") return;
-    client
-      .get<ProjectTransferInbox>("/project-transfers")
-      .then((inbox) => setOffers(inbox.incoming))
-      .catch(() => undefined);
-  }, [client, status]);
-
   if (offers.length === 0) return null;
-  const drop = (offer: ProjectTransfer) => setOffers((current) => current.filter((item) => item.id !== offer.id));
+  const drop = (offer: ProjectTransfer) =>
+    inbox.setData((current) => current && { ...current, incoming: current.incoming.filter((item) => item.id !== offer.id) });
 
   const accept = async (offer: ProjectTransfer) => {
     await confirm({

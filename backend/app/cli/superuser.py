@@ -1,10 +1,8 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import UTC, datetime
 
 import typer
-from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.security import (
@@ -13,8 +11,9 @@ from app.core.security import (
     hash_totp_secret,
     new_totp_secret,
 )
-from app.db.models import AppRefreshToken, AuditEvent, Session
+from app.db.models import AuditEvent
 from app.db.session import SessionLocal
+from app.services.auth_service import AuthService
 from app.services.bootstrap import SuperuserConfig, ensure_superuser, superuser_config
 
 app = typer.Typer(no_args_is_help=True, help="HungerNet superuser setup.")
@@ -35,17 +34,8 @@ async def _rotate_superuser(config: SuperuserConfig, secret: str) -> None:
             user.totp_secret = encrypt_totp_secret(secret)
             user.totp_secret_hash = hash_totp_secret(secret)
             user.totp_enabled = True
-            now = datetime.now(UTC)
-            await db.execute(
-                update(Session)
-                .where(Session.user_id == user.id, Session.revoked_at.is_(None))
-                .values(revoked_at=now)
-            )
-            await db.execute(
-                update(AppRefreshToken)
-                .where(AppRefreshToken.user_id == user.id, AppRefreshToken.revoked_at.is_(None))
-                .values(revoked_at=now)
-            )
+            user.totp_last_step = None
+            await AuthService.revoke_sessions(db, [user.id])
             db.add(
                 AuditEvent(
                     actor_user_id=None,

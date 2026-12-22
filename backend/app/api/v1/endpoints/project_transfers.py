@@ -34,6 +34,7 @@ from app.schemas.project import (
     ProjectTransferInbox,
     ProjectTransferRequest,
 )
+from app.services import notifications
 from app.services.project_service import (
     MAX_OWNED_PROJECTS,
     Viewer,
@@ -85,6 +86,22 @@ async def _recipient_transfer(
     if transfer is None or transfer.to_user_id != viewer.id:
         raise HTTPException(status_code=404, detail="Offer not found")
     return transfer
+
+
+async def _tell_owner(
+    db: AsyncSession, transfer: ProjectTransfer, project: Project, *, accepted: bool
+) -> None:
+    if transfer.from_user is None:
+        return
+    await notifications.activity(
+        db,
+        transfer.from_user,
+        "project_transfer_answered",
+        recipient=transfer.to_user.display_name,
+        project=project.title,
+        accepted=accepted,
+        url=notifications.projects_url(),
+    )
 
 
 @router.get("/project-transfers", response_model=ProjectTransferInbox)
@@ -147,6 +164,16 @@ async def offer_transfer(
         )
     )
     _audit(db, viewer.id, "project.transfer_offered", project, f"Offered to @{recipient.username}")
+    await notifications.activity(
+        db,
+        recipient,
+        "project_transfer_offered",
+        from_name=await notifications.name_of(db, viewer.id),
+        project=project.title,
+        message=payload.message,
+        days=TRANSFER_DAYS,
+        url=notifications.projects_url(),
+    )
     await db.commit()
     return await _detail(db, project.id, viewer)
 
@@ -223,6 +250,7 @@ async def accept_transfer(
         project,
         f"Owner: @{previous} -> @{transfer.to_user.username} (accepted offer)",
     )
+    await _tell_owner(db, transfer, project, accepted=True)
     await db.commit()
     return await _detail(db, project.id, viewer)
 
@@ -245,4 +273,5 @@ async def decline_transfer(
         project,
         f"@{transfer.to_user.username} declined the offer",
     )
+    await _tell_owner(db, transfer, project, accepted=False)
     await db.commit()

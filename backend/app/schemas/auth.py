@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.core.security import validate_password
 
@@ -51,35 +51,98 @@ class CredentialsRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
 
 
-class MfaRequest(CredentialsRequest):
-    code: str = Field(pattern=r"^\d{6}$")
+SIX_DIGITS = r"^\d{6}$"
+# "abcde-fghjk" as shown; spaces, dashes and case are ignored when checking.
+RECOVERY_CODE_FIELD = Field(default=None, min_length=10, max_length=24)
 
 
-class MfaChallengeRequest(BaseModel):
+class SecondFactor(BaseModel):
+    """An authenticator ``code`` or, in its place, one of the account's recovery codes."""
+
+    code: str | None = Field(default=None, pattern=SIX_DIGITS)
+    recovery_code: str | None = RECOVERY_CODE_FIELD
+
+    @model_validator(mode="after")
+    def require_a_factor(self) -> SecondFactor:
+        if not self.code and not self.recovery_code:
+            raise ValueError("Enter the code from your authenticator app or a recovery code")
+        return self
+
+
+class MfaRequest(SecondFactor, CredentialsRequest):
+    pass
+
+
+class MfaChallengeRequest(SecondFactor):
     challenge: str = Field(min_length=32, max_length=128)
-    code: str = Field(pattern=r"^\d{6}$")
 
 
 class MfaSetupChallengeRequest(BaseModel):
     challenge: str = Field(min_length=32, max_length=128)
 
 
-class SudoRequest(BaseModel):
-    """Step 1: ``password`` only. Step 2 (accounts with MFA): ``password`` + ``code``.
+class ForgotPasswordRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
 
-    Accounts without a password (OAuth sign-in) confirm with an authenticator ``code`` alone.
+
+class EmailTokenRequest(BaseModel):
+    """The token from an emailed link (its ``#token=`` fragment)."""
+
+    token: str = Field(min_length=20, max_length=200)
+
+
+class PasswordResetRequest(EmailTokenRequest):
+    password: str = Field(max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_policy(cls, value: str) -> str:
+        return validate_password(value)
+
+
+class PasswordResetCheckResponse(BaseModel):
+    username: str
+    # False when the link adds a first password to an account that signs in with a provider.
+    has_password: bool
+
+
+class EmailConfirmedResponse(BaseModel):
+    email: str
+    # True when this confirmed a new address the account now uses, False for a first check.
+    changed: bool
+
+
+class SudoRequest(BaseModel):
+    """Confirm who you are for Sudo Mode.
+
+    First factor: ``password``, or ``email_code`` (sent by ``POST /auth/sudo/email-code`` to the
+    verified address; for accounts without a password, or when it's forgotten). Accounts with
+    two-factor on add ``code`` or ``recovery_code`` (step 2: the response to step 1 says
+    ``mfa_required``). Accounts with an authenticator and no password send ``code`` (or
+    ``recovery_code``) alone.
     """
 
     password: str | None = Field(default=None, min_length=1, max_length=128)
-    code: str | None = Field(default=None, pattern=r"^\d{6}$")
+    email_code: str | None = Field(default=None, pattern=SIX_DIGITS)
+    code: str | None = Field(default=None, pattern=SIX_DIGITS)
+    recovery_code: str | None = RECOVERY_CODE_FIELD
 
 
 class SudoStatusResponse(BaseModel):
     active: bool
     expires_at: datetime | None = None
     mfa_required: bool = False
-    # False for passwordless (OAuth-only) accounts, which confirm with their authenticator.
+    # False for passwordless (OAuth-only) accounts, which confirm with their authenticator
+    # or an emailed code.
     password_required: bool = True
+    # A code can be emailed instead of typing the password (verified address, email set up).
+    email_code_available: bool = False
+
+
+class SudoEmailCodeResponse(BaseModel):
+    email: str
+    """The address the code went to, partly hidden."""
+    expires_minutes: int
 
 
 class SessionStatusResponse(BaseModel):

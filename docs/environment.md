@@ -1,6 +1,6 @@
 # Environment variables
 
-The backend reads settings from the process environment and, for local development, from the repository-root `.env` (copy `.env.example`). Names are case-insensitive. Frontends have **no** runtime configuration: URLs are resolved from the browser origin (see [routing.md](routing.md)).
+The backend reads settings from the process environment and, for local development, from the repository-root `.env` (copy `.env.example`). Names are case-insensitive, and an empty value counts as not set. Frontends have **no** runtime configuration: URLs are resolved from the browser origin (see [routing.md](routing.md)).
 
 ## Backend
 
@@ -20,13 +20,28 @@ The backend reads settings from the process environment and, for local developme
 | `AVATAR_STORAGE_DIR` | `media` | Persistent directory for uploads: avatars, profile backgrounds and project media (`avatars/`, `backgrounds/`, `projects/`). |
 | `AVATAR_PUBLIC_BASE_URL` | `https://api.hungernet.dev` | Public API origin; images are served at `<url>/media/...`. |
 | `RATE_LIMIT_ENABLED` | `true` | `false` runs without Redis. |
-| `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_WINDOW_SECONDS` | `60` / `60` | Per-IP, per-bucket sliding window. |
+| `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_AUTH_REQUESTS` / `RATE_LIMIT_STRICT_REQUESTS` | `60` / `20` / `5` | Requests per address and window: changes and admin / sign-in steps / things that send email or create accounts ([security.md](security.md)). |
+| `RATE_LIMIT_WINDOW_SECONDS` | `60` | |
+| `AUTH_FAILURE_LIMIT` / `AUTH_FAILURE_WINDOW_SECONDS` | `5` / `900` | Wrong passwords or codes per account before it locks. |
+| `LOCKOUT_BASE_SECONDS` / `LOCKOUT_MAX_SECONDS` | `60` / `900` | First lockout, doubling up to the maximum. |
+| `TRUSTED_PROXIES` | `loopback` | Who may report a visitor's address: `cloudflare`, `private`, `loopback`, `none` or CIDRs. Never `*`. **Set this in production** ([security.md](security.md#the-visitors-address)). |
+| `PROXY_SHARED_SECRET` | empty | ≥ 32 characters, equal to the Workers' `API_PROXY_SECRET`. |
+| `ACCOUNT_URL` | `https://account.hungernet.dev` | Links in emails. |
+| `EMAIL_ENABLED` | `true` | `false` sends nothing. Everything else is set in Admin → Email ([email.md](email.md)). |
+| `EMAIL_WORKER_ENABLED` | `true` | `false` queues mail without delivering it from this process. |
+| `EMAIL_DEV_DROP_DIR` | empty | Development: write emails to this folder and don't send them. |
+| `ERROR_TRACKING_ENABLED` / `CLIENT_ERROR_REPORTS_ENABLED` | `true` / `true` | [error-tracking.md](error-tracking.md) |
+| `RELEASE` | empty | A version shown next to errors. |
+| `BACKUP_ENABLED` / `BACKUP_INTERVAL_HOURS` | `false` / `24` | Scheduled [backups](backups.md). |
+| `BACKUP_DIR` / `BACKUP_KEEP_LOCAL` / `BACKUP_RETENTION_DAYS` | `backups` / `3` / `30` | Local folder, how many stay in it, days kept in the bucket. |
+| `BACKUP_ENCRYPTION_KEY` | empty | ≥ 32 characters. Keep a copy off the server. |
+| `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_S3_PREFIX` | region `auto`, prefix `hungernet/` | An S3-compatible bucket. |
 | `ALLOWED_OAUTH_PROVIDERS` | `["google","github","discord","microsoft"]` | JSON list. Credentials are **not** env vars — configure them in the admin app ([sso.md](sso.md)). |
 | `SESSION_COOKIE_NAME` / `CSRF_COOKIE_NAME` | `hungernet_session` / `hungernet_csrf` | |
 | `SESSION_COOKIE_SECURE` / `SESSION_COOKIE_SAME_SITE` | `true` / `lax` | Secure cookies cannot be disabled. |
 | `LOG_LEVEL` | `INFO` | JSON logs. |
 
-Removed in the November 2026 pass: `SUPERUSER_ID` (the superuser is identified by username), `RECENT_AUTH_WINDOW_MINUTES` (replaced by Sudo Mode).
+Removed in December 2026: `FORWARDED_ALLOW_IPS` (replaced by `TRUSTED_PROXIES`). Removed in the November 2026 pass: `SUPERUSER_ID` (the superuser is identified by username), `RECENT_AUTH_WINDOW_MINUTES` (replaced by Sudo Mode).
 
 ## Infrastructure only
 
@@ -35,5 +50,7 @@ Removed in the November 2026 pass: `SUPERUSER_ID` (the superuser is identified b
 | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` | `infra/docker-compose.yml` database container |
 | `API_IMAGE` | `infra/docker-compose.yml` image tag (set by the deploy workflow) |
 | `VITE_API_PROXY_TARGET` | Vite dev servers (`http://localhost:8000`) |
+| `API_PROXY_SECRET` | Secret of every frontend Worker, equal to `PROXY_SHARED_SECRET` |
+| `TEST_DATABASE_URL`, `E2E_DATABASE_URL`, `E2E_BROWSER` | Tests ([testing.md](testing.md)) |
 
 Panel deployments add egg-specific variables (Git source, auto-update, superuser rotation); see [deployment/calagopus.md](deployment/calagopus.md).

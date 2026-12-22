@@ -1,0 +1,298 @@
+import { useAuth } from "@hungernet/auth";
+import type { DirectoryMeta, ProjectCategory, ProjectDetail } from "@hungernet/types";
+import {
+  Button,
+  Callout,
+  Card,
+  CATEGORY_LABELS,
+  EmptyState,
+  Field,
+  IconButton,
+  Input,
+  Markdown,
+  SegmentedControl,
+  Select,
+  Textarea,
+  useToast,
+} from "@hungernet/ui";
+import { Eye, Plus, X } from "lucide-react";
+import { useState, type CSSProperties, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
+import { errorText, toDraft, toPayload, type Draft } from "./draft";
+
+/** The path before the slug: `/p/` for official projects, the owner's profile otherwise. */
+function slugPrefix(project: ProjectDetail | undefined, username: string | undefined) {
+  if (project?.listing === "official") return "/p/";
+  const owner = project?.owners?.find((person) => person.role === "owner")?.username ?? username;
+  return owner ? `@${owner}/` : "/p/";
+}
+
+export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetail; meta: DirectoryMeta | null; onSaved?: (p: ProjectDetail) => void }) {
+  const { client, user } = useAuth();
+  const toast = useToast();
+  const navigate = useNavigate();
+  const [draft, setDraft] = useState<Draft>(() => toDraft(project));
+  const [bodyMode, setBodyMode] = useState<"write" | "preview">("write");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
+  const dirty = JSON.stringify(toPayload(draft)) !== JSON.stringify(toPayload(toDraft(project)));
+  const slugError = draft.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(draft.slug) ? "Lowercase letters, numbers and single hyphens." : "";
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!draft.title.trim() || !draft.description.trim() || slugError) return;
+    setSaving(true);
+    setError("");
+    try {
+      if (project) {
+        const updated = await client.request<ProjectDetail>(`/projects/${project.id}`, { method: "PUT", body: JSON.stringify(toPayload(draft)) });
+        onSaved?.(updated);
+        setDraft(toDraft(updated));
+        toast.success("Project saved");
+        if (updated.slug !== project.slug) navigate(`/p/${updated.slug}/edit`, { replace: true });
+      } else {
+        const created = await client.post<ProjectDetail>("/projects", toPayload(draft));
+        toast.success("Draft created", "Add media and publish when you're ready.");
+        navigate(`/p/${created.slug}/edit`, { replace: true });
+      }
+    } catch (cause) {
+      setError(errorText(cause, "Couldn't save this project."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form className="hub-editor-form" onSubmit={submit}>
+      <Card title="Basics">
+        <div className="hn-grid" style={{ ["--grid-min" as string]: "16rem" } as CSSProperties}>
+          <Field label="Name">
+            <Input value={draft.title} maxLength={160} required autoFocus={!project} onChange={(e) => set("title", e.target.value)} />
+          </Field>
+          <Field label="URL" optional={!project} error={slugError || undefined} hint={project ? undefined : "Generated from the name if empty."}>
+            <Input
+              mono
+              value={draft.slug}
+              maxLength={120}
+              icon={<span className="hn-subtle" style={{ fontSize: 11 }}>{slugPrefix(project, user?.username)}</span>}
+              onChange={(e) => set("slug", e.target.value.toLowerCase())}
+            />
+          </Field>
+        </div>
+        <Field label="Tagline" optional hint="One line shown on cards and at the top of the page.">
+          <Input value={draft.tagline} maxLength={200} onChange={(e) => set("tagline", e.target.value)} />
+        </Field>
+        <Field label="Summary" hint="A short description (shown in search results and when there's no tagline).">
+          <Textarea value={draft.description} rows={3} maxLength={5000} required onChange={(e) => set("description", e.target.value)} />
+        </Field>
+        <div className="hn-grid" style={{ ["--grid-min" as string]: "12rem" } as CSSProperties}>
+          <Field label="Category">
+            <Select
+              value={draft.category}
+              onValueChange={(value) => set("category", value as Draft["category"])}
+              options={[{ value: "none", label: "None" }, ...(Object.keys(CATEGORY_LABELS) as ProjectCategory[]).map((key) => ({ value: key, label: CATEGORY_LABELS[key] }))]}
+            />
+          </Field>
+          <Field label="Status label" optional>
+            <Select
+              value={draft.status_id}
+              onValueChange={(value) => set("status_id", value)}
+              options={[{ value: "none", label: "None" }, ...(meta?.statuses ?? []).map((item) => ({ value: item.id, label: item.name }))]}
+            />
+          </Field>
+          <Field label="Credit" optional hint="Team or studio shown as the author.">
+            <Select
+              value={draft.creator_id}
+              onValueChange={(value) => set("creator_id", value)}
+              options={[{ value: "none", label: "Use my name" }, ...(meta?.credits ?? []).map((item) => ({ value: item.id, label: item.name }))]}
+            />
+          </Field>
+        </div>
+        {meta && meta.tags.length > 0 && (
+          <div className="hn-field">
+            <span className="hn-label">Tags</span>
+            <div className="hub-tag-picker" role="group" aria-label="Tags">
+              {meta.tags.map((tag) => {
+                const on = draft.tag_ids.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    aria-pressed={on}
+                    className="hub-tag-toggle"
+                    onClick={() => set("tag_ids", on ? draft.tag_ids.filter((id) => id !== tag.id) : [...draft.tag_ids, tag.id])}
+                  >
+                    {tag.name}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="hn-hint">Tags are curated by moderators. Ask an admin if one is missing.</p>
+          </div>
+        )}
+      </Card>
+
+      <Card
+        title="Project page"
+        description="Markdown: headings, lists, links, images, code and tables."
+        action={
+          <SegmentedControl
+            aria-label="Editor mode"
+            value={bodyMode}
+            onValueChange={setBodyMode}
+            options={[
+              { value: "write", label: "Write" },
+              { value: "preview", label: "Preview", icon: <Eye size={14} /> },
+            ]}
+          />
+        }
+      >
+        {bodyMode === "write" ? (
+          <Textarea
+            aria-label="Page content"
+            className="hub-body-editor"
+            rows={16}
+            maxLength={50000}
+            value={draft.body}
+            placeholder={"## About\n\nWhat it does, how to install it, and where to get help."}
+            onChange={(e) => set("body", e.target.value)}
+          />
+        ) : draft.body.trim() ? (
+          <div className="hub-body-preview">
+            <Markdown text={draft.body} />
+          </div>
+        ) : (
+          <EmptyState title="Nothing to preview" />
+        )}
+        <ListEditor
+          label="Highlights"
+          hint="Short bullet points shown under the page."
+          items={draft.bullets}
+          max={24}
+          placeholder="e.g. Works with Fabric 1.21"
+          onChange={(bullets) => set("bullets", bullets)}
+        />
+      </Card>
+
+      <Card title="Links" description="Absolute https:// links.">
+        <div className="hn-grid" style={{ ["--grid-min" as string]: "16rem" } as CSSProperties}>
+          {(["website", "github", "modrinth", "pypi"] as const).map((key) => (
+            <Field key={key} label={{ website: "Website", github: "GitHub", modrinth: "Modrinth", pypi: "PyPI" }[key]} optional>
+              <Input
+                type="url"
+                inputMode="url"
+                placeholder="https://"
+                value={draft.links[key]}
+                onChange={(e) => set("links", { ...draft.links, [key]: e.target.value })}
+              />
+            </Field>
+          ))}
+        </div>
+        <div className="hn-field">
+          <span className="hn-label">Other links</span>
+          {draft.extra_links.map((link, index) => (
+            <div key={index} className="hub-extra-link">
+              <Input
+                aria-label="Label"
+                placeholder="Label"
+                maxLength={40}
+                value={link.label}
+                onChange={(e) => set("extra_links", draft.extra_links.map((item, i) => (i === index ? { ...item, label: e.target.value } : item)))}
+              />
+              <Input
+                aria-label="URL"
+                type="url"
+                placeholder="https://"
+                value={link.url}
+                onChange={(e) => set("extra_links", draft.extra_links.map((item, i) => (i === index ? { ...item, url: e.target.value } : item)))}
+              />
+              <IconButton label="Remove link" icon={<X />} onClick={() => set("extra_links", draft.extra_links.filter((_, i) => i !== index))} />
+            </div>
+          ))}
+          {draft.extra_links.length < 12 && (
+            <div>
+              <Button size="sm" leadingIcon={<Plus />} onClick={() => set("extra_links", [...draft.extra_links, { label: "", url: "" }])}>
+                Add link
+              </Button>
+            </div>
+          )}
+        </div>
+      </Card>
+
+      {error && <Callout tone="danger">{error}</Callout>}
+      <div className="hub-editor-bar">
+        <span className="hn-subtle" style={{ fontSize: "var(--text-sm)" }}>
+          {project ? (dirty ? "Unsaved changes" : "All changes saved") : "Saved as a private draft"}
+        </span>
+        <div className="hn-cluster">
+          {project && (
+            <Button variant="ghost" disabled={!dirty || saving} onClick={() => setDraft(toDraft(project))}>
+              Discard
+            </Button>
+          )}
+          <Button type="submit" variant="primary" loading={saving} disabled={(project && !dirty) || !draft.title.trim() || !draft.description.trim() || Boolean(slugError)}>
+            {project ? "Save changes" : "Create draft"}
+          </Button>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+function ListEditor({
+  label,
+  hint,
+  items,
+  max,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  items: string[];
+  max: number;
+  placeholder: string;
+  onChange: (items: string[]) => void;
+}) {
+  const [next, setNext] = useState("");
+  return (
+    <div className="hn-field">
+      <span className="hn-label">{label}</span>
+      <p className="hn-hint">{hint}</p>
+      {items.map((item, index) => (
+        <div key={index} className="hub-extra-link hub-extra-link--single">
+          <Input aria-label={`${label} ${index + 1}`} value={item} maxLength={300} onChange={(e) => onChange(items.map((value, i) => (i === index ? e.target.value : value)))} />
+          <IconButton label="Remove" icon={<X />} onClick={() => onChange(items.filter((_, i) => i !== index))} />
+        </div>
+      ))}
+      {items.length < max && (
+        <div className="hub-extra-link hub-extra-link--single">
+          <Input
+            aria-label={`New ${label.toLowerCase()}`}
+            placeholder={placeholder}
+            value={next}
+            maxLength={300}
+            onChange={(e) => setNext(e.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && next.trim()) {
+                event.preventDefault();
+                onChange([...items, next.trim()]);
+                setNext("");
+              }
+            }}
+          />
+          <IconButton
+            label="Add"
+            icon={<Plus />}
+            disabled={!next.trim()}
+            onClick={() => {
+              onChange([...items, next.trim()]);
+              setNext("");
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

@@ -31,8 +31,11 @@ from app.db.models import (
     AuditEvent,
     Project,
     ProjectCollection,
+    ProjectCreator,
     ProjectMember,
     ProjectReport,
+    ProjectStatus,
+    ProjectTag,
     User,
 )
 from app.schemas.project import (
@@ -55,6 +58,7 @@ from app.services.media_service import delete_image
 from app.services.project_service import (
     MODERATE,
     TAXONOMY_MODELS,
+    TaxonomyModel,
     Viewer,
     _owners,
     collection_keys,
@@ -334,17 +338,26 @@ async def delete_collection(
 # Taxonomy ---------------------------------------------------------------------------------
 
 
-def _taxonomy(kind: str):
+def _taxonomy(kind: str) -> tuple[TaxonomyModel, int]:
     if kind not in TAXONOMY_MODELS:
         raise HTTPException(status_code=404, detail="Unknown taxonomy")
     return TAXONOMY_MODELS[kind]
+
+
+async def _taxonomy_item(
+    db: AsyncSession, model: TaxonomyModel, item_id: str
+) -> ProjectTag | ProjectCreator | ProjectStatus:
+    row = await db.get(model, item_id)
+    if not isinstance(row, ProjectTag | ProjectCreator | ProjectStatus):
+        raise HTTPException(status_code=404, detail="Not found")
+    return row
 
 
 @router.get("/project-taxonomy/{kind}", response_model=list[TaxonomyResponse])
 async def list_taxonomy(kind: str, db: AsyncSession = Depends(get_db)) -> list[TaxonomyResponse]:
     model, _ = _taxonomy(kind)
     usage = await taxonomy_usage(db, kind)
-    rows = (await db.scalars(select(model).order_by(func.lower(model.name)))).all()
+    rows = await db.execute(select(model.id, model.name).order_by(func.lower(model.name)))
     return [
         TaxonomyResponse(id=row.id, name=row.name, project_count=usage.get(row.id, 0))
         for row in rows
@@ -395,9 +408,7 @@ async def rename_taxonomy(
 ) -> TaxonomyResponse:
     actor = Viewer.of(actor)  # type: ignore[assignment]
     model, max_length = _taxonomy(kind)
-    row = await db.get(model, item_id)
-    if row is None:
-        raise HTTPException(status_code=404, detail="Not found")
+    row = await _taxonomy_item(db, model, item_id)
     if len(payload.name) > max_length:
         raise HTTPException(
             status_code=422, detail=f"Name must be {max_length} characters or fewer"
@@ -423,9 +434,7 @@ async def delete_taxonomy(
 ) -> None:
     actor = Viewer.of(actor)  # type: ignore[assignment]
     model, _ = _taxonomy(kind)
-    row = await db.get(model, item_id)
-    if row is None:
-        raise HTTPException(status_code=404, detail="Not found")
+    row = await _taxonomy_item(db, model, item_id)
     _audit(db, actor, f"project_{kind}.deleted", f"project_{kind}", row.id, row.name)
     await db.delete(row)
     await db.commit()

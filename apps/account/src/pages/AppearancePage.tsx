@@ -15,7 +15,7 @@ import {
   useToast,
 } from "@hungernet/ui";
 import { useEffect, useState, type CSSProperties } from "react";
-import { failure, type ProfileRecord } from "../lib";
+import { failure, useAccount, type ProfileRecord } from "../lib";
 
 type BannerMode = "default" | "image" | "gradient";
 
@@ -38,18 +38,7 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 
 export function AppearancePage() {
   usePageTitle("Appearance", "HungerNet Account");
-  const { client } = useAuth();
-  const [record, setRecord] = useState<ProfileRecord | null>(null);
-  const [loadError, setLoadError] = useState<unknown>(null);
-
-  const load = () => {
-    setLoadError(null);
-    client
-      .get<ProfileRecord>("/users/me")
-      .then(setRecord)
-      .catch((cause: unknown) => setLoadError(cause));
-  };
-  useEffect(load, [client]);
+  const { data: record, error: loadError, reload, setData: setRecord } = useAccount();
 
   return (
     <>
@@ -61,7 +50,7 @@ export function AppearancePage() {
         <ThemeSegmented />
       </SettingsSection>
       {loadError ? (
-        <ErrorState error={loadError} onRetry={load} bordered />
+        <ErrorState error={loadError} onRetry={() => void reload()} bordered />
       ) : record ? (
         <>
           <BannerSection

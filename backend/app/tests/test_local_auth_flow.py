@@ -1,8 +1,3 @@
-import base64
-import hashlib
-import hmac
-import struct
-import time
 from datetime import timedelta
 
 import pytest
@@ -31,17 +26,9 @@ from app.db.models import Role, User, UserRole
 from app.schemas.auth import CredentialsRequest, MfaRequest, RegisterRequest
 from app.schemas.user import MfaDisableRequest
 from app.services.permission_service import PermissionService
+from app.tests.helpers import totp_code
 
 PASSWORD = "cobalt river lantern! 82"
-
-
-def _totp_code(secret: str) -> str:
-    key = base64.b32decode(secret + "=" * (-len(secret) % 8))
-    counter = int(time.time() // 30)
-    digest = hmac.new(key, struct.pack(">Q", counter), hashlib.sha1).digest()
-    offset = digest[-1] & 0x0F
-    value = struct.unpack(">I", digest[offset : offset + 4])[0] & 0x7FFFFFFF
-    return f"{value % 1_000_000:06d}"
 
 
 def _request(
@@ -147,13 +134,14 @@ async def test_optional_mfa_enrollment_and_sequential_login(
             MfaRequest(
                 identifier=credentials.identifier,
                 password=PASSWORD,
-                code=_totp_code(secret),
+                code=totp_code(secret),
             ),
             _request(origin),
             Response(),
             db,
         )
-        assert result == {"authenticated": True}
+        assert result["authenticated"] is True
+        assert len(result["recoveryCodes"]) == 10
         assert user.totp_enabled
 
         login_response = Response()
@@ -166,7 +154,7 @@ async def test_optional_mfa_enrollment_and_sequential_login(
             MfaRequest(
                 identifier=credentials.identifier,
                 password=PASSWORD,
-                code=_totp_code(secret),
+                code=totp_code(secret, steps=1),
             ),
             _request(origin),
             response,
@@ -212,7 +200,7 @@ async def test_optional_mfa_can_be_disabled_with_password_and_current_code() -> 
             MfaRequest(
                 identifier=user.username,
                 password=PASSWORD,
-                code=_totp_code(setup["setupSecret"]),
+                code=totp_code(setup["setupSecret"]),
             ),
             _request(),
             Response(),
@@ -222,7 +210,7 @@ async def test_optional_mfa_can_be_disabled_with_password_and_current_code() -> 
         await disable_current_user_mfa(
             MfaDisableRequest(
                 current_password=PASSWORD,
-                code=_totp_code(setup["setupSecret"]),
+                code=totp_code(setup["setupSecret"], steps=1),
             ),
             user,
             db,

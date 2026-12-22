@@ -1,4 +1,4 @@
-import { AccountMenu, HungerNetAuthCallback } from "@hungernet/auth";
+import { AccountMenu, HungerNetAuthCallback, PageBoundary } from "@hungernet/auth";
 import { Button, EcosystemFooter, GithubIcon, ModrinthIcon, NotFoundState, ScrollToTop, SiteHeader, YoutubeIcon } from "@hungernet/ui";
 import { Mail } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
@@ -56,13 +56,15 @@ export function App() {
       />
       <ScrollToTop />
       <main id="main" className="hn-site-main">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/projects" element={<Projects />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/contact" element={<Contact />} />
-          <Route path="*" element={<NotFoundState homeLabel="Back to iFamished" />} />
-        </Routes>
+        <PageBoundary>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/projects" element={<Projects />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="*" element={<NotFoundState homeLabel="Back to iFamished" />} />
+          </Routes>
+        </PageBoundary>
       </main>
       <EcosystemFooter
         current="ifamished"

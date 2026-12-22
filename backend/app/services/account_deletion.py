@@ -20,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import (
     AppRefreshToken,
     AuditEvent,
+    EmailMessage,
     OAuthTransaction,
     Project,
     ProjectMember,
@@ -28,6 +29,7 @@ from app.db.models import (
     User,
 )
 from app.services.media_service import delete_image
+from app.services.notifications import security_notice
 from app.services.permission_service import is_superuser, other_active_superusers
 
 
@@ -98,6 +100,12 @@ async def delete_account(db: AsyncSession, user: User, plan: DeletionPlan) -> No
     await db.execute(delete(OAuthTransaction).where(OAuthTransaction.user_id == user.id))
     await db.execute(
         update(AuditEvent).where(AuditEvent.actor_user_id == user.id).values(actor_user_id=None)
+    )
+    # The email log goes with the account, except the goodbye note itself.
+    await db.execute(delete(EmailMessage).where(EmailMessage.user_id == user.id))
+    await security_notice(db, user, "account_deleted", username=user.username)
+    await db.execute(
+        update(EmailMessage).where(EmailMessage.user_id == user.id).values(user_id=None)
     )
     db.add(
         AuditEvent(

@@ -1,10 +1,11 @@
-import { useAuth } from "@hungernet/auth";
+import { useApiQuery, useAuth } from "@hungernet/auth";
 import type { ProjectDetail, ProjectRelease, ReleaseChannel, Team } from "@hungernet/types";
 import {
   Badge,
   Button,
   Card,
   EmptyState,
+  ErrorState,
   Field,
   FileUpload,
   IconButton,
@@ -17,7 +18,7 @@ import {
   useToast,
 } from "@hungernet/ui";
 import { ArrowDown, ArrowUp, Download, Pencil, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { formatDate } from "../lib";
 import { CHANNEL_LABELS } from "./ProjectExtras";
@@ -148,19 +149,13 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
   const { client } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
-  const [releases, setReleases] = useState<ProjectRelease[] | null>(null);
+  const list = useApiQuery<ProjectRelease[]>(`/projects/${project.id}/releases/all`);
+  const releases = list.data;
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [draft, setDraft] = useState<ReleaseDraft>(blank);
   const [notesMode, setNotesMode] = useState<"write" | "preview">("write");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    client
-      .get<ProjectRelease[]>(`/projects/${project.id}/releases/all`)
-      .then(setReleases)
-      .catch(() => setReleases([]));
-  }, [client, project.id]);
 
   const start = (release?: ProjectRelease) => {
     setEditing(release ? release.id : "new");
@@ -192,7 +187,7 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
         editing === "new"
           ? await client.post<ProjectRelease>(`/projects/${project.id}/releases`, body)
           : await client.request<ProjectRelease>(`/projects/${project.id}/releases/${editing}`, { method: "PUT", body: JSON.stringify(body) });
-      setReleases((current) =>
+      list.setData((current) =>
         [...(current ?? []).filter((item) => item.id !== saved.id), saved].sort((a, b) => b.published_at.localeCompare(a.published_at)),
       );
       setEditing(null);
@@ -214,7 +209,7 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
     if (!ok) return;
     try {
       await client.delete(`/projects/${project.id}/releases/${release.id}`);
-      setReleases((current) => current?.filter((item) => item.id !== release.id) ?? null);
+      list.setData((current) => current?.filter((item) => item.id !== release.id));
       toast.success(`${release.version} deleted`);
     } catch (cause) {
       toast.error("Couldn't delete the release", message(cause, "Please try again."));
@@ -296,6 +291,7 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
           </Button>
         </div>
       )}
+      {list.error ? <ErrorState bordered error={list.error} onRetry={() => void list.reload()} /> : null}
       {releases && releases.length === 0 && !editing && <EmptyState bordered title="No releases yet" description="Publish one to start the changelog." />}
       {releases && releases.length > 0 && (
         <Card title="Changelog" flush>
@@ -331,19 +327,11 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
 export function TeamCard({ project, onChange }: { project: ProjectDetail; onChange: (p: ProjectDetail) => void }) {
   const { client } = useAuth();
   const toast = useToast();
-  const [teams, setTeams] = useState<Team[] | null>(null);
   const [busy, setBusy] = useState(false);
   const isOwner = project.viewer_role === "owner" || project.viewer_role === "moderator";
+  const teams = useApiQuery<Team[]>(isOwner ? "/teams/mine" : null);
 
-  useEffect(() => {
-    if (!isOwner) return;
-    client
-      .get<Team[]>("/teams/mine")
-      .then(setTeams)
-      .catch(() => setTeams([]));
-  }, [client, isOwner]);
-
-  const manageable = (teams ?? []).filter((team) => team.viewer_role === "owner" || team.viewer_role === "admin");
+  const manageable = (teams.data ?? []).filter((team) => team.viewer_role === "owner" || team.viewer_role === "admin");
   const value = project.team?.slug ?? "none";
 
   const change = async (next: string) => {
@@ -373,7 +361,7 @@ export function TeamCard({ project, onChange }: { project: ProjectDetail; onChan
       {isOwner ? (
         <div className="hn-cluster" style={{ flexWrap: "wrap" }}>
           <div style={{ flex: "1 1 14rem", maxWidth: "20rem" }}>
-            <Select aria-label="Team" value={value} onValueChange={(next) => void change(next)} disabled={busy || teams === null} options={options} />
+            <Select aria-label="Team" value={value} onValueChange={(next) => void change(next)} disabled={busy || teams.loading} options={options} />
           </div>
           <Button asChild variant="ghost" size="sm">
             <Link to="/me/teams">Your teams</Link>

@@ -3,15 +3,18 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints import (
+    account,
     admin,
     admin_projects,
     admin_user_reports,
     auth,
+    email_public,
     project_community,
     project_transfers,
     projects,
     public,
     teams,
+    telemetry,
     users,
 )
 from app.core.deps import get_db
@@ -33,6 +36,9 @@ async def ready_health(db: AsyncSession = Depends(get_db)) -> HealthResponse:
 
 router.include_router(auth.router)
 router.include_router(users.router)
+router.include_router(account.router)
+router.include_router(email_public.router)
+router.include_router(telemetry.router)
 router.include_router(public.router)
 # Before ``projects``: its catch-all ``GET /projects/{slug}`` would shadow ``/projects/pins``.
 router.include_router(project_community.router)

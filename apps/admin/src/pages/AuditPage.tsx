@@ -1,4 +1,4 @@
-import { useAuth } from "@hungernet/auth";
+import { useApiQuery } from "@hungernet/auth";
 import {
   Avatar,
   Button,
@@ -16,7 +16,7 @@ import {
 import { ScrollText, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { formatDateTime, relativeTime, useDebounced, useResource, type AuditEvent, type Page } from "../lib";
+import { formatDateTime, relativeTime, useDebounced, type AuditEvent, type Page, withQuery } from "../lib";
 
 const LIMIT = 50;
 const RANGES = [
@@ -39,7 +39,6 @@ function actionOptions(actions: string[]) {
 
 export function AuditPage() {
   usePageTitle("Audit log", "HungerNet Admin");
-  const { client } = useAuth();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
   const [actorDraft, setActorDraft] = useState(params.get("actor") ?? "");
@@ -69,15 +68,10 @@ export function AuditPage() {
     [range],
   );
 
-  const events = useResource(() => {
-    const search = new URLSearchParams({ limit: String(LIMIT), offset: String(offset) });
-    if (q) search.set("q", q);
-    if (actor) search.set("actor", actor);
-    if (action !== "all") search.set("action", action);
-    if (since) search.set("since", since);
-    if (target) search.set("target_id", target);
-    return client.get<Page<AuditEvent> & { actions: string[] }>(`/admin/audit-events?${search}`);
-  }, [client, q, actor, action, since, target, offset]);
+  const events = useApiQuery<Page<AuditEvent> & { actions: string[] }>(
+    withQuery("/admin/audit-events", { limit: LIMIT, offset, q, actor, action, since, target_id: target }),
+    { keepPrevious: true },
+  );
 
   useEffect(() => {
     if (events.data?.actions?.length) setKnownActions(events.data.actions);

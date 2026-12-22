@@ -48,7 +48,8 @@ OFFICIAL = "projects.official"
 # account, so this bounds what a single account can add.
 MAX_OWNED_PROJECTS = 50
 
-TAXONOMY_MODELS = {
+TaxonomyModel = type[ProjectTag] | type[ProjectCreator] | type[ProjectStatus]
+TAXONOMY_MODELS: dict[str, tuple[TaxonomyModel, int]] = {
     "tags": (ProjectTag, 40),
     "creators": (ProjectCreator, 80),
     "statuses": (ProjectStatus, 40),

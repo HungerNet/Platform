@@ -14,7 +14,7 @@ export type {
 } from "./AuthProvider";
 export { beginAuthorization, resolveAccountBaseUrl } from "./authorization";
 export { HungerNetAuthButtons, HungerNetAuthCallback } from "./AuthCallback";
-export { OAuthSignIn, SsoProviderButtons, useEnabledProviders } from "./OAuthSignIn";
+export { OAuthSignIn, SsoProviderButtons, useEnabledProviders, useSignInOptions } from "./OAuthSignIn";
 export type { OAuthSignInProps } from "./OAuthSignIn";
 export { AccountMenu } from "./AccountMenu";
 export type { AccountMenuProps } from "./AccountMenu";
@@ -22,3 +22,10 @@ export { isSsoProvider, PROVIDER_LABELS, ProviderIcon, SSO_PROVIDERS } from "./p
 export type { SsoProvider } from "./providers";
 export { startPresenceHeartbeat } from "./presence";
 export { isSudoRequired, SudoCancelledError, SudoProvider, useSudo } from "./Sudo";
+export { AppProviders, PageBoundary, startApp } from "./startApp";
+export type { StartAppOptions } from "./startApp";
+export { createQueryClient, QueryClientProvider, useApiQuery, useLoader, useRefresh } from "./query";
+export type { Loaded, LoaderOptions } from "./query";
+export { RecoveryCodes } from "./RecoveryCodes";
+export { EMPTY_SECOND_FACTOR, SecondFactorField, secondFactorBody, secondFactorReady } from "./SecondFactor";
+export type { SecondFactorValue } from "./SecondFactor";

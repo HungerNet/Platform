@@ -2272,7 +2272,7 @@
   /* Terms / privacy prompt for signed-in people (packages/auth/src/LegalBanner.tsx) */
   .hn-legal-banner {
     position: fixed;
-    z-index: var(--z-toast);
+    z-index: var(--z-banner); /* under dialogs, whose buttons it would cover */
     left: 0;
     right: 0;
     bottom: var(--space-4);
@@ -2319,7 +2319,14 @@
     display: flex;
     gap: var(--space-2);
   }
+  /* Room to scroll the end of the page out from under it. */
+  body:has(.hn-legal-banner) {
+    padding-bottom: 8rem;
+  }
   @media (max-width: 640px) {
+    body:has(.hn-legal-banner) {
+      padding-bottom: 13rem;
+    }
     .hn-legal-banner {
       grid-template-columns: auto 1fr;
       bottom: var(--space-3);
@@ -2356,6 +2363,29 @@
   .hn-auth-legal a,
   .hn-auth-terms a {
     color: var(--link);
+  }
+  /* Small link under a field: "Forgot your password?", "Use a recovery code". */
+  .hn-auth-switch {
+    align-self: flex-start;
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+    text-align: left;
+  }
+  .hn-auth-switch:hover {
+    color: var(--text);
+  }
+  .hn-recovery-codes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+    gap: var(--space-2) var(--space-4);
+    margin: 0;
+    padding: var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-sunken);
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    list-style: none;
   }
   .hn-auth-providers {
     display: grid;

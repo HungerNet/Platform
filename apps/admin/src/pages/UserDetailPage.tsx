@@ -1,5 +1,5 @@
 import { profileUrl } from "@hungernet/api-client";
-import { useAuth, useSudo } from "@hungernet/auth";
+import { useApiQuery, useAuth, useSudo } from "@hungernet/auth";
 import {
   Avatar,
   Badge,
@@ -27,7 +27,7 @@ import {
   useToast,
   type Column,
 } from "@hungernet/ui";
-import { ArrowUpRight, Ban, KeyRound, LogOut, MoreHorizontal, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowUpRight, Ban, KeyRound, LogOut, Mail, MoreHorizontal, RectangleEllipsis, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -36,7 +36,6 @@ import {
   relativeTime,
   SUPERUSER_ROLE,
   useHasPermission,
-  useResource,
   type AdminUserDetail,
   type AuditEvent,
   type Page,
@@ -45,8 +44,7 @@ import {
 
 export function UserDetailPage() {
   const { id = "" } = useParams();
-  const { client } = useAuth();
-  const user = useResource(() => client.get<AdminUserDetail>(`/admin/users/${encodeURIComponent(id)}`), [client, id]);
+  const user = useApiQuery<AdminUserDetail>(`/admin/users/${encodeURIComponent(id)}`);
   usePageTitle(user.data ? user.data.display_name : "User", "HungerNet Admin");
 
   if (user.error) {
@@ -133,6 +131,19 @@ function UserDetail({
     if (ok) toast.success("Two-factor authentication reset");
   };
 
+  const sendPasswordReset = async () => {
+    let sentTo = "";
+    const ok = await confirm({
+      title: "Send a password reset?",
+      description: `@${user.username} gets an email with a link to choose a new password. The current one keeps working until they do.`,
+      confirmLabel: "Send link",
+      onConfirm: async () => {
+        sentTo = (await withSudo(() => client.post<{ email: string }>(`${path}/password-reset`))).email;
+      },
+    });
+    if (ok) toast.success("Reset link sent", `To ${sentTo}.`);
+  };
+
   const remove = async () => {
     const ok = await confirm({
       title: `Delete @${user.username} permanently?`,
@@ -172,6 +183,7 @@ function UserDetail({
               </Badge>
             )}
             {user.totp_enabled && <Badge icon={<KeyRound />}>2FA</Badge>}
+            {user.email && !user.email_verified && <Badge>Email not confirmed</Badge>}
           </div>
         </div>
         <div className="hn-cluster">
@@ -186,6 +198,16 @@ function UserDetail({
               <MenuItem icon={<LogOut />} onSelect={() => void revokeSessions()}>
                 Sign out everywhere
               </MenuItem>
+              {user.email && (
+                <MenuItem icon={<RectangleEllipsis />} onSelect={() => void sendPasswordReset()}>
+                  Send password reset
+                </MenuItem>
+              )}
+              {user.email && can("admin.email.send") && (
+                <MenuItem icon={<Mail />} onSelect={() => navigate(`/email/compose?to=${encodeURIComponent(user.username)}`)}>
+                  Write an email
+                </MenuItem>
+              )}
               {user.totp_enabled && (
                 <MenuItem icon={<KeyRound />} onSelect={() => void resetMfa()}>
                   Reset 2FA
@@ -389,7 +411,7 @@ function AccessTab({ user, reload }: { user: AdminUserDetail; reload: () => void
   const toast = useToast();
   const can = useHasPermission();
   const canAssign = can("admin.roles.manage");
-  const roles = useResource(() => client.get<Role[]>("/admin/roles"), [client]);
+  const roles = useApiQuery<Role[]>("/admin/roles");
   const [busy, setBusy] = useState<string | null>(null);
 
   const toggle = async (role: Role, assigned: boolean) => {
@@ -514,11 +536,7 @@ function SessionsTab({ user }: { user: AdminUserDetail }) {
 }
 
 function ActivityTab({ user }: { user: AdminUserDetail }) {
-  const { client } = useAuth();
-  const events = useResource(
-    () => client.get<Page<AuditEvent>>(`/admin/audit-events?limit=50&target_id=${encodeURIComponent(user.id)}`),
-    [client, user.id],
-  );
+  const events = useApiQuery<Page<AuditEvent>>(`/admin/audit-events?limit=50&target_id=${encodeURIComponent(user.id)}`);
   if (events.error) return <ErrorState bordered error={events.error} onRetry={() => void events.reload()} />;
   const columns: Column<AuditEvent>[] = [
     { key: "when", header: "When", cell: (event) => <span title={formatDateTime(event.created_at)}>{relativeTime(event.created_at)}</span> },

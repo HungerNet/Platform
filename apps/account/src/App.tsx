@@ -1,5 +1,5 @@
 import { hubUrl, profileUrl } from "@hungernet/api-client";
-import { AccountMenu, useAuth } from "@hungernet/auth";
+import { AccountMenu, PageBoundary, useAuth } from "@hungernet/auth";
 import {
   AppShell,
   HungerNetLogo,
@@ -9,15 +9,29 @@ import {
   ThemeToggle,
   type SidebarSection,
 } from "@hungernet/ui";
-import { AppWindow, ArrowUpRight, Fingerprint, MonitorSmartphone, Palette, UserRound } from "lucide-react";
+import { AppWindow, ArrowUpRight, Bell, Fingerprint, MonitorSmartphone, Palette, UserRound } from "lucide-react";
+import type { ComponentType } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { VerifyEmailBanner } from "./components/VerifyEmailBanner";
 import { AppearancePage } from "./pages/AppearancePage";
 import { AuthorizePage } from "./pages/AuthorizePage";
 import { ConnectedAppsPage } from "./pages/ConnectedAppsPage";
+import { NotificationsPage } from "./pages/NotificationsPage";
+import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordResetPages";
 import { ProfilePage } from "./pages/ProfilePage";
 import { SecurityPage } from "./pages/SecurityPage";
 import { SessionsPage } from "./pages/SessionsPage";
 import { SignInPage } from "./pages/SignInPage";
+import { UnsubscribePage } from "./pages/UnsubscribePage";
+import { VerifyEmailPage } from "./pages/VerifyEmailPage";
+
+/** Work signed in or out: what emailed links open. */
+const PUBLIC_PAGES: Record<string, ComponentType> = {
+  "/forgot-password": ForgotPasswordPage,
+  "/reset-password": ResetPasswordPage,
+  "/verify-email": VerifyEmailPage,
+  "/unsubscribe": UnsubscribePage,
+};
 
 const SECTIONS: SidebarSection[] = [
   {
@@ -25,6 +39,7 @@ const SECTIONS: SidebarSection[] = [
     items: [
       { to: "/profile", label: "Profile", icon: <UserRound /> },
       { to: "/appearance", label: "Appearance", icon: <Palette /> },
+      { to: "/notifications", label: "Email notifications", icon: <Bell /> },
     ],
   },
   {
@@ -70,18 +85,22 @@ function AccountShell() {
       }
     >
       <ScrollToTop />
-      <Routes>
-        <Route path="/" element={<Navigate to="/profile" replace />} />
-        <Route path="/profile" element={<ProfilePage />} />
-        <Route path="/appearance" element={<AppearancePage />} />
-        <Route path="/security" element={<SecurityPage />} />
-        <Route path="/sessions" element={<SessionsPage />} />
-        <Route path="/devices" element={<Navigate to="/sessions" replace />} />
-        <Route path="/apps" element={<ConnectedAppsPage />} />
-        <Route path="/signin" element={<Navigate to="/profile" replace />} />
-        <Route path="/register" element={<Navigate to="/profile" replace />} />
-        <Route path="*" element={<NotFoundState homeTo="/profile" homeLabel="Back to settings" />} />
-      </Routes>
+      <VerifyEmailBanner />
+      <PageBoundary>
+        <Routes>
+          <Route path="/" element={<Navigate to="/profile" replace />} />
+          <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/appearance" element={<AppearancePage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/security" element={<SecurityPage />} />
+          <Route path="/sessions" element={<SessionsPage />} />
+          <Route path="/devices" element={<Navigate to="/sessions" replace />} />
+          <Route path="/apps" element={<ConnectedAppsPage />} />
+          <Route path="/signin" element={<Navigate to="/profile" replace />} />
+          <Route path="/register" element={<Navigate to="/profile" replace />} />
+          <Route path="*" element={<NotFoundState homeTo="/profile" homeLabel="Back to settings" />} />
+        </Routes>
+      </PageBoundary>
     </AppShell>
   );
 }
@@ -90,6 +109,8 @@ export function App() {
   const { status } = useAuth();
   const location = useLocation();
 
+  const PublicPage = PUBLIC_PAGES[location.pathname];
+  if (PublicPage) return <PublicPage />;
   if (location.pathname === "/authorize") return <AuthorizePage />;
   if (status === "loading") return <LoadingState page label="Loading your account…" />;
   if (status !== "authenticated") {
