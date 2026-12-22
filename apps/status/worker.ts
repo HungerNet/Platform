@@ -4,12 +4,14 @@
  *
  * - `scheduled` (the Cron Trigger) asks the one `StatusMonitor` object to run the checks
  * - `StatusMonitor` runs them and stores the results
+ * - when something goes down or comes back, it writes to the addresses in `ALERT_TO`
  * - `GET /status.json` is what the page reads; everything else is the page
  *
  * See docs/status.md.
  */
 import { connect } from "cloudflare:sockets";
 import { DurableObject } from "cloudflare:workers";
+import { NO_ALERTS, recipientsIn, sendAlerts, type AlertState } from "./monitor/alerts";
 import { checkAll } from "./monitor/checks";
 import { EMPTY, record } from "./monitor/history";
 import { COMPONENTS, type StatusData } from "./src/data";
@@ -17,9 +19,14 @@ import { COMPONENTS, type StatusData } from "./src/data";
 interface Environment {
   ASSETS: Fetcher;
   MONITOR: DurableObjectNamespace<StatusMonitor>;
+  EMAIL: SendEmail;
+  /** Who gets the outage emails. A secret, because the repository is public; without it there are none. */
+  ALERT_TO?: string;
+  ALERT_FROM: string;
 }
 
 const KEY = "status";
+const ALERTS_KEY = "alerts";
 /** Seconds an answer may be reused. New results come once a minute. */
 const FRESH_SECONDS = 20;
 
@@ -36,7 +43,20 @@ export class StatusMonitor extends DurableObject<Environment> {
 
   private async round(): Promise<void> {
     const results = await checkAll(COMPONENTS, { fetch: (url, init) => fetch(url, init), connect });
-    this.ctx.storage.kv.put(KEY, record(this.read(), results, Date.now()));
+    const data = record(this.read(), results, Date.now());
+    this.ctx.storage.kv.put(KEY, data);
+    try {
+      await this.alert(data);
+    } catch (error) {
+      console.error("alerts_failed", error);
+    }
+  }
+
+  private async alert(data: StatusData): Promise<void> {
+    const before = this.ctx.storage.kv.get<AlertState>(ALERTS_KEY) ?? NO_ALERTS;
+    const from = { name: "HungerNet status", email: this.env.ALERT_FROM };
+    const after = await sendAlerts(before, recipientsIn(this.env.ALERT_TO), data, (to, mail) => this.env.EMAIL.send({ from, to, ...mail }), Date.now());
+    if (JSON.stringify(after) !== JSON.stringify(before)) this.ctx.storage.kv.put(ALERTS_KEY, after);
   }
 
   read(): StatusData {

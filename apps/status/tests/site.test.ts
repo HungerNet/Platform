@@ -24,6 +24,14 @@ describe("the site", () => {
     expect(read("package.json")).not.toContain("@hungernet/auth");
   });
 
+  it("names nobody who gets the outage emails", () => {
+    // The repository is public, so the addresses are in a secret.
+    const config = read("wrangler.jsonc");
+    expect(config).not.toContain('"ALERT_TO"');
+    expect(config.match(/[\w.+-]+@[\w-]+\.[\w.]+/g)).toEqual(["status@hungernet.dev"]);
+    expect(config).not.toContain("destination_address");
+  });
+
   it("starts in the platform theme and can be found by search engines", () => {
     expect(read("index.html")).toMatch(/data-site="status" data-theme="platform" data-mode="dark"/);
     expect(read("public/robots.txt")).toContain("Sitemap: https://status.hungernet.dev/sitemap.xml");

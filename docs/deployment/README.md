@@ -46,7 +46,7 @@ The built sites contain no secrets. Each Worker except status has one, `API_PROX
 Its Worker has to be created once. In the Cloudflare dashboard, in the account that has hungernet.dev:
 
 1. **Workers & Pages** → **Create application** → **GitHub** → this repository.
-2. Name `status`, production branch `master`, root directory `apps/status`, build command `pnpm build`, deploy command `npx wrangler deploy`. No variables or secrets.
+2. Name `status`, production branch `master`, root directory `apps/status`, build command `pnpm build`, deploy command `npx wrangler deploy`. No variables or secrets are needed; `ALERT_TO` [turns on outage emails](../status.md#outage-emails).
 3. **Save and Deploy**. This also creates the domain status.hungernet.dev, the storage and the Cron Trigger from `apps/status/wrangler.jsonc`.
 
 Cloudflare can take up to 15 minutes to start the Cron Trigger. Until then the page says that the first check hasn't run yet. From then on every push to `master` deploys it, like the other sites. Running *Deploy sites* for `status` creates it too, but then later pushes don't deploy it until the repository is connected.

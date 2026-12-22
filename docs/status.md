@@ -18,9 +18,30 @@ Browser ─► GET /status.json ─► the Worker's cache (20 s) ─► StatusMo
 
 The checks take a visitor's way through Cloudflare (`global_fetch_strictly_public`), so a broken DNS record or certificate also shows up.
 
+## Outage emails
+
+The Worker writes to you when something has been down for 3 minutes, and again when it has worked for 5 minutes. A restart is shorter than that and sends nothing. Something that keeps failing and recovering counts as one outage, and everything that happens at the same time comes in one email. It doesn't use the platform's own email, which is off when the API is.
+
+They are off until the secret `ALERT_TO` says who gets them:
+
+1. Cloudflare → **Compute** → **Email Service** → **Email Sending**: `hungernet.dev` has to be listed there. If it isn't, select **Onboard Domain**, choose it, then **Done**. Its DNS records take 5 to 15 minutes.
+2. On the Workers Free plan, also add your address under **Email Service** → **Email Routing** → **Destination Addresses**, and select **Verify email address** in the email from Cloudflare. Workers Paid can write to any address.
+3. **Workers & Pages** → `status` → **Settings** → **Variables and Secrets** → **Add**. Type **Secret**, name `ALERT_TO`, value your address (or several, with commas between them). **Deploy**.
+
+"Outage emails are on" arrives within a few minutes. If it doesn't, the Worker's **Logs** have `alert_email_failed` with Cloudflare's code. It tries again every 5 minutes.
+
+| Code | What to do |
+| --- | --- |
+| `E_SENDER_DOMAIN_NOT_AVAILABLE`, `E_SENDER_DOMAIN_NOT_CONFIGURED`, `E_EMAIL_SENDING_NOT_READY` | Step 1, or wait until the domain's DNS records are confirmed |
+| `E_RECIPIENT_NOT_ALLOWED`, `E_RECIPIENT_PLAN_RESTRICTED` | Step 2 |
+
+Use the type Secret: the next deployment removes plain variables added in the dashboard, and the address doesn't belong in this public repository. The sender is `ALERT_FROM` in `apps/status/wrangler.jsonc`. To stop the emails, delete the secret.
+
+What the monitor remembers for this (who was told that it's on, and which outages it wrote about) is stored next to the results and isn't in `/status.json`. If Cloudflare itself is down, or the Worker doesn't run, no email comes.
+
 ## What is stored
 
-One record in the Durable Object: per component and day (UTC) the number of checks, failures and total answer time, plus the last 200 outages. Everything older than 90 days is dropped with the next round. Nothing about visitors is stored. It's not in the API's backups; losing it only loses the history.
+One public record in the Durable Object: per component and day (UTC) the number of checks, failures and total answer time, plus the last 200 outages. Everything older than 90 days is dropped with the next round. Nothing about visitors is stored. It's not in the API's backups; losing it only loses the history.
 
 Changing a component's `id` starts its history over.
 
@@ -48,6 +69,8 @@ pnpm --filter @hungernet/status build
 pnpm --filter @hungernet/admin exec wrangler dev --config ../status/wrangler.jsonc --port 8791
 curl "http://localhost:8791/cdn-cgi/local/scheduled"     # one round; there is no clock locally
 ```
+
+Emails aren't sent locally. With `--var ALERT_TO:you@example.com` on the `wrangler dev` command, it prints them.
 
 Then open <http://localhost:8791>, or start the dev server with `STATUS_PROXY_TARGET=http://localhost:8791`. After building again, restart `wrangler dev`.
 

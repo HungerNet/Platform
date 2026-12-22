@@ -5,7 +5,7 @@ status.hungernet.dev: what works right now, and the last 90 days. Its own Worker
 | Path | What |
 | --- | --- |
 | `worker.ts` | Cron Trigger, the `StatusMonitor` Durable Object, `/status.json` |
-| `monitor/` | The checks, the Minecraft ping, and adding a round to the record |
+| `monitor/` | The checks, the Minecraft ping, adding a round to the record, and the outage emails |
 | `src/data.ts` | The list of what's checked, and the shape of `/status.json` |
 | `src/` | The page |
 

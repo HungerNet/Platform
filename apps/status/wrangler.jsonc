@@ -23,6 +23,9 @@
   // Where the results are kept: one object with its own small database.
   "durable_objects": { "bindings": [{ "name": "MONITOR", "class_name": "StatusMonitor" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["StatusMonitor"] }],
+  // Emails about outages, to the addresses in the secret ALERT_TO (docs/status.md).
+  "send_email": [{ "name": "EMAIL" }],
+  "vars": { "ALERT_FROM": "status@hungernet.dev" },
   // The checks take the same way as a visitor's request, also to other hungernet.dev hosts.
   "compatibility_flags": ["global_fetch_strictly_public"]
 }
