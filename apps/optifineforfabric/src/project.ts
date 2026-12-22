@@ -6,7 +6,7 @@ import {
   type ModrinthProject,
   type ModrinthVersion,
 } from "@hungernet/api-client";
-import { useEffect, useState } from "react";
+import { useLoader } from "@hungernet/auth";
 
 export const PROJECT_SLUG = "optifine-for-fabric";
 export const MODRINTH_URL = "https://modrinth.com/modpack/optifine-for-fabric";
@@ -17,34 +17,25 @@ export { getPackVersion };
 
 export type Loadable<T> = { data?: T; error?: unknown };
 
-function useAsync<T>(load: () => Promise<T>, deps: unknown[]): Loadable<T> & { retry: () => void } {
-  const [state, setState] = useState<Loadable<T>>({});
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    setState({});
-    load()
-      .then((data) => !cancelled && setState({ data }))
-      .catch((error: unknown) => !cancelled && setState({ error }));
-    return () => {
-      cancelled = true;
-    };
-  }, [...deps, attempt]);
-  return { ...state, retry: () => setAttempt((n) => n + 1) };
+/** Releases don't come out by the minute, and Modrinth limits how often it may be asked. */
+const FRESH_FOR_MS = 5 * 60_000;
+
+function useModrinth<T>(key: string[], load: () => Promise<T>) {
+  const { data, error, reload } = useLoader(["modrinth", PROJECT_SLUG, ...key], load, { staleTime: FRESH_FOR_MS });
+  return { data, error, retry: () => void reload() };
 }
 
-export const useProject = () => useAsync<ModrinthProject>(() => fetchModrinthProject(PROJECT_SLUG), []);
+export const useProject = () => useModrinth<ModrinthProject>(["project"], () => fetchModrinthProject(PROJECT_SLUG));
 
+/** Every version, newest first. */
 export const useVersions = () =>
-  useAsync<ModrinthVersion[]>(
-    () =>
-      fetchModrinthProjectVersions(PROJECT_SLUG).then((list) =>
-        [...list].sort((a, b) => new Date(b.date_published ?? 0).getTime() - new Date(a.date_published ?? 0).getTime()),
-      ),
-    [],
-  );
+  useModrinth<ModrinthVersion[]>(["versions"], async () => {
+    const list = await fetchModrinthProjectVersions(PROJECT_SLUG);
+    return [...list].sort((a, b) => new Date(b.date_published ?? 0).getTime() - new Date(a.date_published ?? 0).getTime());
+  });
 
-export const useVersion = (id: string) => useAsync<ModrinthVersion>(() => fetchModrinthProjectVersion(PROJECT_SLUG, id), [id]);
+export const useVersion = (id: string) =>
+  useModrinth<ModrinthVersion>(["version", id], () => fetchModrinthProjectVersion(PROJECT_SLUG, id));
 
 /** "4.1-beta.1" → "Beta 1"; falls back to Modrinth's version_type. */
 export function channelLabel(version: ModrinthVersion): string {

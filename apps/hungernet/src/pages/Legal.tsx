@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 // When either changes significantly, update its date here and its version in
 // backend/app/core/legal.py: signed-in people are then asked again (see LegalBanner).
 const TERMS_EFFECTIVE = "December 20, 2026";
-const PRIVACY_EFFECTIVE = "December 20, 2026";
+const PRIVACY_EFFECTIVE = "December 21, 2026";
 const CONTACT = "support@hungernet.dev";
 
 const SITES = [
@@ -77,7 +77,7 @@ export function PrivacyPolicy() {
         <li>We have no analytics, advertising or tracking cookies, and we don't sell or share your information for advertising.</li>
         <li>Our cookies keep you signed in, protect your account and remember your light or dark mode choice. That's all they do.</li>
         <li>
-          You can delete your account yourself at any time. Email {CONTACT} and we'll send you a copy of your data or correct it.
+          You can download a copy of your data or delete your account yourself at any time.
         </li>
       </ul>
 
@@ -142,6 +142,15 @@ export function PrivacyPolicy() {
           address over a 60-second window. That count is temporary, and we don't store IP addresses with your account. Our own server
           logs record which page was requested, the result and how long it took, but not your IP address.
         </li>
+        <li>
+          <strong>Emails we send you:</strong> the address, the subject, when it was sent and whether it arrived. We erase what the
+          message said once it has been sent.
+        </li>
+        <li>
+          <strong>Error reports:</strong> when a page or our server hits an unexpected problem, we record what went wrong, which page it
+          happened on, and the kind of browser and operating system. Reports aren't linked to your account, and we remove email
+          addresses, IP addresses and sign-in tokens from them.
+        </li>
       </ul>
       <p>We don't collect payment details, precise location, government ID numbers or any other sensitive personal information.</p>
 
@@ -154,6 +163,11 @@ export function PrivacyPolicy() {
           activity log.
         </li>
         <li>To review reports and enforce the <Link to="/terms">terms</Link>.</li>
+        <li>
+          To email you about your account: confirming your address, resetting your password, codes, security notices and, unless you turn
+          them off, new sign-ins and activity on your projects and teams. We don't send marketing.
+        </li>
+        <li>To find and fix problems with the sites.</li>
         <li>To answer you when you contact us.</li>
       </ul>
       <p>
@@ -164,8 +178,8 @@ export function PrivacyPolicy() {
           <strong>Providing the service you asked for:</strong> your account, profile and content.
         </li>
         <li>
-          <strong>Our legitimate interest in keeping the sites secure and free of abuse:</strong> rate limits, the activity log and
-          moderation.
+          <strong>Our legitimate interest in keeping the sites secure and free of abuse:</strong> rate limits, the activity log,
+          security emails, error reports, backups and moderation.
         </li>
       </ul>
 
@@ -207,7 +221,8 @@ export function PrivacyPolicy() {
       <ul>
         <li>
           <strong>Cloudflare</strong> hosts our websites and passes your requests to our API. Like any web host, it handles your IP
-          address and browser details to deliver pages, and it keeps request logs for a limited time.
+          address and browser details to deliver pages, and it keeps request logs for a limited time. It also delivers the emails we send
+          you, so it handles your email address and the message, and may store our encrypted backups.
         </li>
         <li>
           <strong>Our server host</strong> runs the API and stores the database and uploaded images, on servers in the United States.
@@ -237,6 +252,8 @@ export function PrivacyPolicy() {
       <ul>
         <li>Every connection to our sites is encrypted with HTTPS.</li>
         <li>Passwords and sign-in tokens are stored only as hashes.</li>
+        <li>Repeated wrong passwords or codes lock sign-in to that account for a while.</li>
+        <li>Backups are encrypted.</li>
         <li>Sign-in cookies can't be read by scripts on the page.</li>
         <li>Sensitive changes ask you to confirm your identity again.</li>
         <li>Only HungerNet administrators can see account data, and what they change is recorded.</li>
@@ -265,15 +282,28 @@ export function PrivacyPolicy() {
         may still mention your username. Moderators can also delete an account that breaks the <Link to="/terms">terms</Link>.
       </p>
 
+      <p>Some things we keep for a set time:</p>
+      <ul>
+        <li>
+          The record of emails we sent: 30 days. If an address turns out not to exist, we keep it on a list so we don't write to it again.
+        </li>
+        <li>Error reports: 90 days after the problem last happened.</li>
+        <li>
+          Backups: about 30 days. They're encrypted and used only to recover from a failure, so a deleted account can stay in a backup
+          until that backup is removed.
+        </li>
+      </ul>
+
       <h2 id="rights">Your choices and rights</h2>
       <p>
         You can change most of your information yourself in <a href={settingsUrl("profile")}>Account settings</a>: your profile, privacy
-        switches, online status, sessions and linked sign-in services. You can also{" "}
+        switches, online status, optional emails, sessions and linked sign-in services. You can also{" "}
+        <a href={`${settingsUrl("security")}#data`}>download a copy of your data</a> as a zip of JSON files and images, or{" "}
         <a href={`${settingsUrl("security")}#delete`}>delete your account</a> there.
       </p>
       <p>For anything else, email <Mail />. You can ask us to:</p>
       <ul>
-        <li>tell you what personal information we hold about you and send you a copy in a machine-readable format;</li>
+        <li>tell you what personal information we hold about you, or send you a copy if you can't download it yourself;</li>
         <li>correct anything that's wrong;</li>
         <li>delete your account or particular information, if you can't do it yourself;</li>
         <li>stop or limit a particular use of your information, or object to it.</li>

@@ -8,15 +8,12 @@ import {
   fetchTeamsOf,
   settingsUrl,
 } from "@hungernet/api-client";
-import { useAuth } from "@hungernet/auth";
+import { useApiQuery, useAuth, useLoader } from "@hungernet/auth";
 import type {
-  ActivityItem,
   FollowState,
   ProfileLink,
-  ProfilePerson,
   ProjectSummary,
   PublicProfile,
-  Team,
   UserReportReason,
 } from "@hungernet/types";
 import {
@@ -64,7 +61,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { formatDate } from "../lib";
 import { ActivityList } from "./Activity";
@@ -129,46 +126,23 @@ export function UserProfile() {
   const { username = "" } = useParams();
   const { user } = useAuth();
   const [search, setSearch] = useSearchParams();
-  const [profile, setProfile] = useState<PublicProfile | null>(null);
-  const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
-  const [pinned, setPinned] = useState<ProjectSummary[]>([]);
-  const [starred, setStarred] = useState<ProjectSummary[]>([]);
-  const [teams, setTeams] = useState<Team[]>([]);
-  const [activity, setActivity] = useState<ActivityItem[] | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [attempt, setAttempt] = useState(0);
+  const { data: profile, error, reload } = useLoader(["profile", username], (signal) => fetchPublicProfile(username, signal));
+  // The rest is extra: when a part can't be loaded, it's left out.
+  const owned = useLoader(["projects", { owner: username }], (signal) => fetchProjects({ owner: username }, signal));
+  const recent = useLoader(["profile-activity", username], (signal) => fetchProfileActivity(username, 20, signal));
+  const projects = owned.data ?? (owned.error ? [] : null);
+  const activity = recent.data ?? (recent.error ? [] : null);
+  const pinned = useLoader(["projects", { pinned_by: username }], (signal) => fetchProjects({ pinned_by: username }, signal)).data ?? [];
+  // These two come back empty when the person hides them.
+  const starred =
+    useLoader(["projects", { starred_by: username }], (signal) => fetchProjects({ starred_by: username, sort: "stars" }, signal)).data ?? [];
+  const teams = useLoader(["teams-of", username], (signal) => fetchTeamsOf(username, signal)).data ?? [];
   usePageTitle(profile ? `${profile.display_name} (@${profile.username})` : "Profile", "HungerNet");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const quiet = () => undefined;
-    setProfile(null);
-    setProjects(null);
-    setActivity(null);
-    setError(null);
-    setPinned([]);
-    setStarred([]);
-    setTeams([]);
-    fetchPublicProfile(username, controller.signal)
-      .then(setProfile)
-      .catch((cause: unknown) => !controller.signal.aborted && setError(cause));
-    fetchProjects({ owner: username }, controller.signal)
-      .then(setProjects)
-      .catch(() => !controller.signal.aborted && setProjects([]));
-    fetchProjects({ pinned_by: username }, controller.signal).then(setPinned).catch(quiet);
-    // Both come back empty when the person hides them.
-    fetchProjects({ starred_by: username, sort: "stars" }, controller.signal).then(setStarred).catch(quiet);
-    fetchTeamsOf(username, controller.signal).then(setTeams).catch(quiet);
-    fetchProfileActivity(username, 20, controller.signal)
-      .then(setActivity)
-      .catch(() => !controller.signal.aborted && setActivity([]));
-    return () => controller.abort();
-  }, [username, attempt]);
 
   if (error instanceof ApiClientError && error.status === 404) {
     return <NotFoundState title="User not found" description={`There's no HungerNet account called @${username}.`} />;
   }
-  if (error) return <ErrorState page error={error} onRetry={() => setAttempt((n) => n + 1)} />;
+  if (error) return <ErrorState page error={error} onRetry={() => void reload()} />;
 
   const isSelf = !!user && user.username === profile?.username;
   const canManage = !!profile && !!user?.permissions?.includes("admin.users.read");
@@ -477,16 +451,12 @@ function PeopleDialog({
   direction: "followers" | "following" | null;
   onClose: () => void;
 }) {
-  const [people, setPeople] = useState<ProfilePerson[] | null>(null);
-  useEffect(() => {
-    if (!direction) return;
-    const controller = new AbortController();
-    setPeople(null);
-    fetchFollowers(username, direction, controller.signal)
-      .then(setPeople)
-      .catch(() => !controller.signal.aborted && setPeople([]));
-    return () => controller.abort();
-  }, [username, direction]);
+  const list = useLoader(
+    ["people", username, direction],
+    (signal) => fetchFollowers(username, direction ?? "followers", signal),
+    { enabled: direction !== null },
+  );
+  const people = list.data;
 
   return (
     <Dialog
@@ -495,7 +465,9 @@ function PeopleDialog({
       title={direction === "following" ? "Following" : "Followers"}
       size="sm"
     >
-      {!people ? (
+      {list.error ? (
+        <ErrorState error={list.error} onRetry={() => void list.reload()} />
+      ) : !people ? (
         <LoadingState />
       ) : people.length === 0 ? (
         <p className="hn-subtle">{direction === "following" ? "Not following anyone yet." : "No followers yet."}</p>
@@ -523,25 +495,17 @@ function PeopleDialog({
 function FollowButton({ username }: { username: string }) {
   const { user, client } = useAuth();
   const toast = useToast();
-  const [state, setState] = useState<FollowState | null>(null);
   const [busy, setBusy] = useState(false);
   const path = `/public/users/${encodeURIComponent(username)}/follow`;
+  const follow = useApiQuery<FollowState>(user ? path : null);
 
-  useEffect(() => {
-    if (!user) return;
-    const controller = new AbortController();
-    client
-      .get<FollowState>(path, { signal: controller.signal })
-      .then(setState)
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [user, client, path]);
+  const following = Boolean(follow.data?.following);
 
   const toggle = async () => {
     if (!user) return signIn();
     setBusy(true);
     try {
-      setState(await client.request<FollowState>(path, { method: state?.following ? "DELETE" : "PUT" }));
+      follow.setData(await client.request<FollowState>(path, { method: following ? "DELETE" : "PUT" }));
     } catch (cause) {
       toast.error("Couldn't update follow", cause instanceof Error ? cause.message : undefined);
     } finally {
@@ -549,7 +513,6 @@ function FollowButton({ username }: { username: string }) {
     }
   };
 
-  const following = !!state?.following;
   return (
     <Button
       variant={following ? "secondary" : "primary"}

@@ -93,6 +93,14 @@ class UserPermission(Base):
 class RolePermission(Base):
     __table__ = role_permissions
 
+    if TYPE_CHECKING:
+        role_id: Mapped[str]
+        permission_id: Mapped[str]
+
 
 class UserRole(Base):
     __table__ = user_roles
+
+    if TYPE_CHECKING:
+        user_id: Mapped[str]
+        role_id: Mapped[str]

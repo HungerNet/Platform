@@ -1,6 +1,6 @@
-import { fetchCollectionProjects, fetchDirectoryMeta, fetchProjects, projectPath } from "@hungernet/api-client";
-import { useAuth } from "@hungernet/auth";
-import type { DirectoryMeta, ProjectCategory, ProjectSummary } from "@hungernet/types";
+import { fetchCollectionProjects, fetchProjects, projectPath } from "@hungernet/api-client";
+import { useAuth, useLoader } from "@hungernet/auth";
+import type { ProjectCategory, ProjectSummary } from "@hungernet/types";
 import {
   Aurora,
   Button,
@@ -23,9 +23,9 @@ import {
   Server,
   Wrench,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { canCreateProjects } from "../lib";
+import { canCreateProjects, useDirectoryMeta } from "../lib";
 
 export const CATEGORY_ICONS: Record<ProjectCategory, ReactNode> = {
   mod: <Blocks />,
@@ -37,23 +37,6 @@ export const CATEGORY_ICONS: Record<ProjectCategory, ReactNode> = {
   website: <Globe />,
   other: <Package />,
 };
-
-function useLoad<T>(load: (signal: AbortSignal) => Promise<T>) {
-  const [data, setData] = useState<T | undefined>();
-  const [error, setError] = useState<unknown>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setError(null);
-    load(controller.signal)
-      .then(setData)
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setError(cause);
-      });
-    return () => controller.abort();
-  }, [attempt]);
-  return { data, error, retry: () => setAttempt((n) => n + 1) };
-}
 
 export function CardGridSkeleton({ count = 6 }: { count?: number }) {
   return (
@@ -90,9 +73,9 @@ export function Home() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [query, setQuery] = useState("");
-  const featured = useLoad((signal) => fetchCollectionProjects("hungernet", signal));
-  const recent = useLoad((signal) => fetchProjects({ sort: "updated" }, signal));
-  const meta = useLoad<DirectoryMeta>((signal) => fetchDirectoryMeta(signal));
+  const featured = useLoader(["collection", "hungernet"], (signal) => fetchCollectionProjects("hungernet", signal));
+  const recent = useLoader(["projects", { sort: "updated" }], (signal) => fetchProjects({ sort: "updated" }, signal));
+  const meta = useDirectoryMeta();
 
   const search = (event: FormEvent) => {
     event.preventDefault();
@@ -150,7 +133,7 @@ export function Home() {
           </Button>
         </div>
         {featured.error ? (
-          <ErrorState bordered error={featured.error} onRetry={featured.retry} title="Couldn't load featured projects" />
+          <ErrorState bordered error={featured.error} onRetry={() => void featured.reload()} title="Couldn't load featured projects" />
         ) : !featured.data ? (
           <CardGridSkeleton />
         ) : featured.data.length === 0 ? (

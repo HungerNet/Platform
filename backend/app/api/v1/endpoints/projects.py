@@ -69,6 +69,7 @@ from app.schemas.project import (
 from app.services.media_service import delete_image, read_upload, write_image
 from app.services.project_service import (
     MAX_OWNED_PROJECTS,
+    TaxonomyModel,
     Viewer,
     apply_listing,
     apply_state,
@@ -164,9 +165,9 @@ async def directory_meta(db: AsyncSession = Depends(get_db)) -> DirectoryMetaRes
     )
     counts = dict(category_rows.all())
 
-    async def taxonomy(kind: str, model: type) -> list[TaxonomyResponse]:
+    async def taxonomy(kind: str, model: TaxonomyModel) -> list[TaxonomyResponse]:
         usage = await taxonomy_usage(db, kind)
-        rows = (await db.scalars(select(model).order_by(func.lower(model.name)))).all()
+        rows = await db.execute(select(model.id, model.name).order_by(func.lower(model.name)))
         return [
             TaxonomyResponse(id=row.id, name=row.name, project_count=usage.get(row.id, 0))
             for row in rows

@@ -6,6 +6,7 @@ Monorepo for the HungerNet sites, the shared Account (sign-in) and Admin apps, s
 apps/       account · admin · hungernet · ifamished · hungersmp · optifineforfabric · vigilclient
 packages/   api-client · auth · ui · styles · types · config-*
 backend/    FastAPI API (PostgreSQL, Redis)
+e2e/        Browser journeys (Playwright)
 infra/      Docker Compose + Caddy for VPS deployment
 egg/        Calagopus / Pterodactyl egg for the backend
 docs/       Documentation (start at docs/README.md)
@@ -27,13 +28,14 @@ Needs PostgreSQL and Redis — see [docs/development.md](docs/development.md) fo
 
 ```bash
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
-cd backend && uv run ruff check . && uv run pytest
+cd backend && uv run ruff check . && uv run mypy && uv run pytest -n auto
+pnpm e2e
 ```
 
 ## Documentation
 
-Everything else — architecture, routing (normal / local), authentication, Sudo Mode, SSO, profiles & presence, projects, admin, theming, environment variables, deployment (VPS and Calagopus) — is in **[docs/](docs/README.md)**.
+Everything else — architecture, routing (normal / local), authentication, Sudo Mode, SSO, profiles & presence, projects, admin, email, backups, security, theming, environment variables, deployment (VPS and Calagopus) — is in **[docs/](docs/README.md)**.
 
 ## Security basics
 
-Never commit `.env` or secrets. Provider credentials are configured in the admin app and stored encrypted; `JWT_SECRET` must stay stable because it also derives that encryption key.
+Never commit `.env` or secrets. Provider credentials are configured in the admin app and stored encrypted; `JWT_SECRET` must stay stable because it also derives that encryption key. In production set `TRUSTED_PROXIES`, `PROXY_SHARED_SECRET` and the backup variables: [docs/security.md](docs/security.md), [docs/backups.md](docs/backups.md).

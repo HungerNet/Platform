@@ -1,5 +1,5 @@
 import { profileUrl } from "@hungernet/api-client";
-import { useAuth } from "@hungernet/auth";
+import { useApiQuery, useAuth } from "@hungernet/auth";
 import type { ReportStatus, UserReport } from "@hungernet/types";
 import {
   Avatar,
@@ -20,7 +20,7 @@ import {
 import { ArrowUpRight, BadgeCheck, MoreHorizontal, UserRoundCog, X } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { failure, formatDate, useHasPermission, useResource } from "../lib";
+import { failure, formatDate, useHasPermission } from "../lib";
 
 export const USER_REPORT_REASON_LABELS: Record<UserReport["reason"], string> = {
   spam: "Spam",
@@ -37,7 +37,7 @@ export function UserReportsPage() {
   const toast = useToast();
   const can = useHasPermission();
   const [status, setStatus] = useState<ReportStatus | "all">("open");
-  const reports = useResource(() => client.get<UserReport[]>(`/admin/user-reports?status=${status}`), [client, status]);
+  const reports = useApiQuery<UserReport[]>(`/admin/user-reports?status=${status}`);
 
   const resolve = async (report: UserReport, next: "resolved" | "dismissed") => {
     try {

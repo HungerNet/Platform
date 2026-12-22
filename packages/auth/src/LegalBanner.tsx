@@ -1,8 +1,9 @@
 import { hubUrl } from "@hungernet/api-client";
 import { Button } from "@hungernet/ui";
 import { FileText } from "lucide-react";
-import { useEffect, useState } from "react";
-import type { ApiClient } from "./AuthProvider";
+import { useState } from "react";
+import { useAuth } from "./AuthProvider";
+import { useApiQuery } from "./query";
 
 interface LegalStatus {
   terms_version: string;
@@ -13,6 +14,14 @@ interface LegalStatus {
 }
 
 const laterKey = (status: LegalStatus) => `hn-legal-later:${status.terms_version}:${status.privacy_version}`;
+
+function putOff(status: LegalStatus): boolean {
+  try {
+    return sessionStorage.getItem(laterKey(status)) === "1";
+  } catch {
+    return false;
+  }
+}
 
 function TermsLink() {
   return (
@@ -36,33 +45,15 @@ function PrivacyLink() {
  * changed. Versions come from `GET /users/me/legal`; see backend/app/core/legal.py.
  * "Not now" hides it for this tab only, so it returns on the next visit.
  */
-export function LegalBanner({ client, userId }: { client: ApiClient; userId: string }) {
-  const [status, setStatus] = useState<LegalStatus | null>(null);
+export function LegalBanner() {
+  const { client } = useAuth();
+  const { data: status, setData: setStatus } = useApiQuery<LegalStatus>("/users/me/legal", { staleTime: Infinity });
+  const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    setStatus(null);
-    client
-      .get<LegalStatus>("/users/me/legal")
-      .then((next) => {
-        if (!active) return;
-        let later = false;
-        try {
-          later = sessionStorage.getItem(laterKey(next)) === "1";
-        } catch {
-          /* storage disabled */
-        }
-        if (!later) setStatus(next);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [client, userId]);
-
-  if (!status || (!status.needs_terms && !status.needs_privacy)) return null;
+  if (!status || hidden || putOff(status)) return null;
+  if (!status.needs_terms && !status.needs_privacy) return null;
 
   async function accept() {
     if (!status) return;
@@ -88,7 +79,7 @@ export function LegalBanner({ client, userId }: { client: ApiClient; userId: str
     } catch {
       /* storage disabled */
     }
-    setStatus(null);
+    setHidden(true);
   }
 
   const firstTime = status.accepted_terms_version === null;

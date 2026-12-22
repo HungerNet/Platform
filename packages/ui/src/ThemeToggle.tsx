@@ -11,9 +11,9 @@ import { Menu, MenuLabel, MenuRadio } from "./Overlay";
 import { SegmentedControl } from "./Navigation";
 
 const OPTIONS = [
-  { value: "system" as const, label: "System", icon: <Monitor size={16} /> },
-  { value: "light" as const, label: "Light", icon: <Sun size={16} /> },
   { value: "dark" as const, label: "Dark", icon: <Moon size={16} /> },
+  { value: "light" as const, label: "Light", icon: <Sun size={16} /> },
+  { value: "system" as const, label: "System", icon: <Monitor size={16} /> },
 ];
 
 /** Current preference, kept in sync across components and with the OS while "system". */

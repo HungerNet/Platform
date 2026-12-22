@@ -17,6 +17,7 @@ __pycache__/
 .ruff_cache/
 .mypy_cache/
 backend/media/
+backend/backups/
 
 # Environment and local state
 .env

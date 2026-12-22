@@ -1,4 +1,4 @@
-import { useAuth, useSudo } from "@hungernet/auth";
+import { useApiQuery, useAuth, useSudo } from "@hungernet/auth";
 import { hubUrl } from "@hungernet/api-client";
 import { Button, Callout, Dialog, DialogClose, Field, Input, SettingsSection, Skeleton } from "@hungernet/ui";
 import { Trash2 } from "lucide-react";
@@ -26,19 +26,11 @@ interface DeletionPlan {
 export function DeleteAccountSection({ username }: { username: string }) {
   const { client, signOut } = useAuth();
   const { withSudo } = useSudo();
-  const [plan, setPlan] = useState<DeletionPlan | null>(null);
-  const [loadError, setLoadError] = useState("");
+  const { data: plan, error: loadError } = useApiQuery<DeletionPlan>("/users/me/deletion");
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-
-  useEffect(() => {
-    client
-      .get<DeletionPlan>("/users/me/deletion")
-      .then(setPlan)
-      .catch((cause: unknown) => setLoadError(failure(cause, "Couldn't check what would be deleted.") ?? ""));
-  }, [client]);
 
   // Links like /security#delete arrive before this section exists, so scroll once it has loaded.
   useEffect(() => {
@@ -68,7 +60,7 @@ export function DeleteAccountSection({ username }: { username: string }) {
       description="Deletes your account for good: your profile, sign-in methods and sessions, follows, stars and memberships. This can't be undone."
     >
       {loadError ? (
-        <Callout tone="danger">{loadError}</Callout>
+        <Callout tone="danger">{failure(loadError, "Couldn't check what would be deleted.")}</Callout>
       ) : !plan ? (
         <Skeleton height="2.5rem" />
       ) : (

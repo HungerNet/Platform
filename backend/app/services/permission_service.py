@@ -20,6 +20,14 @@ PERMISSIONS: dict[str, str] = {
     "admin.roles.manage": "Edit roles and assign them to users",
     "admin.audit.read": "Read the audit log",
     "admin.sso.manage": "Configure single sign-on providers",
+    "admin.email.read": "See email delivery: the outbox, senders and suppressed addresses",
+    "admin.email.manage": (
+        "Set up email connections and senders. Whoever controls them can read outgoing mail, "
+        "password reset links included, so give it to people you'd make a superuser"
+    ),
+    "admin.email.send": "Write emails to people from the admin application",
+    "admin.errors.manage": "See and resolve errors from the API and the sites",
+    "admin.backups.manage": "See backups and start one",
     "admin.projects.manage": "Moderate every project, collections, and the project taxonomy",
     "projects.submit": (
         "Submit your projects to the official HungerNet directory (a moderator reviews them)"
@@ -33,6 +41,8 @@ PERMISSION_GROUPS: dict[str, list[str]] = {
     "Users": ["admin.users.read", "admin.users.update"],
     "Roles": ["admin.roles.create", "admin.roles.manage"],
     "Security": ["admin.audit.read", "admin.sso.manage"],
+    "Email": ["admin.email.read", "admin.email.manage", "admin.email.send"],
+    "Operations": ["admin.errors.manage", "admin.backups.manage"],
     "Projects": ["admin.projects.manage", "projects.submit", "projects.official"],
 }
 PERMISSION_REGISTRY = frozenset(PERMISSIONS)

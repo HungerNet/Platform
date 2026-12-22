@@ -1,4 +1,4 @@
-import { AccountMenu, HungerNetAuthCallback, useAuth } from "@hungernet/auth";
+import { AccountMenu, HungerNetAuthCallback, PageBoundary, useAuth } from "@hungernet/auth";
 import { Button, EcosystemFooter, HungerNetLogo, NotFoundState, ScrollToTop, SiteHeader, ThemeToggle } from "@hungernet/ui";
 import { Plus } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
@@ -54,28 +54,30 @@ export function App() {
       />
       <ScrollToTop />
       <main id="main" className="hub-main">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/projects" element={<Directory />} />
-          <Route path="/p/:slug" element={<ProjectPage />} />
-          <Route path="/p/:slug/edit" element={<ProjectEditorPage />} />
-          <Route path="/new" element={<ProjectEditorPage />} />
-          <Route path="/feed" element={<FollowingFeed />} />
-          <Route path="/me/projects" element={<MyProjects />} />
-          <Route path="/me/teams" element={<MyTeams />} />
-          <Route path="/team/:slug" element={<TeamPage />} />
-          <Route path="/team/:slug/settings" element={<TeamSettings />} />
-          <Route path="/team/:team/:slug" element={<ProjectPage />} />
-          <Route path="/user/:username" element={<UserProfile />} />
-          <Route path="/user/:username/:slug" element={<ProjectPage />} />
-          <Route path="/tools" element={<Tools />} />
-          <Route path="/tools/srv-generator" element={<SrvGenerator />} />
-          <Route path="/tools/email" element={<EmailGuide />} />
-          <Route path="/hosting" element={<Hosting />} />
-          <Route path="/privacy" element={<PrivacyPolicy />} />
-          <Route path="/terms" element={<TermsOfService />} />
-          <Route path="*" element={<NotFoundState homeLabel="Back to HungerNet" />} />
-        </Routes>
+        <PageBoundary>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/projects" element={<Directory />} />
+            <Route path="/p/:slug" element={<ProjectPage />} />
+            <Route path="/p/:slug/edit" element={<ProjectEditorPage />} />
+            <Route path="/new" element={<ProjectEditorPage />} />
+            <Route path="/feed" element={<FollowingFeed />} />
+            <Route path="/me/projects" element={<MyProjects />} />
+            <Route path="/me/teams" element={<MyTeams />} />
+            <Route path="/team/:slug" element={<TeamPage />} />
+            <Route path="/team/:slug/settings" element={<TeamSettings />} />
+            <Route path="/team/:team/:slug" element={<ProjectPage />} />
+            <Route path="/user/:username" element={<UserProfile />} />
+            <Route path="/user/:username/:slug" element={<ProjectPage />} />
+            <Route path="/tools" element={<Tools />} />
+            <Route path="/tools/srv-generator" element={<SrvGenerator />} />
+            <Route path="/tools/email" element={<EmailGuide />} />
+            <Route path="/hosting" element={<Hosting />} />
+            <Route path="/privacy" element={<PrivacyPolicy />} />
+            <Route path="/terms" element={<TermsOfService />} />
+            <Route path="*" element={<NotFoundState homeLabel="Back to HungerNet" />} />
+          </Routes>
+        </PageBoundary>
       </main>
       <EcosystemFooter
         current="hungernet"

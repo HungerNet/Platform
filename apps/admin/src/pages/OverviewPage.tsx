@@ -1,9 +1,9 @@
-import { useAuth } from "@hungernet/auth";
+import { useApiQuery, useAuth } from "@hungernet/auth";
 import type { ProjectDetail, ProjectReport, UserReport } from "@hungernet/types";
 import { Avatar, Button, Card, EmptyState, ErrorState, PageHeader, Skeleton, Stat, usePageTitle } from "@hungernet/ui";
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import { useHasPermission, useResource, relativeTime, type AuditEvent, type Page } from "../lib";
+import { useHasPermission, relativeTime, type AuditEvent, type Page } from "../lib";
 
 interface Overview {
   users: number;
@@ -15,28 +15,14 @@ interface Overview {
 
 export function OverviewPage() {
   usePageTitle("Overview", "HungerNet Admin");
-  const { client, user } = useAuth();
+  const { user } = useAuth();
   const can = useHasPermission();
-  const overview = useResource(() => client.get<Overview>("/admin/overview"), [client]);
-  const pending = useResource(
-    () => (can("admin.projects.manage") ? client.get<ProjectDetail[]>("/admin/projects?listing=requested") : Promise.resolve([])),
-    [client],
-  );
-  const reports = useResource(
-    () => (can("admin.projects.manage") ? client.get<ProjectReport[]>("/admin/project-reports?status=open") : Promise.resolve([])),
-    [client],
-  );
-  const profileReports = useResource(
-    () => (can("admin.users.update") ? client.get<UserReport[]>("/admin/user-reports?status=open") : Promise.resolve([])),
-    [client],
-  );
-  const recent = useResource(
-    () =>
-      can("admin.audit.read")
-        ? client.get<Page<AuditEvent>>("/admin/audit-events?limit=8")
-        : Promise.resolve({ items: [], total: 0, limit: 0, offset: 0 }),
-    [client],
-  );
+  const overview = useApiQuery<Overview>("/admin/overview");
+  const moderates = can("admin.projects.manage");
+  const pending = useApiQuery<ProjectDetail[]>(moderates ? "/admin/projects?listing=requested" : null);
+  const reports = useApiQuery<ProjectReport[]>(moderates ? "/admin/project-reports?status=open" : null);
+  const profileReports = useApiQuery<UserReport[]>(can("admin.users.update") ? "/admin/user-reports?status=open" : null);
+  const recent = useApiQuery<Page<AuditEvent>>(can("admin.audit.read") ? "/admin/audit-events?limit=8" : null);
 
   const stats = overview.data;
   return (

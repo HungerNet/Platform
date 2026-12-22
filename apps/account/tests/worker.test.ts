@@ -19,7 +19,7 @@ describe("production same-origin API proxy", () => {
   });
 
   it("always forwards to api.hungernet.dev with the app origin", async () => {
-    const upstreamFetch = vi.fn(async () => new Response("proxied", { status: 200 }));
+    const upstreamFetch = vi.fn<(request: Request) => Promise<Response>>(async () => new Response("proxied", { status: 200 }));
     const assetFetch = vi.fn(async () => new Response("static", { status: 200 }));
     vi.stubGlobal("fetch", upstreamFetch);
 
@@ -32,7 +32,7 @@ describe("production same-origin API proxy", () => {
       new Request("https://ifamished.com/api/v1/auth/session?source=test"),
       environment,
     );
-    const proxiedRequest = upstreamFetch.mock.calls[0]?.[0] as unknown as Request;
+    const proxiedRequest = upstreamFetch.mock.calls[0][0];
     expect(apiResponse.status).toBe(200);
     expect(await apiResponse.text()).toBe("proxied");
     expect(proxiedRequest.url).toBe("https://api.hungernet.dev/api/v1/auth/session?source=test");
@@ -44,5 +44,32 @@ describe("production same-origin API proxy", () => {
     );
     expect(await assetResponse.text()).toBe("static");
     expect(assetFetch).toHaveBeenCalledOnce();
+  });
+
+  describe("the visitor's address", () => {
+    const forwarded = async (headers: Record<string, string>, secret?: string) => {
+      const upstreamFetch = vi.fn<(request: Request) => Promise<Response>>(async () => new Response("ok"));
+      vi.stubGlobal("fetch", upstreamFetch);
+      await accountWorker.fetch(new Request("https://hungernet.dev/api/v1/auth/login", { method: "GET", headers }), {
+        ASSETS: { fetch: vi.fn() },
+        API_PROXY_SECRET: secret,
+      });
+      return upstreamFetch.mock.calls[0][0].headers;
+    };
+
+    it("is vouched for with the shared secret", async () => {
+      const headers = await forwarded({ "CF-Connecting-IP": "203.0.113.9" }, "s3cret");
+      expect(headers.get("X-HungerNet-Client-IP")).toBe("203.0.113.9");
+      expect(headers.get("X-HungerNet-Proxy-Secret")).toBe("s3cret");
+    });
+
+    it("can't be claimed by the visitor", async () => {
+      const claimed = { "X-HungerNet-Client-IP": "10.0.0.1", "X-HungerNet-Proxy-Secret": "guess" };
+      const withoutSecret = await forwarded({ ...claimed, "CF-Connecting-IP": "203.0.113.9" });
+      expect(withoutSecret.get("X-HungerNet-Client-IP")).toBeNull();
+      expect(withoutSecret.get("X-HungerNet-Proxy-Secret")).toBeNull();
+      const withSecret = await forwarded({ ...claimed, "CF-Connecting-IP": "203.0.113.9" }, "s3cret");
+      expect(withSecret.get("X-HungerNet-Client-IP")).toBe("203.0.113.9");
+    });
   });
 });

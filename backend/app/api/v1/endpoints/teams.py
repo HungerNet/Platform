@@ -35,6 +35,7 @@ from app.schemas.team import (
     TeamRoleRequest,
     TeamWriteRequest,
 )
+from app.services import notifications
 from app.services.project_service import Viewer, can_moderate, slugify
 
 router = APIRouter(tags=["teams"])
@@ -102,9 +103,9 @@ async def _load(db: AsyncSession, slug: str) -> Team:
 
 def _require(team: Team, viewer: Viewer, *roles: str) -> str:
     role = _role(team, viewer)
-    if role != "moderator" and role not in roles:
+    if role is None or (role != "moderator" and role not in roles):
         raise HTTPException(status_code=403, detail="You can't manage this team")
-    return role  # type: ignore[return-value]
+    return role
 
 
 @router.get("/teams", response_model=list[TeamResponse])
@@ -226,6 +227,15 @@ async def add_team_member(
         raise HTTPException(status_code=409, detail="That person is already in the team")
     team.members.append(TeamMember(user_id=member.id, role=payload.role))
     _audit(db, viewer, "team.member_added", team, f"Added @{member.username} ({payload.role})")
+    await notifications.activity(
+        db,
+        member,
+        "team_member_added",
+        team=team.name,
+        added_by=await notifications.name_of(db, viewer.id),
+        role=payload.role,
+        url=notifications.team_url(team.slug),
+    )
     await db.commit()
     return _response(await _load(db, slug), viewer)
 

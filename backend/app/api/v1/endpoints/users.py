@@ -1,16 +1,16 @@
 from __future__ import annotations
 
 import logging
-import secrets
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.v1.endpoints.auth import clear_auth_cookies
+from app.api.v1.endpoints.auth.oauth import PROVIDER_NAMES
 from app.core.config import (
     ACCOUNT_ORIGINS,
     API_ROUTE_PREFIX,
@@ -30,14 +30,11 @@ from app.core.deps import (
 )
 from app.core.legal import PRIVACY_VERSION, TERMS_VERSION
 from app.core.security import (
-    decrypt_totp_secret,
     hash_password,
-    hash_totp_secret,
     verify_password,
     verify_session_token,
-    verify_totp,
 )
-from app.db.models import AppRefreshToken, AuditEvent, Identity, Session, User
+from app.db.models import AuditEvent, Identity, Session, Team, User
 from app.integrations.oauth import OAuthProviderError, authorization_url, load_provider_config
 from app.schemas.project import ProjectRef
 from app.schemas.user import (
@@ -58,8 +55,10 @@ from app.schemas.user import (
     UserMeResponse,
     UserUpdateRequest,
 )
+from app.services import account_tokens, mfa_service, notifications, throttle
 from app.services.account_deletion import DeletionPlan, delete_account, deletion_plan
 from app.services.auth_service import AuthFlowError, AuthService
+from app.services.email import email_available
 from app.services.media_service import MediaKind, delete_image, read_upload, write_image
 from app.services.permission_service import requires_mfa
 from app.services.presence_service import (
@@ -71,6 +70,7 @@ from app.services.username_service import unique_username
 
 router = APIRouter(prefix="/users", tags=["users"])
 logger = logging.getLogger("hungernet.api")
+EMAIL_CHANGES_PER_HOUR = 5
 
 
 def _gradient(user: User) -> ProfileGradient | None:
@@ -79,11 +79,14 @@ def _gradient(user: User) -> ProfileGradient | None:
     return None
 
 
-def _me(user: User) -> UserMeResponse:
+async def _me(db: AsyncSession, user: User) -> UserMeResponse:
     return UserMeResponse(
         id=user.id,
         username=user.username,
         email=user.email,
+        email_verified=user.email_verified_at is not None,
+        pending_email=await account_tokens.pending_email_change(db, user),
+        email_available=await email_available(db),
         display_name=user.display_name,
         avatar_url=user.avatar_url,
         bio=user.bio,
@@ -105,8 +108,10 @@ def _me(user: User) -> UserMeResponse:
 
 
 @router.get("/me", response_model=UserMeResponse)
-async def read_current_user(user: User = Depends(get_current_user)) -> UserMeResponse:
-    return _me(user)
+async def read_current_user(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> UserMeResponse:
+    return await _me(db, user)
 
 
 @router.patch("/me", response_model=UserMeResponse, dependencies=[Depends(require_csrf)])
@@ -126,6 +131,7 @@ async def update_current_user(
             raise HTTPException(status_code=409, detail=str(error)) from error
 
     email_changed = False
+    new_email: str | None = None
     if "email" in updates:
         if updates["email"] == user.email:
             updates.pop("email")
@@ -139,7 +145,17 @@ async def update_current_user(
             )
             if conflict:
                 raise HTTPException(status_code=409, detail="Email is already in use")
-            email_changed = True
+            if await email_available(db):
+                # The account switches once the new address is confirmed (auth/recovery.py).
+                new_email = updates.pop("email")
+                if not await throttle.allow(
+                    "email-change", user.id, limit=EMAIL_CHANGES_PER_HOUR, window_seconds=3600
+                ):
+                    raise throttle.too_many_attempts(
+                        await throttle.retry_after("email-change", user.id)
+                    )
+            else:
+                email_changed = True
 
     removed_background: str | None = None
     if "profile_gradient" in updates:
@@ -153,7 +169,22 @@ async def update_current_user(
 
     for field, value in updates.items():
         setattr(user, field, value)
+    if new_email is not None:
+        if not await notifications.send_email_change(db, user, new_email):
+            raise HTTPException(
+                status_code=422, detail="We couldn't send a confirmation to that address"
+            )
+        db.add(
+            AuditEvent(
+                actor_user_id=user.id,
+                action="user.email_change_requested",
+                target_type="user",
+                target_id=user.id,
+                details="Asked to change the account email address",
+            )
+        )
     if email_changed:
+        user.email_verified_at = None
         db.add(
             AuditEvent(
                 actor_user_id=user.id,
@@ -173,7 +204,16 @@ async def update_current_user(
     delete_image(removed_background, "backgrounds")
     await db.refresh(user)
     await db.refresh(user, attribute_names=["roles"])
-    return _me(user)
+    return await _me(db, user)
+
+
+async def _check_password(user: User, password: str | None) -> None:
+    """The account's password, with the same lockout as Sudo Mode (it's asked while signed in)."""
+    await throttle.ensure_not_locked("sudo", user.id)
+    if not password or not verify_password(password, user.password_hash):
+        await throttle.record_failure("sudo", user.id)
+        raise HTTPException(status_code=401, detail="Current password is incorrect")
+    await throttle.record_success("sudo", user.id)
 
 
 @router.post(
@@ -185,25 +225,9 @@ async def change_current_user_password(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    if not verify_password(payload.current_password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Current password is incorrect")
-
+    await _check_password(user, payload.current_password)
     user.password_hash = hash_password(payload.new_password)
-    revoked_at = datetime.now(UTC)
-    await db.execute(
-        update(Session)
-        .where(Session.user_id == user.id, Session.revoked_at.is_(None), Session.id != session.id)
-        .values(revoked_at=revoked_at)
-    )
-    await db.execute(
-        update(AppRefreshToken)
-        .where(
-            AppRefreshToken.user_id == user.id,
-            AppRefreshToken.revoked_at.is_(None),
-            AppRefreshToken.session_id != session.id,
-        )
-        .values(revoked_at=revoked_at)
-    )
+    await AuthService.revoke_sessions(db, [user.id], keep_session_id=session.id)
     db.add(
         AuditEvent(
             actor_user_id=user.id,
@@ -213,6 +237,7 @@ async def change_current_user_password(
             details="Account password changed",
         )
     )
+    await notifications.security_notice(db, user, "password_changed", method="changed")
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -234,19 +259,16 @@ async def disable_current_user_mfa(
         raise HTTPException(status_code=409, detail="Multi-factor authentication is not enabled")
     if requires_mfa(user):
         raise HTTPException(status_code=409, detail="Your account policy requires MFA")
-    if not verify_password(payload.current_password, user.password_hash):
-        raise HTTPException(status_code=401, detail="Current password is incorrect")
-
-    secret = decrypt_totp_secret(user.totp_secret)
-    if (
-        user.totp_secret_hash
-        and not secrets.compare_digest(user.totp_secret_hash, hash_totp_secret(secret))
-    ) or not verify_totp(secret, payload.code):
+    if user.password_hash:
+        await _check_password(user, payload.current_password)
+    await throttle.ensure_not_locked("mfa", user.id)
+    if not await mfa_service.verify_second_factor(
+        db, user, code=payload.code, recovery_code=payload.recovery_code
+    ):
+        await throttle.record_failure("mfa", user.id)
         raise HTTPException(status_code=401, detail="Authenticator code is invalid")
-
-    user.totp_enabled = False
-    user.totp_secret = None
-    user.totp_secret_hash = None
+    await throttle.record_success("mfa", user.id)
+    await mfa_service.disable_mfa(db, user)
     db.add(
         AuditEvent(
             actor_user_id=user.id,
@@ -256,6 +278,7 @@ async def disable_current_user_mfa(
             details="Authenticator-based MFA disabled",
         )
     )
+    await notifications.security_notice(db, user, "mfa_disabled")
     await db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
@@ -333,7 +356,7 @@ async def _presence(db: AsyncSession, user: User) -> PresenceResponse:
     if until is not None and until.tzinfo is None:
         until = until.replace(tzinfo=UTC)
     return PresenceResponse(
-        status=user.presence_status,  # type: ignore[arg-type]
+        status=user.presence_status,
         custom_status=user.custom_status,
         invisible_until=until,
         effective=await presence_for(db, user),
@@ -505,6 +528,12 @@ async def unlink_identity(
             details=f"Unlinked provider {identity.provider}",
         )
     )
+    await notifications.security_notice(
+        db,
+        user,
+        "identity_unlinked",
+        provider=PROVIDER_NAMES.get(identity.provider, identity.provider),
+    )
     await db.delete(identity)
     await db.commit()
     return Response(status_code=204)
@@ -587,7 +616,7 @@ async def _account(db: AsyncSession, user_id: str) -> User:
 
 
 def _plan_response(plan: DeletionPlan) -> AccountDeletionPlanResponse:
-    def team(item) -> AccountDeletionTeam:  # type: ignore[no-untyped-def]
+    def team(item: Team) -> AccountDeletionTeam:
         return AccountDeletionTeam(slug=item.slug, name=item.name, members=len(item.members))
 
     return AccountDeletionPlanResponse(

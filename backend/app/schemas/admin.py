@@ -67,6 +67,7 @@ class AdminUserResponse(BaseModel):
     id: str
     username: str
     email: str | None = None
+    email_verified: bool = False
     display_name: str
     status: str
     roles: list[str] = Field(default_factory=list)

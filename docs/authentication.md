@@ -4,8 +4,10 @@
 
 - **Sign-up** (Account app → `POST /auth/register`) asks for e-mail, **display name** and password only. The username is generated server-side by `app/services/username_service.py`: the display name is folded to ASCII, lowercased, `-` becomes `_`, everything outside `[a-z0-9_]` is dropped (`John Smith` → `johnsmith`). Collisions take the lowest free numeric suffix starting at 2 (`johnsmith2`, `johnsmith3`, …); names are capped at 64 characters. OAuth sign-ups use the same generator. Users can change their username later in Settings; a taken name gets the same suffix treatment.
 - **Passwords**: ≥ 12 characters, at least one symbol, not on the built-in common-password list.
-- **MFA**: TOTP authenticator. Optional for members; mandatory for the superuser and any role with `requires_mfa` (enrollment happens during sign-in). Seeds are encrypted at rest.
-- **Sign-in** accepts e-mail or username.
+- **Email address**: confirmed through an emailed link (48 hours). A new address takes effect only once its link is used, and the old one is told. Accounts from before December 2026 start unconfirmed.
+- **Forgotten password**: "Forgot your password?" on the sign-in page emails a link that works once, for 60 minutes. The answer is the same whether or not the account exists. Setting a new password ends every session. Accounts made through Google, GitHub, Discord or Microsoft can add a password under Sign-in & security.
+- **MFA**: TOTP authenticator, with 10 single-use recovery codes shown at setup. Optional for members; mandatory for the superuser and any role with `requires_mfa` (enrollment happens during sign-in). Seeds are encrypted at rest.
+- **Sign-in** accepts e-mail or username. Repeated failures lock the account's sign-in for a while ([security.md](security.md#limits)). A sign-in from a new browser is emailed to the account.
 
 ## Accepting the terms
 
@@ -43,7 +45,7 @@ The superuser is the single canonical top-level account.
 | --- | --- | --- |
 | Session token | `hungernet_session` cookie (`HttpOnly`, `Secure`) | `SESSION_EXPIRY_DAYS` |
 | App profile token | memory of the requesting app, `Authorization: Bearer` | `ACCESS_TOKEN_EXPIRY_MINUTES` |
-| App refresh token | `hungernet_refresh_<client>` cookie, rotated on use, reuse revokes the session | session lifetime |
+| App refresh token | `hungernet_refresh_<client>` cookie, rotated on use; a stolen copy revokes the session ([security.md](security.md#links-codes-and-tokens)) | session lifetime |
 | CSRF token | `hungernet_csrf` / `hungernet_csrf_<client>` cookie + `X-CSRF-Token` header | session lifetime |
 
 Every authenticated request resolves to a row in `sessions` (`get_current_session`), whether it carried the cookie or an app token. `last_seen_at` is bumped at most once a minute and feeds [presence](profiles-and-presence.md).
@@ -60,6 +62,10 @@ Callbacks and CORS origins are exact allowlists in `backend/app/core/config.py`;
 ## CSRF
 
 Cookie-authenticated mutations need `X-CSRF-Token` equal to one of the CSRF cookies the API issued, plus an allowlisted `Origin`. `@hungernet/api-client` handles this automatically (`GET /auth/csrf[?client_id=…]`).
+
+## Downloading your data
+
+Account → Sign-in & security → **Your data** downloads a zip (`POST /users/me/export`, Sudo Mode, a few times a day) with JSON files and the images the account uploaded. `SOURCES` in `backend/app/services/data_export.py` lists the tables that go in and `EXCLUDED` the ones that don't, with the reason. A test fails when a new table that refers to users is in neither.
 
 ## Deleting an account
 

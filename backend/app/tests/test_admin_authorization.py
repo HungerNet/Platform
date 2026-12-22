@@ -43,6 +43,7 @@ from app.schemas.admin import (
 from app.schemas.auth import SudoRequest
 from app.services.auth_service import AuthService
 from app.services.permission_service import PermissionService
+from app.tests.helpers import routes
 
 
 async def _setup(db: AsyncSession, *nodes: str) -> tuple[User, User, User, Role]:
@@ -272,14 +273,26 @@ async def test_superusers_keep_full_powers(db: AsyncSession) -> None:
 
 
 def test_v5_every_admin_mutation_requires_sudo() -> None:
-    routes = [route for route in router.routes if isinstance(route, APIRoute)]
+    # Checks credentials without storing them, or only touches the outbox, suppressions and
+    # error list: reversible, and nothing an attacker with a session would gain from.
+    everyday = {
+        "/sso/providers/test",
+        "/email/messages/{message_id}/retry",
+        "/email/messages/{message_id}/cancel",
+        "/email/suppressions",
+        "/email/suppressions/{suppression_id}",
+        "/email/transports/{transport_id}/suppressions/{suppression_id}",
+        "/email/compose/preview",
+        "/errors/{error_id}/status",
+    }
     mutations = [
         route
-        for route in routes
-        if route.methods & {"POST", "PATCH", "PUT", "DELETE"}
-        and not route.path.endswith("/sso/providers/test")
+        for route in routes(router)
+        if isinstance(route, APIRoute)
+        and route.methods & {"POST", "PATCH", "PUT", "DELETE"}
+        and route.path.removeprefix("/admin") not in everyday
     ]
-    assert mutations
+    assert len(mutations) >= 20
     for route in mutations:
         calls = {dependency.call for dependency in route.dependant.dependencies}
         assert require_sudo in calls, f"{route.methods} {route.path} does not require sudo"

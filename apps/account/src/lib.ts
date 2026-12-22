@@ -1,11 +1,16 @@
 import type { ProfileGradient, ProfileLink } from "@hungernet/types";
-import { SudoCancelledError } from "@hungernet/auth";
+import { SudoCancelledError, useApiQuery } from "@hungernet/auth";
 import { ApiClientError } from "@hungernet/api-client";
 
 export interface ProfileRecord {
   id?: string;
   username: string;
   email: string | null;
+  email_verified: boolean;
+  /** A requested new address that still has to be confirmed. */
+  pending_email: string | null;
+  /** The platform can send email, so confirmations and resets work. */
+  email_available: boolean;
   display_name: string;
   bio: string | null;
   avatar_url: string | null;
@@ -21,6 +26,13 @@ export interface ProfileRecord {
   mfa_required?: boolean;
   has_password?: boolean;
 }
+
+/** The signed-in account's own record; every page shares one cached copy. */
+export function useAccount() {
+  return useApiQuery<ProfileRecord>("/users/me");
+}
+
+export const PASSWORD_HINT = "At least 12 characters, including a symbol.";
 
 const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const dateOnly = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });

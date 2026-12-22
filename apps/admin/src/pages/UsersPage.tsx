@@ -1,4 +1,4 @@
-import { useAuth } from "@hungernet/auth";
+import { useApiQuery } from "@hungernet/auth";
 import {
   Avatar,
   Badge,
@@ -15,13 +15,12 @@ import {
 import { ShieldCheck, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { formatDate, useDebounced, useResource, type AdminUser, type Page, type Role } from "../lib";
+import { formatDate, useDebounced, type AdminUser, type Page, type Role, withQuery } from "../lib";
 
 const LIMIT = 25;
 
 export function UsersPage() {
   usePageTitle("Users", "HungerNet Admin");
-  const { client } = useAuth();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [query, setQuery] = useState(params.get("q") ?? "");
@@ -43,14 +42,11 @@ export function UsersPage() {
     if ((params.get("q") ?? "") !== debounced) update({ q: debounced, offset: null });
   }, [debounced]);
 
-  const roles = useResource(() => client.get<Role[]>("/admin/roles"), [client]);
-  const users = useResource(() => {
-    const search = new URLSearchParams({ limit: String(LIMIT), offset: String(offset) });
-    if (debounced) search.set("q", debounced);
-    if (status !== "all") search.set("status", status);
-    if (role !== "all") search.set("role", role);
-    return client.get<Page<AdminUser>>(`/admin/users?${search}`);
-  }, [client, debounced, status, role, offset]);
+  const roles = useApiQuery<Role[]>("/admin/roles");
+  const users = useApiQuery<Page<AdminUser>>(
+    withQuery("/admin/users", { limit: LIMIT, offset, q: debounced, status, role }),
+    { keepPrevious: true },
+  );
 
   const columns: Column<AdminUser>[] = [
     {
@@ -66,7 +62,16 @@ export function UsersPage() {
         </div>
       ),
     },
-    { key: "email", header: "Email", hideBelow: 900, cell: (user) => <span className="hn-muted">{user.email ?? "—"}</span> },
+    {
+      key: "email",
+      header: "Email",
+      hideBelow: 900,
+      cell: (user) => (
+        <span className="hn-muted">
+          {user.email ?? "—"} {user.email && !user.email_verified && <Badge>Not confirmed</Badge>}
+        </span>
+      ),
+    },
     {
       key: "roles",
       header: "Roles",

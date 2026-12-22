@@ -147,9 +147,9 @@ async def require_csrf(request: Request) -> None:
     if csrf_cookie_name == settings.csrf_cookie_name and has_bearer_token:
         authorization = request.headers.get("authorization", "").split(maxsplit=1)
         claims = verify_session_token(authorization[1]) if len(authorization) == 2 else None
-        client_id = claims.get("aud") if claims else None
-        if claims and claims.get("scope") == "profile" and client_id in APP_CALLBACKS:
-            csrf_cookie_name = app_csrf_cookie_name(client_id)
+        audience = claims.get("aud") if claims else None
+        if claims and claims.get("scope") == "profile" and audience in APP_CALLBACKS:
+            csrf_cookie_name = app_csrf_cookie_name(str(audience))
     csrf_header = request.headers.get("x-csrf-token")
     if origin is None or not is_allowed_origin(origin, CORS_ORIGINS):
         raise HTTPException(

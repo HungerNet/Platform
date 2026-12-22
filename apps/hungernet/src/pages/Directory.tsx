@@ -1,5 +1,6 @@
-import { fetchDirectoryMeta, fetchProjects, type ProjectQuery } from "@hungernet/api-client";
-import type { DirectoryMeta, ProjectCategory, ProjectSummary } from "@hungernet/types";
+import { fetchProjects, type ProjectQuery } from "@hungernet/api-client";
+import { useLoader } from "@hungernet/auth";
+import type { ProjectCategory } from "@hungernet/types";
 import {
   Button,
   CATEGORY_LABELS,
@@ -13,6 +14,7 @@ import {
 import { SearchX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useDirectoryMeta } from "../lib";
 import { CardGridSkeleton, CATEGORY_ICONS, ProjectGrid } from "./Home";
 
 const SORTS = [
@@ -29,10 +31,15 @@ export function Directory() {
   const category = params.get("category") ?? "all";
   const tag = params.get("tag") ?? "all";
   const sort = (params.get("sort") ?? "updated") as NonNullable<ProjectQuery["sort"]>;
-  const [projects, setProjects] = useState<ProjectSummary[] | null>(null);
-  const [meta, setMeta] = useState<DirectoryMeta | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [attempt, setAttempt] = useState(0);
+  const filters: ProjectQuery = {
+    q: q || undefined,
+    category: category === "all" ? undefined : category,
+    tag: tag === "all" ? undefined : tag,
+    sort,
+  };
+  const listing = useLoader(["projects", filters], (signal) => fetchProjects(filters, signal), { keepPrevious: true });
+  const projects = listing.data;
+  const meta = useDirectoryMeta().data;
   usePageTitle(category !== "all" ? `${CATEGORY_LABELS[category as ProjectCategory] ?? "Projects"}` : "Projects", "HungerNet");
 
   const update = (patch: Record<string, string>) => {
@@ -50,28 +57,6 @@ export function Directory() {
     }, 250);
     return () => window.clearTimeout(timer);
   }, [query]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchDirectoryMeta(controller.signal)
-      .then(setMeta)
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setError(null);
-    fetchProjects(
-      { q: q || undefined, category: category === "all" ? undefined : category, tag: tag === "all" ? undefined : tag, sort },
-      controller.signal,
-    )
-      .then(setProjects)
-      .catch((cause: unknown) => {
-        if (!controller.signal.aborted) setError(cause);
-      });
-    return () => controller.abort();
-  }, [q, category, tag, sort, attempt]);
 
   const filtered = Boolean(q) || category !== "all" || tag !== "all";
   const categoryCounts = new Map(meta?.categories.map((entry) => [entry.key, entry.count]));
@@ -141,8 +126,8 @@ export function Directory() {
               options={SORTS}
             />
           </div>
-          {error ? (
-            <ErrorState bordered error={error} onRetry={() => setAttempt((n) => n + 1)} title="Couldn't load projects" />
+          {listing.error ? (
+            <ErrorState bordered error={listing.error} onRetry={() => void listing.reload()} title="Couldn't load projects" />
           ) : !projects ? (
             <CardGridSkeleton count={9} />
           ) : projects.length === 0 ? (

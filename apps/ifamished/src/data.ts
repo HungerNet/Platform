@@ -1,6 +1,5 @@
 import { fetchCollectionProjects } from "@hungernet/api-client";
-import type { ProjectSummary } from "@hungernet/types";
-import { useEffect, useState } from "react";
+import { useLoader } from "@hungernet/auth";
 
 export const MODRINTH_USER = "iFamished";
 
@@ -14,33 +13,24 @@ export const SOCIALS = {
 
 /** Portfolio projects: the `ifamished` collection in the HungerNet directory (curated order). */
 export function usePortfolioProjects() {
-  const [state, setState] = useState<{ data?: ProjectSummary[]; error?: unknown }>({});
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({});
-    fetchCollectionProjects("ifamished", controller.signal)
-      .then((data) => setState({ data }))
-      .catch((error: unknown) => !controller.signal.aborted && setState({ error }));
-    return () => controller.abort();
-  }, [attempt]);
-  return { ...state, retry: () => setAttempt((n) => n + 1) };
+  const { data, error, reload } = useLoader(["collection", "ifamished"], (signal) => fetchCollectionProjects("ifamished", signal));
+  return { data, error, retry: () => void reload() };
+}
+
+async function fetchModrinthDownloads(signal: AbortSignal): Promise<number> {
+  const response = await fetch(`https://api.modrinth.com/v2/user/${MODRINTH_USER}/projects`, {
+    signal,
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) throw new Error(`Modrinth answered ${response.status}`);
+  const projects = (await response.json()) as Array<{ downloads?: number }>;
+  return projects.reduce((sum, project) => sum + (project.downloads ?? 0), 0);
 }
 
 /** Total downloads across the creator's public Modrinth projects (live). `null` on failure. */
-export function useModrinthDownloads() {
-  const [total, setTotal] = useState<number | null | undefined>(undefined);
-  useEffect(() => {
-    const controller = new AbortController();
-    fetch(`https://api.modrinth.com/v2/user/${MODRINTH_USER}/projects`, { signal: controller.signal, headers: { Accept: "application/json" } })
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error(String(response.status)))))
-      .then((projects: Array<{ downloads?: number }>) =>
-        setTotal(Array.isArray(projects) ? projects.reduce((sum, project) => sum + (project.downloads ?? 0), 0) : null),
-      )
-      .catch(() => !controller.signal.aborted && setTotal(null));
-    return () => controller.abort();
-  }, []);
-  return total;
+export function useModrinthDownloads(): number | null | undefined {
+  const total = useLoader(["modrinth-downloads"], fetchModrinthDownloads, { staleTime: 5 * 60_000 });
+  return total.error ? null : total.data;
 }
 
 export function formatCount(value: number): string {

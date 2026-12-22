@@ -3,10 +3,10 @@
 ## Backend (`backend/app/tests`, pytest)
 
 ```bash
-cd backend && JWT_SECRET=any-32-plus-character-test-secret-value uv run pytest
+cd backend && uv run pytest -n auto
 ```
 
-Tests call endpoint functions directly against in-memory SQLite (`conftest.py` provides a `db` fixture with foreign keys on). Coverage by area:
+Tests run against in-memory SQLite with foreign keys on; `conftest.py` provides the `db`, `engine` and HTTP client fixtures. To run them on PostgreSQL, which is what production uses, point `TEST_DATABASE_URL` at any server (`postgresql+asyncpg://…`): each worker makes a schema of its own there. CI does both. Coverage by area:
 
 | Area | Files |
 | --- | --- |
@@ -24,13 +24,36 @@ Tests call endpoint functions directly against in-memory SQLite (`conftest.py` p
 | Project directory: states, ownership, members, collections, permissions | `test_projects.py` |
 | App registry parity (`apps.json` ↔ `APPLICATIONS`) | `test_app_registry.py` |
 | Superuser bootstrap | `test_bootstrap.py` |
+| Password reset, address confirmation, recovery codes, sudo by email | `test_account_recovery.py` |
+| Lockouts and quotas · the visitor's address | `test_throttle.py`, `test_client_ip.py` |
+| Email: outbox, transports against real local SMTP servers, admin API | `test_email_delivery.py`, `test_email_transports.py`, `test_admin_email.py` |
+| Backups: make, encrypt, upload, restore | `test_backups.py` |
+| Error tracking | `test_error_tracking.py` |
+| Data export (including that no table is forgotten) · account deletion | `test_data_export.py`, `test_account_deletion.py` |
+| Terms acceptance · profiles · teams, releases and reports · ownership offers | `test_legal_acceptance.py`, `test_profiles.py`, `test_project_community.py`, `test_project_transfers.py` |
+| Whole requests through the middleware · health · request schemas | `test_http.py`, `test_health.py`, `test_user_schemas.py` |
 
 Migrations: `uv run alembic upgrade head && uv run alembic check` against a real PostgreSQL verifies the squashed history matches the models.
 
 ## Frontend (vitest)
 
-`pnpm test` runs app suites. `apps/account/tests` covers the API client (upload progress, CSRF), the Worker proxy (fixed upstream), URL resolution (`profileUrl` / `settingsUrl` / `adminUrl`), and that every `index.html` theme matches the app registry.
+`pnpm test` runs every package's suite.
 
-## Browser verification
+- `tests/*.test.ts` run in Node: helpers, the API client, the Worker proxy, URL resolution, the app registry.
+- `tests/*.test.tsx` render components in jsdom with Testing Library.
 
-End-to-end flows were exercised in Chrome (Playwright) against the local stack: sign-up with generated usernames, Sudo Mode e-mail change, presence/custom status, profile background, cross-app PKCE sign-in with theme inheritance and modal centring at several viewport sizes, profile menu contents per role, project create/publish/drag-order/taxonomy, SSO form validation, HungerSMP route removal. 
+`scripts/vitest-projects.ts` defines both. [`@hungernet/testing`](../packages/testing/README.md) has the shared setup and `fakeApi`, which answers API calls in a component test. Wrap what you render in `AppProviders` from `@hungernet/auth` to get the same providers the real apps have.
+
+## Browser journeys (Playwright, `e2e/`)
+
+```bash
+pnpm e2e                                   # everything
+pnpm --filter @hungernet/e2e exec playwright test account --ui
+```
+
+Starts a real API on port 8100 with an empty database and the Account, Admin and hub dev servers, then goes through whole journeys: sign-up and confirming an address, resetting a password, two-factor and recovery codes, downloading your data, setting up email in Admin, errors, backups, and publishing a project. Emails are read from the folder the API writes them to.
+
+- Uses the Chrome on your computer (`E2E_BROWSER=msedge` for Edge); CI installs Chromium.
+- The database is SQLite, or the empty PostgreSQL database in `E2E_DATABASE_URL`, as in CI.
+- Ports 8100, 2525, 4173, 4174 and 4181 must be free, so stop `pnpm dev` first.
+- Add `--trace on` to record a run; it's off by default because it is slow.

@@ -1,4 +1,4 @@
-import { PROVIDER_LABELS, ProviderIcon, useAuth, useSudo, type SsoProvider } from "@hungernet/auth";
+import { PROVIDER_LABELS, ProviderIcon, type SsoProvider, useApiQuery, useAuth, useSudo } from "@hungernet/auth";
 import {
   Badge,
   Button,
@@ -19,7 +19,7 @@ import {
 } from "@hungernet/ui";
 import { CheckCircle2, KeyRound } from "lucide-react";
 import { useState, type CSSProperties } from "react";
-import { failure, formatDateTime, useResource } from "../lib";
+import { failure, formatDateTime } from "../lib";
 
 interface ProviderConfig {
   provider: SsoProvider;
@@ -47,7 +47,7 @@ export function SignInProvidersPage() {
   const { withSudo } = useSudo();
   const confirm = useConfirm();
   const toast = useToast();
-  const providers = useResource(() => client.get<ProviderConfig[]>("/admin/sso/providers"), [client]);
+  const providers = useApiQuery<ProviderConfig[]>("/admin/sso/providers");
   const [editing, setEditing] = useState<ProviderConfig | null>(null);
 
   const remove = async (provider: ProviderConfig) => {

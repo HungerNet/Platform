@@ -8,7 +8,7 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "lint": "eslint .",
     "typecheck": "tsc -b --pretty",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "dependencies": {
     "@hungernet/api-client": "workspace:*",
@@ -23,9 +23,14 @@
     "react-router-dom": "^7.0.0"
   },
   "devDependencies": {
+    "@hungernet/testing": "workspace:*",
+    "@testing-library/jest-dom": "^6",
+    "@testing-library/react": "^16",
+    "@testing-library/user-event": "^14",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.4.1",
+    "jsdom": "^26",
     "typescript": "^5.8.2",
     "vite": "^6.2.2",
     "vitest": "^3.0.8"

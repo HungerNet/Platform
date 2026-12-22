@@ -1,9 +1,24 @@
+from app.db.models.account_token import TOKEN_PURPOSES, AccountToken, RecoveryCode
 from app.db.models.app_grant import AppGrant
 from app.db.models.app_refresh_token import AppRefreshToken
 from app.db.models.audit import AuditEvent
+from app.db.models.email import (
+    DELIVERY_METHODS,
+    EMAIL_CATEGORIES,
+    MESSAGE_STATUSES,
+    OPTIONAL_CATEGORIES,
+    SMTP_SECURITY,
+    TRANSPORT_KINDS,
+    EmailMessage,
+    EmailSender,
+    EmailSettings,
+    EmailSuppression,
+    EmailTransport,
+)
 from app.db.models.identity import Identity
 from app.db.models.oauth_provider_config import OAuthProviderConfig
 from app.db.models.oauth_transaction import OAuthTransaction
+from app.db.models.operations import BACKUP_STATUSES, ERROR_STATUSES, BackupRun, ErrorEvent
 from app.db.models.permission import Permission, Role, RolePermission, UserPermission, UserRole
 from app.db.models.project import (
     MEMBER_ROLES,
@@ -37,6 +52,24 @@ from app.db.models.team import TEAM_ROLES, Team, TeamMember
 from app.db.models.user import PRESENCE_STATUSES, User
 
 __all__ = [
+    "AccountToken",
+    "BACKUP_STATUSES",
+    "BackupRun",
+    "DELIVERY_METHODS",
+    "EMAIL_CATEGORIES",
+    "ERROR_STATUSES",
+    "EmailMessage",
+    "EmailSender",
+    "EmailSettings",
+    "EmailSuppression",
+    "EmailTransport",
+    "ErrorEvent",
+    "MESSAGE_STATUSES",
+    "OPTIONAL_CATEGORIES",
+    "RecoveryCode",
+    "SMTP_SECURITY",
+    "TOKEN_PURPOSES",
+    "TRANSPORT_KINDS",
     "AuditEvent",
     "AppGrant",
     "AppRefreshToken",

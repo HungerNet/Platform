@@ -1,6 +1,5 @@
 import { ApiClientError, fetchProject, projectPath } from "@hungernet/api-client";
-import { useAuth } from "@hungernet/auth";
-import type { ProjectSummary } from "@hungernet/types";
+import { useAuth, useLoader } from "@hungernet/auth";
 import {
   Avatar,
   Badge,
@@ -18,7 +17,7 @@ import {
   usePageTitle,
 } from "@hungernet/ui";
 import { ArrowUpRight, Check, Globe, Link2, Package, Pencil, Users } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { canEditProject, formatDate, LINK_LABELS } from "../lib";
 import { Changelog, Gallery, LatestRelease, ReportButton, StarButton, StatsPanel, useReleases } from "./ProjectExtras";
@@ -37,23 +36,11 @@ export function ProjectPage() {
   const { slug = "" } = useParams();
   const location = useLocation();
   const { user } = useAuth();
-  const [project, setProject] = useState<ProjectSummary | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [attempt, setAttempt] = useState(0);
+  const { data: project, error, reload } = useLoader(["project", slug], (signal) => fetchProject(slug, signal));
   const [copied, copy] = useCopy();
   const [tab, setTab] = useState("overview");
   const releases = useReleases(slug);
   usePageTitle(project?.title ?? "Project", "HungerNet");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setProject(null);
-    setError(null);
-    fetchProject(slug, controller.signal)
-      .then(setProject)
-      .catch((cause: unknown) => !controller.signal.aborted && setError(cause));
-    return () => controller.abort();
-  }, [slug, attempt]);
 
   if (error instanceof ApiClientError && error.status === 404) {
     return (
@@ -65,7 +52,7 @@ export function ProjectPage() {
       />
     );
   }
-  if (error) return <ErrorState page error={error} onRetry={() => setAttempt((n) => n + 1)} title="Couldn't load this project" />;
+  if (error) return <ErrorState page error={error} onRetry={() => void reload()} title="Couldn't load this project" />;
   if (!project) return <ProjectSkeleton />;
   const canonical = projectPath(project);
   if (project.slug === slug && decodeURIComponent(location.pathname) !== decodeURIComponent(canonical)) {

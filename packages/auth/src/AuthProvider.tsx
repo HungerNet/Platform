@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createApiClient } from "@hungernet/api-client";
 import type { AuthSession, PresenceStatus, User } from "@hungernet/types";
+import { useQueryClient } from "@tanstack/react-query";
 import { LegalBanner } from "./LegalBanner";
 import { startPresenceHeartbeat } from "./presence";
 
@@ -88,6 +89,7 @@ export function AuthProvider({ children, clientId, presence = false }: AuthProvi
     [apiClientId],
   );
   const [state, setState] = useState<AuthState>({ status: "loading", user: null });
+  const cache = useQueryClient();
 
   const refresh = useCallback(async () => {
     try {
@@ -115,7 +117,9 @@ export function AuthProvider({ children, clientId, presence = false }: AuthProvi
     await client.post("/auth/logout", {}).catch(() => undefined);
     if (apiClientId) client.clearAccessToken();
     setState({ status: "unauthenticated", user: null });
-  }, [apiClientId, client]);
+    // Nothing the account could see may outlive it (shared computers).
+    cache.removeQueries({ queryKey: ["api"] });
+  }, [apiClientId, cache, client]);
 
   const updateUser = useCallback((patch: Partial<User>) => {
     setState((current) =>
@@ -143,7 +147,7 @@ export function AuthProvider({ children, clientId, presence = false }: AuthProvi
   return (
     <AuthContext.Provider value={value}>
       {children}
-      {signedInUserId && <LegalBanner client={client} userId={signedInUserId} />}
+      {signedInUserId && <LegalBanner />}
     </AuthContext.Provider>
   );
 }

@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, String, Text
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.db.base import Base
@@ -25,10 +25,21 @@ class User(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     username: Mapped[str] = mapped_column(String(69), unique=True, index=True, nullable=False)
     email: Mapped[str | None] = mapped_column(String(254), unique=True, index=True, nullable=True)
+    # When the person proved they receive mail at ``email`` (a verification link, a password
+    # reset, or a provider that vouches for the address). Mail other than the verification
+    # itself only goes to verified addresses.
+    email_verified_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Which optional emails the person wants: ``{"sign_in": bool, "activity": bool}``. Missing
+    # keys mean the default (on). Security notices can't be turned off.
+    email_preferences: Mapped[dict[str, bool]] = mapped_column(JSON, default=dict, nullable=False)
     password_hash: Mapped[str | None] = mapped_column(String(256), nullable=True)
     totp_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
     totp_secret_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     totp_enabled: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # The 30-second step of the last accepted authenticator code: a code is only accepted once.
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     display_name: Mapped[str] = mapped_column(String(120), nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     bio: Mapped[str | None] = mapped_column(Text, nullable=True)

@@ -1,11 +1,12 @@
 import { SudoCancelledError, useAuth } from "@hungernet/auth";
 import { ApiClientError } from "@hungernet/api-client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 export interface AdminUser {
   id: string;
   username: string;
   email: string | null;
+  email_verified: boolean;
   display_name: string;
   status: "active" | "disabled";
   roles: string[];
@@ -130,37 +131,12 @@ export function useDebounced<T>(value: T, delay = 250): T {
   return debounced;
 }
 
-/**
- * Load data with loading/error state. `reload()` refetches; stale responses are dropped.
- */
-export function useResource<T>(load: () => Promise<T>, deps: unknown[]) {
-  const [data, setData] = useState<T | undefined>(undefined);
-  const [error, setError] = useState<unknown>(null);
-  const [loading, setLoading] = useState(true);
-  const request = useRef(0);
-  const loader = useRef(load);
-  loader.current = load;
-
-  const reload = useCallback(async () => {
-    const id = ++request.current;
-    setLoading(true);
-    try {
-      const result = await loader.current();
-      if (id === request.current) {
-        setData(result);
-        setError(null);
-      }
-    } catch (cause) {
-      if (id === request.current) setError(cause);
-    } finally {
-      if (id === request.current) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void reload();
-    // deps are the caller's query inputs
-  }, deps);
-
-  return { data, error, loading, reload, setData };
+/** Add filters to a path, leaving out empty ones and the "all" choice of a dropdown. */
+export function withQuery(path: string, filters: Record<string, string | number | null | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== null && value !== undefined && value !== "" && value !== "all") search.set(key, String(value));
+  }
+  const text = search.toString();
+  return text ? `${path}?${text}` : path;
 }

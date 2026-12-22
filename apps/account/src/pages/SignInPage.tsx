@@ -1,6 +1,7 @@
 import { OAuthSignIn } from "@hungernet/auth";
-import { EcosystemFooter, HungerNetLogo, ThemeToggle, usePageTitle } from "@hungernet/ui";
+import { usePageTitle } from "@hungernet/ui";
 import type { ReactNode } from "react";
+import { AuthLayout } from "../components/AuthLayout";
 
 export interface SignInPageProps {
   returnPath: string;
@@ -13,18 +14,9 @@ export interface SignInPageProps {
 export function SignInPage({ returnPath, initialMode = "signin", context }: SignInPageProps) {
   usePageTitle(initialMode === "register" ? "Create account" : "Sign in", "HungerNet Account");
   return (
-    <div className="account-auth">
-      <header className="account-auth-header">
-        <a href="/" aria-label="HungerNet Account">
-          <HungerNetLogo size={15} />
-        </a>
-        <ThemeToggle />
-      </header>
-      <main id="main" className="account-auth-main">
-        <OAuthSignIn returnPath={returnPath} initialMode={initialMode} context={context} />
-      </main>
-      <EcosystemFooter current="account" container="default" />
-    </div>
+    <AuthLayout>
+      <OAuthSignIn returnPath={returnPath} initialMode={initialMode} context={context} />
+    </AuthLayout>
   );
 }
 

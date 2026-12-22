@@ -14,7 +14,7 @@ The egg's configured startup command finds the checkout at `/home/container` or 
 2. `uv sync --frozen --no-dev` against the runtime image's Python (the virtualenv is built in the runtime container, so switching the image between 3.12 and 3.13 just rebuilds it).
 3. `alembic upgrade head`.
 4. Optional superuser rotation (`SUPERUSER_ROTATE_ON_START=1`).
-5. `uvicorn` on the allocated port with proxy headers. The panel marks the server online at `Application startup complete`; `^C` stops it gracefully.
+5. `uvicorn` on the allocated port. The panel marks the server online at `Application startup complete`; `^C` stops it gracefully.
 
 The API itself then seeds system roles and creates the superuser if it doesn't exist.
 
@@ -23,7 +23,7 @@ The API itself then seeds system roles and creates the superuser if it doesn't e
 1. Provision PostgreSQL and Redis reachable from the node (Redis can be skipped with `RATE_LIMIT_ENABLED=false`, not recommended).
 2. Import the egg, create a server with one port allocation.
 3. Set the required variables: `DATABASE_URL` (`postgresql+asyncpg://…`), `JWT_SECRET` (32+ chars, keep stable), `SUPERUSER_PASSWORD`, `AVATAR_PUBLIC_BASE_URL` (the public API URL). Review `REDIS_URL`, `SUPERUSER_USERNAME`, `SUPERUSER_DISPLAYNAME`, `AVATAR_STORAGE_DIR` (default `/home/container/data/media`).
-4. Start the server. Put a TLS reverse proxy in front (the CORS/callback allowlists expect `https://api.hungernet.dev`) and narrow `FORWARDED_ALLOW_IPS` to the proxy address.
+4. Start the server. Put a TLS reverse proxy in front (the CORS/callback allowlists expect `https://api.hungernet.dev`) and set `TRUSTED_PROXIES` to match it ([../security.md](../security.md#the-visitors-address)).
 5. Sign in at the Account app as the superuser and enroll an authenticator.
 
 ## Variables
@@ -40,7 +40,10 @@ The API itself then seeds system roles and creates the superuser if it doesn't e
 | `SUPERUSER_ROTATE_ON_START` | `0` | `1` = reset password + print new TOTP seed on next start |
 | `AVATAR_STORAGE_DIR`, `AVATAR_PUBLIC_BASE_URL` | `/home/container/data/media`, `https://api.hungernet.dev` | Media |
 | `SESSION_EXPIRY_DAYS`, `SUDO_WINDOW_MINUTES` | `90`, `5` | Session tuning |
-| `FORWARDED_ALLOW_IPS`, `LOG_LEVEL` | `*`, `INFO` | Runtime |
+| `TRUSTED_PROXIES`, `PROXY_SHARED_SECRET` | `cloudflare`, empty | Finding the visitor's address ([../security.md](../security.md)) |
+| `EMAIL_ENABLED` | `true` | Email ([../email.md](../email.md)) |
+| `BACKUP_*` | on, daily, `/home/container/data/backups` | [../backups.md](../backups.md) |
+| `LOG_LEVEL` | `INFO` | Runtime |
 
 ## Updating
 
@@ -49,12 +52,20 @@ The API itself then seeds system roles and creates the superuser if it doesn't e
 - **Egg changes** (startup command, variables): re-import the egg and apply the updated egg configuration to the server. Reinstall when repository or install-script changes are needed.
 - Rollback: set `GIT_BRANCH` to a release branch/tag-tracking branch and reinstall. Migrations are forward-only; restore the database backup if a schema change must be undone.
 
+
+## After updating to the December 2026 email and security release
+
+1. Import the new egg and apply it to the server, so the start command and new variables arrive. Auto-update pulls the code but doesn't change the start command, and until it does visitors can still dodge rate limits.
+2. Set `TRUSTED_PROXIES` for how requests reach this server ([../security.md](../security.md#the-visitors-address)), then a `PROXY_SHARED_SECRET`, and the same value as `API_PROXY_SECRET` on every Worker.
+3. Set `BACKUP_ENCRYPTION_KEY` and the bucket ([../backups.md](../backups.md)), restart, and press **Back up now** in Admin.
+4. Connect Cloudflare in Admin → Email ([../email.md](../email.md)).
+
 ## Operations
 
 - Logs are the panel console (JSON request logs from the API).
-- Back up the database and `data/media`.
+- Backups: [../backups.md](../backups.md).
 - Health: `GET /api/v1/health/ready`.
 
 ## Verified
 
-The install and startup scripts were run in the real images (`installers:debian`, `yolks:python_3.13`) as the panel runtime user: fresh install, reinstall over an existing checkout, startup migrations, superuser creation, health check, and an auto-update fast-forward pull.
+The install and startup scripts were run in the real images (`installers:debian`, `yolks:python_3.13`) as the panel runtime user: fresh install, reinstall over an existing checkout, startup migrations, superuser creation, health check, and an auto-update fast-forward pull. The December 2026 changes to the egg (start command, new variables) have been checked against the API's settings by a test, not yet run on a panel.

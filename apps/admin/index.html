@@ -4,12 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <script>
-      /* Theme boot: apply the saved light/dark preference before first paint (see docs/theming.md). */
+      /* Theme boot: apply the saved light/dark preference, or dark, before first paint (see docs/theming.md). */
       (function () {
         try {
           var m = document.cookie.match(/(?:^|;\s*)hn_theme=(system|light|dark)/);
           var p = m ? m[1] : localStorage.getItem("hn_theme");
-          if (p !== "light" && p !== "dark") p = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+          if (p === "system") p = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+          if (p !== "light") p = "dark";
           document.documentElement.dataset.mode = p;
           document.documentElement.style.colorScheme = p;
         } catch (e) {}

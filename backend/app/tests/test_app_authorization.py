@@ -2,15 +2,17 @@ from __future__ import annotations
 
 import base64
 import hashlib
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 from http.cookies import SimpleCookie
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+import pytest_asyncio
 from fastapi import HTTPException, Response
 from fastapi.security import HTTPAuthorizationCredentials
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy import select, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from starlette.requests import Request
 
 from app.api.v1.endpoints.auth import (
@@ -31,7 +33,7 @@ from app.core.deps import get_current_session
 from app.core.security import hash_token
 from app.db import models  # noqa: F401
 from app.db.base import Base
-from app.db.models import AppRefreshToken, Permission, Role, User
+from app.db.models import AppRefreshToken, Permission, Role, Session, User
 from app.services.auth_service import AuthService
 
 
@@ -154,6 +156,8 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
                     code_verifier="x" * 64,
                 ),
                 db,
+                _request(),
+                Response(),
             )
         assert verifier_error.value.status_code == 400
 
@@ -236,7 +240,8 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
             db,
         )
         assert concurrent_refresh["scope"] == "profile"
-        assert "set-cookie" not in concurrent_response.headers
+        # Nobody has used the first replacement yet: its reply may have been lost.
+        assert refresh_cookie_name in concurrent_response.headers["set-cookie"]
 
         access_token = token_result["access_token"]
         assert token_result["scope"] == "profile"
@@ -274,6 +279,8 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
                     code_verifier=verifier,
                 ),
                 db,
+                _request(),
+                Response(),
             )
         assert replay_error.value.status_code == 400
 
@@ -281,6 +288,16 @@ async def test_registered_app_authorization_uses_pkce_and_profile_scope() -> Non
             select(AppRefreshToken).where(AppRefreshToken.token_hash == hash_token(refresh_token))
         )
         assert spent_refresh is not None
+        await refresh_application_token(
+            refresh_payload,
+            _request(
+                f"{refresh_cookie_name}={rotated_token}; hungernet_csrf_hungernet={csrf_token}",
+                origin=production_origin,
+                csrf_header=csrf_token,
+            ),
+            Response(),
+            db,
+        )
         spent_refresh.revoked_at = datetime.now(UTC) - timedelta(seconds=30)
         await db.commit()
         with pytest.raises(HTTPException) as rotated_token_error:
@@ -341,3 +358,111 @@ async def test_disconnecting_an_app_signs_it_out_without_ending_the_session(db) 
     assert await db.scalar(select(AppRefreshToken.id)) is None
     await db.refresh(session)
     assert session.revoked_at is None
+
+
+class _Browser:
+    """Refreshes the hub's token, keeping the cookie or losing the reply that carries it."""
+
+    cookie_name = "hungernet_refresh_hungernet"
+
+    def __init__(self, db: AsyncSession, token: str) -> None:
+        self.db, self.token = db, token
+
+    async def refresh(self, token: str | None = None, *, lost: bool = False) -> str | None:
+        """The replacement token, or None when the reply set no cookie."""
+        response = Response()
+        await refresh_application_token(
+            AppRefreshRequest(client_id="hungernet"),
+            _request(
+                f"{self.cookie_name}={token or self.token}; hungernet_csrf_hungernet=c",
+                origin="https://hungernet.dev",
+                csrf_header="c",
+            ),
+            response,
+            self.db,
+        )
+        if "set-cookie" not in response.headers:
+            return None
+        jar = SimpleCookie()
+        jar.load(response.headers["set-cookie"])
+        if not lost:
+            self.token = jar[self.cookie_name].value
+        return jar[self.cookie_name].value
+
+    async def later(self) -> None:
+        """A minute passes."""
+        await self.db.execute(
+            update(AppRefreshToken)
+            .where(AppRefreshToken.revoked_at.is_not(None))
+            .values(revoked_at=datetime.now(UTC) - timedelta(seconds=60))
+        )
+        await self.db.commit()
+
+
+@pytest_asyncio.fixture
+async def browser() -> AsyncIterator[_Browser]:
+    engine = create_async_engine("sqlite+aiosqlite://")
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    async with async_sessionmaker(engine, expire_on_commit=False)() as db:
+        user = User(username="member_one", email="member@example.test", display_name="Member")
+        db.add(user)
+        await db.flush()
+        _, session = await AuthService.issue_session(db, user=user)
+        db.add(
+            AppRefreshToken(
+                session_id=session.id,
+                user_id=user.id,
+                client_id="hungernet",
+                token_hash=hash_token("first"),
+                expires_at=session.expires_at,
+            )
+        )
+        await db.commit()
+        yield _Browser(db, "first")
+    await engine.dispose()
+
+
+async def _signed_out(browser: _Browser) -> bool:
+    return bool(await browser.db.scalar(select(Session.revoked_at)))
+
+
+@pytest.mark.asyncio
+async def test_a_lost_refresh_reply_does_not_sign_anyone_out(browser: _Browser) -> None:
+    lost = await browser.refresh(lost=True)
+    await browser.later()
+    lost_too = await browser.refresh(lost=True)
+    await browser.later()
+    assert await browser.refresh() not in (None, lost, lost_too)
+    await browser.later()
+    assert await browser.refresh() is not None
+    assert not await _signed_out(browser)
+
+    # The tokens nobody received don't work any more.
+    await browser.later()
+    with pytest.raises(HTTPException) as error:
+        await browser.refresh(lost)
+    assert error.value.detail == "Application refresh token reuse detected"
+
+
+@pytest.mark.asyncio
+async def test_two_holders_of_one_token_end_the_session(browser: _Browser) -> None:
+    stolen = browser.token
+    await browser.refresh()  # the owner's browser moves on
+    taken = await browser.refresh(stolen, lost=True)  # and a thief is quick enough to get one too
+    assert taken is not None
+    await browser.refresh()
+    await browser.later()
+    with pytest.raises(HTTPException) as error:
+        await browser.refresh(taken)
+    assert error.value.status_code == 401
+    assert await _signed_out(browser)
+
+
+@pytest.mark.asyncio
+async def test_another_tab_with_the_old_token_keeps_the_newer_cookie(browser: _Browser) -> None:
+    old = browser.token
+    await browser.refresh()
+    await browser.refresh()
+    assert await browser.refresh(old) is None
+    assert not await _signed_out(browser)

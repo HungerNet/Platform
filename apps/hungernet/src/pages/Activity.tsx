@@ -1,9 +1,9 @@
 import { activityProjectPath } from "@hungernet/api-client";
-import { useAuth } from "@hungernet/auth";
+import { useApiQuery, useAuth } from "@hungernet/auth";
 import type { ActivityItem } from "@hungernet/types";
 import { Avatar, Button, EmptyState, ErrorState, LoadingState, usePageTitle } from "@hungernet/ui";
 import { Rocket, Star, Tag, Users } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { signIn } from "./ProjectExtras";
 
@@ -95,22 +95,10 @@ export function ActivityList({ items, showActor = false }: { items: ActivityItem
 
 /** `/feed`: what the people you follow have been doing. */
 export function FollowingFeed() {
-  const { user, client, status } = useAuth();
-  const [items, setItems] = useState<ActivityItem[] | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [attempt, setAttempt] = useState(0);
+  const { user, status } = useAuth();
+  const feed = useApiQuery<ActivityItem[]>(user ? "/public/feed?limit=50" : null);
+  const items = feed.data;
   usePageTitle("Following", "HungerNet");
-
-  useEffect(() => {
-    if (!user) return;
-    const controller = new AbortController();
-    setError(null);
-    client
-      .get<ActivityItem[]>("/public/feed?limit=50", { signal: controller.signal })
-      .then(setItems)
-      .catch((cause: unknown) => !controller.signal.aborted && setError(cause));
-    return () => controller.abort();
-  }, [user, client, attempt]);
 
   let body: ReactNode;
   if (status === "loading") body = <LoadingState />;
@@ -123,7 +111,7 @@ export function FollowingFeed() {
         actions={<Button onClick={signIn}>Sign in</Button>}
       />
     );
-  else if (error) body = <ErrorState error={error} onRetry={() => setAttempt((n) => n + 1)} />;
+  else if (feed.error) body = <ErrorState error={feed.error} onRetry={() => void feed.reload()} />;
   else if (!items) body = <LoadingState />;
   else if (items.length === 0)
     body = (

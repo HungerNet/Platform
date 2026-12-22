@@ -8,7 +8,7 @@
 
 ## Release checklist (backend)
 
-1. Back up the database.
+1. Back up: Admin → Backups → **Back up now** ([../backups.md](../backups.md)).
 2. Deploy the new code; **migrations run automatically** (Compose: one-shot `migrate` service; egg: on every start). A failed migration stops the release.
 3. The API bootstraps system roles and the superuser on start (idempotent).
 4. Check `GET /api/v1/health/ready`.
@@ -34,4 +34,8 @@ For the admin project, use `pnpm --filter @hungernet/admin run deploy` as the de
 - `CLOUDFLARE_API_TOKEN`: an API token with permission to deploy Workers and edit Worker assets for the project.
 - `CLOUDFLARE_ACCOUNT_ID`: the Cloudflare account ID shown on the account overview.
 
-Run from the repository root. Frontends contain no secrets.
+Run from the repository root.
+
+**From GitHub:** Actions → *Deploy sites* → Run workflow builds, tests and deploys one site or all of them from `master`. Create the environment `production-sites` with the two variables above as secrets first.
+
+The built sites contain no secrets. Each Worker has one, `API_PROXY_SECRET`, equal to the API's `PROXY_SHARED_SECRET` ([../security.md](../security.md#the-workers-shared-secret)): `pnpm --filter @hungernet/admin exec wrangler secret put API_PROXY_SECRET --config <full path>/apps/<app>/wrangler.jsonc`.

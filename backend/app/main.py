@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,6 +12,7 @@ from starlette.responses import JSONResponse
 from starlette.staticfiles import StaticFiles
 
 from app.api.v1.router import router as v1_router
+from app.core.client_ip import ClientIPMiddleware
 from app.core.config import (
     API_ROUTE_PREFIX,
     CORS_ORIGINS,
@@ -22,8 +24,10 @@ from app.core.middleware import (
     SecurityHeadersMiddleware,
 )
 from app.core.observability import configure_logging
-from app.db.session import SessionLocal
+from app.db.session import SessionLocal, engine
+from app.services import error_tracking, maintenance, throttle
 from app.services.bootstrap import run_startup_bootstrap
+from app.services.email import EmailWorker
 
 configure_logging(settings.log_level)
 
@@ -33,11 +37,19 @@ async def lifespan(app: FastAPI):
     redis = Redis.from_url(settings.redis_url, decode_responses=True)
     if settings.rate_limit_enabled:
         await redis.ping()
+        throttle.configure(redis)
     app.state.redis = redis
     await run_startup_bootstrap(SessionLocal)
+    tasks = [asyncio.create_task(maintenance.run(engine, SessionLocal), name="maintenance")]
+    if settings.email_worker_enabled:
+        tasks.append(asyncio.create_task(EmailWorker(SessionLocal).run(), name="email"))
     try:
         yield
     finally:
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        throttle.configure(None)
         await redis.aclose()
 
 
@@ -67,6 +79,14 @@ app.add_middleware(
 app.add_middleware(RedisRateLimitMiddleware)
 app.add_middleware(SecurityHeadersMiddleware)
 app.add_middleware(RequestContextMiddleware)
+# Added last, so it runs first: everything after it sees the visitor's address, not a proxy's.
+app.add_middleware(
+    ClientIPMiddleware,
+    trusted=settings.trusted_proxies,
+    shared_secret=settings.proxy_shared_secret.get_secret_value()
+    if settings.proxy_shared_secret
+    else None,
+)
 
 
 @app.exception_handler(StarletteHTTPException)
@@ -112,6 +132,14 @@ async def unexpected_error_handler(request: Request, exception: Exception) -> JS
     logging.getLogger("hungernet.api").exception(
         "unhandled_exception",
         extra={"request_id": getattr(request.state, "request_id", None), "path": request.url.path},
+    )
+    route = request.scope.get("route")
+    await error_tracking.capture(
+        SessionLocal,
+        exception,
+        method=request.method,
+        route=getattr(route, "path", None) or request.url.path,
+        request_id=getattr(request.state, "request_id", None),
     )
     return JSONResponse(
         status_code=500,

@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  JWT_SECRET: ci-only-jwt-secret-not-for-production-1234567890
+
 jobs:
   frontend:
     name: Frontend checks
@@ -15,12 +22,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with:
-          version: 10.8.1
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: pnpm install --no-frozen-lockfile
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
@@ -29,13 +35,84 @@ jobs:
   backend:
     name: Backend checks
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
-      - run: uv sync --project backend --all-groups
-      - run: uv run --project backend ruff check backend
-      - run: uv run --project backend pytest
+      - run: uv sync --locked --all-groups
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy
+      - run: uv run pytest -n auto
+
+  postgres:
+    name: Migrations and tests on PostgreSQL
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
         env:
-          JWT_SECRET: ci-only-jwt-secret-not-for-production-1234567890
+          POSTGRES_USER: hungernet
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: hungernet
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hungernet" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql+asyncpg://hungernet:ci-only@localhost:5432/hungernet
+      TEST_DATABASE_URL: postgresql+asyncpg://hungernet:ci-only@localhost:5432/hungernet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: uv sync --locked --all-groups
+      - run: uv run alembic upgrade head
+      - name: The migrations match the models
+        run: uv run alembic check
+      - run: uv run pytest -n 4
+
+  e2e:
+    name: Browser journeys
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: hungernet
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: hungernet
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U hungernet" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      E2E_DATABASE_URL: postgresql+asyncpg://hungernet:ci-only@localhost:5432/hungernet
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --project backend --locked --all-groups
+      - run: pnpm --filter @hungernet/e2e exec playwright install --with-deps chromium
+      - run: pnpm e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          retention-days: 7

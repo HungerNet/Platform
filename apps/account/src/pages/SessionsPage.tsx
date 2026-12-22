@@ -1,4 +1,4 @@
-import { useAuth } from "@hungernet/auth";
+import { useApiQuery, useAuth } from "@hungernet/auth";
 import {
   Badge,
   Button,
@@ -12,7 +12,6 @@ import {
   useToast,
 } from "@hungernet/ui";
 import { LogOut, Monitor, Smartphone } from "lucide-react";
-import { useEffect, useState } from "react";
 import { formatDateTime, relativeTime } from "../lib";
 
 interface SessionRecord {
@@ -33,21 +32,7 @@ export function SessionsPage() {
   const { client } = useAuth();
   const confirm = useConfirm();
   const toast = useToast();
-  const [sessions, setSessions] = useState<SessionRecord[] | null>(null);
-  const [loadError, setLoadError] = useState<unknown>(null);
-
-  const load = async () => {
-    try {
-      setSessions(await client.get<SessionRecord[]>("/users/me/sessions"));
-      setLoadError(null);
-    } catch (cause) {
-      setLoadError(cause);
-    }
-  };
-
-  useEffect(() => {
-    void load();
-  }, [client]);
+  const { data: sessions, error: loadError, reload } = useApiQuery<SessionRecord[]>("/users/me/sessions");
 
   const others = sessions?.filter((session) => !session.current) ?? [];
 
@@ -61,7 +46,7 @@ export function SessionsPage() {
     });
     if (ok) {
       toast.success("Device signed out");
-      await load();
+      await reload();
     }
   };
 
@@ -75,7 +60,7 @@ export function SessionsPage() {
     });
     if (ok) {
       toast.success("Other sessions signed out");
-      await load();
+      await reload();
     }
   };
 
@@ -93,7 +78,7 @@ export function SessionsPage() {
         }
       />
       {loadError ? (
-        <ErrorState bordered error={loadError} onRetry={() => void load()} />
+        <ErrorState bordered error={loadError} onRetry={() => void reload()} />
       ) : !sessions ? (
         <Card flush>
           {[0, 1, 2].map((index) => (
