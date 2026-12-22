@@ -4,7 +4,7 @@ import { SERVER_ADDRESS, type ServerStatus } from "../server";
 
 /**
  * The hero's "server card": the logo floating over the live numbers. Static facts come from
- * the Info page (Java 1.21+ and Bedrock, hosted in Ashburn); live ones from mcsrvstat.us.
+ * the Info page (Java 1.21+ and Bedrock, hosted in Dallas); live ones from mcsrvstat.us.
  */
 export function ServerCard({ status }: { status: ServerStatus | null | undefined }) {
   const [copied, copy] = useCopy(1600);
@@ -60,7 +60,7 @@ export function ServerCard({ status }: { status: ServerStatus | null | undefined
         </div>
         <div>
           <dt>Region</dt>
-          <dd>Ashburn</dd>
+          <dd>Dallas</dd>
         </div>
       </dl>
       {players && (

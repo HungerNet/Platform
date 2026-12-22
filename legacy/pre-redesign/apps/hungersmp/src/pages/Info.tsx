@@ -15,7 +15,7 @@ const features = [
   {
     icon: "map",
     title: "Region",
-    desc: "Hosted in Ashburn, we have low latency for players in most regions.",
+    desc: "Hosted in Dallas, we have low latency for players in most regions.",
   },
   {
     icon: "shield",

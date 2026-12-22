@@ -9,7 +9,7 @@ import { COMPARISON } from "../content";
 const FEATURES = [
   { icon: <Gamepad2 />, title: "Version", description: "We run Minecraft 1.21.11, but support clients 1.21+. Bedrock clients are also supported." },
   { icon: <Cpu />, title: "High performance", description: "The Hunger SMP runs on a high-end, optimized server. Expect smooth gameplay even with many players online." },
-  { icon: <Globe />, title: "Region", description: "Hosted in Ashburn, with low latency for players in most regions." },
+  { icon: <Globe />, title: "Region", description: "Hosted in Dallas, with low latency for players in most regions." },
   { icon: <ShieldCheck />, title: "Playstyle", description: "A unique anarchy experience with very few rules. Players are free to build, destroy, fight, and explore as they wish." },
   { icon: <Users />, title: "No whitelist", description: "Anyone can join and play. No application or verification required." },
   { icon: <InfoIcon />, title: "Rules", description: "Due to the anarchy nature of the server, the main rules are no hacking or exploiting. See the full list on the Rules page." },
