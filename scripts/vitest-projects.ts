@@ -10,6 +10,8 @@ export const testProjects = [
       environment: "jsdom",
       include: ["tests/**/*.test.tsx"],
       setupFiles: ["@hungernet/testing/setup"],
+      // More than one `findBy…` may wait (packages/testing/src/setup.ts).
+      testTimeout: 20_000,
     },
   },
 ];
