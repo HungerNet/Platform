@@ -1,5 +1,5 @@
 import { AccountMenu, HungerNetAuthCallback, PageBoundary } from "@hungernet/auth";
-import { Button, EcosystemFooter, GithubIcon, ModrinthIcon, NotFoundState, ScrollToTop, SiteHeader, YoutubeIcon } from "@hungernet/ui";
+import { Button, EcosystemFooter, GithubIcon, ModrinthIcon, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
 import { Mail } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { SOCIALS } from "./data";
@@ -75,9 +75,6 @@ export function App() {
             </a>
             <a href={SOCIALS.modrinth} aria-label="Modrinth">
               <ModrinthIcon size={14} />
-            </a>
-            <a href={SOCIALS.youtube} aria-label="YouTube">
-              <YoutubeIcon size={14} />
             </a>
             © {new Date().getFullYear()} iFamished
           </span>

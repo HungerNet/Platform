@@ -7,7 +7,6 @@ export const SOCIALS = {
   github: "https://github.com/iFamished",
   modrinth: "https://modrinth.com/user/iFamished",
   discord: "https://discord.com/users/iFamished",
-  youtube: "https://youtube.com/@iFamished",
   email: "mailto:me@ifamished.com",
 };
 
