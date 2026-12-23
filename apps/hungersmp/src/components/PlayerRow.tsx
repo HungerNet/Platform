@@ -1,6 +1,7 @@
 import type { MinecraftPlayer } from "@hungernet/types";
 import { hubUrl } from "@hungernet/api-client";
 import { PlayerHead } from "@hungernet/ui";
+import type { CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { playerPath } from "../stats";
 
@@ -21,5 +22,15 @@ export function ProfileLink({ player }: { player: MinecraftPlayer }) {
     <a href={hubUrl(`/user/${encodeURIComponent(player.profile.username)}`)} className="smp-player-profile">
       @{player.profile.username}
     </a>
+  );
+}
+
+/** A player in a list: the name, and their HungerNet profile next to it (under it on phones). */
+export function PlayerEntry({ player, size = 32 }: { player: MinecraftPlayer; size?: number }) {
+  return (
+    <div className="smp-player-entry" style={{ "--head": `${size}px` } as CSSProperties}>
+      <PlayerName player={player} size={size} />
+      <ProfileLink player={player} />
+    </div>
   );
 }

@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { RecentMilestones } from "../components/Milestones";
 import { PageHero } from "../components/PageHero";
 import { PlayerCounts } from "../components/PlayerCounts";
-import { PlayerName, ProfileLink } from "../components/PlayerRow";
+import { PlayerEntry } from "../components/PlayerRow";
 import { TopPlayers } from "../components/TopPlayers";
 import { playerPath, usePlayerSearch } from "../stats";
 
@@ -68,8 +68,7 @@ function PlayerSearch() {
           <ul>
             {results.map((player) => (
               <li key={player.uuid}>
-                <PlayerName player={player} size={28} />
-                <ProfileLink player={player} />
+                <PlayerEntry player={player} size={28} />
               </li>
             ))}
           </ul>

@@ -4,7 +4,7 @@ import { cx, EmptyState, ErrorState, formatStat, IconButton, Pagination, Segment
 import { ChevronLeft, ChevronRight, Trophy } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { PageHero } from "../components/PageHero";
-import { PlayerName, ProfileLink } from "../components/PlayerRow";
+import { PlayerEntry } from "../components/PlayerRow";
 import { PastWinners } from "../components/Wins";
 import { dayName, spanName, startsOver } from "../periods";
 import { isNotFound, PAGE, useLeaderboard, useServer } from "../stats";
@@ -94,8 +94,7 @@ export function Leaderboards() {
                   <span className="smp-rank" data-rank={entry.rank}>
                     {entry.rank}
                   </span>
-                  <PlayerName player={entry.player} size={36} />
-                  <ProfileLink player={entry.player} />
+                  <PlayerEntry player={entry.player} size={36} />
                   <span className="smp-board-value">{formatStat(entry.value, data.board.unit)}</span>
                 </li>
               ))}
