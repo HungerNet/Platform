@@ -15,6 +15,13 @@ const LABELS: Record<string, string> = {
   sign_in: "new sign-in alerts",
   activity: "project and team activity",
   releases: "new releases of projects you watch",
+  followed_projects: "new projects of people you follow",
+  followers: "new followers",
+  listing: "directory decisions about your projects",
+  offers: "project offers",
+  teams: "teams you're added to",
+  badges: "badges you get",
+  minecraft: "your Minecraft players",
 };
 
 /** `/unsubscribe#token=…`: stop one kind of optional email, without signing in. */

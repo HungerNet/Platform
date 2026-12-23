@@ -78,7 +78,11 @@ Endpoints: `GET`/`PUT /projects/{id}/releases/source`, `POST /projects/{id}/rele
 
 ## Watching and notifications
 
-`GET`/`PUT`/`DELETE /projects/{id}/watch` reads, starts and stops watching. When a watched project gets a release, `inbox.announce_releases` puts a notification under the bell in the header of every signed-in site and emails those who have **New releases** on (Account → Notifications).
+`GET`/`PUT`/`DELETE /projects/{id}/watch` reads, starts and stops watching. When a watched project gets a release, `inbox.announce_releases` puts a notification under the bell in the header of every signed-in site and emails people the way they chose.
+
+People choose **which versions** (all, or only stable ones) and **how emails come** (for each release, a daily or weekly summary, or not at all), once for every project in Account → Notifications, and differently for one project in the menu of its Watching button (`project_watches.versions` and `.email`; empty follows the account). Turning release emails off, or unsubscribing from one, ends them for every project.
+
+Summaries (`release_digest.py`) wait in `release_digest_items` and go out at 08:00 UTC, the weekly one on Mondays, when there's something to tell. One that was missed while the API was down goes out when it's back.
 
 - A release is news for 3 days (`NEWS_WINDOW`): older ones, such as past versions being filled in, are added quietly. Several new ones at once make one notification.
 - Only projects a visitor could see are announced, and the person who published the release isn't told about it.

@@ -66,6 +66,12 @@ SOURCES = (
         "Minecraft accounts you linked, and their statistics",
     ),
     Source("project_watches", "user_id", "watched_projects", "Projects you watch"),
+    Source(
+        "release_digest_items",
+        "user_id",
+        "release_summary",
+        "Releases waiting for your next summary email",
+    ),
     Source("notifications", "user_id", "notifications", "Notifications from the last months"),
     Source("user_follows", "follower_id", "following", "People you follow"),
     Source("user_follows", "followee_id", "followers", "People who follow you"),

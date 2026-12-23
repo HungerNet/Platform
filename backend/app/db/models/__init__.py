@@ -7,7 +7,6 @@ from app.db.models.email import (
     DELIVERY_METHODS,
     EMAIL_CATEGORIES,
     MESSAGE_STATUSES,
-    OPTIONAL_CATEGORIES,
     SMTP_SECURITY,
     TRANSPORT_KINDS,
     EmailMessage,
@@ -28,7 +27,7 @@ from app.db.models.minecraft import (
     MinecraftStats,
     MinecraftWin,
 )
-from app.db.models.notification import Notification, ProjectWatch
+from app.db.models.notification import Notification, ProjectWatch, ReleaseDigestItem
 from app.db.models.oauth_provider_config import OAuthProviderConfig
 from app.db.models.oauth_transaction import OAuthTransaction
 from app.db.models.operations import BACKUP_STATUSES, ERROR_STATUSES, BackupRun, ErrorEvent
@@ -79,6 +78,7 @@ __all__ = [
     "Notification",
     "Passkey",
     "ProjectWatch",
+    "ReleaseDigestItem",
     "RELEASE_SOURCES",
     "AccountToken",
     "BACKUP_STATUSES",
@@ -94,7 +94,6 @@ __all__ = [
     "EmailTransport",
     "ErrorEvent",
     "MESSAGE_STATUSES",
-    "OPTIONAL_CATEGORIES",
     "RecoveryCode",
     "SMTP_SECURITY",
     "TOKEN_PURPOSES",

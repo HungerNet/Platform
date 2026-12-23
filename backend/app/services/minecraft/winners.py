@@ -72,17 +72,14 @@ async def _settle_one(db: AsyncSession, server: MinecraftServer, span: Period) -
             )
             won.setdefault(entry.player.uuid, (entry.player, []))[1].append(board)
     for player, boards in won.values():
-        if player.user_id is not None:
-            inbox.add(
-                db,
-                player.user_id,
-                "minecraft",
-                f"{player.name} won the {span.kind}",
-                body=f"First on {server.name}, {_name(span)}: "
-                + ", ".join(board.label for board in boards)
-                + ".",
-                url=page_url(server, player.name),
-            )
+        labels = ", ".join(board.label for board in boards)
+        await inbox.announce_player(
+            db,
+            player,
+            [f"{player.name} won the {span.kind}"],
+            body=f"First on {server.name}, {_name(span)}: {labels}.",
+            url=page_url(server, player.name),
+        )
 
 
 def _name(span: Period) -> str:

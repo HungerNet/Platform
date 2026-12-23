@@ -21,8 +21,9 @@ import { ArrowUpRight, Check, Globe, Images, Link2, Package, Pencil, Users } fro
 import type { ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { canEditProject, formatDate, LINK_LABELS } from "../lib";
-import { Gallery, ReportButton, StarButton, StatsPanel, WatchButton } from "./ProjectExtras";
+import { Gallery, ReportButton, StarButton, StatsPanel } from "./ProjectExtras";
 import { LatestRelease, ReleasePage, ReleasesPage, useReleases } from "./ProjectReleases";
+import { WatchButton } from "./WatchButton";
 
 const LINK_ICONS: Record<string, ReactNode> = {
   website: <Globe />,

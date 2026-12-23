@@ -10,6 +10,7 @@ Signed in
   PUT  /projects/pins                     replace them (up to 6 projects you own or maintain)
   GET|PUT|DELETE /projects/{id}/star      your star on a public project
   GET|PUT|DELETE /projects/{id}/watch     hear about its releases (bell and email)
+  GET    /users/me/watched-projects       the ones you watch, and your choices for each
   POST /projects/{id}/reports             report a public project to moderators
 
 Editors (owner, maintainer, team member, moderator)
@@ -45,6 +46,7 @@ from app.db.models import (
     ProjectReport,
     ProjectStar,
     ProjectWatch,
+    ReleaseDigestItem,
     Team,
     User,
 )
@@ -53,6 +55,7 @@ from app.schemas.project import (
     ImageCaptionRequest,
     PinsRequest,
     ProjectDetailResponse,
+    ProjectRef,
     ProjectStatsResponse,
     ProjectTeamRequest,
     ReleaseResponse,
@@ -62,9 +65,11 @@ from app.schemas.project import (
     ReportRequest,
     SourceStats,
     StarResponse,
+    WatchedProject,
+    WatchRequest,
     WatchResponse,
 )
-from app.services import inbox, release_import, throttle
+from app.services import inbox, release_import, throttle, topics
 from app.services.media_service import delete_image, read_upload, write_image
 from app.services.project_service import (
     Viewer,
@@ -212,21 +217,65 @@ async def remove_star(
 # Watching ---------------------------------------------------------------------------------
 
 
+def _watch_state(user: User, watch: ProjectWatch | None) -> WatchResponse:
+    return WatchResponse(
+        watching=watch is not None,
+        email=watch.email if watch else None,
+        versions=watch.versions if watch else None,
+        default_email=topics.release_emails(user),
+        default_versions=topics.release_versions(user),
+    )
+
+
 @router.get("/projects/{project_id}/watch", response_model=WatchResponse)
 async def get_watch(
     project_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> WatchResponse:
     project = await _public_project(db, project_id)
-    return WatchResponse(watching=await db.get(ProjectWatch, (user.id, project.id)) is not None)
+    return _watch_state(user, await db.get(ProjectWatch, (user.id, project.id)))
+
+
+@router.get("/users/me/watched-projects", response_model=list[WatchedProject])
+async def watched_projects(
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> list[WatchedProject]:
+    """The projects someone watches that are still public, with their choices for each."""
+    rows = await db.execute(
+        select(ProjectWatch, Project)
+        .join(Project, Project.id == ProjectWatch.project_id)
+        .where(ProjectWatch.user_id == user.id)
+        .order_by(func.lower(Project.title))
+    )
+    return [
+        WatchedProject(
+            project=ProjectRef(
+                id=project.id,
+                slug=project.slug,
+                title=project.title,
+                listing=project.listing,
+                icon_url=project.icon_url,
+            ),
+            email=watch.email,
+            versions=watch.versions,
+        )
+        for watch, project in rows.unique().all()
+        if is_public(project)
+    ]
 
 
 @router.put("/projects/{project_id}/watch", response_model=WatchResponse, dependencies=mutation)
 async def watch(
-    project_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+    project_id: str,
+    payload: WatchRequest | None = None,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> WatchResponse:
+    """Start watching, or change the choices for this project. Without a body, neither the
+    choices of someone already watching nor anything else changes."""
     user_id = user.id
     project = await _public_project(db, project_id)
-    if await db.get(ProjectWatch, (user_id, project.id)) is None:
+    row = await db.get(ProjectWatch, (user_id, project.id))
+    if row is None:
         count = await db.scalar(
             select(func.count()).select_from(ProjectWatch).where(ProjectWatch.user_id == user_id)
         )
@@ -234,9 +283,12 @@ async def watch(
             raise HTTPException(
                 status_code=422, detail=f"You can watch up to {MAX_WATCHED} projects"
             )
-        db.add(ProjectWatch(user_id=user_id, project_id=project.id))
-        await db.commit()
-    return WatchResponse(watching=True)
+        row = ProjectWatch(user_id=user_id, project_id=project.id)
+        db.add(row)
+    if payload is not None:
+        row.email, row.versions = payload.email, payload.versions
+    await db.commit()
+    return _watch_state(user, row)
 
 
 @router.delete("/projects/{project_id}/watch", response_model=WatchResponse, dependencies=mutation)
@@ -250,8 +302,17 @@ async def unwatch(
             ProjectWatch.user_id == user_id, ProjectWatch.project_id == project.id
         )
     )
+    # Nor in the next summary.
+    await db.execute(
+        delete(ReleaseDigestItem).where(
+            ReleaseDigestItem.user_id == user_id,
+            ReleaseDigestItem.release_id.in_(
+                select(ProjectRelease.id).where(ProjectRelease.project_id == project.id)
+            ),
+        )
+    )
     await db.commit()
-    return WatchResponse(watching=False)
+    return _watch_state(user, None)
 
 
 # Releases ---------------------------------------------------------------------------------

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from sqlalchemy import JSON, BigInteger, Boolean, DateTime, String, Text
@@ -31,9 +31,14 @@ class User(Base):
     email_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    # Which optional emails the person wants: ``{"sign_in": bool, "activity": bool,
-    # "releases": bool}``. Missing keys mean the default (on). Security notices can't be turned off.
+    # Which optional emails the person wants, by topic, and the rest of their choices about
+    # notifications: ``{"site": {topic: bool}, "release_emails": "instant" | "daily" | "weekly",
+    # "release_versions": "all" | "stable"}``. Only what they changed; defaults and meaning are in
+    # ``services/topics.py``. Security notices can't be turned off.
     email_preferences: Mapped[dict[str, bool]] = mapped_column(JSON, default=dict, nullable=False)
+    notification_preferences: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, nullable=False
+    )
     password_hash: Mapped[str | None] = mapped_column(String(256), nullable=True)
     totp_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
     totp_secret_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)

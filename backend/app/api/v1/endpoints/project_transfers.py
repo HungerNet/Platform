@@ -96,7 +96,7 @@ async def _tell_owner(
     verb = "accepted" if accepted else "declined"
     inbox.add(
         db,
-        transfer.from_user.id,
+        transfer.from_user,
         "transfer",
         f"{transfer.to_user.display_name} {verb} {project.title}",
         body="They own it now, and you stay on as a maintainer." if accepted else None,
@@ -178,7 +178,7 @@ async def offer_transfer(
     from_name = await notifications.name_of(db, viewer.id)
     inbox.add(
         db,
-        recipient.id,
+        recipient,
         "transfer",
         f"{from_name} offered you {project.title}",
         body=payload.message,

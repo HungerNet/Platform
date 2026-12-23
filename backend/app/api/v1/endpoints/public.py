@@ -36,7 +36,7 @@ from app.schemas.public import (
     UserReportRequest,
 )
 from app.schemas.user import ProfileGradient, ProfileLink
-from app.services import badges, profile_service
+from app.services import badges, inbox, profile_service
 from app.services.permission_service import role_identifier
 from app.services.presence_service import presence_for
 
@@ -201,6 +201,9 @@ async def follow(
                 status_code=422, detail=f"You can follow up to {MAX_FOLLOWING} people"
             )
         db.add(UserFollow(follower_id=viewer_id, followee_id=target.id))
+        follower = await db.get(User, viewer_id)
+        assert follower is not None
+        await inbox.announce_follower(db, target, follower)
         await db.commit()
     return await _follow_state(db, user, target)
 

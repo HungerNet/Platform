@@ -323,3 +323,57 @@
   max-width: 12rem;
   letter-spacing: 0.08em;
 }
+
+/* Notifications ---------------------------------------------------------------------- */
+.acc-topics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-4) var(--space-5);
+}
+.acc-topics > :not(:nth-child(3n + 1)) {
+  justify-self: center;
+}
+.acc-topics > :nth-child(2),
+.acc-topics > :nth-child(3) {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+.acc-watched {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.acc-watched li {
+  padding-block: var(--space-4);
+}
+.acc-watched li:first-child {
+  padding-top: 0;
+}
+.acc-watched-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.acc-watched li + li {
+  border-top: 1px solid var(--border);
+}
+.acc-watched-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+.acc-watched-name:hover span:last-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.acc-watched-name span:last-child {
+  overflow-wrap: anywhere;
+}

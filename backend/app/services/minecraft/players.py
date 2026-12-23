@@ -226,16 +226,15 @@ async def _reach_milestones(
             db, update.row, before=update.before, had=had[update.player.uuid], at=update.at
         )
     ]
+    reached: dict[str, tuple[MinecraftPlayer, list[str]]] = {}
     for player, milestone in news:
-        if player.user_id is not None:
-            inbox.add(
-                db,
-                player.user_id,
-                "minecraft",
-                f"{player.name} reached {milestone.title}",
-                body=f"On {server.name}.",
-                url=page_url(server, player.name),
-            )
+        reached.setdefault(player.uuid, (player, []))[1].append(
+            f"{player.name} reached {milestone.title}"
+        )
+    for player, titles in reached.values():
+        await inbox.announce_player(
+            db, player, titles, body=f"On {server.name}.", url=page_url(server, player.name)
+        )
     return news
 
 

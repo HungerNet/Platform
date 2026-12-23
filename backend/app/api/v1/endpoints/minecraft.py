@@ -463,11 +463,12 @@ async def link_player(
                 status_code=409,
                 detail=f"You can link up to {players.MAX_LINKED} Minecraft accounts",
             )
-        if player.user_id is not None:
+        before = await db.get(User, player.user_id) if player.user_id else None
+        if before is not None:
             inbox.add(
                 db,
-                player.user_id,
-                "minecraft",
+                before,
+                "minecraft_link",
                 f"{player.name} is linked to another account now",
                 body="Someone playing as them entered a new /link code.",
                 url=f"{APPLICATIONS['account'].origin}/minecraft",

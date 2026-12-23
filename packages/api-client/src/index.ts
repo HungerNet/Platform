@@ -550,6 +550,7 @@ export {
 } from "./domains";
 export type { AppDefinition, AppId, AppKind, DeploymentMode, DomainConfig, ProjectLocation } from "./domains";
 export { reportError, startErrorReporting } from "./errors";
+export { RELEASE_EMAIL_LABELS, RELEASE_VERSION_LABELS } from "./notifications";
 export type { ErrorReportDetails } from "./errors";
 export {
   fetchLeaderboard,

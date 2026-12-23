@@ -54,6 +54,7 @@ from app.schemas.project import (
     TaxonomyWriteRequest,
     TeamRef,
 )
+from app.services import inbox
 from app.services.media_service import delete_image
 from app.services.project_service import (
     MODERATE,
@@ -183,6 +184,7 @@ async def moderate_project_listing(
             project.id,
             f"{previous} -> {payload.listing}" + (f": {payload.note}" if payload.note else ""),
         )
+        await inbox.announce_listing(db, project, previous=previous, note=payload.note, by=actor.id)
     await db.commit()
     return to_detail(
         await load_project(db, project.id), actor, await collection_keys(db, project.id)
@@ -453,7 +455,10 @@ async def take_down_project(
     actor = Viewer.of(actor)  # type: ignore[assignment]
     project = await load_project(db, project_id)
     now = datetime.now(UTC)
-    project.taken_down_at = project.taken_down_at or now
+    if project.taken_down_at is None:
+        project.taken_down_at = now
+        project.takedown_reason = payload.reason.strip()
+        await inbox.announce_takedown(db, project, by=actor.id)
     project.takedown_reason = payload.reason.strip()
     if payload.resolve_reports:
         reports = await db.scalars(
@@ -483,7 +488,9 @@ async def restore_project(
 ) -> ProjectDetailResponse:
     actor = Viewer.of(actor)  # type: ignore[assignment]
     project = await load_project(db, project_id)
-    project.taken_down_at = None
+    if project.taken_down_at is not None:
+        project.taken_down_at = None
+        await inbox.announce_takedown(db, project, by=actor.id)
     project.takedown_reason = None
     _audit(db, actor, "project.restored", "project", project.id, "Takedown lifted")
     await db.commit()

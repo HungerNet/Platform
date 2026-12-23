@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { HUB, register } from "./support";
+import { ACCOUNT, HUB, register } from "./support";
 
 test("make a project, publish it, and find it on the profile", async ({ page }) => {
   await register(page, { email: "kim@example.com", name: "Kim Park", password: "marble signal orchard! 12" });
@@ -48,7 +48,17 @@ test("watch a project and hear about its next release", async ({ browser }) => {
   await register(fan, { email: "max@example.com", name: "Max Reed", password: "timber falcon ribbon! 45" });
   await fan.goto(`${HUB}/project/tide-clock`);
   await fan.getByRole("button", { name: "Watch" }).click();
-  await expect(fan.getByRole("button", { name: "Watching" })).toBeVisible();
+  await fan.getByRole("button", { name: "Watching" }).click();
+  await fan.getByRole("menuitemradio", { name: "Stable versions" }).click();
+  const saved = fan.waitForResponse((response) => response.request().method() === "PUT" && response.request().postData()?.includes("weekly") === true);
+  await fan.getByRole("menuitemradio", { name: "Weekly summary" }).click();
+  await saved;
+  await fan.goto(`${ACCOUNT}/notifications`);
+  await expect(fan.getByRole("combobox", { name: "Versions of Tide Clock" })).toHaveText("Stable versions");
+  await expect(fan.getByRole("combobox", { name: "Emails about Tide Clock" })).toHaveText("Weekly summary");
+  await fan.getByRole("switch", { name: "Badges: email" }).click();
+  await expect(fan.getByRole("switch", { name: "Badges: email" })).toBeChecked();
+  await fan.goto(`${HUB}/project/tide-clock`);
 
   await owner.getByRole("tab", { name: "Releases" }).click();
   await owner.getByRole("button", { name: "New release" }).click();

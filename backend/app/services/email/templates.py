@@ -85,7 +85,16 @@ class LinkFallback:
     url: str
 
 
-Block = Heading | Paragraph | Button | Code | Details | Note | LinkFallback
+@dataclass
+class Item:
+    """One of a list: a title that links somewhere, and a line below it."""
+
+    title: str
+    url: str
+    text: str = ""
+
+
+Block = Heading | Paragraph | Button | Code | Details | Note | LinkFallback | Item
 
 
 @dataclass
@@ -157,6 +166,13 @@ def _block_html(block: Block, brand: Brand) -> str:
             f'width:100%;border-top:1px solid #f4f4f5;border-bottom:1px solid #f4f4f5">{rows}'
             "</table>"
         )
+    if isinstance(block, Item):
+        below = f'<br><span style="color:#71717a">{_inline(block.text)}</span>'
+        return (
+            '<p style="margin:0 0 12px;font-size:14px;line-height:21px;color:#18181b">'
+            f'<a href="{html.escape(block.url, quote=True)}" style="color:#18181b;'
+            f'font-weight:600">{_inline(block.title)}</a>{below if block.text else ""}</p>'
+        )
     if isinstance(block, Note):
         return (
             f'<p style="margin:0 0 12px;font-size:13px;line-height:20px;color:#71717a">'
@@ -177,6 +193,9 @@ def _block_text(block: Block) -> str:
         return _plain(block.text)
     if isinstance(block, Button):
         return f"{block.label}: {block.url}"
+    if isinstance(block, Item):
+        below = f"\n{_plain(block.text)}" if block.text else ""
+        return f"{_plain(block.title)}{below}\n{block.url}"
     if isinstance(block, Code):
         return f"    {block.code}"
     if isinstance(block, Details):
@@ -236,6 +255,8 @@ class Template:
     description: str
     build: Callable[[dict[str, Any], Brand], EmailContent]
     sample: dict[str, Any]
+    # What it's about, for people to turn off (``services/topics.py``). None: always sent.
+    topic: str | None = None
 
 
 def _hi(ctx: dict[str, Any]) -> Paragraph:
@@ -506,24 +527,199 @@ def _team_member_added(ctx: dict[str, Any], brand: Brand) -> EmailContent:
     )
 
 
+_CHANNELS = {"beta": "a beta", "alpha": "an alpha"}
+
+
 def _project_release(ctx: dict[str, Any], brand: Brand) -> EmailContent:
     more = int(ctx.get("more") or 0)
     also = f" and {more} more {'release' if more == 1 else 'releases'}" if more else ""
+    channel = _CHANNELS.get(str(ctx.get("channel")))
+    early = f", {channel}" + ("," if also else "") if channel else ""
     blocks: list[Block] = [
         Heading(f"{ctx['project']} {ctx['version']}"),
         _hi(ctx),
-        Paragraph(f"**{ctx['project']}** published **{ctx['version']}**{also}."),
+        Paragraph(f"**{ctx['project']}** published **{ctx['version']}**{early}{also}."),
     ]
     details = [("Title", ctx.get("title")), ("What's new", ctx.get("notes"))]
     rows = [(label, str(value)) for label, value in details if value]
     if rows:
         blocks.append(Details(rows))
     blocks.append(Button("See the release", ctx["url"]))
+    blocks.append(
+        Note(
+            "Email settings has daily and weekly summaries instead, and can leave out betas "
+            "and alphas."
+        )
+    )
     return EmailContent(
         subject=f"{ctx['project']} {ctx['version']} is out",
         preheader=str(ctx.get("title") or ctx.get("notes") or "A project you watch has news."),
         blocks=blocks,
         reason=f"You're receiving this because you watch {ctx['project']} on HungerNet.",
+    )
+
+
+def _release_digest(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    projects: list[dict[str, Any]] = ctx["projects"]
+    count = int(ctx["count"])
+    kind, period = ("weekly", "week") if ctx.get("cadence") == "weekly" else ("daily", "day")
+    releases = f"{count} new {'release' if count == 1 else 'releases'}"
+    names = [str(project["project"]) for project in projects]
+    listed = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+    blocks: list[Block] = [
+        Heading(f"Your {kind} summary"),
+        _hi(ctx),
+        Paragraph(f"Projects you watch had **{releases}** in the last {period}."),
+    ]
+    for project in projects:
+        lines = []
+        for release in project["releases"]:
+            line = f"**{release['version']}**"
+            if release.get("channel") in _CHANNELS:
+                line += f" ({release['channel']})"
+            if release.get("title"):
+                line += f": {release['title']}"
+            lines.append(line)
+        if project.get("more"):
+            lines.append(f"and {project['more']} more")
+        # One release: its own page. Several: the list of them.
+        only = len(project["releases"]) == 1
+        url = project["releases"][0]["url"] if only else project["url"]
+        blocks.append(Item(str(project["project"]), str(url), "\n".join(lines)))
+    if ctx.get("more"):
+        blocks.append(Note(f"And releases of {ctx['more']} more projects."))
+    return EmailContent(
+        subject=f"{releases}: {listed}",
+        preheader=f"What's new in the projects you watch, from the last {period}.",
+        blocks=blocks,
+        reason=f"You're receiving this because you asked for a {kind} summary of releases of "
+        "projects you watch on HungerNet.",
+    )
+
+
+_ACTIVITY = "You're receiving this because you turned these emails on for your account."
+
+
+def _followed_project(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    blocks: list[Block] = [
+        Heading(f"{ctx['by']} published {ctx['project']}"),
+        _hi(ctx),
+        Paragraph(f"**{ctx['by']}**, who you follow, published **{ctx['project']}**."),
+    ]
+    if ctx.get("summary"):
+        blocks.append(Details([("About it", str(ctx["summary"]))]))
+    blocks.append(Button("See the project", ctx["url"]))
+    return EmailContent(
+        subject=f"{ctx['by']} published {ctx['project']}",
+        preheader=str(ctx.get("summary") or "A new project by someone you follow."),
+        blocks=blocks,
+        reason=_ACTIVITY,
+    )
+
+
+def _new_follower(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    return EmailContent(
+        subject=f"{ctx['by']} follows you",
+        preheader="You have a new follower on HungerNet.",
+        blocks=[
+            Heading("You have a new follower"),
+            _hi(ctx),
+            Paragraph(f"**{ctx['by']}** (@{ctx['username']}) follows you on HungerNet now."),
+            Button("See their profile", ctx["url"]),
+        ],
+        reason=_ACTIVITY,
+    )
+
+
+def _badge_received(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    return EmailContent(
+        subject=f"You got a badge: {ctx['badge']}",
+        preheader=str(ctx.get("description") or "It's on your profile now."),
+        blocks=[
+            Heading(f"You got a badge: {ctx['badge']}"),
+            _hi(ctx),
+            Paragraph(str(ctx.get("description") or "It's on your profile now.")),
+            Button("See your profile", ctx["url"]),
+        ],
+        reason=_ACTIVITY,
+    )
+
+
+def _minecraft_news(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    titles = [str(title) for title in ctx["titles"]]
+    more = f" and {len(titles) - 1} more" if len(titles) > 1 else ""
+    blocks: list[Block] = [
+        Heading(titles[0] if len(titles) == 1 else f"News about {ctx['player']}"),
+        _hi(ctx),
+        Paragraph("\n".join(f"**{title}**" for title in titles)),
+        Paragraph(str(ctx["body"])),
+    ]
+    if ctx.get("url"):
+        blocks.append(Button("See the player page", ctx["url"]))
+    return EmailContent(
+        subject=f"{titles[0]}{more}",
+        preheader=str(ctx["body"]),
+        blocks=blocks,
+        reason=_ACTIVITY,
+    )
+
+
+def _listing_decided(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    project = ctx["project"]
+    title, text = {
+        "approved": (
+            f"{project} is in the directory",
+            f"A moderator added **{project}** to the official HungerNet directory.",
+        ),
+        "declined": (
+            f"{project} wasn't added to the directory",
+            f"A moderator looked at **{project}** and didn't add it to the official directory "
+            "this time. It stays on your profile, and you can ask again.",
+        ),
+        "removed": (
+            f"{project} left the directory",
+            f"A moderator took **{project}** out of the official directory. It stays on your "
+            "profile.",
+        ),
+    }[str(ctx["decision"])]
+    blocks: list[Block] = [Heading(title), _hi(ctx), Paragraph(text)]
+    if ctx.get("note"):
+        blocks.append(Details([("Their note", str(ctx["note"]))]))
+    blocks.append(Button("Open the project", ctx["url"]))
+    return EmailContent(
+        subject=title,
+        preheader=str(ctx.get("note") or "About your directory listing."),
+        blocks=blocks,
+        reason="You're receiving this because emails about your projects are on.",
+    )
+
+
+def _project_takedown(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    project = ctx["project"]
+    if ctx.get("restored"):
+        return EmailContent(
+            subject=f"{project} is back",
+            preheader="A moderator restored your project.",
+            blocks=[
+                Heading(f"{project} is back"),
+                _hi(ctx),
+                Paragraph(f"A moderator restored **{project}**. People can see it again."),
+                Button("Open the project", ctx["url"]),
+            ],
+        )
+    return EmailContent(
+        subject=f"{project} was taken down",
+        preheader="A moderator hid your project.",
+        blocks=[
+            Heading(f"{project} was taken down"),
+            _hi(ctx),
+            Paragraph(
+                f"A moderator hid **{project}** from everyone but its editors. You can still "
+                "edit it, and ask on the HungerNet Discord once it's fixed."
+            ),
+            Details([("Reason", str(ctx.get("reason") or "It breaks the HungerNet rules."))]),
+            Button("Open the editor", ctx["url"]),
+        ],
     )
 
 
@@ -612,8 +808,134 @@ TEMPLATES: dict[str, Template] = {
                 "version": "2.1.0",
                 "title": "Faster startup",
                 "more": 0,
+                "channel": "release",
                 "notes": "Starts twice as fast · Fixes a crash when changing worlds",
-                "url": "https://hungernet.dev/project/vigil",
+                "url": "https://hungernet.dev/project/vigil/releases/2.1.0",
+            },
+            "releases",
+        ),
+        Template(
+            "release_digest",
+            "releases",
+            "The daily or weekly summary of releases",
+            _release_digest,
+            {
+                "name": "Alex",
+                "cadence": "weekly",
+                "count": 3,
+                "projects": [
+                    {
+                        "project": "Vigil",
+                        "url": "https://hungernet.dev/project/vigil/releases",
+                        "releases": [
+                            {
+                                "version": "2.2.0",
+                                "channel": "beta",
+                                "title": "New menus",
+                                "url": "https://hungernet.dev/project/vigil/releases/2.2.0",
+                            },
+                            {
+                                "version": "2.1.0",
+                                "channel": "release",
+                                "title": "Faster startup",
+                                "url": "https://hungernet.dev/project/vigil/releases/2.1.0",
+                            },
+                        ],
+                    },
+                    {
+                        "project": "Lumen",
+                        "url": "https://hungernet.dev/project/lumen/releases",
+                        "releases": [
+                            {
+                                "version": "1.4.1",
+                                "channel": "release",
+                                "title": None,
+                                "url": "https://hungernet.dev/project/lumen/releases/1.4.1",
+                            }
+                        ],
+                    },
+                ],
+            },
+            "releases",
+        ),
+        Template(
+            "followed_project",
+            "activity",
+            "Someone you follow published a project",
+            _followed_project,
+            {
+                "name": "Alex",
+                "by": "Sam",
+                "project": "Lumen",
+                "summary": "Softer light for dark caves.",
+                "url": "https://hungernet.dev/user/sam/lumen",
+            },
+            "followed_projects",
+        ),
+        Template(
+            "new_follower",
+            "activity",
+            "Someone follows you",
+            _new_follower,
+            {
+                "name": "Alex",
+                "by": "Sam",
+                "username": "sam",
+                "url": "https://hungernet.dev/user/sam",
+            },
+            "followers",
+        ),
+        Template(
+            "badge_received",
+            "activity",
+            "You got a badge",
+            _badge_received,
+            {
+                "name": "Alex",
+                "badge": "Bug hunter",
+                "description": "Found and reported a bug.",
+                "url": "https://hungernet.dev/user/alex",
+            },
+            "badges",
+        ),
+        Template(
+            "minecraft_news",
+            "activity",
+            "A linked player reached a milestone or won",
+            _minecraft_news,
+            {
+                "name": "Alex",
+                "player": "AlexPlays",
+                "titles": ["AlexPlays reached 100 hours played"],
+                "body": "On Hunger SMP.",
+                "url": "https://hungersmp.com/player/AlexPlays",
+            },
+            "minecraft",
+        ),
+        Template(
+            "listing_decided",
+            "activity",
+            "A moderator decided about a directory listing",
+            _listing_decided,
+            {
+                "name": "Alex",
+                "project": "Lumen",
+                "decision": "declined",
+                "note": "The page needs a description first.",
+                "url": "https://hungernet.dev/project/lumen/edit",
+            },
+            "listing",
+        ),
+        Template(
+            "project_takedown",
+            "account",
+            "A project was taken down or restored",
+            _project_takedown,
+            {
+                "name": "Alex",
+                "project": "Lumen",
+                "reason": "The download contains someone else's work.",
+                "url": "https://hungernet.dev/project/lumen/edit",
             },
         ),
         Template(
@@ -699,6 +1021,7 @@ TEMPLATES: dict[str, Template] = {
                 "ip": "203.0.113.7",
                 "method": "Password",
             },
+            "sign_in",
         ),
         Template(
             "mfa_enabled",
@@ -797,6 +1120,7 @@ TEMPLATES: dict[str, Template] = {
                 "url": "https://hungernet.dev/me/projects",
                 "message": "You've been running it anyway!",
             },
+            "offers",
         ),
         Template(
             "project_transfer_answered",
@@ -810,6 +1134,7 @@ TEMPLATES: dict[str, Template] = {
                 "accepted": True,
                 "url": "https://hungernet.dev/me/projects",
             },
+            "offers",
         ),
         Template(
             "team_member_added",
@@ -823,6 +1148,7 @@ TEMPLATES: dict[str, Template] = {
                 "role": "member",
                 "url": "https://hungernet.dev/team/night-shift",
             },
+            "teams",
         ),
         Template(
             "admin_message",

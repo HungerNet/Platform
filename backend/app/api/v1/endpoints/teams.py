@@ -230,7 +230,7 @@ async def add_team_member(
     added_by = await notifications.name_of(db, viewer.id)
     inbox.add(
         db,
-        member.id,
+        member,
         "team",
         f"{added_by} added you to {team.name}",
         url=notifications.team_url(team.slug),

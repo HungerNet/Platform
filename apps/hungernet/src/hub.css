@@ -1207,6 +1207,12 @@ a.hn-badge:hover {
   gap: var(--space-2);
   font-size: var(--text-sm);
 }
+.hub-watch-note {
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
 .hub-latest-actions {
   gap: var(--space-1);
   margin-top: var(--space-2);

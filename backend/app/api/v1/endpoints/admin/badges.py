@@ -22,7 +22,7 @@ from app.schemas.badge import (
     BadgePerson,
     BadgeWriteRequest,
 )
-from app.services import badges, inbox
+from app.services import badges, inbox, notifications
 from app.services.project_service import slugify
 
 router = APIRouter(
@@ -218,25 +218,35 @@ async def give_badge(
         )
     )
     new = [person for person in people if person.id not in had]
-    for person in new:
-        db.add(UserBadge(badge_id=badge.id, user_id=person.id))
-        inbox.add(
-            db,
-            person.id,
-            "badge",
-            f"You got a badge: {badge.label}",
-            body=badge.description,
-            url=f"{APPLICATIONS['hungernet'].origin}/user/{person.username}",
-        )
+    db.add_all(UserBadge(badge_id=badge.id, user_id=person.id) for person in new)
     if new:
         names = ", ".join(f"@{person.username}" for person in new)
         audit(db, actor, "badge.given", "badge", badge.id, f"{badge.label}: {names}"[:2000])
     try:
-        await db.commit()
+        await db.flush()
     except IntegrityError as exc:
         raise HTTPException(
             status_code=409, detail="Someone else is changing this badge. Try again."
         ) from exc
+    for person in new:
+        profile = f"{APPLICATIONS['hungernet'].origin}/user/{person.username}"
+        inbox.add(
+            db,
+            person,
+            "badge",
+            f"You got a badge: {badge.label}",
+            body=badge.description,
+            url=profile,
+        )
+        await notifications.activity(
+            db,
+            person,
+            "badge_received",
+            badge=badge.label,
+            description=badge.description,
+            url=profile,
+        )
+    await db.commit()
     return BadgeGiveResponse(given=len(new))
 
 

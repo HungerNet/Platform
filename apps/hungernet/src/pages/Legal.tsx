@@ -161,7 +161,7 @@ export function PrivacyPolicy() {
         </li>
         <li>
           <strong>Notifications:</strong> what the bell on hungernet.dev told you, such as a new release of a project you watch, and
-          whether you've seen it.
+          whether you've seen it; and what you chose to be told about.
         </li>
       </ul>
       <h3 id="minecraft">When you play on Hunger SMP</h3>
@@ -200,8 +200,9 @@ export function PrivacyPolicy() {
         </li>
         <li>To review reports and enforce the <Link to="/terms">terms</Link>.</li>
         <li>
-          To email you about your account: confirming your address, resetting your password, codes, security notices and, unless you turn
-          them off, new sign-ins, activity on your projects and teams, and new releases of projects you watch. We don't send marketing.
+          To email you about your account: confirming your address, resetting your password, codes, security notices, decisions
+          about your projects and, as you choose in your account's notification settings, new sign-ins, new releases of projects you watch
+          and other activity. We don't send marketing.
         </li>
         <li>To find and fix problems with the sites.</li>
         <li>To answer you when you contact us.</li>

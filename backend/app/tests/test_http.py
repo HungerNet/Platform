@@ -200,20 +200,45 @@ async def test_an_admin_can_send_someone_a_reset_link(client, db) -> None:
 
 
 @pytest.mark.asyncio
-async def test_email_preferences(client, db) -> None:
+async def test_notification_preferences(client, db) -> None:
     user = await make_user(db, "alex")
     await sign_in(client, db, user)
-    url = f"{API}/users/me/email-preferences"
-    assert (await client.get(url)).json() == {
-        "sign_in": True,
-        "activity": True,
-        "releases": True,
+    url = f"{API}/users/me/notification-preferences"
+    before = (await client.get(url)).json()
+    on = {"releases": True, "listing": True, "offers": True, "teams": True}
+    quiet = {"followed_projects": False, "followers": False, "badges": False, "minecraft": False}
+    assert before == {
+        "email": {**on, **quiet, "sign_in": True},
+        "site": {**on, **dict.fromkeys(quiet, True)},
+        "release_emails": "instant",
+        "release_versions": "all",
         "available": False,
         "verified": True,
     }
-    changed = await client.put(url, json={"activity": False})
-    assert changed.json()["activity"] is False and changed.json()["sign_in"] is True
+    changes = {"email": {"teams": False}, "site": {"followers": False}, "release_emails": "weekly"}
+    changed = (await client.put(url, json=changes)).json()
+    assert changed["email"] == before["email"] | {"teams": False}
+    assert changed["site"] == before["site"] | {"followers": False}
+    assert changed["release_emails"] == "weekly" and changed["release_versions"] == "all"
+    for wrong in (
+        {"email": {"security": False}},
+        {"site": {"sign_in": False}},
+        {"release_emails": "hourly"},
+        {"release_versions": "none"},
+    ):
+        assert (await client.put(url, json=wrong)).status_code == 422
     row = await db.scalar(
         select(User).where(User.id == user.id).execution_options(populate_existing=True)
     )
-    assert row.email_preferences == {"activity": False}
+    assert row.email_preferences == {"teams": False}
+    assert row.notification_preferences == {
+        "site": {"followers": False},
+        "release_emails": "weekly",
+    }
+
+    # Before offers and teams were told apart, one switch turned both off.
+    row.email_preferences = {"activity": False}
+    await db.commit()
+    assert (await client.get(url)).json()["email"]["offers"] is False
+    split = (await client.put(url, json={"email": {"offers": True}})).json()["email"]
+    assert split["offers"] is True and split["teams"] is False

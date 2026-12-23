@@ -344,8 +344,42 @@ export interface ReleaseImport {
 }
 
 /** `GET /projects/{id}/watch`. */
-export interface WatchState {
+/** How emails about releases come: one each, in a summary, or not at all. */
+export type ReleaseEmails = "instant" | "daily" | "weekly";
+/** `stable` leaves out betas and alphas. */
+export type ReleaseVersions = "all" | "stable";
+
+/** Choices for one watched project; `null` follows the person's own settings. */
+export interface WatchChoices {
+  email: ReleaseEmails | "off" | null;
+  versions: ReleaseVersions | null;
+}
+
+/** `GET /projects/{id}/watch`. */
+export interface WatchState extends WatchChoices {
   watching: boolean;
+  /** What `null` comes to. `off` here turns the emails of every project off. */
+  default_email: ReleaseEmails | "off";
+  default_versions: ReleaseVersions;
+}
+
+/** `GET /users/me/watched-projects`. */
+export interface WatchedProject extends WatchChoices {
+  project: { id: string; slug: string; title: string; listing: string; icon_url: string | null };
+}
+
+/** `GET /users/me/notification-preferences`. */
+export interface NotificationPreferences {
+  /** By topic, for those that can be emailed. */
+  email: Record<string, boolean>;
+  /** By topic, for those the bell can show. */
+  site: Record<string, boolean>;
+  release_emails: ReleaseEmails;
+  release_versions: ReleaseVersions;
+  /** The platform can send email at all. */
+  available: boolean;
+  /** Only confirmed addresses get optional email. */
+  verified: boolean;
 }
 
 export interface SourceStats {

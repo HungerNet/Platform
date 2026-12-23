@@ -66,6 +66,7 @@ from app.schemas.project import (
     ProjectWriteRequest,
     TaxonomyResponse,
 )
+from app.services import inbox
 from app.services.media_service import delete_image, read_upload, write_image
 from app.services.project_service import (
     MAX_OWNED_PROJECTS,
@@ -301,10 +302,12 @@ async def change_project_state(
     user = Viewer.of(user)  # type: ignore[assignment]
     project = await load_project(db, project_id)
     ensure_can_edit(project, user)
-    previous = project.state
+    previous, first = project.state, project.published_at is None
     result = apply_state(project, payload.state)
     if result != previous:
         _audit(db, user, "project.state_changed", project, f"{previous} -> {result}")
+    if first and result == "published":
+        await inbox.announce_project(db, project)
     await db.commit()
     return to_detail(
         await load_project(db, project.id), user, await collection_keys(db, project.id)

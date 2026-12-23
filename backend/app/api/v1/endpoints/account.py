@@ -22,16 +22,23 @@ from app.core.deps import (
 from app.core.security import hash_password
 from app.db.models import AuditEvent, Session, User
 from app.schemas.user import (
-    EmailPreferencesResponse,
-    EmailPreferencesUpdate,
+    NotificationPreferences,
+    NotificationPreferencesUpdate,
     PasswordSetupRequest,
     RecoveryCodesResponse,
     RecoveryCodesStatus,
     VerificationSentResponse,
 )
-from app.services import account_tokens, data_export, mfa_service, notifications, throttle
+from app.services import (
+    account_tokens,
+    data_export,
+    mfa_service,
+    notifications,
+    throttle,
+    topics,
+)
 from app.services.auth_service import AuthService
-from app.services.email import email_available, wants
+from app.services.email import email_available
 
 router = APIRouter(prefix="/users/me", tags=["account"])
 
@@ -83,36 +90,42 @@ async def cancel_pending_email(
     return Response(status_code=204)
 
 
-async def _preferences(db: AsyncSession, user: User) -> EmailPreferencesResponse:
-    return EmailPreferencesResponse(
-        sign_in=wants(user, "sign_in"),
-        activity=wants(user, "activity"),
-        releases=wants(user, "releases"),
+async def _preferences(db: AsyncSession, user: User) -> NotificationPreferences:
+    chosen = user.notification_preferences or {}
+    return NotificationPreferences(
+        email={topic: topics.wants_email(user, topic) for topic in topics.EMAIL_TOPICS},
+        site={topic: topics.wants_site(user, topic) for topic in topics.SITE_TOPICS},
+        # As chosen, even while release emails are off.
+        release_emails=chosen.get("release_emails", "instant"),
+        release_versions=topics.release_versions(user),
         available=await email_available(db),
         verified=user.email_verified_at is not None,
     )
 
 
-@router.get("/email-preferences", response_model=EmailPreferencesResponse)
-async def read_email_preferences(
+@router.get("/notification-preferences", response_model=NotificationPreferences)
+async def read_notification_preferences(
     user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
-) -> EmailPreferencesResponse:
+) -> NotificationPreferences:
     return await _preferences(db, user)
 
 
 @router.put(
-    "/email-preferences",
-    response_model=EmailPreferencesResponse,
+    "/notification-preferences",
+    response_model=NotificationPreferences,
     dependencies=[Depends(require_csrf)],
 )
-async def update_email_preferences(
-    payload: EmailPreferencesUpdate,
+async def update_notification_preferences(
+    payload: NotificationPreferencesUpdate,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-) -> EmailPreferencesResponse:
-    """Turn optional mail on or off. Security notices always go out."""
-    changes = payload.model_dump(exclude_none=True)
-    user.email_preferences = {**(user.email_preferences or {}), **changes}
+) -> NotificationPreferences:
+    """Change what's sent; anything left out stays. Security notices always go out."""
+    if payload.email:
+        topics.set_email(user, payload.email)
+    if payload.site:
+        topics.set_site(user, payload.site)
+    topics.set_releases(user, emails=payload.release_emails, versions=payload.release_versions)
     await db.commit()
     return await _preferences(db, user)
 

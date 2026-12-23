@@ -10,6 +10,7 @@ from app.core.security import validate_password
 from app.schemas.auth import RECOVERY_CODE_FIELD, SIX_DIGITS
 from app.schemas.project import ProjectRef
 from app.services.presence_service import INVISIBLE_DURATIONS_MINUTES
+from app.services.topics import EMAIL_TOPICS, SITE_TOPICS, ReleaseEmails, ReleaseVersions
 
 HEX_COLOR = r"^#[0-9a-fA-F]{6}$"
 
@@ -204,23 +205,39 @@ class VerificationSentResponse(BaseModel):
     email: str
 
 
-class EmailPreferencesResponse(BaseModel):
-    sign_in: bool
-    """Alerts about sign-ins from a new device."""
-    activity: bool
-    """Project offers, team invitations and the like."""
-    releases: bool
-    """New releases of projects they watch."""
+class NotificationPreferences(BaseModel):
+    email: dict[str, bool]
+    """By topic (``services/topics.py``), for those that can be emailed."""
+    site: dict[str, bool]
+    """By topic, for those the bell can show."""
+    release_emails: ReleaseEmails
+    """How release emails come, when they're on."""
+    release_versions: ReleaseVersions
     available: bool
     """Whether the platform can send email at all."""
     verified: bool
     """Only confirmed addresses get these emails."""
 
 
-class EmailPreferencesUpdate(BaseModel):
-    sign_in: bool | None = None
-    activity: bool | None = None
-    releases: bool | None = None
+class NotificationPreferencesUpdate(BaseModel):
+    email: dict[str, bool] | None = None
+    site: dict[str, bool] | None = None
+    release_emails: ReleaseEmails | None = None
+    release_versions: ReleaseVersions | None = None
+
+    @field_validator("email")
+    @classmethod
+    def known_email_topics(cls, value: dict[str, bool] | None) -> dict[str, bool] | None:
+        if value and not value.keys() <= set(EMAIL_TOPICS):
+            raise ValueError("Unknown topic")
+        return value
+
+    @field_validator("site")
+    @classmethod
+    def known_site_topics(cls, value: dict[str, bool] | None) -> dict[str, bool] | None:
+        if value and not value.keys() <= set(SITE_TOPICS):
+            raise ValueError("Unknown topic")
+        return value
 
 
 class LinkedIdentityResponse(BaseModel):

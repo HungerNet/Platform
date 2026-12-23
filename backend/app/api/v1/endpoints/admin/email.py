@@ -51,7 +51,8 @@ CATEGORY_LABELS = {
     "security": "Security: confirmations, resets, codes and account changes",
     "account": "Messages from staff",
     "sign_in": "New sign-in alerts",
-    "activity": "Project and team activity",
+    "activity": "Project, team and profile activity",
+    "releases": "New releases of watched projects",
     "system": "Alerts for administrators",
     "test": "Test messages",
 }

@@ -9,8 +9,15 @@ import pytest
 from sqlalchemy import select, update
 
 from app.core.config import settings
-from app.db.models import EmailMessage, Notification, Project, ProjectMember, ProjectRelease
-from app.services import inbox, release_import
+from app.db.models import (
+    EmailMessage,
+    Notification,
+    Project,
+    ProjectMember,
+    ProjectRelease,
+    ReleaseDigestItem,
+)
+from app.services import inbox, release_digest, release_import
 from app.services.release_import import ImportFailed, SourceRelease
 from app.tests.helpers import make_user, set_up_email, sign_in
 
@@ -101,9 +108,9 @@ async def test_watchers_hear_about_a_release(client, db) -> None:
     for user in (fan, quiet, owner):
         await sign_in(client, db, user)
         url = f"{API}/projects/{project.id}/watch"
-        assert (await client.get(url)).json() == {"watching": False}
-        assert (await client.put(url)).json() == {"watching": True}
-        assert (await client.put(url)).json() == {"watching": True}  # twice is fine
+        assert (await client.get(url)).json()["watching"] is False
+        assert (await client.put(url)).json()["watching"] is True
+        assert (await client.put(url)).json()["watching"] is True  # twice is fine
 
     created = await client.post(
         f"{API}/projects/{project.id}/releases",
@@ -161,14 +168,14 @@ async def test_old_releases_and_hidden_projects_are_added_quietly(client, db) ->
 async def test_reading_and_removing_notifications(client, db) -> None:
     alex, blake = await make_user(db, "alex"), await make_user(db, "blake")
     for number in range(5):
-        inbox.add(db, alex.id, "minecraft", f"Number {number}")
+        inbox.add(db, alex, "minecraft", f"Number {number}")
         await db.flush()
         await db.execute(
             update(Notification)
             .where(Notification.title == f"Number {number}")
             .values(created_at=NOW + timedelta(seconds=number))
         )
-    inbox.add(db, blake.id, "minecraft", "Not yours")
+    inbox.add(db, blake, "minecraft", "Not yours")
     await db.commit()
     await sign_in(client, db, alex)
     page = (await client.get(f"{API}/notifications", params={"limit": 3})).json()
@@ -425,6 +432,139 @@ async def test_release_emails_can_be_turned_off_from_the_email(client, db) -> No
         select(EmailMessage).where(EmailMessage.template == "project_release")
     )
     assert message.category == "releases"
+
+
+async def _watching(client, db, project, *names: str, **choices) -> list:
+    people = []
+    for name in names:
+        user = await make_user(db, name)
+        await sign_in(client, db, user)
+        url = f"{API}/projects/{project.id}/watch"
+        assert (await client.put(url, json=choices or None)).status_code == 200
+        people.append(user)
+    return people
+
+
+async def _titles(db, user) -> list[str]:
+    rows = await db.scalars(
+        select(Notification.title).where(Notification.user_id == user.id).order_by("created_at")
+    )
+    return list(rows)
+
+
+@pytest.mark.asyncio
+async def test_people_choose_which_versions_they_hear_about(client, db) -> None:
+    mailbox = await set_up_email(db)
+    owner = await make_user(db, "owner")
+    project = await _project(db, owner)
+    [everything] = await _watching(client, db, project, "everything")
+    [calm] = await _watching(client, db, project, "calm")
+    await client.put(
+        f"{API}/users/me/notification-preferences", json={"release_versions": "stable"}
+    )
+    # One project can differ from the rest, both ways.
+    [fan] = await _watching(client, db, project, "fan", versions="all", email="off")
+    await client.put(
+        f"{API}/users/me/notification-preferences", json={"release_versions": "stable"}
+    )
+    [mails] = await _watching(client, db, project, "mails", versions="stable")
+    await client.put(f"{API}/users/me/notification-preferences", json={"site": {"releases": False}})
+
+    await sign_in(client, db, owner)
+    url = f"{API}/projects/{project.id}/releases"
+    await client.post(url, json={"version": "2.0-beta", "channel": "beta"})
+    first = await mailbox.deliver(db)
+    assert [email.to_address for email in first] == ["everything@example.test"]
+    assert "a beta" in first[0].text
+    await client.post(url, json={"version": "2.0"})
+    second = await mailbox.deliver(db)
+    assert {email.to_address.split("@")[0] for email in second} == {"everything", "calm", "mails"}
+    both = ["HungerLib 2.0-beta", "HungerLib 2.0"]
+    assert await _titles(db, everything) == both and await _titles(db, fan) == both
+    assert await _titles(db, calm) == ["HungerLib 2.0"]
+    assert await _titles(db, mails) == []
+
+
+@pytest.mark.asyncio
+async def test_choices_for_one_project(client, db) -> None:
+    owner = await make_user(db, "owner")
+    project, hidden = await _project(db, owner), await _project(db, owner, "hidden")
+    [fan] = await _watching(client, db, project, "fan")
+    await client.put(f"{API}/projects/{hidden.id}/watch")
+    url = f"{API}/projects/{project.id}/watch"
+    defaults = {"default_email": "instant", "default_versions": "all"}
+    chosen = {"watching": True, "email": "weekly", "versions": "stable", **defaults}
+    assert (await client.put(url, json={"email": "weekly", "versions": "stable"})).json() == chosen
+    # Pressing Watch again, in another tab say, keeps them.
+    assert (await client.put(url)).json() == chosen
+    assert (await client.put(url, json={"email": "hourly"})).status_code == 422
+    await client.put(
+        f"{API}/users/me/notification-preferences", json={"email": {"releases": False}}
+    )
+    assert (await client.get(url)).json()["default_email"] == "off"
+
+    hidden.state = "draft"
+    await db.commit()
+    [listed] = (await client.get(f"{API}/users/me/watched-projects")).json()
+    assert listed["project"]["slug"] == "hungerlib"
+    assert (listed["email"], listed["versions"]) == ("weekly", "stable")
+
+
+@pytest.mark.asyncio
+async def test_summaries_go_out_when_their_time_comes(client, db, sessions) -> None:
+    mailbox = await set_up_email(db)
+    owner = await make_user(db, "owner")
+    lib, other = await _project(db, owner), await _project(db, owner, "other", title="Other")
+    [daily] = await _watching(client, db, lib, "daily", email="daily")
+    await client.put(f"{API}/projects/{other.id}/watch", json={"email": "daily"})
+    await _watching(client, db, lib, "weekly", email="weekly")
+    [gone] = await _watching(client, db, lib, "gone", email="daily")
+    [quit_] = await _watching(client, db, lib, "quitter", email="daily")
+
+    await sign_in(client, db, owner)
+    await client.post(f"{API}/projects/{lib.id}/releases", json={"version": "1.0", "title": "One"})
+    beta = {"version": "1.1", "channel": "beta"}
+    await client.post(f"{API}/projects/{lib.id}/releases", json=beta)
+    only = (await client.post(f"{API}/projects/{other.id}/releases", json={"version": "7"})).json()
+    assert await mailbox.deliver(db) == []  # nothing right away
+    assert len(await _titles(db, daily)) == 3  # but the bell knows
+    await sign_in(client, db, gone)
+    await client.delete(f"{API}/projects/{lib.id}/watch")
+    await sign_in(client, db, quit_)
+    await client.put(
+        f"{API}/users/me/notification-preferences", json={"email": {"releases": False}}
+    )
+
+    # A Wednesday: the summary of the day is due the next morning, the weekly one on Monday.
+    wednesday = datetime(2026, 12, 23, 15, tzinfo=UTC)
+    await db.execute(update(ReleaseDigestItem).values(created_at=wednesday))
+    await db.commit()
+    assert await release_digest.run_due(sessions, wednesday + timedelta(hours=3)) == 0
+    thursday = datetime(2026, 12, 24, 8, 1, tzinfo=UTC)
+    assert await release_digest.run_due(sessions, thursday) == 1
+    assert await release_digest.run_due(sessions, thursday) == 0  # once
+    [email] = await mailbox.deliver(db)
+    assert email.to_address == "daily@example.test"
+    assert email.subject in ("3 new releases: HungerLib, Other", "3 new releases: Other, HungerLib")
+    assert "1.0: One" in email.text and "1.1 (beta)" in email.text
+    assert f"/user/owner/other/releases/{only['id']}" in email.text
+    assert "/user/owner/hungerlib/releases\n" in email.text
+    assert "/unsubscribe#token=" in email.text
+
+    monday = datetime(2026, 12, 28, 8, 1, tzinfo=UTC)
+    assert await release_digest.run_due(sessions, monday) == 1
+    [email] = await mailbox.deliver(db)
+    assert email.to_address == "weekly@example.test" and "weekly" in email.text
+    assert (await db.scalars(select(ReleaseDigestItem))).all() == []
+
+
+def test_sending_times() -> None:
+    at = release_digest.last_sending_time
+    before, after = (datetime(2026, 12, 28, hour, 30, tzinfo=UTC) for hour in (7, 8))  # Monday
+    assert at("daily", before) == datetime(2026, 12, 27, 8, tzinfo=UTC)
+    assert at("daily", after) == datetime(2026, 12, 28, 8, tzinfo=UTC)
+    assert at("weekly", before) == datetime(2026, 12, 21, 8, tzinfo=UTC)
+    assert at("weekly", after) == datetime(2026, 12, 28, 8, tzinfo=UTC)
 
 
 # Sitemap -------------------------------------------------------------------------------------

@@ -26,7 +26,26 @@ Mail goes only to confirmed addresses. The exceptions are the confirmation itsel
 
 ## What people control
 
-Account → **Email notifications** turns optional mail off (new sign-in alerts, activity on projects and teams). Those messages also carry a one-click unsubscribe link. Security notices can't be turned off.
+Account → **Notifications** has a switch for email, and one for the bell, for each topic:
+
+| Topic | Tells about | Email at first | Bell at first |
+| --- | --- | --- | --- |
+| `releases` | New releases of watched projects | on, for each release | on |
+| `followed_projects` | The first time someone you follow publishes a project | off | on |
+| `followers` | New followers (a person counts once a week) | off | on |
+| `listing` | A moderator's decision about a place in the directory | on | on |
+| `offers` | Being offered a project, and answers to your offers | on | on |
+| `teams` | Being added to a team | on | on |
+| `badges` | Getting a badge | off | on |
+| `minecraft` | A linked player's milestones and wins | off | on |
+| `sign_in` | Sign-ins from a new device | on | not shown |
+
+Emails about **releases** come for each release, or in a daily or weekly summary, for all versions or only stable ones, and each watched project can differ ([projects.md](projects.md#watching-and-notifications)).
+
+- The topics, their defaults and everything that reads someone's choices are in `services/topics.py`. A template names its topic; one without a topic is always sent. For a new topic, add it there, to `TOPICS` in the account app's `NotificationsPage.tsx`, and to `LABELS` in `UnsubscribePage.tsx`.
+- `GET`/`PUT /users/me/notification-preferences` reads and changes them. Only what someone changed is stored (`users.email_preferences`, `users.notification_preferences`).
+- Optional emails carry a one-click unsubscribe link that turns their topic off. Links in older emails about "activity" turn off offers and teams, which it was split into.
+- Security notices, messages from staff, and takedowns of someone's project can't be turned off.
 
 ## Permissions
 

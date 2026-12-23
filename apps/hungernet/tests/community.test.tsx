@@ -48,6 +48,8 @@ const note = (id: string, more: object = {}) => ({
   ...more,
 });
 
+const watch = (watching: boolean, more: object = {}) => ({ watching, email: null, versions: null, default_email: "instant", default_versions: "all", ...more });
+
 function open(path: string, routes: Record<string, unknown> = {}, signedIn = true) {
   const api = fakeApi({
     ...(signedIn && { "GET /auth/session": signedInSession() }),
@@ -57,7 +59,7 @@ function open(path: string, routes: Record<string, unknown> = {}, signedIn = tru
     "GET /projects/vigil/releases": [release("1.1.0", { source: "github" }), release("1.0.0")],
     "GET /projects/vigil/stats": { github: null, modrinth: null, fetched_at: null },
     "GET /projects/p1/star": { starred: false, star_count: 3 },
-    "GET /projects/p1/watch": { watching: false },
+    "GET /projects/p1/watch": watch(false),
     ...routes,
   });
   window.history.replaceState(null, "", path);
@@ -71,16 +73,41 @@ function open(path: string, routes: Record<string, unknown> = {}, signedIn = tru
 
 describe("watching a project", () => {
   it("is switched on and off from its page", async () => {
-    const api = open("/project/vigil", { "PUT /projects/p1/watch": { watching: true }, "DELETE /projects/p1/watch": { watching: false } });
+    const api = open("/project/vigil", { "PUT /projects/p1/watch": watch(true), "DELETE /projects/p1/watch": watch(false) });
     await userEvent.click(await screen.findByRole("button", { name: "Watch" }));
     expect(await screen.findByText("Watching Vigil")).toBeInTheDocument();
     const button = screen.getByRole("button", { name: "Watching" });
-    expect(button).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(button);
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Stop watching" }));
     expect(await screen.findByRole("button", { name: "Watch" })).toBeInTheDocument();
     expect(api.calls.filter((call) => call.path === "/projects/p1/watch").map((call) => call.method)).toEqual(["GET", "PUT", "DELETE"]);
   });
 
+});
+
+describe("choosing how to hear about releases", () => {
+  it("can differ for one project", async () => {
+    const api = open("/project/vigil", {
+      "GET /projects/p1/watch": watch(true, { default_email: "daily" }),
+      "PUT /projects/p1/watch": (request: FakeRequest) => watch(true, { default_email: "daily", ...request.body }),
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Watching" }));
+    expect(await screen.findByRole("menuitemradio", { name: /As in my settings \(daily summary\)/ })).toBeChecked();
+    await userEvent.click(screen.getByRole("menuitemradio", { name: /Stable versions/ }));
+    await userEvent.click(screen.getByRole("menuitemradio", { name: /Weekly summary/ }));
+    expect(screen.getByRole("menuitemradio", { name: /Weekly summary/ })).toBeChecked();
+    expect(api.sent("PUT /projects/p1/watch")).toEqual([
+      { email: null, versions: "stable" },
+      { email: "weekly", versions: "stable" },
+    ]);
+  });
+
+  it("says when release emails are off altogether", async () => {
+    open("/project/vigil", { "GET /projects/p1/watch": watch(true, { default_email: "off", email: "daily" }) });
+    await userEvent.click(await screen.findByRole("button", { name: "Watching" }));
+    expect(await screen.findByText("Emails about releases are off in your settings.")).toBeInTheDocument();
+    expect(screen.queryByRole("menuitemradio", { name: /Weekly/ })).not.toBeInTheDocument();
+  });
 });
 
 describe("a project's releases", () => {

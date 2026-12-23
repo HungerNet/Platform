@@ -34,7 +34,6 @@ from app.core.config import PUBLIC_API_URL, settings
 from app.core.security import decrypt_secret, encrypt_secret
 from app.db.base import rows_changed
 from app.db.models import (
-    OPTIONAL_CATEGORIES,
     AccountToken,
     EmailMessage,
     EmailSender,
@@ -43,6 +42,7 @@ from app.db.models import (
     EmailTransport,
     User,
 )
+from app.services import topics
 from app.services.email.cloudflare import CloudflareClient
 from app.services.email.templates import TEMPLATES, account_link, render_template
 from app.services.email.transports import (
@@ -169,34 +169,28 @@ async def resolve_sender(
 # Unsubscribe tokens --------------------------------------------------------------------------
 
 
-def _unsubscribe_signature(user_id: str, category: str) -> str:
+def _unsubscribe_signature(user_id: str, topic: str) -> str:
     key = hashlib.sha256(b"HungerNet unsubscribe v1\0" + settings.jwt_secret.encode()).digest()
-    return hmac.new(key, f"{user_id}:{category}".encode(), hashlib.sha256).hexdigest()[:32]
+    return hmac.new(key, f"{user_id}:{topic}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
-def unsubscribe_token(user_id: str, category: str) -> str:
-    raw = f"{user_id}:{category}:{_unsubscribe_signature(user_id, category)}"
+def unsubscribe_token(user_id: str, topic: str) -> str:
+    raw = f"{user_id}:{topic}:{_unsubscribe_signature(user_id, topic)}"
     return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
 
 
 def read_unsubscribe_token(token: str) -> tuple[str, str] | None:
     try:
         raw = base64.urlsafe_b64decode(token + "=" * (-len(token) % 4)).decode()
-        user_id, category, signature = raw.split(":")
+        user_id, topic, signature = raw.split(":")
     except (ValueError, UnicodeDecodeError):
         return None
-    if category not in OPTIONAL_CATEGORIES:
+    if topic not in topics.EMAIL_TOPICS and topic not in topics.RETIRED:
         return None
-    expected = _unsubscribe_signature(user_id, category)
+    expected = _unsubscribe_signature(user_id, topic)
     if not hmac.compare_digest(signature.encode(), expected.encode()):
         return None
-    return user_id, category
-
-
-def wants(user: User, category: str) -> bool:
-    if category not in OPTIONAL_CATEGORIES:
-        return True
-    return bool((user.email_preferences or {}).get(category, True))
+    return user_id, topic
 
 
 def verified_address(user: User | None) -> str | None:
@@ -250,7 +244,7 @@ async def queue_email(
     address = to.strip().lower()
     if not address or "@" not in address:
         return None
-    if user is not None and not wants(user, category):
+    if user is not None and spec.topic and not topics.wants_email(user, spec.topic):
         return None
     if not await email_available(db):
         logger.info("email_not_sent_unavailable", extra={"template": template})
@@ -298,8 +292,8 @@ async def queue_email(
 
     unsubscribe_url = None
     headers: dict[str, str] = {}
-    if user is not None and category in OPTIONAL_CATEGORIES:
-        token = unsubscribe_token(user.id, category)
+    if user is not None and spec.topic:
+        token = unsubscribe_token(user.id, spec.topic)
         unsubscribe_url = account_link(f"unsubscribe#token={token}")
         if settings.account_url.startswith("https://"):
             headers["List-Unsubscribe"] = f"<{PUBLIC_API_URL}/email/unsubscribe?token={token}>"

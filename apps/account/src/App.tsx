@@ -41,7 +41,7 @@ const SECTIONS: SidebarSection[] = [
     items: [
       { to: "/profile", label: "Profile", icon: <UserRound /> },
       { to: "/appearance", label: "Appearance", icon: <Palette /> },
-      { to: "/notifications", label: "Email notifications", icon: <Bell /> },
+      { to: "/notifications", label: "Notifications", icon: <Bell /> },
       { to: "/minecraft", label: "Minecraft", icon: <Gamepad2 /> },
     ],
   },

@@ -245,12 +245,11 @@ async def preview_template(
     template = TEMPLATES.get(key)
     if template is None:
         raise HTTPException(status_code=404, detail="Template not found")
-    optional = template.category in ("sign_in", "activity")
     rendered = render_template(
         key,
         template.sample,
         app_id=app if app in APPLICATIONS else None,
-        unsubscribe_url=account_link("unsubscribe#token=sample") if optional else None,
+        unsubscribe_url=account_link("unsubscribe#token=sample") if template.topic else None,
     )
     return EmailPreview(subject=rendered.subject, html=rendered.html, text=rendered.text)
 

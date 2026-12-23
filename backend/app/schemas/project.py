@@ -309,8 +309,26 @@ class ReleaseSourceResponse(BaseModel):
     error: str | None = None
 
 
+class WatchRequest(BaseModel):
+    """Choices for this project alone; ``null`` follows the person's own settings."""
+
+    email: Literal["instant", "daily", "weekly", "off"] | None = None
+    versions: Literal["all", "stable"] | None = None
+
+
 class WatchResponse(BaseModel):
     watching: bool
+    email: str | None = None
+    versions: str | None = None
+    # What ``null`` comes to: the person's own settings. ``off`` turns every project's off.
+    default_email: str
+    default_versions: str
+
+
+class WatchedProject(BaseModel):
+    project: ProjectRef
+    email: str | None = None
+    versions: str | None = None
 
 
 class ImageCaptionRequest(BaseModel):

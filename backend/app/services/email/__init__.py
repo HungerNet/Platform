@@ -11,7 +11,6 @@ from app.services.email.service import (
     set_transport_override,
     unsubscribe_token,
     verified_address,
-    wants,
 )
 
 __all__ = [
@@ -25,5 +24,4 @@ __all__ = [
     "set_transport_override",
     "unsubscribe_token",
     "verified_address",
-    "wants",
 ]

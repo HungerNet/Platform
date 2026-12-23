@@ -14,8 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_db
 from app.db.models import User
-from app.services.email import mask_email, read_unsubscribe_token, wants
+from app.services.email import mask_email, read_unsubscribe_token
 from app.services.email.templates import account_link
+from app.services.topics import set_email, wants_email
 
 router = APIRouter(prefix="/email", tags=["email"])
 
@@ -24,6 +25,7 @@ TokenParam = Query(min_length=10, max_length=400)
 
 class UnsubscribeResponse(BaseModel):
     category: str
+    """The topic (``services/topics.py``)."""
     email: str
     subscribed: bool
 
@@ -38,7 +40,7 @@ async def _account(db: AsyncSession, token: str) -> tuple[User, str]:
 
 def _response(user: User, category: str) -> UnsubscribeResponse:
     return UnsubscribeResponse(
-        category=category, email=mask_email(user.email), subscribed=wants(user, category)
+        category=category, email=mask_email(user.email), subscribed=wants_email(user, category)
     )
 
 
@@ -62,6 +64,6 @@ async def unsubscribe(
 ) -> UnsubscribeResponse:
     """Turn the link's kind of email off (or, from the page's undo button, back on)."""
     user, category = await _account(db, token)
-    user.email_preferences = {**(user.email_preferences or {}), category: resubscribe}
+    set_email(user, {category: resubscribe})
     await db.commit()
     return _response(user, category)

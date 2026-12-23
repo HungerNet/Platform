@@ -240,7 +240,7 @@ async def test_unsubscribe_links_work_without_signing_in(client, db) -> None:
     first = await post()
     assert first == {"category": "activity", "email": "s••••••@example.test", "subscribed": False}
     await db.refresh(user)
-    assert user.email_preferences == {"activity": False}
+    assert user.email_preferences == {"offers": False, "teams": False}
     assert (await post(resubscribe=True))["subscribed"] is True
 
     status = "/api/v1/email/unsubscribe/status"

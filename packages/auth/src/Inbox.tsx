@@ -1,7 +1,7 @@
 import { hubUrl, settingsUrl } from "@hungernet/api-client";
 import type { InboxItem, InboxPage } from "@hungernet/types";
 import { Button, cx, EmptyState, IconButton, Popover, relativeTime, resolveProjectIconUrl, Skeleton } from "@hungernet/ui";
-import { ArrowLeftRight, Award, Bell, BellOff, Gamepad2, Tag, Users } from "lucide-react";
+import { ArrowLeftRight, Award, Bell, BellOff, ClipboardCheck, Gamepad2, Rocket, ShieldAlert, Tag, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "./AuthProvider";
 import { useApiQuery } from "./query";
@@ -15,6 +15,11 @@ const ICONS: Record<string, ReactNode> = {
   transfer: <ArrowLeftRight />,
   team: <Users />,
   badge: <Award />,
+  minecraft_link: <Gamepad2 />,
+  project: <Rocket />,
+  follower: <UserPlus />,
+  listing: <ClipboardCheck />,
+  moderation: <ShieldAlert />,
 };
 
 /** One notification; `children` go at the end (e.g. a button to remove it). */

@@ -282,14 +282,16 @@ async def run_due(session_factory: Any) -> int:
 
 
 async def run(session_factory: Any) -> None:
-    from app.services import error_tracking
+    """Every few minutes: imports, and the summaries of releases that are due."""
+    from app.services import error_tracking, release_digest
 
     while True:
         await asyncio.sleep(PASS_SECONDS)
-        try:
-            await run_due(session_factory)
-        except asyncio.CancelledError:
-            raise
-        except Exception as error:
-            logger.exception("release_import_error")
-            await error_tracking.capture(session_factory, error, task="releases")
+        for job in (run_due, release_digest.run_due):
+            try:
+                await job(session_factory)
+            except asyncio.CancelledError:
+                raise
+            except Exception as error:
+                logger.exception("release_job_error")
+                await error_tracking.capture(session_factory, error, task="releases")
