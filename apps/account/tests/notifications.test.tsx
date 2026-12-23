@@ -24,8 +24,10 @@ function open(routes: Record<string, unknown> = {}) {
     "GET /users/me/legal": { terms_version: "1", privacy_version: "1", accepted_terms_version: "1", needs_terms: false, needs_privacy: false },
     "GET /notifications/unread": { unread: 0 },
     "GET /users/me/notification-preferences": preferences,
-    "PUT /users/me/notification-preferences": ({ body }: FakeRequest) =>
-      (current = { ...current, ...body, email: { ...current.email, ...body.email }, site: { ...current.site, ...body.site } }),
+    "PUT /users/me/notification-preferences": (request: FakeRequest) => {
+      const body = request.body as Partial<typeof preferences>;
+      return (current = { ...current, ...body, email: { ...current.email, ...body.email }, site: { ...current.site, ...body.site } });
+    },
     "GET /users/me/watched-projects": [watched("vigil", "Vigil"), watched("lumen", "Lumen", { email: "weekly" })],
     ...routes,
   });
