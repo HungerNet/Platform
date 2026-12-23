@@ -1,10 +1,9 @@
-import { ApiClientError, fetchProjectReleases, fetchProjectStats } from "@hungernet/api-client";
+import { ApiClientError, fetchProjectStats } from "@hungernet/api-client";
 import { beginAuthorization, resolveAccountBaseUrl, useApiQuery, useAuth, useLoader } from "@hungernet/auth";
-import type { ProjectImage, ProjectRelease, ProjectSummary, ReportReason, StarState, WatchState } from "@hungernet/types";
-import { Badge, Button, Dialog, Field, GithubIcon, IconButton, Markdown, ModrinthIcon, Select, Textarea, useToast } from "@hungernet/ui";
-import { Bell, BellRing, ChevronLeft, ChevronRight, Download, Flag, Star } from "lucide-react";
+import type { ProjectImage, ProjectSummary, ReportReason, StarState, WatchState } from "@hungernet/types";
+import { Button, Dialog, Field, GithubIcon, IconButton, ModrinthIcon, Select, Textarea, useToast } from "@hungernet/ui";
+import { Bell, BellRing, ChevronLeft, ChevronRight, Flag, Star } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { formatDate } from "../lib";
 
 const compact = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
 export const formatCount = (value: number | null | undefined) => (value == null ? "—" : compact.format(value));
@@ -212,65 +211,6 @@ export function Gallery({ images, title }: { images: ProjectImage[]; title: stri
         )}
       </Dialog>
     </>
-  );
-}
-
-/* ── Releases ───────────────────────────────────────────────────────────────────────── */
-
-export const CHANNEL_LABELS = { release: "Release", beta: "Beta", alpha: "Alpha" } as const;
-
-/** `null` while loading; none when they can't be loaded (the rest of the page still works). */
-export function useReleases(slug: string): ProjectRelease[] | null {
-  const releases = useLoader(["project-releases", slug], (signal) => fetchProjectReleases(slug, signal));
-  return releases.data ?? (releases.error ? [] : null);
-}
-
-export function Changelog({ releases }: { releases: ProjectRelease[] }) {
-  return (
-    <ol className="hub-changelog">
-      {releases.map((release) => (
-        <li key={release.id} id={`release-${release.version}`}>
-          <div className="hub-changelog-head">
-            <h3>{release.version}</h3>
-            {release.channel !== "release" && <Badge tone="warning">{CHANNEL_LABELS[release.channel]}</Badge>}
-            <time className="hn-subtle" dateTime={release.published_at}>
-              {formatDate(release.published_at)}
-            </time>
-            {release.download_url && (
-              <Button asChild size="sm" variant="secondary" leadingIcon={<Download />} className="hub-changelog-download">
-                <a href={release.download_url} rel="noopener">
-                  Download
-                </a>
-              </Button>
-            )}
-          </div>
-          {release.title && <p className="hub-changelog-title">{release.title}</p>}
-          {release.notes && <Markdown text={release.notes} />}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-export function LatestRelease({ release, onOpen }: { release: ProjectRelease; onOpen: () => void }) {
-  return (
-    <section>
-      <h2 className="hn-eyebrow">Latest release</h2>
-      <div className="hub-latest">
-        <button type="button" className="hub-latest-version" onClick={onOpen}>
-          {release.version}
-        </button>
-        {release.channel !== "release" && <Badge tone="warning">{CHANNEL_LABELS[release.channel]}</Badge>}
-        <span className="hn-subtle">{formatDate(release.published_at)}</span>
-      </div>
-      {release.download_url && (
-        <Button asChild size="sm" variant="secondary" leadingIcon={<Download />} style={{ marginTop: "var(--space-2)" }}>
-          <a href={release.download_url} rel="noopener">
-            Download
-          </a>
-        </Button>
-      )}
-    </section>
   );
 }
 

@@ -1,13 +1,13 @@
 /**
  * hungernet.dev Worker: the shared SPA + `/api/v1` proxy, plus link previews. Profile,
- * project and team pages get per-page <title>, description and Open Graph tags so links
+ * project, release and team pages get per-page <title>, description and Open Graph tags so links
  * shared in chat apps show who or what they point to (see src/preview.ts). Also writes
  * /sitemap.xml, which lists the published projects (see src/sitemap.ts), and sends the short
  * `/p/<slug>` on to `/project/<slug>`.
  */
 import proxy, { API_ORIGIN, redirect } from "../../packages/api-client/src/worker";
 import { lookup, withMeta } from "../../packages/api-client/src/preview";
-import { metaFor, previewApiPath, previewRoute } from "./src/preview";
+import { metaFor, previewApiPath, previewRoute, releaseApiPath } from "./src/preview";
 import { readEntries, sitemapXml } from "./src/sitemap";
 
 interface Environment {
@@ -44,7 +44,10 @@ export default {
     const route = request.method === "GET" ? previewRoute(url.pathname) : null;
     if (!route) return proxy.fetch(request, env);
 
-    const meta = lookup(previewApiPath(route)).then((data) => data && metaFor(route, data, `${url.origin}${url.pathname}`));
+    const releasePath = releaseApiPath(route);
+    const meta = Promise.all([lookup(previewApiPath(route)), releasePath ? lookup(releasePath) : null]).then(
+      ([data, release]) => data && metaFor(route, data, `${url.origin}${url.pathname}`, release),
+    );
     return withMeta(env.ASSETS.fetch(request), meta, "HungerNet");
   },
 };

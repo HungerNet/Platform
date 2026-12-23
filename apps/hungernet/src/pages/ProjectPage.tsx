@@ -5,22 +5,24 @@ import {
   Badge,
   Button,
   CATEGORY_LABELS,
+  EmptyState,
   ErrorState,
   GithubIcon,
   Markdown,
   ModrinthIcon,
+  NavTabs,
   NotFoundState,
   ProjectIcon,
   Skeleton,
-  Tabs,
   useCopy,
   usePageTitle,
 } from "@hungernet/ui";
-import { ArrowUpRight, Check, Globe, Link2, Package, Pencil, Users } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { ArrowUpRight, Check, Globe, Images, Link2, Package, Pencil, Users } from "lucide-react";
+import type { ReactNode } from "react";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { canEditProject, formatDate, LINK_LABELS } from "../lib";
-import { Changelog, Gallery, LatestRelease, ReportButton, StarButton, StatsPanel, useReleases, WatchButton } from "./ProjectExtras";
+import { Gallery, ReportButton, StarButton, StatsPanel, WatchButton } from "./ProjectExtras";
+import { LatestRelease, ReleasePage, ReleasesPage, useReleases } from "./ProjectReleases";
 
 const LINK_ICONS: Record<string, ReactNode> = {
   website: <Globe />,
@@ -29,19 +31,26 @@ const LINK_ICONS: Record<string, ReactNode> = {
   pypi: <Package />,
 };
 
-/** Serves `/project/:slug` (official), `/user/:username/:slug` and `/team/:team/:slug` (personal);
- * each redirects to the project's canonical path, so old links keep working when a listing
- * or team changes. */
-export function ProjectPage() {
-  const { slug = "" } = useParams();
+export type ProjectSection = "overview" | "gallery" | "releases" | "release";
+
+/** What follows the project's own address on the page of a section. */
+function below(section: ProjectSection, version: string): string {
+  if (section === "overview") return "";
+  return section === "release" ? `/releases/${encodeURIComponent(version)}` : `/${section}`;
+}
+
+/** Serves `/project/:slug` (official), `/user/:username/:slug` and `/team/:team/:slug` (personal),
+ * with `/gallery`, `/releases` and `/releases/:version` below each; every one redirects to the
+ * project's canonical path, so old links keep working when a listing or team changes. */
+export function ProjectPage({ section }: { section: ProjectSection }) {
+  const { slug = "", version = "" } = useParams();
   const location = useLocation();
   const { user } = useAuth();
   const { data: project, error, reload } = useLoader(["project", slug], (signal) => fetchProject(slug, signal));
   const [copied, copy] = useCopy();
-  // Links in release notifications open the changelog.
-  const [tab, setTab] = useState(() => (location.hash === "#changelog" ? "changelog" : "overview"));
   const releases = useReleases(slug);
-  usePageTitle(project?.title ?? "Project", "HungerNet");
+  const name = project?.title ?? "Project";
+  usePageTitle({ overview: name, gallery: `${name} gallery`, releases: `${name} releases`, release: `${name} ${version}` }[section], "HungerNet");
 
   if (error instanceof ApiClientError && error.status === 404) {
     return (
@@ -55,10 +64,15 @@ export function ProjectPage() {
   }
   if (error) return <ErrorState page error={error} onRetry={() => void reload()} title="Couldn't load this project" />;
   if (!project) return <ProjectSkeleton />;
-  const canonical = projectPath(project);
+  const path = projectPath(project);
+  // Releases used to be a tab at #changelog; older notifications and emails link there.
+  if (section === "overview" && location.hash === "#changelog") return <Navigate to={`${path}/releases`} replace />;
+  const canonical = path + below(section, version);
   if (project.slug === slug && decodeURIComponent(location.pathname) !== decodeURIComponent(canonical)) {
     return <Navigate to={{ pathname: canonical, search: location.search, hash: location.hash }} replace />;
   }
+  const canEdit = canEditProject(user, project);
+  const editPath = canEdit ? `/project/${project.slug}/edit` : null;
   const owner = project.owners?.find((person) => person.role === "owner");
   const personal = project.listing !== undefined && project.listing !== "official";
   const gallery = project.gallery ?? [];
@@ -86,13 +100,21 @@ export function ProjectPage() {
       )}
     </>
   );
+  const released = releases.data ?? [];
+  const onReleases = section === "releases" || section === "release";
+  // Empty sections are left out, unless this is their page. Editors see where releases go.
   const tabs = [
-    { value: "overview", label: "Overview", content: overview },
-    ...(gallery.length > 0 ? [{ value: "gallery", label: "Gallery", count: gallery.length, content: <Gallery images={gallery} title={project.title} /> }] : []),
-    ...(releases && releases.length > 0
-      ? [{ value: "changelog", label: "Changelog", count: releases.length, content: <Changelog releases={releases} /> }]
-      : []),
+    { to: path, label: "Overview", end: true },
+    ...(gallery.length > 0 || section === "gallery" ? [{ to: `${path}/gallery`, label: "Gallery", count: gallery.length || undefined }] : []),
+    ...(released.length > 0 || onReleases || canEdit ? [{ to: `${path}/releases`, label: "Releases", count: released.length || undefined }] : []),
   ];
+  const releasesProps = { path, editPath: editPath && `${editPath}?tab=releases`, releases };
+  const content = {
+    overview,
+    gallery: gallery.length > 0 ? <Gallery images={gallery} title={project.title} /> : <EmptyState bordered icon={<Images />} title="No screenshots yet" />,
+    releases: <ReleasesPage {...releasesProps} />,
+    release: <ReleasePage {...releasesProps} />,
+  }[section];
 
   const links = Object.entries(project.links).filter(([, url]) => url);
   const people = project.owners ?? [];
@@ -142,9 +164,9 @@ export function ProjectPage() {
             )}
             <StarButton project={project} />
             <WatchButton project={project} />
-            {canEditProject(user, project) && (
+            {editPath && (
               <Button asChild size="lg" leadingIcon={<Pencil />}>
-                <Link to={`/project/${project.slug}/edit`}>Edit</Link>
+                <Link to={editPath}>Edit</Link>
               </Button>
             )}
           </div>
@@ -152,10 +174,11 @@ export function ProjectPage() {
       </header>
       <div className="hn-container hn-container--wide hub-project-body">
         <div className="hub-project-main">
-          {tabs.length > 1 ? <Tabs aria-label="Project" items={tabs} value={tabs.some((item) => item.value === tab) ? tab : "overview"} onValueChange={setTab} /> : overview}
+          {tabs.length > 1 && <NavTabs aria-label={project.title} items={tabs} />}
+          {content}
         </div>
         <aside className="hub-project-side">
-          {releases && releases[0] && <LatestRelease release={releases[0]} onOpen={() => setTab("changelog")} />}
+          {!onReleases && <LatestRelease path={path} releases={released} />}
           <StatsPanel project={project} />
           {(links.length > 0 || (project.extra_links?.length ?? 0) > 0) && (
             <section>
@@ -248,7 +271,7 @@ export function ProjectPage() {
             <Button variant="ghost" size="sm" leadingIcon={copied ? <Check /> : <Link2 />} onClick={() => void copy(window.location.href)}>
               {copied ? "Link copied" : "Copy link"}
             </Button>
-            {!canEditProject(user, project) && <ReportButton project={project} />}
+            {!canEdit && <ReportButton project={project} />}
           </div>
         </aside>
       </div>

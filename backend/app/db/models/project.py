@@ -11,7 +11,7 @@ A project is a single global record with:
   ownership to someone else (``project_transfers``), who accepts or declines it
 * a ``category`` (closed set, below), ordered tags, and optional credit / status labels
 * curated, ordered ``collections`` that sites query (``hungernet`` featured, ``ifamished``)
-* an optional ``team`` (see ``team.py``), a screenshot ``gallery``, ``releases`` (changelog),
+* an optional ``team`` (see ``team.py``), a screenshot ``gallery``, ``releases``,
   ``stars``, profile ``pins``, ``reports`` and a moderator takedown, and cached ``stats``
   from linked GitHub / Modrinth projects
 
@@ -287,7 +287,7 @@ class ProjectImage(Base):
 
 
 class ProjectRelease(Base):
-    """A version in a project's changelog."""
+    """A version of a project, listed on its Releases page."""
 
     __tablename__ = "project_releases"
     __table_args__ = (

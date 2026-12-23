@@ -29,6 +29,9 @@ const NAV = [
   { to: "/tools", label: "Tools" },
 ];
 
+/** Official projects, and personal ones below their team or owner (`projectPath`). */
+const PROJECT_PATHS = ["/project/:slug", "/team/:team/:slug", "/user/:username/:slug"];
+
 export function App() {
   const location = useLocation();
   const { user } = useAuth();
@@ -66,7 +69,12 @@ export function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/projects" element={<Directory />} />
-            <Route path="/project/:slug" element={<ProjectPage />} />
+            {PROJECT_PATHS.flatMap((path) => [
+              <Route key={path} path={path} element={<ProjectPage section="overview" />} />,
+              <Route key={`${path}/gallery`} path={`${path}/gallery`} element={<ProjectPage section="gallery" />} />,
+              <Route key={`${path}/releases`} path={`${path}/releases`} element={<ProjectPage section="releases" />} />,
+              <Route key={`${path}/release`} path={`${path}/releases/:version`} element={<ProjectPage section="release" />} />,
+            ])}
             <Route path="/project/:slug/edit" element={<ProjectEditorPage />} />
             <Route path="/p/*" element={<Moved from="/p" to="/project" />} />
             <Route path="/new" element={<ProjectEditorPage />} />
@@ -76,9 +84,7 @@ export function App() {
             <Route path="/me/teams" element={<MyTeams />} />
             <Route path="/team/:slug" element={<TeamPage />} />
             <Route path="/team/:slug/settings" element={<TeamSettings />} />
-            <Route path="/team/:team/:slug" element={<ProjectPage />} />
             <Route path="/user/:username" element={<UserProfile />} />
-            <Route path="/user/:username/:slug" element={<ProjectPage />} />
             <Route path="/tools" element={<Tools />} />
             <Route path="/tools/server-status" element={<ServerStatus />} />
             <Route path="/tools/motd" element={<MotdEditor />} />

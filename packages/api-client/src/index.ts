@@ -451,7 +451,7 @@ export async function fetchProject(slug: string, signal?: AbortSignal) {
   return client.get<ProjectSummary>(`/projects/${encodeURIComponent(slug)}`, { signal });
 }
 
-/** A public project's changelog, newest first. */
+/** A public project's releases, newest first. */
 export async function fetchProjectReleases(slug: string, signal?: AbortSignal) {
   const client = createApiClient({ credentials: "omit" });
   return client.get<ProjectRelease[]>(`/projects/${encodeURIComponent(slug)}/releases`, { signal });

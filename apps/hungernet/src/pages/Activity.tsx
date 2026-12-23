@@ -5,6 +5,7 @@ import { Avatar, Button, EmptyState, ErrorState, LoadingState, usePageTitle } fr
 import { Rocket, Star, Tag, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { versionPath } from "../releases";
 import { signIn } from "./ProjectExtras";
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
@@ -46,7 +47,12 @@ function describe(item: ActivityItem): ReactNode {
     case "release":
       return (
         <>
-          released {project} <span className="hub-activity-version">{item.version}</span>
+          released {project}{" "}
+          {item.project && (
+            <Link className="hub-activity-version" to={versionPath(activityProjectPath(item.project), item.version)}>
+              {item.version}
+            </Link>
+          )}
         </>
       );
     case "joined_team":

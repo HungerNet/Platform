@@ -144,7 +144,7 @@ async def test_gallery_upload_caption_order_delete(db, tmp_path, monkeypatch) ->
 
 
 @pytest.mark.asyncio
-async def test_releases_changelog(db) -> None:
+async def test_releases_of_a_project(db) -> None:
     _, trusted, _, member = await _people(db)
     project = await create_project(_write("Versioned"), trusted, db)
     older = await community.create_release(
@@ -169,9 +169,11 @@ async def test_releases_changelog(db) -> None:
     )
     assert newer.channel == "beta"
 
-    # Drafts' changelogs are private; editors still see them.
+    # Drafts' releases are private; editors still see them.
     with pytest.raises(HTTPException):
         await community.public_releases("versioned", db)
+    with pytest.raises(HTTPException):
+        await community.public_release("versioned", "1.0.0", db)
     assert [r.version for r in await community.editor_releases(project.id, trusted, db)] == [
         "1.1.0-beta",
         "1.0.0",
@@ -186,6 +188,16 @@ async def test_releases_changelog(db) -> None:
     assert edited.version == "1.0.1" and edited.published_at == older.published_at
     await community.delete_release(project.id, newer.id, trusted, db)
     assert [r.version for r in await community.public_releases("versioned", db)] == ["1.0.1"]
+
+    # One of them, by version (the newest, if several share it) or by id.
+    again = await community.create_release(
+        project.id, ReleaseWriteRequest(version="1.0.1", title="For Fabric"), trusted, db
+    )
+    assert (await community.public_release("versioned", "1.0.1", db)).id == again.id
+    assert (await community.public_release("versioned", older.id, db)).notes == "Fixed"
+    with pytest.raises(HTTPException) as missing:
+        await community.public_release("versioned", "9", db)
+    assert missing.value.status_code == 404
 
     with pytest.raises(ValueError):
         ReleaseWriteRequest(version="2", channel="nightly")

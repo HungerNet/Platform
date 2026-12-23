@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { escapeHtml, injectMeta, metaFor, previewApiPath, previewRoute } from "../src/preview";
+import { escapeHtml, injectMeta, metaFor, plain, previewApiPath, previewRoute, releaseApiPath } from "../src/preview";
 import worker from "../worker";
 
 const INDEX = `<!doctype html><html><head>
@@ -17,6 +17,16 @@ describe("previewRoute", () => {
     expect(previewRoute("/team/crew/tool")).toEqual({ kind: "project", slug: "tool" });
   });
 
+  it("recognises the pages below a project", () => {
+    expect(previewRoute("/project/vigil/gallery")).toEqual({ kind: "project", slug: "vigil" });
+    expect(previewRoute("/project/vigil/releases/")).toEqual({ kind: "releases", slug: "vigil" });
+    expect(previewRoute("/user/someone/my-mod/releases")).toEqual({ kind: "releases", slug: "my-mod" });
+    expect(previewRoute("/team/crew/tool/releases/1.2.0%2B1.21")).toEqual({ kind: "release", slug: "tool", version: "1.2.0+1.21" });
+    for (const path of ["/project/vigil/releases/a/b", "/project/vigil/releases/%2F", "/user/a/b/other", "/team/crew/settings/releases", "/project/vigil/gallery/1"]) {
+      expect(previewRoute(path), path).toBeNull();
+    }
+  });
+
   it("ignores everything else", () => {
     for (const path of ["/", "/projects", "/project/vigil/edit", "/p/vigil", "/team/crew/settings", "/user/a/b/c", "/user/%E0%A4%A", "/user/<x>"]) {
       expect(previewRoute(path)).toBeNull();
@@ -27,6 +37,8 @@ describe("previewRoute", () => {
     expect(previewApiPath({ kind: "profile", username: "a" })).toBe("/api/v1/public/users/a");
     expect(previewApiPath({ kind: "project", slug: "b" })).toBe("/api/v1/projects/b");
     expect(previewApiPath({ kind: "team", slug: "c" })).toBe("/api/v1/teams/c");
+    expect(releaseApiPath({ kind: "release", slug: "b", version: "1.0+1" })).toBe("/api/v1/projects/b/releases/1.0%2B1");
+    expect(releaseApiPath({ kind: "releases", slug: "b" })).toBeNull();
   });
 });
 
@@ -80,6 +92,17 @@ describe("metaFor and injectMeta", () => {
     expect(team).toMatchObject({ title: "Crew · HungerNet team", description: "2 members on HungerNet." });
   });
 
+  it("describes releases", () => {
+    const route = { kind: "release", slug: "vigil", version: "1.2.0" } as const;
+    const url = "https://hungernet.dev/project/vigil/releases/1.2.0";
+    const release = { version: "1.2.0", title: "Winter", notes: "## New\n\n- **Faster** [menus](https://example.com)\n\n![shot](x.png)" };
+    expect(metaFor(route, { title: "Vigil" }, url, release)).toMatchObject({ title: "Vigil 1.2.0 · HungerNet", description: "Winter · New · Faster menus" });
+    expect(metaFor(route, { title: "Vigil" }, url, { version: "1.2.0" })?.description).toBe("Version 1.2.0 of Vigil.");
+    // A version that doesn't exist isn't named in the preview.
+    expect(metaFor(route, { title: "Vigil" }, url, null)?.title).toBe("Vigil releases · HungerNet");
+    expect(plain("```\ncode\n```\n> Quoted\n1. `One`")).toBe("Quoted · One");
+  });
+
   it("clips long descriptions", () => {
     const meta = metaFor({ kind: "project", slug: "a" }, { title: "A", description: "word ".repeat(100) }, "https://hungernet.dev/project/a");
     expect(meta!.description.length).toBeLessThanOrEqual(200);
@@ -104,6 +127,14 @@ describe("hub worker", () => {
     expect(body).toContain("<title>Someone (@someone) · HungerNet</title>");
     expect(body).toContain('<meta property="og:url" content="https://hungernet.dev/user/someone" />');
     expect(response.headers.get("ETag")).toBeNull();
+  });
+
+  it("asks for the project and the release for a release's page", async () => {
+    const api = vi.fn(async (url: URL) => Response.json(url.pathname.endsWith("/1.2.0") ? { version: "1.2.0", title: "Winter" } : { title: "Vigil" }));
+    vi.stubGlobal("fetch", api);
+    const response = await worker.fetch(new Request("https://hungernet.dev/project/vigil/releases/1.2.0"), { ASSETS: { fetch: async () => html() } });
+    expect(await response.text()).toContain("<title>Vigil 1.2.0 · HungerNet</title>");
+    expect(api.mock.calls.map(([url]) => url.pathname)).toEqual(["/api/v1/projects/vigil", "/api/v1/projects/vigil/releases/1.2.0"]);
   });
 
   it("serves the plain page when the lookup fails", async () => {

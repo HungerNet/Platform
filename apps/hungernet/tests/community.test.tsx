@@ -1,7 +1,7 @@
-/** Watching projects, the notifications page, importing releases, and linked players. */
+/** Watching projects, their releases, the notifications page, importing releases, and linked players. */
 import { AppProviders } from "@hungernet/auth";
 import { fakeApi, refuse, reply, signedInSession, type FakeRequest } from "@hungernet/testing";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "../src/App";
@@ -41,7 +41,7 @@ const note = (id: string, more: object = {}) => ({
   kind: "release",
   title: `Vigil ${id}`,
   body: null,
-  url: "https://hungernet.dev/project/vigil#changelog",
+  url: "https://hungernet.dev/project/vigil/releases/1.1.0",
   image_url: null,
   created_at: `2026-12-2${id}T10:00:00Z`,
   read_at: null,
@@ -81,18 +81,106 @@ describe("watching a project", () => {
     expect(api.calls.filter((call) => call.path === "/projects/p1/watch").map((call) => call.method)).toEqual(["GET", "PUT", "DELETE"]);
   });
 
-  it("opens the changelog from a notification", async () => {
-    open("/project/vigil#changelog");
-    expect(await screen.findByRole("tab", { name: /Changelog/, selected: true })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "1.1.0" })).toBeInTheDocument();
+});
+
+describe("a project's releases", () => {
+  const list = [
+    release("2.0.0-beta", { id: "r3", channel: "beta", notes: "Try it." }),
+    release("1.1.0", { id: "r2", title: "The big one", notes: "Now **faster**.", download_url: "https://example.com/vigil.jar" }),
+    release("1.0.0", { id: "r1", notes: "First!", source: "github", download_url: "https://github.com/HungerNet/Vigil/releases/tag/1.0.0" }),
+  ];
+  const at = (path: string, releases: unknown = list, signedIn = true) => open(path, { "GET /projects/vigil/releases": releases }, signedIn);
+  const address = () => window.location.pathname + window.location.search + window.location.hash;
+
+  it("have a page with the latest stable one first, and the others below", async () => {
+    at("/project/vigil/releases");
+    const latest = await screen.findByRole("region", { name: "1.1.0" });
+    expect(within(latest).getByText("The big one")).toBeInTheDocument();
+    expect(within(latest).getByText("faster")).toBeInTheDocument();
+    expect(within(latest).getByRole("link", { name: "Download: 1.1.0" })).toHaveAttribute("href", "https://example.com/vigil.jar");
+    expect(within(latest).getByRole("link", { name: "2.0.0-beta" })).toHaveAttribute("href", "/project/vigil/releases/2.0.0-beta");
+    expect(screen.getByRole("link", { name: /^Releases/ })).toHaveAttribute("aria-current", "page");
+    expect(document.title).toBe("Vigil releases · HungerNet");
+
+    const others = screen.getByRole("list", { name: "Other releases" });
+    expect(within(others).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["2.0.0-beta", "1.0.0"]);
+    // Imported ones have their files elsewhere.
+    expect(within(others).getByRole("link", { name: "Get on GitHub: 1.0.0" })).toBeInTheDocument();
+    expect(screen.queryByText("First!")).not.toBeInTheDocument();
+    await userEvent.click(within(others).getByRole("button", { name: "Notes for 1.0.0" }));
+    expect(screen.getByText("First!")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Stable" }));
+    expect(within(others).getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["1.0.0"]);
+  });
+
+  it("have a page each, with the ones before and after", async () => {
+    at("/project/vigil/releases/1.1.0");
+    expect(await screen.findByRole("heading", { name: "1.1.0" })).toBeInTheDocument();
+    expect(screen.getByText("Latest")).toBeInTheDocument();
+    expect(document.title).toBe("Vigil 1.1.0 · HungerNet");
+    await userEvent.click(screen.getByRole("link", { name: /Older/ }));
+    expect(await screen.findByRole("heading", { name: "1.0.0" })).toBeInTheDocument();
+    expect(address()).toBe("/project/vigil/releases/1.0.0");
+    expect(screen.getByText(/The latest release is/)).toHaveTextContent("The latest release is 1.1.0.");
+    await userEvent.click(screen.getByRole("link", { name: "All releases" }));
+    expect(address()).toBe("/project/vigil/releases");
+  });
+
+  it("are found from the links in notifications, old and new", async () => {
+    at("/user/sam/vigil/releases/r1");
+    expect(await screen.findByRole("heading", { name: "1.0.0" })).toBeInTheDocument();
+    expect(address()).toBe("/project/vigil/releases/1.0.0");
+    cleanup();
+    at("/p/vigil?from=chat#changelog");
+    expect(await screen.findByRole("region", { name: "1.1.0" })).toBeInTheDocument();
+    expect(address()).toBe("/project/vigil/releases");
+  });
+
+  it("go by their id when the version can't be an address, or isn't theirs alone", async () => {
+    at("/project/vigil/releases", [release("1.0 / Forge", { id: "a" }), release("0.9", { id: "b" }), release("0.9", { id: "c" })]);
+    expect(await screen.findByRole("link", { name: "1.0 / Forge" })).toHaveAttribute("href", "/project/vigil/releases/a");
+    expect(screen.getAllByRole("link", { name: "0.9" }).map((link) => link.getAttribute("href"))).toEqual(["/project/vigil/releases/0.9", "/project/vigil/releases/c"]);
+  });
+
+  it("can be searched once there are many, and show in parts", async () => {
+    at("/project/vigil/releases", Array.from({ length: 30 }, (_, index) => release(`1.${30 - index}`)));
+    const others = await screen.findByRole("list", { name: "Other releases" });
+    expect(within(others).getAllByRole("listitem")).toHaveLength(20);
+    await userEvent.click(screen.getByRole("button", { name: "Show more (9)" }));
+    expect(within(others).getAllByRole("listitem")).toHaveLength(29);
+    const search = screen.getByRole("searchbox", { name: "Search releases" });
+    await userEvent.type(search, "1.17");
+    expect(within(others).getAllByRole("listitem")).toHaveLength(1);
+    await userEvent.type(search, "x");
+    expect(screen.getByText("No releases match.")).toBeInTheDocument();
+  });
+
+  it("say so when there are none, when one is gone, and when they can't be loaded", async () => {
+    at("/project/vigil/releases", [], false);
+    expect(await screen.findByText("No releases yet")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Add releases" })).not.toBeInTheDocument();
+    cleanup();
+    at("/project/vigil/releases/9.9");
+    expect(await screen.findByText("Release not found")).toBeInTheDocument();
+    cleanup();
+    at("/project/vigil/releases", refuse(500, "error", "Broken."));
+    expect(await screen.findByText("Couldn't load the releases", undefined, { timeout: 5000 })).toBeInTheDocument();
+  });
+
+  it("are one press away from the project's page, and from its editor", async () => {
+    at("/project/vigil");
+    expect(await screen.findByRole("link", { name: "1.1.0" })).toHaveAttribute("href", "/project/vigil/releases/1.1.0");
+    await userEvent.click(screen.getByRole("link", { name: "All 3 releases" }));
+    expect(await screen.findByRole("link", { name: "Manage" })).toHaveAttribute("href", "/project/vigil/edit?tab=releases");
   });
 });
 
 describe("the address of a project", () => {
   it("can be the short one, which becomes the full one", async () => {
-    open("/p/vigil?from=chat#changelog");
+    open("/p/vigil?from=chat#more");
     expect(await screen.findByRole("heading", { level: 1, name: "Vigil" })).toBeInTheDocument();
-    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/project/vigil?from=chat#changelog");
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/project/vigil?from=chat#more");
     expect(screen.getAllByRole("link", { name: "Projects" })[0]).toHaveAttribute("aria-current", "page");
   });
 

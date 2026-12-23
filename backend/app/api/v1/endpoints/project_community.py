@@ -1,7 +1,8 @@
 """Project extras: stars, profile pins, gallery, releases, reports, live stats and teams.
 
 Public
-  GET  /projects/{slug}/releases          changelog of a public project (newest first)
+  GET  /projects/{slug}/releases          releases of a public project (newest first)
+  GET  /projects/{slug}/releases/{version}  · one of them, by version or id
   GET  /projects/{slug}/stats             cached GitHub / Modrinth numbers (refreshed hourly)
 
 Signed in
@@ -30,7 +31,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_db, require_csrf
@@ -387,6 +388,31 @@ async def import_releases_now(
         raise throttle.too_many_attempts(await throttle.retry_after("release-import", project.id))
     await release_import.import_releases(db, project)
     return _release_source(project)
+
+
+# After /all and /source, which would otherwise be taken for versions.
+@router.get("/projects/{slug}/releases/{version}", response_model=ReleaseResponse)
+async def public_release(
+    slug: str, version: str, db: AsyncSession = Depends(get_db)
+) -> ReleaseResponse:
+    """The newest release with that version, else the one with that id (as on the site)."""
+    project = await _public_project(db, slug)
+    release = await db.scalar(
+        select(ProjectRelease)
+        .where(
+            ProjectRelease.project_id == project.id,
+            or_(ProjectRelease.version == version, ProjectRelease.id == version),
+        )
+        .order_by(
+            (ProjectRelease.version == version).desc(),
+            ProjectRelease.published_at.desc(),
+            ProjectRelease.created_at.desc(),
+        )
+        .limit(1)
+    )
+    if release is None:
+        raise HTTPException(status_code=404, detail="Release not found")
+    return _release(release)
 
 
 async def _release_of(db: AsyncSession, project: Project, release_id: str) -> ProjectRelease:

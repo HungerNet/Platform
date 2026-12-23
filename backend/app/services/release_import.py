@@ -6,7 +6,7 @@ watchers; changed ones are updated. What an editor did by hand wins: an imported
 edited is left alone, one they deleted stays deleted, and a release they had already written for
 the same version is matched instead of duplicated.
 
-The first import only fills in the changelog: nobody is notified about it.
+The first import only fills in the list: nobody is notified about it.
 """
 
 from __future__ import annotations

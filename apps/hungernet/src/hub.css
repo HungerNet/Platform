@@ -998,46 +998,207 @@ a.hn-badge:hover {
   }
 }
 
-/* Changelog ------------------------------------------------------------------------ */
-.hub-changelog {
+/* Releases (a project's /releases and /releases/<version>) ---------------------------- */
+.hub-project-main > .hn-tabs-list {
+  margin-bottom: var(--space-6);
+}
+.hub-releases {
   display: flex;
   flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: var(--space-10);
 }
-.hub-changelog > li {
-  padding-block: var(--space-5);
-  scroll-margin-top: calc(var(--header-height) + var(--space-4));
+.hub-release-latest {
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
 }
-.hub-changelog > li:first-child {
-  padding-top: 0;
+.hub-release-latest .hn-eyebrow {
+  margin: 0 0 var(--space-1);
 }
-.hub-changelog > li + li {
-  border-top: 1px solid var(--border);
+.hub-release-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-4);
 }
-.hub-changelog-head {
+.hub-release-name {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-2);
-}
-.hub-changelog-head h3 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--text-lg);
-  letter-spacing: var(--tracking-display);
-}
-.hub-changelog-head time {
+  min-width: 0;
   font-size: var(--text-sm);
 }
-.hub-changelog-download {
-  margin-left: auto;
+.hub-release-name h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
-.hub-changelog-title {
-  margin: 0 0 var(--space-2);
+.hub-release-name a,
+.hub-release-about h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.hub-release-name a:hover,
+.hub-release-about h3 a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hub-release-title {
+  margin: var(--space-3) 0 0;
   font-weight: var(--weight-medium);
+}
+.hub-release-latest .hn-prose,
+.hub-release .hn-prose {
+  margin-top: var(--space-4);
+}
+.hub-release-latest .hn-prose > :first-child,
+.hub-release .hn-prose > :first-child {
+  margin-top: 0;
+}
+/* The list they are in is a list too, which would make these look nested. */
+.hub-release-notes .hn-prose > ul {
+  list-style-type: disc;
+}
+.hub-release-newer {
+  margin: var(--space-4) 0 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.hub-release-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.hub-releases-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.hub-releases-bar h2 {
+  margin: 0 auto 0 0;
+  font-size: var(--text-lg);
+}
+.hub-releases-search {
+  flex: 0 1 12rem;
+}
+.hub-releases-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hub-releases-list > li {
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.hub-releases-list + .hn-btn {
+  margin-top: var(--space-3);
+}
+.hub-release-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.hub-release-row .hub-release-actions {
+  flex: none;
+  flex-wrap: nowrap;
+}
+.hub-release-about {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px var(--space-3);
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+.hub-release-about h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+.hub-release-about p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text-muted);
+}
+.hub-release-toggle svg {
+  transition: transform var(--duration-fast);
+}
+.hub-release-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.hub-release-notes {
+  margin-top: var(--space-3);
+  padding-left: var(--space-4);
+  border-left: 2px solid var(--border);
+}
+.hub-release-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.hub-release-back:hover {
+  color: var(--text);
+}
+.hub-release-nav {
+  display: flex;
+  gap: var(--space-4);
+  margin-top: var(--space-10);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.hub-release-nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  color: var(--text);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.hub-release-nav a:hover span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.hub-release-nav a[data-newer] {
+  margin-left: auto;
+  text-align: right;
+}
+.hub-release-nav svg {
+  flex: none;
+}
+.hub-release-nav small {
+  display: block;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+}
+@media (max-width: 560px) {
+  .hub-release-latest {
+    padding: var(--space-4);
+  }
+  .hub-release-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+  .hub-release-row .hub-release-actions {
+    justify-content: flex-end;
+  }
 }
 .hub-latest {
   display: flex;
@@ -1046,14 +1207,13 @@ a.hn-badge:hover {
   gap: var(--space-2);
   font-size: var(--text-sm);
 }
+.hub-latest-actions {
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
 .hub-latest-version {
-  padding: 0;
-  border: 0;
-  background: none;
   color: var(--text);
-  font: inherit;
   font-weight: var(--weight-bold);
-  cursor: pointer;
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
   text-underline-offset: 3px;

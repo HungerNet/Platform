@@ -15,7 +15,7 @@ import {
   usePageTitle,
 } from "@hungernet/ui";
 import { ArrowUpRight, LogIn } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useDirectoryMeta } from "../lib";
 import { DetailsForm } from "./editor/DetailsForm";
 import { LISTING_LABELS, LISTING_TONES, STATE_LABELS, STATE_TONES } from "./editor/labels";
@@ -80,8 +80,13 @@ export function ProjectEditorPage() {
   return <Editor project={project} meta={meta} onChange={setData} />;
 }
 
+const TABS = ["details", "media", "releases", "people", "visibility"];
+
 function Editor({ project, meta, onChange }: { project: ProjectDetail; meta: DirectoryMeta | null; onChange: (p: ProjectDetail) => void }) {
   const live = project.state === "published" || project.state === "unlisted";
+  // The Releases page links here with ?tab=releases.
+  const [search, setSearch] = useSearchParams();
+  const tab = search.get("tab") ?? "details";
   return (
     <div className="hn-container hub-page">
       <Breadcrumbs items={[{ label: "Your projects", to: "/me/projects" }, { label: project.title }]} />
@@ -115,6 +120,8 @@ function Editor({ project, meta, onChange }: { project: ProjectDetail; meta: Dir
       )}
       <Tabs
         aria-label="Project editor"
+        value={TABS.includes(tab) ? tab : "details"}
+        onValueChange={(next) => setSearch(next === "details" ? {} : { tab: next }, { replace: true })}
         items={[
           { value: "details", label: "Details", content: <DetailsForm project={project} meta={meta} onSaved={onChange} /> },
           { value: "media", label: "Media", count: project.gallery?.length || undefined, content: <MediaTab project={project} onChange={onChange} /> },

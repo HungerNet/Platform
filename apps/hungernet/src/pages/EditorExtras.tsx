@@ -1,3 +1,4 @@
+import { projectPath } from "@hungernet/api-client";
 import { useApiQuery, useAuth } from "@hungernet/auth";
 import type { ProjectDetail, ProjectRelease, ReleaseChannel, Team } from "@hungernet/types";
 import {
@@ -22,7 +23,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { formatDate } from "../lib";
 import { ReleaseImportCard, SOURCE_LABELS } from "./editor/ReleaseImportCard";
-import { CHANNEL_LABELS } from "./ProjectExtras";
+import { CHANNEL_LABELS, releaseKey } from "../releases";
 
 const MAX_IMAGES = 24;
 
@@ -151,6 +152,8 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
   const toast = useToast();
   const confirm = useConfirm();
   const list = useApiQuery<ProjectRelease[]>(`/projects/${project.id}/releases/all`);
+  const live = project.state === "published" || project.state === "unlisted";
+  const path = projectPath(project);
   const releases = list.data;
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [draft, setDraft] = useState<ReleaseDraft>(blank);
@@ -204,8 +207,8 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
     const ok = await confirm({
       title: `Delete ${release.version}?`,
       description: release.source
-        ? `It's removed from the changelog for everyone, and isn't imported from ${SOURCE_LABELS[release.source]} again.`
-        : "It's removed from the changelog for everyone.",
+        ? `It's removed from the project's releases for everyone, and isn't imported from ${SOURCE_LABELS[release.source]} again.`
+        : "It's removed from the project's releases for everyone.",
       confirmLabel: "Delete release",
       tone: "danger",
     });
@@ -287,7 +290,18 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
       ) : (
         <div className="hn-cluster" style={{ justifyContent: "space-between" }}>
           <p className="hn-muted" style={{ margin: 0 }}>
-            Releases make up the project's changelog. The newest appears on the page as the latest release.
+            {live ? (
+              <>
+                Shown at{" "}
+                <Link to={`${path}/releases`}>
+                  hungernet.dev{path}/releases
+                </Link>
+                .
+              </>
+            ) : (
+              "Shown on the project's Releases page once it's published."
+            )}{" "}
+            The newest that isn't a beta or alpha is the latest release.
           </p>
           <Button variant="primary" leadingIcon={<Plus />} onClick={() => start()}>
             New release
@@ -296,14 +310,16 @@ export function ReleasesTab({ project }: { project: ProjectDetail }) {
       )}
       {!editing && <ReleaseImportCard project={project} onImported={list.reload} />}
       {list.error ? <ErrorState bordered error={list.error} onRetry={() => void list.reload()} /> : null}
-      {releases && releases.length === 0 && !editing && <EmptyState bordered title="No releases yet" description="Publish one to start the changelog." />}
+      {releases && releases.length === 0 && !editing && <EmptyState bordered title="No releases yet" description="Publish one here, or import them from GitHub or Modrinth." />}
       {releases && releases.length > 0 && (
-        <Card title="Changelog" flush>
+        <Card title="Releases" flush>
           <ul className="hub-state-list">
             {releases.map((release) => (
               <li key={release.id}>
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <strong className="hn-mono">{release.version}</strong>
+                  <strong className="hn-mono">
+                    {live ? <Link to={`${path}/releases/${encodeURIComponent(releaseKey(release, releases))}`}>{release.version}</Link> : release.version}
+                  </strong>
                   {release.channel !== "release" && (
                     <Badge tone="warning" style={{ marginLeft: 8 }}>
                       {CHANNEL_LABELS[release.channel]}

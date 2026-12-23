@@ -123,7 +123,8 @@ async def test_watchers_hear_about_a_release(client, db) -> None:
         assert page["unread"] == 1 and page["more"] is False
     [item] = page["items"]
     assert item["title"] == "HungerLib 2.0" and item["body"] == "The big one"
-    assert item["url"] == "https://hungernet.dev/user/owner/hungerlib#changelog"
+    page_url = f"https://hungernet.dev/user/owner/hungerlib/releases/{created.json()['id']}"
+    assert item["url"] == page_url
     assert item["kind"] == "release" and item["read_at"] is None
 
     # Not after they stop watching.
@@ -317,6 +318,7 @@ async def test_imports_quietly_first_then_tells_watchers(client, db, sessions, s
     assert len(await _versions(db, project)) == 4
     [told] = (await db.scalars(select(Notification))).all()
     assert told.user_id == fan.id and told.title.endswith("and 1 more")
+    assert told.url.endswith("/hungerlib/releases")
     await _again(db, project)
     await release_import.run_due(sessions)
     assert len((await db.scalars(select(Notification))).all()) == 1  # nothing new

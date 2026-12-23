@@ -62,7 +62,14 @@ test("watch a project and hear about its next release", async ({ browser }) => {
   await fan.getByRole("link", { name: "See all notifications" }).click();
   await expect(fan.getByRole("heading", { name: "Notifications" })).toBeVisible();
   await expect(fan.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
-  await expect(fan.getByRole("link", { name: /Tide Clock 2\.0\.0/ })).toHaveAttribute("href", /\/user\/lee[^/]*\/tide-clock#changelog$/);
+  const news = fan.getByRole("link", { name: /Tide Clock 2\.0\.0/ });
+  await expect(news).toHaveAttribute("href", /\/user\/lee[^/]*\/tide-clock\/releases\/[0-9a-f-]{36}$/);
+  // It names the real site; the same page here.
+  await fan.goto(HUB + new URL((await news.getAttribute("href"))!).pathname);
+  await expect(fan.getByRole("heading", { name: "2.0.0" })).toBeVisible();
+  await expect(fan).toHaveURL(/\/tide-clock\/releases\/2\.0\.0$/);
+  await fan.getByRole("link", { name: "All releases" }).click();
+  await expect(fan.getByText("Latest release")).toBeVisible();
   await owner.close();
   await fan.close();
 });

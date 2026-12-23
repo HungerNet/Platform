@@ -21,7 +21,7 @@ HUB = APPLICATIONS["hungernet"].origin
 
 READ_KEPT = timedelta(days=60)
 UNREAD_KEPT = timedelta(days=180)
-# A release is news for this long. Older ones (a changelog being filled in, a first import)
+# A release is news for this long. Older ones (older versions being filled in, a first import)
 # are added quietly.
 NEWS_WINDOW = timedelta(days=3)
 
@@ -150,7 +150,8 @@ async def announce_releases(
     latest = news[0]
     others = len(news) - 1
     more = f" and {others} more" if others else ""
-    url = f"{project_url(project)}#changelog"
+    # By id: the site turns it into the version, and it survives the version being corrected.
+    url = f"{project_url(project)}/releases" + ("" if others else f"/{latest.id}")
     summary = latest.title if latest.title and latest.title != latest.version else None
     created_at = datetime.now(UTC)
     rows: list[dict[str, Any]] = [

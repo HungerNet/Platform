@@ -317,7 +317,7 @@ export interface ProjectImage {
 
 export type ReleaseChannel = "release" | "beta" | "alpha";
 
-/** A changelog entry (`GET /projects/{slug}/releases`). */
+/** A version of a project (`GET /projects/{slug}/releases`). */
 export interface ProjectRelease {
   id: string;
   version: string;
