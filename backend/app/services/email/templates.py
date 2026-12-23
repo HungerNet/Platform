@@ -613,7 +613,7 @@ TEMPLATES: dict[str, Template] = {
                 "title": "Faster startup",
                 "more": 0,
                 "notes": "Starts twice as fast · Fixes a crash when changing worlds",
-                "url": "https://hungernet.dev/p/vigil",
+                "url": "https://hungernet.dev/project/vigil",
             },
         ),
         Template(

@@ -49,11 +49,11 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
         onSaved?.(updated);
         setDraft(toDraft(updated));
         toast.success("Project saved");
-        if (updated.slug !== project.slug) navigate(`/p/${updated.slug}/edit`, { replace: true });
+        if (updated.slug !== project.slug) navigate(`/project/${updated.slug}/edit`, { replace: true });
       } else {
         const created = await client.post<ProjectDetail>("/projects", toPayload(draft));
         toast.success("Draft created", "Add media and publish when you're ready.");
-        navigate(`/p/${created.slug}/edit`, { replace: true });
+        navigate(`/project/${created.slug}/edit`, { replace: true });
       }
     } catch (cause) {
       setError(errorText(cause, "Couldn't save this project."));

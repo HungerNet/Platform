@@ -100,7 +100,7 @@ class ProjectPublicResponse(BaseModel):
     body: str | None = None
     category: str | None = None
     state: str = "published"
-    # ``official`` projects are in the directory (``/p/<slug>``); ``personal`` and
+    # ``official`` projects are in the directory (``/project/<slug>``); ``personal`` and
     # ``requested`` ones live on their owner's profile (``/user/<owner>/<slug>``).
     listing: str = "official"
     icon_url: str | None = None

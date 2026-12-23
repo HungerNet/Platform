@@ -2,11 +2,12 @@
  * hungersmp.com Worker: the shared SPA + `/api/v1` proxy, plus link previews. Every page gets
  * its own <title>, description and Open Graph tags, so a shared link shows the player or the
  * leaderboard it points to (see src/preview.ts). `/heads/<skin>.png` is a player's face for them.
+ * `/user/<HungerNet username>` goes on to that person's player.
  */
-import { lookup, withMeta } from "../../packages/api-client/src/preview";
-import proxy from "../../packages/api-client/src/worker";
+import { lookup, text, withMeta } from "../../packages/api-client/src/preview";
+import proxy, { redirect } from "../../packages/api-client/src/worker";
 import { headPng } from "./src/head";
-import { metaFor, previewApiPath, previewRoute, SITE } from "./src/preview";
+import { metaFor, movedPath, previewApiPath, previewRoute, SITE, userApiPath } from "./src/preview";
 
 interface Environment {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -37,8 +38,16 @@ async function head(request: Request, skin: string, context: Context): Promise<R
 
 export default {
   async fetch(request: Request, env: Environment, context: Context): Promise<Response> {
-    if (request.method !== "GET") return proxy.fetch(request, env);
     const url = new URL(request.url);
+    if (request.method === "GET" || request.method === "HEAD") {
+      const moved = movedPath(url);
+      if (moved) return redirect(url, moved, 301);
+      const userPath = userApiPath(url);
+      const player = userPath && text((await lookup(userPath))?.name);
+      // Without an answer the app is served, which asks again and can say what's wrong.
+      if (player) return redirect(url, `/player/${encodeURIComponent(player)}`, 302);
+    }
+    if (request.method !== "GET") return proxy.fetch(request, env);
     const skin = HEAD_PATH.exec(url.pathname)?.[1];
     if (skin) return head(request, skin, context);
     const route = previewRoute(url);

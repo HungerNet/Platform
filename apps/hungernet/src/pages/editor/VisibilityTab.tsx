@@ -1,3 +1,4 @@
+import { projectPath } from "@hungernet/api-client";
 import { useAuth } from "@hungernet/auth";
 import type { ProjectDetail, ProjectState } from "@hungernet/types";
 import { Badge, Button, Callout, Card, useConfirm, useToast } from "@hungernet/ui";
@@ -136,7 +137,7 @@ function DirectoryCard({ project, onChange, canManage }: { project: ProjectDetai
   let body: ReactNode;
   let action: ReactNode = null;
   if (listing === "official") {
-    body = "Listed in the official HungerNet directory and search, at /p/" + project.slug + ".";
+    body = "Listed in the official HungerNet directory and search, at " + projectPath(project) + ".";
     if (canManage) action = <Button size="sm" variant="ghost" disabled={busy} onClick={() => void leave()}>Leave directory</Button>;
   } else if (listing === "requested") {
     body = "Waiting for a HungerNet moderator. It stays on your profile meanwhile, and you can keep editing.";

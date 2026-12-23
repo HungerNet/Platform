@@ -39,15 +39,32 @@ export function previewRoute(url: URL): PreviewRoute | null {
       date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
     };
   }
-  const name = /^\/players\/([^/]+)$/.exec(path)?.[1];
-  if (!name) return null;
+  const name = nameAt(path, "player");
+  return name ? { kind: "player", name } : null;
+}
+
+/** The name in `/<section>/<name>`, if it's one the API takes. */
+function nameAt(path: string, section: "player" | "user"): string | null {
+  const [, first, name, ...rest] = path.split("/");
+  if (first !== section || !name || rest.length > 0) return null;
   try {
     const decoded = decodeURIComponent(name);
-    // The names the API takes in.
-    return /^[^\s<>/]{1,32}$/.test(decoded) ? { kind: "player", name: decoded } : null;
+    return /^[^\s<>/]{1,64}$/.test(decoded) ? decoded : null;
   } catch {
     return null;
   }
+}
+
+/** Player pages used to be at `/players/<name>`. */
+export function movedPath(url: URL): string | null {
+  const name = /^\/players\/([^/]+)\/?$/.exec(url.pathname)?.[1];
+  return name ? `/player/${name}` : null;
+}
+
+/** For `/user/<HungerNet username>`: where the API says which player that is. */
+export function userApiPath(url: URL): string | null {
+  const username = nameAt(url.pathname.replace(/\/+$/, ""), "user");
+  return username && `${API}/users/${encodeURIComponent(username)}`;
 }
 
 /** The API path whose JSON describes the page. `null` when it needs none. */
@@ -79,7 +96,7 @@ function playerMeta(data: Partial<MinecraftPlayerDetail>, origin: string): PageM
   return {
     title: `${name} · ${SITE}`,
     description: clip(stats.join(" · ") || `${name}'s statistics on ${SITE}.`),
-    url: `${origin}/players/${encodeURIComponent(name)}`,
+    url: `${origin}/player/${encodeURIComponent(name)}`,
     image: picture(data.skin, origin),
     type: "profile",
   };

@@ -1,7 +1,8 @@
 import { AccountMenu, HungerNetAuthCallback, PageBoundary } from "@hungernet/auth";
-import { Button, DiscordIcon, EcosystemFooter, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
+import { Button, DiscordIcon, EcosystemFooter, Moved, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { CopyIpButton } from "./components/CopyIp";
+import { PlayerMenuItem } from "./components/PlayerMenuItem";
 import { DISCORD_URL } from "./server";
 import { Faq } from "./pages/Faq";
 import { Home } from "./pages/Home";
@@ -10,11 +11,12 @@ import { Leaderboards } from "./pages/Leaderboards";
 import { Player } from "./pages/Player";
 import { Players } from "./pages/Players";
 import { Rules } from "./pages/Rules";
+import { UserPlayer } from "./pages/UserPlayer";
 
 const NAV = [
   { to: "/", label: "Home", end: true },
   { to: "/info", label: "Info" },
-  { to: "/players", label: "Players" },
+  { to: "/players", label: "Players", also: "/player/:name" },
   { to: "/leaderboards", label: "Leaderboards" },
   { to: "/rules", label: "Rules" },
   { to: "/faq", label: "FAQ" },
@@ -44,7 +46,9 @@ export function App() {
             <span className="smp-header-copy">
               <CopyIpButton size="sm" />
             </span>
-            <AccountMenu clientId="hungersmp" appName="Hunger SMP" compact />
+            <AccountMenu clientId="hungersmp" appName="Hunger SMP" compact>
+              <PlayerMenuItem />
+            </AccountMenu>
           </>
         }
         mobileFooter={
@@ -63,7 +67,9 @@ export function App() {
             <Route path="/" element={<Home />} />
             <Route path="/info" element={<Info />} />
             <Route path="/players" element={<Players />} />
-            <Route path="/players/:name" element={<Player />} />
+            <Route path="/player/:name" element={<Player />} />
+            <Route path="/players/:name" element={<Moved from="/players" to="/player" />} />
+            <Route path="/user/:username" element={<UserPlayer />} />
             <Route path="/leaderboards" element={<Leaderboards />} />
             <Route path="/rules" element={<Rules />} />
             <Route path="/faq" element={<Faq />} />

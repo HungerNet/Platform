@@ -542,6 +542,7 @@ export {
   hubUrl,
   LOCAL_DOMAINS,
   NORMAL_DOMAINS,
+  playerUrl,
   profileUrl,
   projectPath,
   projectUrl,
@@ -557,6 +558,7 @@ export {
   fetchPastWinners,
   fetchRecentMilestones,
   fetchPlayerCounts,
+  fetchPlayerOfUser,
   searchMinecraftPlayers,
 } from "./minecraft";
 export { applySiteTheme, isSiteId, SITES, siteName } from "./sites";

@@ -182,7 +182,7 @@ async def sitemap(db: AsyncSession) -> list[SitemapEntry]:
         owner = next((m.user for m in project.members if m.role == "owner" and m.user), None)
         shown = owner is not None and owner.is_active and owner.profile_visibility == "public"
         if project.listing == "official":
-            add(f"/p/{project.slug}", project.updated_at)
+            add(f"/project/{project.slug}", project.updated_at)
         elif project.team is not None:
             add(f"/team/{project.team.slug}/{project.slug}", project.updated_at)
         elif owner is not None and shown:

@@ -46,7 +46,7 @@ test("watch a project and hear about its next release", async ({ browser }) => {
   await expect(owner.getByRole("link", { name: "View page" })).toBeVisible();
 
   await register(fan, { email: "max@example.com", name: "Max Reed", password: "timber falcon ribbon! 45" });
-  await fan.goto(`${HUB}/p/tide-clock`);
+  await fan.goto(`${HUB}/project/tide-clock`);
   await fan.getByRole("button", { name: "Watch" }).click();
   await expect(fan.getByRole("button", { name: "Watching" })).toBeVisible();
 

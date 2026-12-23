@@ -1,3 +1,5 @@
 # People's own pages stay out of search engines.
-/players/*
+/player/*
+  X-Robots-Tag: noindex
+/user/*
   X-Robots-Tag: noindex

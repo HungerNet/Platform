@@ -1,7 +1,7 @@
 import { Accordion } from "radix-ui";
 import { Check, Copy, Plus, Upload } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
-import { useLocation } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { Button, IconButton } from "./Button";
 import { cx } from "./cx";
 
@@ -287,6 +287,12 @@ export function ScrollToTop() {
     window.scrollTo(0, 0);
   }, [pathname]);
   return null;
+}
+
+/** The route of an old address: goes to the same page below `to` instead of `from`. */
+export function Moved({ from, to }: { from: string; to: string }) {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={{ pathname: to + pathname.slice(from.length), search, hash }} replace />;
 }
 
 /** Sets the document title. Pass a page name; `suffix` is appended as "Page · Suffix". */

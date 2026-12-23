@@ -6,7 +6,7 @@ A project is a single global record with:
   owner controls freely (a published project always appears on its owner's profile)
 * a directory ``listing``: ``personal`` (profile only, ``/user/<owner>/<slug>``), ``requested``
   (submitted for the official directory, awaiting a moderator) or ``official`` (listed in the
-  directory and search, ``/p/<slug>``). Becoming official is what permissions control.
+  directory and search, ``/project/<slug>``). Becoming official is what permissions control.
 * ownership through ``project_members`` (``owner`` / ``maintainer``); the owner can offer
   ownership to someone else (``project_transfers``), who accepts or declines it
 * a ``category`` (closed set, below), ordered tags, and optional credit / status labels

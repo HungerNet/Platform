@@ -29,7 +29,7 @@ const LINK_ICONS: Record<string, ReactNode> = {
   pypi: <Package />,
 };
 
-/** Serves `/p/:slug` (official), `/user/:username/:slug` and `/team/:team/:slug` (personal);
+/** Serves `/project/:slug` (official), `/user/:username/:slug` and `/team/:team/:slug` (personal);
  * each redirects to the project's canonical path, so old links keep working when a listing
  * or team changes. */
 export function ProjectPage() {
@@ -144,7 +144,7 @@ export function ProjectPage() {
             <WatchButton project={project} />
             {canEditProject(user, project) && (
               <Button asChild size="lg" leadingIcon={<Pencil />}>
-                <Link to={`/p/${project.slug}/edit`}>Edit</Link>
+                <Link to={`/project/${project.slug}/edit`}>Edit</Link>
               </Button>
             )}
           </div>

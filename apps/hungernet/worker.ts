@@ -2,9 +2,10 @@
  * hungernet.dev Worker: the shared SPA + `/api/v1` proxy, plus link previews. Profile,
  * project and team pages get per-page <title>, description and Open Graph tags so links
  * shared in chat apps show who or what they point to (see src/preview.ts). Also writes
- * /sitemap.xml, which lists the published projects (see src/sitemap.ts).
+ * /sitemap.xml, which lists the published projects (see src/sitemap.ts), and sends the short
+ * `/p/<slug>` on to `/project/<slug>`.
  */
-import proxy, { API_ORIGIN } from "../../packages/api-client/src/worker";
+import proxy, { API_ORIGIN, redirect } from "../../packages/api-client/src/worker";
 import { lookup, withMeta } from "../../packages/api-client/src/preview";
 import { metaFor, previewApiPath, previewRoute } from "./src/preview";
 import { readEntries, sitemapXml } from "./src/sitemap";
@@ -35,8 +36,10 @@ async function sitemap(origin: string, method: string): Promise<Response> {
 export default {
   async fetch(request: Request, env: Environment): Promise<Response> {
     const url = new URL(request.url);
-    if (url.pathname === "/sitemap.xml" && (request.method === "GET" || request.method === "HEAD")) {
-      return sitemap(url.origin, request.method);
+    if (request.method === "GET" || request.method === "HEAD") {
+      if (url.pathname === "/sitemap.xml") return sitemap(url.origin, request.method);
+      const project = /^\/p(\/.+)$/.exec(url.pathname)?.[1];
+      if (project) return redirect(url, `/project${project}`, 301);
     }
     const route = request.method === "GET" ? previewRoute(url.pathname) : null;
     if (!route) return proxy.fetch(request, env);

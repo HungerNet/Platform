@@ -1,5 +1,5 @@
 import { AccountMenu, HungerNetAuthCallback, NotificationBell, PageBoundary, useAuth } from "@hungernet/auth";
-import { Button, EcosystemFooter, HungerNetLogo, NotFoundState, ScrollToTop, SiteHeader, ThemeToggle } from "@hungernet/ui";
+import { Button, EcosystemFooter, HungerNetLogo, Moved, NotFoundState, ScrollToTop, SiteHeader, ThemeToggle } from "@hungernet/ui";
 import { Plus } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { canCreateProjects } from "./lib";
@@ -25,7 +25,7 @@ import { MyTeams, TeamPage, TeamSettings } from "./pages/Teams";
 import { UserProfile } from "./pages/UserProfile";
 
 const NAV = [
-  { to: "/projects", label: "Projects" },
+  { to: "/projects", label: "Projects", also: "/project/*" },
   { to: "/tools", label: "Tools" },
 ];
 
@@ -66,8 +66,9 @@ export function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/projects" element={<Directory />} />
-            <Route path="/p/:slug" element={<ProjectPage />} />
-            <Route path="/p/:slug/edit" element={<ProjectEditorPage />} />
+            <Route path="/project/:slug" element={<ProjectPage />} />
+            <Route path="/project/:slug/edit" element={<ProjectEditorPage />} />
+            <Route path="/p/*" element={<Moved from="/p" to="/project" />} />
             <Route path="/new" element={<ProjectEditorPage />} />
             <Route path="/feed" element={<FollowingFeed />} />
             <Route path="/notifications" element={<Notifications />} />

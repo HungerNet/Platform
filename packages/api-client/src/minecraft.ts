@@ -45,7 +45,11 @@ export const fetchPastWinners = (server: string, board: string, kind: "week" | "
 export const fetchRecentMilestones = (server: string, limit: number, signal?: AbortSignal) =>
   get<RecentMilestone[]>(server, `/milestones?limit=${limit}`, signal);
 
-/** Players whose name starts with `name`, those seen last first. */
+/** The player of a HungerNet account, or else the one with that name. */
+export const fetchPlayerOfUser = (server: string, username: string, signal?: AbortSignal) =>
+  get<MinecraftPlayer>(server, `/users/${encodeURIComponent(username)}`, signal);
+
+/** Players whose name or HungerNet username starts with `name`, those seen last first. */
 export const searchMinecraftPlayers = (server: string, name: string, signal?: AbortSignal) =>
   get<MinecraftPlayer[]>(server, `/players?q=${encodeURIComponent(name)}`, signal);
 

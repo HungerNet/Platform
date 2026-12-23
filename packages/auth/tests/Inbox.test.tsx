@@ -9,7 +9,7 @@ const item = (id: string, more: Record<string, unknown> = {}) => ({
   kind: "release",
   title: `Project ${id}`,
   body: null,
-  url: `https://hungernet.dev/p/${id}`,
+  url: `https://hungernet.dev/project/${id}`,
   image_url: null,
   created_at: new Date().toISOString(),
   read_at: null,
@@ -37,7 +37,7 @@ describe("the bell", () => {
     await userEvent.click(bell);
     const panel = await screen.findByRole("dialog", { name: "Notifications" });
     const link = await within(panel).findByRole("link", { name: /New: Project one/ });
-    expect(link).toHaveAttribute("href", "https://hungernet.dev/p/one");
+    expect(link).toHaveAttribute("href", "https://hungernet.dev/project/one");
     expect(within(panel).getByRole("link", { name: "See all notifications" })).toBeInTheDocument();
     await waitFor(() => expect(api.sent("POST /notifications/read")).toEqual([{ ids: ["one"] }]));
     // Still marked as new in the open list, though the count went down.

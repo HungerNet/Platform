@@ -6,8 +6,10 @@ Public
   GET /minecraft/servers/{key}/leaderboards/{board} highest first; ?period=week|month&date=
   GET /minecraft/servers/{key}/winners/{board}      who won each ?period=week|month
   GET /minecraft/servers/{key}/milestones           what players reached lately
-  GET /minecraft/servers/{key}/players?q=           find a player by the start of their name
+  GET /minecraft/servers/{key}/players?q=           find a player by the start of their name,
+                                                    or of their HungerNet username
   GET /minecraft/servers/{key}/players/{player}     one player, by name or UUID
+  GET /minecraft/servers/{key}/users/{username}     the player of a HungerNet account
 
 Signed in
   POST   /users/me/minecraft/check                  whose code is this?
@@ -35,7 +37,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from fastapi.security import HTTPAuthorizationCredentials
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import APPLICATIONS
@@ -274,19 +276,23 @@ async def recent_milestones(
 @router.get("/minecraft/servers/{key}/players", response_model=list[PlayerSummary])
 async def find_players(
     key: str,
-    q: Annotated[str, Query(min_length=1, max_length=32)],
+    q: Annotated[str, Query(min_length=1, max_length=64)],
     db: AsyncSession = Depends(get_db),
 ) -> list[PlayerSummary]:
     server = await _server(db, key)
-    needle = q.strip().lower()
+    needle = q.strip().lower().removeprefix("@")
     if not needle:
         return []
     rows = await db.scalars(
         select(MinecraftStats)
         .join(MinecraftPlayer, MinecraftPlayer.uuid == MinecraftStats.player_uuid)
+        .outerjoin(User, User.id == MinecraftPlayer.user_id)
         .where(
             MinecraftStats.server_id == server.id,
-            MinecraftPlayer.name_lower.startswith(needle, autoescape=True),
+            or_(
+                MinecraftPlayer.name_lower.startswith(needle, autoescape=True),
+                and_(players.shows_profile(), User.username.startswith(needle, autoescape=True)),
+            ),
         )
         .order_by(MinecraftStats.last_seen.desc())
         .limit(10)
@@ -311,6 +317,29 @@ async def _stats_of(db: AsyncSession, server: MinecraftServer, name: str) -> Min
     if row is None:
         raise HTTPException(status_code=404, detail="Player not found")
     return row
+
+
+@router.get("/minecraft/servers/{key}/users/{username}", response_model=PlayerSummary)
+async def player_of_user(
+    key: str, username: str, response: Response, db: AsyncSession = Depends(get_db)
+) -> PlayerSummary:
+    """The player a HungerNet account shows on its profile, or else the one with that name."""
+    server = await _server(db, key)
+    row = await db.scalar(
+        select(MinecraftStats)
+        .join(MinecraftPlayer, MinecraftPlayer.uuid == MinecraftStats.player_uuid)
+        .join(User, User.id == MinecraftPlayer.user_id)
+        .where(
+            MinecraftStats.server_id == server.id,
+            players.shows_profile(),
+            User.username == username.lower(),
+        )
+        .order_by(MinecraftStats.play_seconds.desc())
+        .limit(1)
+    )
+    row = row or await _stats_of(db, server, username[:64])
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return _summary(row.player)
 
 
 @router.get("/minecraft/servers/{key}/players/{player}", response_model=PlayerResponse)

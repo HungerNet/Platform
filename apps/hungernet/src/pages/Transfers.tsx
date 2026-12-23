@@ -127,7 +127,7 @@ export function OwnershipOffers({ onAccepted }: { onAccepted: () => void }) {
           drop(offer);
           onAccepted();
           toast.success(`You now own ${project.title}`);
-          navigate(`/p/${project.slug}/edit`);
+          navigate(`/project/${project.slug}/edit`);
         } catch (cause) {
           drop(offer);
           toast.error("Couldn't accept the offer", errorText(cause, "Please try again."));

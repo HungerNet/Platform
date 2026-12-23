@@ -2,7 +2,7 @@ import { getDomainConfig, type AppId } from "@hungernet/api-client";
 import { ChevronRight, Menu as MenuIcon } from "lucide-react";
 import { Dialog as RadixDialog } from "radix-ui";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { Link, NavLink, useLocation } from "react-router-dom";
+import { Link, matchPath, NavLink, useLocation } from "react-router-dom";
 import { HungerNetMark } from "./Brand";
 import { IconButton } from "./Button";
 import { cx } from "./cx";
@@ -15,16 +15,27 @@ export interface NavItem {
   /** … or an absolute URL. */
   href?: string;
   end?: boolean;
+  /** Pages that belong to this item but live elsewhere, e.g. `/player/:name` for Players. */
+  also?: string;
   icon?: ReactNode;
 }
 
 function NavItemLink({ item, onNavigate }: { item: NavItem; onNavigate?: () => void }) {
+  const { pathname } = useLocation();
   if (item.href) {
     return (
       <a className="hn-nav-link" href={item.href} onClick={onNavigate}>
         {item.icon}
         {item.label}
       </a>
+    );
+  }
+  if (item.also && matchPath(item.also, pathname)) {
+    return (
+      <Link className="hn-nav-link" to={item.to ?? "/"} aria-current="page" onClick={onNavigate}>
+        {item.icon}
+        {item.label}
+      </Link>
     );
   }
   return (

@@ -6,7 +6,7 @@ HungerNet knows about Minecraft servers: how many people are on, how that change
 | --- | --- |
 | The mod that runs on the server | [HungerNet/Hunger-SMP-Link](https://github.com/HungerNet/Hunger-SMP-Link), a repository of its own |
 | API | `backend/app/api/v1/endpoints/minecraft.py`, `…/admin/minecraft.py`, `backend/app/services/minecraft/` |
-| Players, leaderboards, player count history | hungersmp.com: `/players`, `/leaderboards`, `/players/<name>` |
+| Players, leaderboards, player count history | hungersmp.com: `/players`, `/leaderboards`, `/player/<name>`; `/user/<HungerNet username>` leads to that person's player ([routing.md](routing.md#page-addresses)) |
 | Linking a player | Account → Minecraft (`/minecraft`) |
 | Servers and tokens | Admin → Minecraft (`admin.minecraft.manage`) |
 | `/<server> top` and the role for linked players on Discord | [HungerNet Bot](https://github.com/HungerNet/Bot), a repository of its own |

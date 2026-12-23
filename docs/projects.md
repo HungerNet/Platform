@@ -2,7 +2,7 @@
 
 HungerNet.dev is the **canonical project directory**. Every project is one record with an owner, optional maintainers, a visibility **state** and a directory **listing**. Anyone with an account can publish projects to their profile; a place in the **official directory** is what permissions control. Product sites don't keep their own lists; they show **collections** of directory projects (iFamished shows the `ifamished` collection; the hub's Featured row is the `hungernet` collection).
 
-- **Everyone signed in** creates and edits projects on hungernet.dev (`/new`, `/p/<slug>/edit`, `/me/projects`). Published projects show on their profile.
+- **Everyone signed in** creates and edits projects on hungernet.dev (`/new`, `/project/<slug>/edit`, `/me/projects`). Published projects show on their profile.
 - **Moderators** (`admin.projects.manage`) use Admin → Projects for moderation only: directory requests (approve / decline), state changes, ownership transfer, deletion, collections and the shared taxonomy. Full editing for moderators also happens on the hub (the editor accepts moderators).
 
 ## Permissions
@@ -31,9 +31,9 @@ The `member` role has no nodes, which is enough for personal projects. Each acco
 | --- | --- | --- | --- |
 | `personal` | `/user/<owner>/<slug>` | no | default for new projects; owner leaving the directory; a moderator declining |
 | `requested` | `/user/<owner>/<slug>` | no | owner with `projects.submit` asking; waits in Admin → Projects → "Awaiting review" |
-| `official` | `/p/<slug>` | yes (when `published`) | owner with `projects.official`; a moderator approving |
+| `official` | `/project/<slug>` | yes (when `published`) | owner with `projects.official`; a moderator approving |
 
-Slugs stay globally unique, so a project keeps its slug when its listing changes. Both page routes resolve any project and redirect to the canonical one (`projectPath()` in `@hungernet/api-client`), so old links keep working.
+Slugs stay globally unique, so a project keeps its slug when its listing changes. All page routes resolve any project and redirect to the canonical one (`projectPath()` in `@hungernet/api-client`), so old links keep working.
 
 ## Community features
 

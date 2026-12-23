@@ -1,4 +1,4 @@
-import { fetchMinecraftServer, getDomainConfig } from "@hungernet/api-client";
+import { fetchMinecraftServer, playerUrl } from "@hungernet/api-client";
 import { useApiQuery, useAuth, useLoader } from "@hungernet/auth";
 import type { LinkedPlayer } from "@hungernet/types";
 import {
@@ -277,7 +277,7 @@ function PlayerCard({
     }
   }
 
-  const page = new URL(`/players/${encodeURIComponent(player.name)}`, getDomainConfig().hungersmp).toString();
+  const page = playerUrl(player.name);
   return (
     <Card>
       <div className="hn-stack">

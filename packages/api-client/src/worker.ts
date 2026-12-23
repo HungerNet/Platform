@@ -24,6 +24,17 @@ export const API_ORIGIN = "https://api.hungernet.dev";
 const CLIENT_IP_HEADER = "X-HungerNet-Client-IP";
 const PROXY_SECRET_HEADER = "X-HungerNet-Proxy-Secret";
 
+/** To another path on the same site: 301 for a page that moved, 302 if the answer may change. */
+export function redirect(from: URL, path: string, status: 301 | 302): Response {
+  const target = new URL(from);
+  target.pathname = path;
+  return new Response(null, {
+    status,
+    // Without a limit, browsers would keep a 301 for good.
+    headers: { Location: target.href, "Cache-Control": `public, max-age=${status === 301 ? 86_400 : 60}` },
+  });
+}
+
 export default {
   async fetch(request: Request, env: ApiProxyEnvironment): Promise<Response> {
     const incomingUrl = new URL(request.url);

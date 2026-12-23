@@ -43,9 +43,24 @@ The API accepts only the exact origins listed in `backend/app/core/config.py` (C
 | Helper | Normal | Local |
 | --- | --- | --- |
 | `profileUrl(username)` | `https://hungernet.dev/user/{username}` | same path on the local hub |
+| `playerUrl(name)` | `https://hungersmp.com/player/{name}` | same path on the local Hunger SMP site |
 | `settingsUrl(section)` | `https://account.hungernet.dev/{section}` | local Account |
 | `adminUrl(path)` | `https://admin.hungernet.dev{path}` | local Admin |
-| `hubUrl(path)` / `projectUrl(slug)` | `https://hungernet.dev{path}` / `/p/{slug}` | local hub |
+| `hubUrl(path)` / `projectUrl(slug)` | `https://hungernet.dev{path}` / `/project/{slug}` | local hub |
+
+## Page addresses
+
+The same on every site: the singular for one thing (`/user/{username}`, `/team/{slug}`, `/project/{slug}`, `/player/{name}`), the plural for the list (`/projects`, `/players`). A page has one address; the others lead there:
+
+| Address | Goes to |
+| --- | --- |
+| `hungernet.dev/p/{slug}` (short, also `/edit`) | `/project/{slug}`, which goes on to `/user/{owner}/{slug}` or `/team/{team}/{slug}` for personal projects |
+| `hungersmp.com/players/{name}` (before) | `/player/{name}` |
+| `hungersmp.com/user/{username}` | The page of the player that HungerNet account shows on its profile (the one played most), or else `/player/{username}` |
+
+`/user/` always means a HungerNet account. Minecraft names are often different, and someone else may play under that name, so the API is asked which player it is (`GET /minecraft/servers/{key}/users/{username}`). That redirect is temporary (302, one minute), because links change; the other two are permanent (301, kept for a day).
+
+The Workers redirect links from elsewhere, so chat apps get the right preview. The apps have the same routes for links inside a page and for development (`Moved` in `@hungernet/ui`, `UserPlayer` in the Hunger SMP site). A new section also has to be in `run_worker_first` in the site's `wrangler.jsonc`.
 
 ## Sitemaps and robots.txt
 

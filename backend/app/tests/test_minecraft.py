@@ -233,7 +233,7 @@ async def test_link_a_player_with_a_code_from_the_game(client, db, server) -> No
     profile = (await client.get(f"{API}/public/users/alex")).json()
     [shown] = profile["minecraft"]
     assert shown["name"] == "Steve" and shown["play_seconds"] == HOUR
-    assert shown["url"] == "https://hungersmp.com/players/Steve"
+    assert shown["url"] == "https://hungersmp.com/player/Steve"
     page = (await client.get(f"{API}/minecraft/servers/hungersmp/players/Steve")).json()
     assert page["profile"]["username"] == "alex"
 
@@ -427,6 +427,42 @@ async def test_leaderboards_and_ranks(client, db, server) -> None:
     assert (await client.get(f"{url}/players", params={"q": "%"})).json() == []
 
 
+@pytest.mark.asyncio
+async def test_a_player_is_found_by_their_hungernet_account(client, db, server) -> None:
+    await _report(client, _player("Steve"), _player("Zed", play_seconds=9 * HOUR), _player("Alex"))
+    url = f"{API}/minecraft/servers/hungersmp"
+
+    async def player_of(username: str) -> str | None:
+        response = await client.get(f"{url}/users/{username}")
+        return response.json()["name"] if response.status_code == 200 else None
+
+    async def search(q: str) -> list[str]:
+        return [p["name"] for p in (await client.get(f"{url}/players", params={"q": q})).json()]
+
+    # Without a linked player, the name itself counts.
+    assert await player_of("alex") == "Alex" and await player_of("nobody") is None
+    alex = await make_user(db, "alex")
+    await sign_in(client, db, alex)
+    assert (await _link(client, "Steve")).status_code == 201
+    assert (await _link(client, "Zed")).status_code == 201
+
+    # Their own player, though somebody else plays as "Alex". Of several, the one played most.
+    assert await player_of("alex") == "Zed" and await player_of("ALEX") == "Zed"
+    assert await player_of("steve") == "Steve"
+    assert set(await search("al")) == {"Alex", "Steve", "Zed"}
+    assert set(await search("@alex")) == {"Alex", "Steve", "Zed"} and await search("z") == ["Zed"]
+
+    # Only as far as they show it.
+    shown = f"{API}/users/me/minecraft/{_uuid('Zed')}"
+    assert (await client.patch(shown, json={"show_on_profile": False})).status_code == 200
+    assert await player_of("alex") == "Steve"
+    assert set(await search("al")) == {"Alex", "Steve"}
+    alex.profile_visibility = "private"
+    await db.commit()
+    assert await player_of("alex") == "Alex" and await search("al") == ["Alex"]
+    assert (await client.get(f"{API}/minecraft/servers/other/users/alex")).status_code == 404
+
+
 def _seen(name: str, at: datetime, **stats) -> dict:
     return _player(name, **stats) | {"last_seen": at.isoformat()}
 
@@ -559,7 +595,7 @@ async def test_reaching_a_milestone_is_announced_once(client, db, server) -> Non
 
     passed = _player("Steve", play_seconds=100 * HOUR, mob_kills=5500)
     news = (await _report(client, passed))["milestones"]
-    page_url = "https://hungersmp.com/players/Steve"
+    page_url = "https://hungersmp.com/player/Steve"
     assert news == [
         {"uuid": _uuid("Steve"), "name": "Steve", "title": title, "url": page_url}
         for title in ("100 hours played", "5,000 mob kills")  # only the highest of each kind
@@ -679,7 +715,7 @@ async def test_a_week_is_won_once_it_is_over(client, db, server) -> None:
     [told] = await db.scalars(select(Notification))
     assert (told.user_id, told.title) == (ann.id, "Ann won the week")
     assert told.body == "First on Hunger SMP, November 30 to December 6: Time played."
-    assert told.url == "https://hungersmp.com/players/Ann"
+    assert told.url == "https://hungersmp.com/player/Ann"
     # Days that are missing (the API was off) don't lose a week, and an empty one has no winner.
     await _played(db, server, MONDAY + timedelta(days=21), Bob=2)
     await winners.settle(db, _at(MONDAY + timedelta(days=36)))
@@ -973,13 +1009,13 @@ async def test_the_bot_reads_leaderboards_of_its_server(client, db, server) -> N
             "rank": 1,
             "name": "Steve",
             "value": 4 * HOUR,
-            "url": "https://hungersmp.com/players/Steve",
+            "url": "https://hungersmp.com/player/Steve",
         },
         {
             "rank": 2,
             "name": "Ann_B",
             "value": 2 * HOUR,
-            "url": "https://hungersmp.com/players/Ann_B",
+            "url": "https://hungersmp.com/player/Ann_B",
         },
     ]
     week = (await client.get(url, params={"period": "week", "limit": 1}, headers=bot)).json()

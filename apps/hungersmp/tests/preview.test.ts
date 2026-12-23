@@ -26,19 +26,19 @@ const player = {
 describe("which pages get a preview", () => {
   it("knows the site's pages", () => {
     expect(at("/rules/")).toEqual({ kind: "page", path: "/rules" });
-    expect(at("/players/.Gamer_1")).toEqual({ kind: "player", name: ".Gamer_1" });
+    expect(at("/player/.Gamer_1")).toEqual({ kind: "player", name: ".Gamer_1" });
     expect(at("/leaderboards")).toEqual({ kind: "leaderboard", board: "playtime", period: null, date: null });
     expect(at("/leaderboards?board=deaths&period=week&date=2026-12-14&page=2")).toEqual({ kind: "leaderboard", board: "deaths", period: "week", date: "2026-12-14" });
   });
 
   it("leaves the rest alone, and doesn't pass on nonsense", () => {
-    for (const path of ["/", "/nope", "/players/a/b", "/players/%E0%A4%A", "/players/two%20words", "/players/%3Cb%3E", "/constructor"]) expect(at(path), path).toBeNull();
+    for (const path of ["/", "/nope", "/player/a/b", "/player/%E0%A4%A", "/player/two%20words", "/player/%3Cb%3E", "/constructor"]) expect(at(path), path).toBeNull();
     expect(at("/leaderboards?board=../x&period=year&date=1")).toEqual({ kind: "leaderboard", board: "playtime", period: null, date: null });
   });
 
   it("asks the API for the top three, or the player", () => {
     const path = (address: string) => previewApiPath(at(address)!);
-    expect(path("/players/Alex")).toBe("/api/v1/minecraft/servers/hungersmp/players/Alex");
+    expect(path("/player/Alex")).toBe("/api/v1/minecraft/servers/hungersmp/players/Alex");
     expect(path("/leaderboards?period=month&date=2026-11-01")).toBe("/api/v1/minecraft/servers/hungersmp/leaderboards/playtime?limit=3&period=month&date=2026-11-01");
     expect(path("/leaderboards?date=2026-11-01")).toBe("/api/v1/minecraft/servers/hungersmp/leaderboards/playtime?limit=3");
     expect(path("/faq")).toBeNull();
@@ -47,15 +47,15 @@ describe("which pages get a preview", () => {
 
 describe("what a preview says", () => {
   it("shows a player's time and what they're best at", () => {
-    expect(metaFor(at("/players/alex")!, player, ORIGIN)).toEqual({
+    expect(metaFor(at("/player/alex")!, player, ORIGIN)).toEqual({
       title: "Alex · Hunger SMP",
       description: "Time played: 4 d 4 h (#3) · Mob kills: 1,200 (#1) · Deaths: 12 (#9)",
-      url: `${ORIGIN}/players/Alex`,
+      url: `${ORIGIN}/player/Alex`,
       image: `${ORIGIN}/heads/${SKIN}.png`,
       type: "profile",
     });
-    expect(metaFor(at("/players/alex")!, null, ORIGIN)).toBeNull();
-    expect(metaFor(at("/players/a")!, { name: "A", skin: '"><script>', stats: [] }, ORIGIN)?.image).toBe(`${ORIGIN}/favicons/android-chrome-512x512.png`);
+    expect(metaFor(at("/player/alex")!, null, ORIGIN)).toBeNull();
+    expect(metaFor(at("/player/a")!, { name: "A", skin: '"><script>', stats: [] }, ORIGIN)?.image).toBe(`${ORIGIN}/favicons/android-chrome-512x512.png`);
   });
 
   it("shows who leads, and when", () => {
@@ -180,7 +180,7 @@ describe("the worker", () => {
 
   it("fills in a player's page and keeps its headers", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ ...player, name: "A$&lex" }));
-    const response = await get("/players/Alex");
+    const response = await get("/player/Alex");
     const html = await response.text();
     expect(html).toContain("<title>A$&amp;lex · Hunger SMP</title>");
     expect(html.match(/og:title/g)).toHaveLength(1);
@@ -193,8 +193,26 @@ describe("the worker", () => {
     vi.stubGlobal("fetch", async () => {
       throw new Error("down");
     });
-    expect(await (await get("/players/Alex")).text()).toBe(INDEX);
+    expect(await (await get("/player/Alex")).text()).toBe(INDEX);
     expect(await (await get("/rules")).text()).toContain("<title>Rules · Hunger SMP</title>");
+  });
+
+  it("sends old and HungerNet addresses on to the player's page", async () => {
+    const api = vi.fn<(url: URL) => Promise<Response>>(async () => Response.json({ name: "SamPlays" }));
+    vi.stubGlobal("fetch", api);
+    const at = async (path: string, method = "GET") => {
+      const response = await worker.fetch(new Request(ORIGIN + path, { method }), env, context);
+      return [response.status, response.headers.get("Location")];
+    };
+    expect(await at("/players/.Gamer_1/")).toEqual([301, `${ORIGIN}/player/.Gamer_1`]);
+    expect(await at("/players/Alex", "HEAD")).toEqual([301, `${ORIGIN}/player/Alex`]);
+    expect(api).not.toHaveBeenCalled();
+    expect(await at("/user/sam?x=1")).toEqual([302, `${ORIGIN}/player/SamPlays?x=1`]);
+    expect(String(api.mock.calls[0]![0])).toBe("https://api.hungernet.dev/api/v1/minecraft/servers/hungersmp/users/sam");
+
+    // Nobody by that name, or no answer: the app says which.
+    api.mockImplementation(async () => new Response("{}", { status: 404 }));
+    for (const path of ["/user/nobody", "/user/a/b", "/players", "/players/a/b"]) expect((await at(path))[0], path).toBe(200);
   });
 
   it("draws heads once, from Mojang's textures only", async () => {

@@ -38,7 +38,7 @@ export function previewRoute(pathname: string): PreviewRoute | null {
     const username = segment(first);
     return username ? { kind: "profile", username } : null;
   }
-  if (head === "p" && second === undefined) {
+  if (head === "project" && second === undefined) {
     const slug = segment(first);
     return slug ? { kind: "project", slug } : null;
   }

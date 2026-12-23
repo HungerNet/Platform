@@ -125,7 +125,7 @@ export function MyProjects() {
             rows={visible}
             loading={!projects}
             rowKey={(project) => project.id}
-            onRowClick={(project) => navigate(`/p/${project.slug}/edit`)}
+            onRowClick={(project) => navigate(`/project/${project.slug}/edit`)}
             empty={<EmptyState title="Nothing here" />}
             columns={[
               {
@@ -135,7 +135,7 @@ export function MyProjects() {
                   <span className="hn-table-person">
                     <ProjectIcon project={project} size={32} />
                     <span className="hn-table-person-text">
-                      <Link to={`/p/${project.slug}/edit`} onClick={(event) => event.stopPropagation()}>
+                      <Link to={`/project/${project.slug}/edit`} onClick={(event) => event.stopPropagation()}>
                         {project.title}
                       </Link>
                       <span>{projectPath(project)}</span>

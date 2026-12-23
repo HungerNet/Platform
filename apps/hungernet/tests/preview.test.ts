@@ -12,13 +12,13 @@ describe("previewRoute", () => {
     expect(previewRoute("/user/someone")).toEqual({ kind: "profile", username: "someone" });
     expect(previewRoute("/user/someone/")).toEqual({ kind: "profile", username: "someone" });
     expect(previewRoute("/user/someone/my-mod")).toEqual({ kind: "project", slug: "my-mod" });
-    expect(previewRoute("/p/vigil")).toEqual({ kind: "project", slug: "vigil" });
+    expect(previewRoute("/project/vigil")).toEqual({ kind: "project", slug: "vigil" });
     expect(previewRoute("/team/crew")).toEqual({ kind: "team", slug: "crew" });
     expect(previewRoute("/team/crew/tool")).toEqual({ kind: "project", slug: "tool" });
   });
 
   it("ignores everything else", () => {
-    for (const path of ["/", "/projects", "/p/vigil/edit", "/team/crew/settings", "/user/a/b/c", "/user/%E0%A4%A", "/user/<x>"]) {
+    for (const path of ["/", "/projects", "/project/vigil/edit", "/p/vigil", "/team/crew/settings", "/user/a/b/c", "/user/%E0%A4%A", "/user/<x>"]) {
       expect(previewRoute(path)).toBeNull();
     }
   });
@@ -73,7 +73,7 @@ describe("metaFor and injectMeta", () => {
     const project = metaFor(
       { kind: "project", slug: "vigil" },
       { title: "Vigil", tagline: "A client.", icon_url: "/project-icons/vigil.svg" },
-      "https://hungernet.dev/p/vigil",
+      "https://hungernet.dev/project/vigil",
     );
     expect(project).toMatchObject({ title: "Vigil · HungerNet", description: "A client.", image: "https://hungernet.dev/project-icons/vigil.svg" });
     const team = metaFor({ kind: "team", slug: "crew" }, { name: "Crew", members: [{}, {}] }, "https://hungernet.dev/team/crew");
@@ -81,7 +81,7 @@ describe("metaFor and injectMeta", () => {
   });
 
   it("clips long descriptions", () => {
-    const meta = metaFor({ kind: "project", slug: "a" }, { title: "A", description: "word ".repeat(100) }, "https://hungernet.dev/p/a");
+    const meta = metaFor({ kind: "project", slug: "a" }, { title: "A", description: "word ".repeat(100) }, "https://hungernet.dev/project/a");
     expect(meta!.description.length).toBeLessThanOrEqual(200);
     expect(meta!.description.endsWith("…")).toBe(true);
   });
@@ -110,6 +110,18 @@ describe("hub worker", () => {
     vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
     const response = await worker.fetch(new Request("https://hungernet.dev/user/ghost"), { ASSETS: { fetch: async () => html() } });
     expect(await response.text()).toBe(INDEX);
+  });
+
+  it("sends the short project address on to the full one", async () => {
+    const at = async (path: string, method = "GET") => {
+      const response = await worker.fetch(new Request(`https://hungernet.dev${path}`, { method }), { ASSETS: { fetch: async () => html() } });
+      return [response.status, response.headers.get("Location")];
+    };
+    expect(await at("/p/vigil?tab=gallery")).toEqual([301, "https://hungernet.dev/project/vigil?tab=gallery"]);
+    expect(await at("/p/vigil/edit", "HEAD")).toEqual([301, "https://hungernet.dev/project/vigil/edit"]);
+    // Never to another site.
+    expect(await at("/p//evil.example")).toEqual([301, "https://hungernet.dev/project//evil.example"]);
+    expect((await at("/projects"))[0]).toBe(200);
   });
 
   it("still proxies the API and serves other pages untouched", async () => {

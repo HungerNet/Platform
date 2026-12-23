@@ -445,5 +445,5 @@ async def test_the_sitemap_lists_public_work_only(client, db) -> None:
     assert {entry["path"] for entry in response.json()} == {
         "/user/owner",
         "/user/owner/shown",
-        "/p/official",
+        "/project/official",
     }

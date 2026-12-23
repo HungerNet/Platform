@@ -183,7 +183,7 @@ export function ProjectsTab() {
             </a>
           </MenuItem>
           <MenuItem asChild>
-            <a href={hubUrl(`/p/${encodeURIComponent(project.slug)}/edit`)}>
+            <a href={hubUrl(`/project/${encodeURIComponent(project.slug)}/edit`)}>
               <Pencil />
               <span>Edit on hungernet.dev</span>
             </a>

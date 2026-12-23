@@ -41,7 +41,7 @@ const note = (id: string, more: object = {}) => ({
   kind: "release",
   title: `Vigil ${id}`,
   body: null,
-  url: "https://hungernet.dev/p/vigil#changelog",
+  url: "https://hungernet.dev/project/vigil#changelog",
   image_url: null,
   created_at: `2026-12-2${id}T10:00:00Z`,
   read_at: null,
@@ -71,7 +71,7 @@ function open(path: string, routes: Record<string, unknown> = {}, signedIn = tru
 
 describe("watching a project", () => {
   it("is switched on and off from its page", async () => {
-    const api = open("/p/vigil", { "PUT /projects/p1/watch": { watching: true }, "DELETE /projects/p1/watch": { watching: false } });
+    const api = open("/project/vigil", { "PUT /projects/p1/watch": { watching: true }, "DELETE /projects/p1/watch": { watching: false } });
     await userEvent.click(await screen.findByRole("button", { name: "Watch" }));
     expect(await screen.findByText("Watching Vigil")).toBeInTheDocument();
     const button = screen.getByRole("button", { name: "Watching" });
@@ -82,24 +82,31 @@ describe("watching a project", () => {
   });
 
   it("opens the changelog from a notification", async () => {
-    open("/p/vigil#changelog");
+    open("/project/vigil#changelog");
     expect(await screen.findByRole("tab", { name: /Changelog/, selected: true })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "1.1.0" })).toBeInTheDocument();
   });
 });
 
 describe("the address of a project", () => {
+  it("can be the short one, which becomes the full one", async () => {
+    open("/p/vigil?from=chat#changelog");
+    expect(await screen.findByRole("heading", { level: 1, name: "Vigil" })).toBeInTheDocument();
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe("/project/vigil?from=chat#changelog");
+    expect(screen.getAllByRole("link", { name: "Projects" })[0]).toHaveAttribute("aria-current", "page");
+  });
+
   it("is spelled out below the field while editing", async () => {
-    open("/p/vigil/edit", { "GET /projects/vigil/edit": project });
+    open("/project/vigil/edit", { "GET /projects/vigil/edit": project });
     const field = await screen.findByRole("textbox", { name: /^URL/ });
     expect(field).toHaveValue("vigil");
-    expect(field).toHaveAccessibleDescription("Address: hungernet.dev/p/vigil");
+    expect(field).toHaveAccessibleDescription("Address: hungernet.dev/project/vigil");
     await userEvent.type(field, "-2");
-    expect(field).toHaveAccessibleDescription("Address: hungernet.dev/p/vigil-2");
+    expect(field).toHaveAccessibleDescription("Address: hungernet.dev/project/vigil-2");
   });
 
   it("names the team of a team's project", async () => {
-    open("/p/vigil/edit", { "GET /projects/vigil/edit": { ...project, listing: "personal", team: { slug: "crew", name: "The Crew", avatar_url: null } } });
+    open("/project/vigil/edit", { "GET /projects/vigil/edit": { ...project, listing: "personal", team: { slug: "crew", name: "The Crew", avatar_url: null } } });
     expect(await screen.findByRole("textbox", { name: /^URL/ })).toHaveAccessibleDescription("Address: hungernet.dev/team/crew/vigil");
   });
 
@@ -149,7 +156,7 @@ describe("the notifications page", () => {
 
 describe("importing releases", () => {
   const editor = (routes: Record<string, unknown> = {}) =>
-    open("/p/vigil/edit", {
+    open("/project/vigil/edit", {
       "GET /projects/meta": { categories: [], tags: [], credits: [], statuses: [], collections: [], total: 1 },
       "GET /projects/vigil/edit": project,
       "GET /projects/p1/releases/all": [release("1.0.0")],
@@ -268,7 +275,7 @@ describe("a profile", () => {
           links: [],
           roles: [],
           stats: { projects: 0, stars: 0, followers: 0, following: 0 },
-          minecraft: [{ uuid: "u", name: "SamPlays", edition: "java", skin: null, server: "Hunger SMP", play_seconds: 93_600, url: "https://hungersmp.com/players/SamPlays", milestones: ["10 hours played"], titles: ["week", "month"] }],
+          minecraft: [{ uuid: "u", name: "SamPlays", edition: "java", skin: null, server: "Hunger SMP", play_seconds: 93_600, url: "https://hungersmp.com/player/SamPlays", milestones: ["10 hours played"], titles: ["week", "month"] }],
         },
         "GET /projects": [],
         "GET /public/users/sam/activity": [],
@@ -277,7 +284,7 @@ describe("a profile", () => {
       false,
     );
     const link = await screen.findByRole("link", { name: /SamPlays/ });
-    expect(link).toHaveAttribute("href", "https://hungersmp.com/players/SamPlays");
+    expect(link).toHaveAttribute("href", "https://hungersmp.com/player/SamPlays");
     expect(link).toHaveTextContent("1 d 2 h on Hunger SMPWinner of the weekWinner of the month10 hours played");
   });
 });

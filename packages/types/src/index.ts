@@ -191,7 +191,7 @@ export type ProjectState = "draft" | "published" | "unlisted" | "archived";
 /**
  * Where a project is listed. `personal` lives on its owner's profile
  * (`/user/<owner>/<slug>`); `requested` is waiting for a moderator to approve it for the
- * official directory; `official` is in the directory and search (`/p/<slug>`).
+ * official directory; `official` is in the directory and search (`/project/<slug>`).
  */
 export type ProjectListing = "personal" | "requested" | "official";
 /** How the viewer can get a project into the official directory. */

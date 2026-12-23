@@ -98,12 +98,14 @@ async def purge(db: AsyncSession) -> None:
 def project_url(project: Project) -> str:
     """The project's public page (mirrors ``projectPath`` in @hungernet/api-client)."""
     if project.listing == "official":
-        return f"{HUB}/p/{project.slug}"
+        return f"{HUB}/project/{project.slug}"
     if project.team is not None:
         return f"{HUB}/team/{project.team.slug}/{project.slug}"
     owner = next((m for m in project.members if m.role == "owner" and m.user), None)
     return (
-        f"{HUB}/user/{owner.user.username}/{project.slug}" if owner else f"{HUB}/p/{project.slug}"
+        f"{HUB}/user/{owner.user.username}/{project.slug}"
+        if owner
+        else f"{HUB}/project/{project.slug}"
     )
 
 

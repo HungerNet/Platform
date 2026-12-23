@@ -7,6 +7,7 @@ export {
   CopyField,
   FaqAccordion,
   FileUpload,
+  Moved,
   PRESENCE_LABELS,
   PRESENCE_OPTIONS,
   PresenceIndicator,

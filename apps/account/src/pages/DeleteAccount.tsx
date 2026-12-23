@@ -70,7 +70,7 @@ export function DeleteAccountSection({ username }: { username: string }) {
               <ul className="account-delete-list">
                 {plan.projects.map((project) => (
                   <li key={project.id}>
-                    <a href={hubUrl(`/p/${encodeURIComponent(project.slug)}/edit`)}>{project.title}</a>
+                    <a href={hubUrl(`/project/${encodeURIComponent(project.slug)}/edit`)}>{project.title}</a>
                   </li>
                 ))}
               </ul>

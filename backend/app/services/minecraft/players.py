@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from urllib.parse import quote, urlencode
 
-from sqlalchemy import delete, select
+from sqlalchemy import ColumnElement, and_, delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
@@ -241,7 +241,7 @@ async def _reach_milestones(
 
 def page_url(server: MinecraftServer, name: str) -> str | None:
     """The player's page on the server's site."""
-    return f"{server.website_url}/players/{quote(name)}" if server.website_url else None
+    return f"{server.website_url}/player/{quote(name)}" if server.website_url else None
 
 
 def board_url(server: MinecraftServer, board: str, period: str) -> str | None:
@@ -339,6 +339,15 @@ async def linked_discord_ids(db: AsyncSession) -> list[str]:
         .order_by(Identity.provider_subject)
     )
     return [subject for subject in rows if subject.isascii() and subject.isdigit()]
+
+
+def shows_profile() -> ColumnElement[bool]:
+    """``profile_link`` as a condition, for queries that join ``User``."""
+    return and_(
+        MinecraftPlayer.show_on_profile.is_(True),
+        User.is_active.is_(True),
+        User.profile_visibility == "public",
+    )
 
 
 def profile_link(player: MinecraftPlayer) -> User | None:

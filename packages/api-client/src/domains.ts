@@ -81,6 +81,11 @@ export function profileUrl(username: string, origin = currentOrigin()): string {
   return new URL(`/user/${encodeURIComponent(username)}`, getDomainConfig(origin).hungernet).toString();
 }
 
+/** A player's page on the Hunger SMP site: `<hungersmp>/player/{name}`. */
+export function playerUrl(name: string, origin = currentOrigin()): string {
+  return new URL(`/player/${encodeURIComponent(name)}`, getDomainConfig(origin).hungersmp).toString();
+}
+
 /** Account settings: `<account>/{section}`. */
 export function settingsUrl(section = "profile", origin = currentOrigin()): string {
   return new URL(`/${section.replace(/^\/+/, "")}`, getDomainConfig(origin).account).toString();
@@ -105,7 +110,8 @@ export interface ProjectLocation {
 }
 
 /**
- * A project's canonical path on hungernet.dev: official projects are at `/p/<slug>`;
+ * A project's canonical path on hungernet.dev: official projects are at
+ * `/project/<slug>`;
  * personal ones (including those waiting for review) live under their team
  * (`/team/<team>/<slug>`) or their owner's profile (`/user/<owner>/<slug>`).
  */
@@ -119,7 +125,7 @@ export function projectPath(project: string | ProjectLocation): string {
   if (location.listing && location.listing !== "official" && owner) {
     return `/user/${encodeURIComponent(owner.username)}/${slug}`;
   }
-  return `/p/${slug}`;
+  return `/project/${slug}`;
 }
 
 /** A project's canonical page on hungernet.dev (a slug alone means an official project). */

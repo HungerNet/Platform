@@ -54,7 +54,7 @@ function PlayerSearch() {
         if (first ?? text.trim()) navigate(playerPath(first?.name ?? text.trim()));
       }}
     >
-      <SearchInput size="lg" aria-label="Find a player" placeholder="Find a player" value={text} maxLength={32} autoComplete="off" spellCheck={false} onChange={(event) => setText(event.target.value)} />
+      <SearchInput size="lg" aria-label="Find a player" placeholder="Minecraft or HungerNet name" value={text} maxLength={64} autoComplete="off" spellCheck={false} onChange={(event) => setText(event.target.value)} />
       <div className="smp-search-results" aria-live="polite">
         {!name ? null : results === undefined ? (
           found.error ? (

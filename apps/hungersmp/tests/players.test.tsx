@@ -1,5 +1,5 @@
 import { AppProviders } from "@hungernet/auth";
-import { fakeApi, refuse, type FakeRequest } from "@hungernet/testing";
+import { fakeApi, refuse, signedInSession, type FakeRequest } from "@hungernet/testing";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
@@ -81,7 +81,7 @@ describe("finding a player", () => {
     });
     await userEvent.type(await screen.findByRole("searchbox", { name: "Find a player" }), "al");
     const search = screen.getByRole("search");
-    expect(await within(search).findByRole("link", { name: "Alex" })).toHaveAttribute("href", "/players/Alex");
+    expect(await within(search).findByRole("link", { name: "Alex" })).toHaveAttribute("href", "/player/Alex");
     // One request for what was typed, not one per letter.
     expect(api.calls.filter((call) => call.path.endsWith("/players"))).toHaveLength(1);
     await userEvent.type(screen.getByRole("searchbox"), "{Enter}");
@@ -99,9 +99,57 @@ describe("the latest milestones", () => {
   });
 });
 
+describe("the address of a player", () => {
+  const notHere = refuse(404, "not_found", "Player not found");
+
+  it("used to be another one", async () => {
+    open("/players/Alex?x=1", { "GET /minecraft/servers/hungersmp/players/Alex": notHere });
+    expect(await screen.findByText("No statistics for Alex")).toBeInTheDocument();
+    expect(window.location.pathname + window.location.search).toBe("/player/Alex?x=1");
+    expect(screen.getAllByRole("link", { name: "Players" })[0]).toHaveAttribute("aria-current", "page");
+  });
+
+  it("can be found with a HungerNet username", async () => {
+    open("/user/sam", {
+      "GET /minecraft/servers/hungersmp/users/sam": person("SamPlays"),
+      "GET /minecraft/servers/hungersmp/players/SamPlays": notHere,
+    });
+    expect(await screen.findByText("No statistics for SamPlays")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/player/SamPlays");
+  });
+
+  it("is the same name when that isn't somebody's username", async () => {
+    open("/user/Bea", { "GET /minecraft/servers/hungersmp/users/Bea": notHere, "GET /minecraft/servers/hungersmp/players/Bea": notHere });
+    expect(await screen.findByText("No statistics for Bea")).toBeInTheDocument();
+    expect(window.location.pathname).toBe("/player/Bea");
+  });
+});
+
+describe("the account menu", () => {
+  const linked = (name: string, hidden = false) => ({ uuid: name, name, edition: "java", skin: null, hidden, show_on_profile: true, linked_at: null });
+  const openMenu = async (players: unknown[]) => {
+    open("/rules", {
+      "GET /auth/session": signedInSession(),
+      "GET /users/me/legal": { terms_version: "1", privacy_version: "1", accepted_terms_version: "1", needs_terms: false, needs_privacy: false },
+      "GET /users/me/minecraft": players,
+    });
+    await userEvent.click(await screen.findByRole("button", { name: /^Account menu/ }));
+  };
+
+  it("leads to the page of the player they linked", async () => {
+    await openMenu([linked("Hidden", true), linked("SamPlays")]);
+    expect(await screen.findByRole("menuitem", { name: "Your player page" })).toHaveAttribute("href", "/player/SamPlays");
+  });
+
+  it("offers to link one", async () => {
+    await openMenu([]);
+    expect(await screen.findByRole("menuitem", { name: "Link your Minecraft account" })).toHaveAttribute("href", expect.stringMatching(/\/minecraft$/));
+  });
+});
+
 describe("a player's page", () => {
   it("shows their statistics, and stays out of search engines", async () => {
-    open("/players/alex", {
+    open("/player/alex", {
       "GET /minecraft/servers/hungersmp/players/alex": {
         ...person("Alex", { edition: "bedrock", profile: { username: "alex", display_name: "Alex", avatar_url: null } }),
         server: "Hunger SMP",

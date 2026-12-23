@@ -6,6 +6,7 @@ import {
   fetchMinecraftServer,
   fetchPastWinners,
   fetchPlayerCounts,
+  fetchPlayerOfUser,
   fetchRecentMilestones,
   searchMinecraftPlayers,
 } from "@hungernet/api-client";
@@ -41,12 +42,15 @@ export const useRecentMilestones = (limit = 5) => useLoader(["mc-milestones", li
 
 export const usePlayer = (name: string) => useLoader(["mc-player", name.toLowerCase()], (signal) => fetchMinecraftPlayer(SERVER, name, signal));
 
+export const usePlayerOfUser = (username: string) =>
+  useLoader(["mc-user", username.toLowerCase()], (signal) => fetchPlayerOfUser(SERVER, username, signal));
+
 export const usePlayerSearch = (name: string) =>
   useLoader(["mc-search", name.toLowerCase()], (signal) => searchMinecraftPlayers(SERVER, name, signal), { enabled: name.length > 0, keepPrevious: true });
 
 export const isNotFound = (error: unknown) => error instanceof ApiClientError && error.status === 404;
 
-export const playerPath = (name: string) => `/players/${encodeURIComponent(name)}`;
+export const playerPath = (name: string) => `/player/${encodeURIComponent(name)}`;
 
 /** Asks search engines to leave this page out (the site's `_headers` file does too). */
 export function useNoIndex() {

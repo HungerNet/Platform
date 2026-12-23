@@ -22,7 +22,7 @@ The hub page has a header (avatar, names, Follow, Report, Edit profile), then ba
 | Privacy | `show_presence`, `show_teams`, `show_starred` (default on). Off hides the online status and custom status, the team list (`/teams?member=` returns nothing), or the stars (`/projects?starred_by=` returns nothing, and stars leave the activity). Team pages still list members. |
 | Reports | `POST /public/users/{username}/reports` (`spam impersonation harassment inappropriate other`; not yourself, one open report per profile, 10 a day). Moderators with `admin.users.update` handle them in **Admin → Profile reports** (`GET /admin/user-reports`, `POST /admin/user-reports/{id}`). |
 | Checklist | Your own profile shows "Finish your profile" until avatar, bio, links, About, a project and a pin are done; hiding it is remembered in that browser. |
-| Link previews | The hungernet.dev Worker (`apps/hungernet/worker.ts`, `src/preview.ts`) fills in `<title>`, description, Open Graph and Twitter tags for `/user/*`, `/p/*` and `/team/*`, from the public API with a 1.5 s limit. If the lookup fails, the generic page is served. |
+| Link previews | The hungernet.dev Worker (`apps/hungernet/worker.ts`, `src/preview.ts`) fills in `<title>`, description, Open Graph and Twitter tags for `/user/*`, `/project/*` and `/team/*`, from the public API with a 1.5 s limit. If the lookup fails, the generic page is served. |
 
 ## Badges
 
