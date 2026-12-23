@@ -32,7 +32,7 @@ export function InboxEntry({ item, onOpen, children }: { item: InboxItem; onOpen
       </span>
       <span className="hn-inbox-text">
         <span className="hn-inbox-title">
-          {!item.read_at && <span className="hn-visually-hidden">New: </span>}
+          {!item.read_at && <><span className="hn-visually-hidden">New:</span> </>}
           {item.title}
         </span>
         {item.body && <span className="hn-inbox-body">{item.body}</span>}
