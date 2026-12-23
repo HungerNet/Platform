@@ -30,7 +30,7 @@ from app.schemas.public import ProfileBadge
 from app.services.permission_service import ADMIN_ACCESS_PERMISSION, SUPERUSER_ROLE_KEY
 
 # The first accounts ever created get the "Early member" badge.
-EARLY_MEMBERS = 100
+EARLY_MEMBERS = 50
 
 
 def _staff() -> ColumnElement[bool]:

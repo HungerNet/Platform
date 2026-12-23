@@ -211,7 +211,7 @@ describe("a profile", () => {
     minecraft: [],
   };
   const hunter = { key: "bug-hunter", label: "Bug hunter", description: "Found a bug that mattered.", color: "#ff5a12", icon: "bug" };
-  const early = { key: "early_member", label: "Early member", description: "One of the first 100 HungerNet accounts.", color: null, icon: "sparkles" };
+  const early = { key: "early_member", label: "Early member", description: "One of the first 50 HungerNet accounts.", color: null, icon: "sparkles" };
 
   it("explains a badge on hover, and lists who has it after a click", async () => {
     const people = [
