@@ -42,7 +42,7 @@ Safeguards:
 - **Overview:** counters, projects waiting for review, recent audit events.
 - **Users:** server-side search, status and role filters, pagination (state in the URL). User detail: profile edit, roles, sessions, activity; actions menu for suspend/restore, sign out everywhere, reset 2FA, send a password reset, write an email, delete (typed confirmation). Deleting lists the projects and teams that go with the account, and needs shared teams to be handed on first ([authentication.md](authentication.md#deleting-an-account)).
 - **Roles:** list, permission matrix, editor with grouped nodes, colour, requires-MFA.
-- **Badges:** make badges (name, description, colour, icon), search for people and give or take them. The automatic ones are listed too.
+- **Badges:** make badges (name, description, colour, icon), search for people and give or take them. The automatic ones can look different or be reset, but not be given, taken or deleted.
 - **Projects:** moderation (state, owner transfer, delete), featured collections (drag to order), tags/credits/statuses. Editing happens on hungernet.dev.
 - **Email:** delivery at a glance, connections and their domains, senders, outbox, blocked addresses, template previews, compose, settings.
 - **Minecraft:** servers, whether their mod and the Discord bot are connected, and a token for each.

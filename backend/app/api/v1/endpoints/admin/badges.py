@@ -1,4 +1,4 @@
-"""Badges: making them, and choosing who gets them."""
+"""Badges: making and changing them, and choosing who gets them."""
 
 from __future__ import annotations
 
@@ -32,20 +32,22 @@ CANDIDATES = 8
 
 
 async def _load(db: AsyncSession, key: str) -> Badge:
-    """A badge that can be changed and given."""
+    """A badge that was made here, so it can be given and deleted."""
     badge = await badges.load(db, key)
     if isinstance(badge, badges.AutomaticBadge):
         raise HTTPException(status_code=409, detail="HungerNet gives this badge by itself")
     return badge
 
 
-async def _ensure_new_label(db: AsyncSession, label: str, badge: Badge | None = None) -> None:
+async def _ensure_new_label(db: AsyncSession, label: str, key: str | None = None) -> None:
     """Two badges with one name couldn't be told apart, least of all from the earned ones."""
-    taken = any(item.badge.label.lower() == label.lower() for item in badges.AUTOMATIC.values())
-    if not taken:
-        query = select(Badge.id).where(func.lower(Badge.label) == label.lower())
-        taken = bool(await db.scalar(query.where(Badge.id != badge.id) if badge else query))
-    if taken:
+    same = select(Badge.key).where(func.lower(Badge.label) == label.lower())
+    taken = set(await db.scalars(same)) | {
+        other
+        for other, item in (await badges.automatic(db)).items()
+        if item.badge.label.lower() == label.lower()
+    }
+    if taken - {key}:
         raise HTTPException(status_code=409, detail="There's already a badge with this name")
 
 
@@ -63,13 +65,18 @@ async def _response(db: AsyncSession, badge: Badge | badges.AutomaticBadge) -> B
         **badges.as_shown(badge).model_dump(),
         automatic=isinstance(badge, badges.AutomaticBadge),
         holders=await badges.count(db, badges.holders(badge)),
+        original=badges.AUTOMATIC[badge.badge.key].badge
+        if isinstance(badge, badges.AutomaticBadge)
+        else None,
     )
 
 
 @router.get("", response_model=list[BadgeAdminResponse])
 async def list_badges(db: AsyncSession = Depends(get_db)) -> list[BadgeAdminResponse]:
-    made = (await db.scalars(select(Badge).order_by(func.lower(Badge.label)))).all()
-    every: list[Badge | badges.AutomaticBadge] = [*made, *badges.AUTOMATIC.values()]
+    made = await db.scalars(
+        select(Badge).where(Badge.key.not_in(badges.AUTOMATIC)).order_by(func.lower(Badge.label))
+    )
+    every: list[Badge | badges.AutomaticBadge] = [*made, *(await badges.automatic(db)).values()]
     return [await _response(db, badge) for badge in every]
 
 
@@ -95,13 +102,24 @@ async def update_badge(
     actor: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> BadgeAdminResponse:
-    badge = await _load(db, key)
-    await _ensure_new_label(db, payload.label, badge)
-    for name, value in payload.model_dump().items():
+    """Change how a badge looks. An automatic one stays automatic."""
+    await badges.load(db, key)
+    await _ensure_new_label(db, payload.label, key)
+    look = payload.model_dump()
+    badge = await db.scalar(select(Badge).where(Badge.key == key))
+    if badge is None:
+        badge = Badge(key=key, **look)
+        db.add(badge)
+        await db.flush()
+    for name, value in look.items():
         setattr(badge, name, value)
     audit(db, actor, "badge.updated", "badge", badge.id, badge.label)
+    original = badges.AUTOMATIC.get(key)
+    if original and badges.as_shown(badge) == original.badge:
+        # As it was: follow the code again, also when that changes.
+        await db.delete(badge)
     await db.commit()
-    return await _response(db, badge)
+    return await _response(db, await badges.load(db, key))
 
 
 @router.delete("/{key}", status_code=204, dependencies=SENSITIVE)

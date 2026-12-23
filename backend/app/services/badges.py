@@ -1,13 +1,14 @@
 """Badges on profiles.
 
-The ones in ``AUTOMATIC`` are earned: a condition on the account decides who has them. The rest
-are made in Admin and given to people by hand (``Badge``, ``UserBadge``).
+The ones in ``AUTOMATIC`` are earned: a condition on the account decides who has them, but Admin
+can change how they look. The rest are made in Admin and given to people by hand (``Badge``,
+``UserBadge``).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -129,11 +130,23 @@ def as_shown(badge: Badge | AutomaticBadge) -> ProfileBadge:
     )
 
 
+async def automatic(db: AsyncSession) -> dict[str, AutomaticBadge]:
+    """The earned badges, as they look now."""
+    changed = {
+        badge.key: as_shown(badge)
+        for badge in await db.scalars(select(Badge).where(Badge.key.in_(AUTOMATIC)))
+    }
+    return {
+        key: replace(item, badge=changed.get(key, item.badge)) for key, item in AUTOMATIC.items()
+    }
+
+
 async def of_user(db: AsyncSession, user_id: str) -> list[ProfileBadge]:
     """The earned ones, then the ones they were given, oldest first."""
+    every = await automatic(db)
     earned = (
         await db.execute(
-            select(*(item.earned().label(key) for key, item in AUTOMATIC.items()))
+            select(*(item.earned().label(key) for key, item in every.items()))
             .select_from(User)
             .where(User.id == user_id)
         )
@@ -145,13 +158,15 @@ async def of_user(db: AsyncSession, user_id: str) -> list[ProfileBadge]:
         .order_by(UserBadge.created_at, Badge.label)
     )
     return [
-        *(item.badge for item, has in zip(AUTOMATIC.values(), earned, strict=True) if has),
+        *(item.badge for item, has in zip(every.values(), earned, strict=True) if has),
         *(as_shown(badge) for badge in given),
     ]
 
 
 async def load(db: AsyncSession, key: str) -> Badge | AutomaticBadge:
-    badge = AUTOMATIC.get(key) or await db.scalar(select(Badge).where(Badge.key == key))
+    if key in AUTOMATIC:
+        return (await automatic(db))[key]
+    badge = await db.scalar(select(Badge).where(Badge.key == key))
     if badge is None:
         raise HTTPException(status_code=404, detail="Badge not found")
     return badge

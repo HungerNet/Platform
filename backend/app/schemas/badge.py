@@ -52,7 +52,8 @@ BADGE_ICONS = (
 class BadgeWriteRequest(BaseModel):
     label: str = Field(max_length=40)
     description: str = Field(max_length=500)
-    color: str = Field(pattern=HEX_COLOR)
+    # ``None`` for the profile's accent colour.
+    color: str | None = Field(pattern=HEX_COLOR)
     icon: str
 
     @field_validator("label")
@@ -71,8 +72,8 @@ class BadgeWriteRequest(BaseModel):
 
     @field_validator("color")
     @classmethod
-    def lowercase(cls, value: str) -> str:
-        return value.lower()
+    def lowercase(cls, value: str | None) -> str | None:
+        return value and value.lower()
 
     @field_validator("icon")
     @classmethod
@@ -94,6 +95,8 @@ class BadgeDetailsResponse(ProfileBadge):
 class BadgeAdminResponse(ProfileBadge):
     automatic: bool
     holders: int
+    # How an automatic badge looks unless it's changed.
+    original: ProfileBadge | None = None
 
 
 class BadgePerson(ProfilePerson):

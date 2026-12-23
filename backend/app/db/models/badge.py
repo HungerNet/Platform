@@ -1,4 +1,5 @@
-"""Badges made in Admin, and who has them. The earned ones are in ``services/badges.py``."""
+"""Badges made in Admin, and who has them. The earned ones are in ``services/badges.py``; one
+whose look was changed also has a ``Badge`` row, under its own key."""
 
 from __future__ import annotations
 
@@ -23,7 +24,8 @@ class Badge(Base):
     key: Mapped[str] = mapped_column(String(60), unique=True, index=True, nullable=False)
     label: Mapped[str] = mapped_column(String(40), nullable=False)
     description: Mapped[str] = mapped_column(String(500), nullable=False)
-    color: Mapped[str] = mapped_column(String(7), nullable=False)
+    # Without one it takes the profile's accent colour.
+    color: Mapped[str | None] = mapped_column(String(7))
     icon: Mapped[str] = mapped_column(String(24), nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, nullable=False

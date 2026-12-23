@@ -154,7 +154,7 @@ test("connect a Minecraft server, then link a player with the code from the game
   await player.close();
 });
 
-test("make a badge, give it to someone, and find it on their profile", async ({ browser }) => {
+test("make a badge, give it to someone, change a built-in one, and find both on their profile", async ({ browser }) => {
   await page.goto(`${ADMIN}/badges`);
   await page.getByRole("button", { name: "New badge" }).click();
   const editor = page.getByRole("dialog", { name: "New badge" });
@@ -174,9 +174,19 @@ test("make a badge, give it to someone, and find it on their profile", async ({ 
   await people.getByRole("button", { name: "Give to 1 person" }).click();
   await expect(people.getByText("1 person has it")).toBeVisible();
   const username = (await people.getByText(/^@steve/).innerText()).match(/^@(\w+)/)?.[1] ?? "";
+  await people.getByRole("button", { name: "Close" }).click();
+
+  await page.getByRole("button", { name: "Edit Early member" }).click();
+  const builtIn = page.getByRole("dialog", { name: "Edit Early member" });
+  await builtIn.getByLabel("Name").fill("Founder");
+  await builtIn.getByLabel("Use each profile's own colour").click();
+  await builtIn.getByLabel("Colour", { exact: true }).fill("#aa22cc");
+  await builtIn.getByRole("button", { name: "Save badge" }).click();
+  await expect(page.getByRole("row", { name: /Founder.*Automatic/ })).toBeVisible();
 
   const visitor = await browser.newPage();
   await visitor.goto(`${HUB}/user/${username}`);
+  await expect(visitor.getByRole("button", { name: "Founder" })).toHaveAttribute("style", /#aa22cc/);
   const badge = visitor.getByRole("button", { name: "Pathfinder" });
   await badge.hover();
   await expect(visitor.getByRole("tooltip")).toHaveText("Mapped the whole realm.");

@@ -30,10 +30,12 @@ Pointing at a badge shows what it's for. Clicking it opens the whole description
 
 | Kind | Who has it |
 | --- | --- |
-| Automatic | Decided by a condition in `AUTOMATIC` (`backend/app/services/badges.py`), for the profile and the list alike: **HungerNet staff** (superuser or `admin.access`), **Official creator** (member of a published, official, not-taken-down project), **Early member** (one of the first `EARLY_MEMBERS` = 50 accounts). They use the profile's accent colour. |
+| Automatic | Decided by a condition in `AUTOMATIC` (`backend/app/services/badges.py`), for the profile and the list alike: **HungerNet staff** (superuser or `admin.access`), **Official creator** (member of a published, official, not-taken-down project), **Early member** (one of the first `EARLY_MEMBERS` = 50 accounts). They use the profile's accent colour. Their name, description, colour and icon can be changed in Admin, not who has them. |
 | Made in Admin | Given by hand in **Admin → Badges** (`admin.badges.manage`; tables `badges` and `user_badges`). Each has a name, a description (up to 500 characters), a colour and an icon. Whoever gets one is told by the bell. |
 
 `GET|POST /admin/badges`, `PUT|DELETE /admin/badges/{key}`, `GET|POST /admin/badges/{key}/holders`, `DELETE /admin/badges/{key}/holders/{user_id}` and `GET /admin/badges/{key}/candidates?q=` (people who don't have it yet). The key comes from the first name and stays. Making, changing, deleting, giving and taking are in the audit log.
+
+A changed automatic badge has a row in `badges` under its own key; without one it looks as in `AUTOMATIC`, which is what **Reset** in the editor goes back to. A changed one no longer follows the code: if you change `EARLY_MEMBERS`, change its description in Admin too. `"color": null` means the profile's accent colour.
 
 To add an icon, put it in `BADGE_ICONS` in both `backend/app/schemas/badge.py` and `packages/ui/src/ProfileBadge.tsx`; a test compares them.
 

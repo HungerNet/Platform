@@ -5,8 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "../src/App";
 
-const hunter = { key: "bug-hunter", label: "Bug hunter", description: "Found a bug.", color: "#ff5a12", icon: "bug", automatic: false, holders: 1 };
-const staff = { key: "staff", label: "HungerNet staff", description: "Helps run HungerNet.", color: null, icon: "shield", automatic: true, holders: 2 };
+const hunter = { key: "bug-hunter", label: "Bug hunter", description: "Found a bug.", color: "#ff5a12", icon: "bug", automatic: false, holders: 1, original: null };
+const staffLook = { label: "HungerNet staff", description: "Helps run HungerNet.", color: null, icon: "shield" };
+const staff = { key: "staff", ...staffLook, automatic: true, holders: 2, original: { key: "staff", ...staffLook } };
 const person = (username: string) => ({ id: `id-${username}`, username, display_name: username[0].toUpperCase() + username.slice(1), avatar_url: null });
 const held = (...names: string[]) => ({ items: names.map((name) => ({ ...person(name), given_at: new Date().toISOString() })), total: names.length, limit: 25, offset: 0 });
 
@@ -98,14 +99,41 @@ describe("badges", () => {
     expect(api.sent("DELETE /admin/badges/bug-hunter")).toHaveLength(1);
   });
 
-  it("that are automatic only show who has them", async () => {
+  it("that are automatic can't be given or taken away", async () => {
     open({ "GET /admin/badges/staff/holders": { ...held(), items: [{ ...person("boss"), given_at: null }], total: 1 } });
     await userEvent.click(await screen.findByRole("button", { name: "People with HungerNet staff" }));
     const people = within(await screen.findByRole("dialog", { name: "HungerNet staff" }));
     expect(await people.findByText("@boss")).toBeInTheDocument();
     expect(people.queryByLabelText("Give it to")).not.toBeInTheDocument();
     expect(people.queryByRole("button", { name: /^Take/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Edit HungerNet staff" })).not.toBeInTheDocument();
+  });
+
+  it("that are automatic can look different, and be reset", async () => {
+    const crew = { ...staff, label: "Crew", color: "#a855f7" };
+    const api = open({ "PUT /admin/badges/staff": crew });
+    await userEvent.click(await screen.findByRole("button", { name: "Edit HungerNet staff" }));
+    const editor = within(await screen.findByRole("dialog", { name: "Edit HungerNet staff" }));
+    expect(editor.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(editor.getByRole("button", { name: "Reset" })).toBeDisabled();
+    // The profile's colour, until it gets its own.
+    expect(editor.queryByLabelText("Colour")).not.toBeInTheDocument();
+    await userEvent.click(editor.getByRole("checkbox", { name: "Use each profile's own colour" }));
+    await userEvent.click(editor.getByRole("button", { name: "#a855f7" }));
+    await userEvent.clear(editor.getByLabelText("Name"));
+    await userEvent.type(editor.getByLabelText("Name"), "Crew");
+    api.on({ "GET /admin/badges": [hunter, crew] });
+    await userEvent.click(editor.getByRole("button", { name: "Save badge" }));
+
+    await userEvent.click(await screen.findByRole("button", { name: "Edit Crew" }));
+    const again = within(await screen.findByRole("dialog", { name: "Edit Crew" }));
+    await userEvent.click(again.getByRole("button", { name: "Reset" }));
+    expect(again.getByLabelText("Name")).toHaveValue("HungerNet staff");
+    expect(again.getByRole("checkbox", { name: "Use each profile's own colour" })).toBeChecked();
+    // Only once it's saved.
+    expect(api.sent("PUT /admin/badges/staff")).toEqual([{ ...staffLook, label: "Crew", color: "#a855f7" }]);
+    await userEvent.click(again.getByRole("button", { name: "Save badge" }));
+    await waitFor(() => expect(api.sent("PUT /admin/badges/staff")).toHaveLength(2));
+    expect(api.sent("PUT /admin/badges/staff")[1]).toEqual(staffLook);
   });
 
   it("are only for those allowed to manage them", async () => {

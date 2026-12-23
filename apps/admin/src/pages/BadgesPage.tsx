@@ -13,7 +13,6 @@ import {
   DialogClose,
   ErrorState,
   Field,
-  HEX_COLOR,
   IconButton,
   Input,
   PageHeader,
@@ -23,12 +22,13 @@ import {
   SearchInput,
   Skeleton,
   Textarea,
+  ToggleRow,
   useConfirm,
   usePageTitle,
   useToast,
   type Column,
 } from "@hungernet/ui";
-import { Pencil, Plus, Trash2, Users, X } from "lucide-react";
+import { Pencil, Plus, RotateCcw, Trash2, Users, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { failure, useDebounced, withQuery, type Page } from "../lib";
 
@@ -37,11 +37,14 @@ const WHY = "Badges speak for HungerNet on people's profiles.";
 const PER_PAGE = 25;
 /** As many as the API takes at once. */
 const MAX_PICKED = 50;
+const FIRST_COLOR = "#f97316";
 
 interface AdminBadge extends ProfileBadge {
   /** Earned: HungerNet decides who has it. */
   automatic: boolean;
   holders: number;
+  /** How an automatic badge looks unless it's changed. */
+  original: ProfileBadge | null;
 }
 
 interface Person {
@@ -81,7 +84,7 @@ export function BadgesPage() {
       cell: (badge) => (
         <span className="admin-badge-actions">
           <IconButton size="sm" label={`People with ${badge.label}`} icon={<Users />} onClick={() => setGiving(badge)} />
-          {!badge.automatic && <IconButton size="sm" label={`Edit ${badge.label}`} icon={<Pencil />} onClick={() => setEditing(badge)} />}
+          <IconButton size="sm" label={`Edit ${badge.label}`} icon={<Pencil />} onClick={() => setEditing(badge)} />
         </span>
       ),
     },
@@ -122,6 +125,10 @@ export function BadgesPage() {
 
 /* ── Making one ────────────────────────────────────────────────────────────────────── */
 
+type Look = Omit<ProfileBadge, "key">;
+
+const lookOf = ({ label, description, color, icon }: Look): Look => ({ label, description, color, icon });
+
 function BadgeEditor({
   badge,
   onClose,
@@ -136,15 +143,11 @@ function BadgeEditor({
   const { withSudo } = useSudo();
   const confirm = useConfirm();
   const toast = useToast();
-  const [draft, setDraft] = useState({
-    label: badge?.label ?? "",
-    description: badge?.description ?? "",
-    color: badge?.color ?? "#f97316",
-    icon: badge?.icon ?? "award",
-  });
+  const [draft, setDraft] = useState<Look>(badge ? lookOf(badge) : { label: "", description: "", color: FIRST_COLOR, icon: "award" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const set = (change: Partial<typeof draft>) => setDraft((current) => ({ ...current, ...change }));
+  const set = (change: Partial<Look>) => setDraft((current) => ({ ...current, ...change }));
+  const original = badge?.original && lookOf(badge.original);
 
   async function save() {
     setBusy(true);
@@ -185,11 +188,22 @@ function BadgeEditor({
       open
       onOpenChange={(open) => !open && !busy && onClose()}
       title={badge ? `Edit ${badge.label}` : "New badge"}
+      description={original ? "You can change how it looks. HungerNet still decides who has it." : undefined}
       dismissible={!busy}
       onSubmit={() => void save()}
       footer={
         <>
-          {badge && (
+          {original && (
+            <Button
+              leadingIcon={<RotateCcw />}
+              disabled={busy || JSON.stringify(draft) === JSON.stringify(original)}
+              onClick={() => setDraft(original)}
+              style={{ marginRight: "auto" }}
+            >
+              Reset
+            </Button>
+          )}
+          {badge && !original && (
             <Button variant="danger-soft" leadingIcon={<Trash2 />} disabled={busy} onClick={() => void remove()} style={{ marginRight: "auto" }}>
               Delete
             </Button>
@@ -197,7 +211,7 @@ function BadgeEditor({
           <DialogClose asChild>
             <Button disabled={busy}>Cancel</Button>
           </DialogClose>
-          <Button type="submit" variant="primary" loading={busy} disabled={!draft.label.trim() || !draft.description.trim() || !HEX_COLOR.test(draft.color)}>
+          <Button type="submit" variant="primary" loading={busy} disabled={!draft.label.trim() || !draft.description.trim()}>
             {badge ? "Save badge" : "Create badge"}
           </Button>
         </>
@@ -212,7 +226,14 @@ function BadgeEditor({
       <Field label="Description" hint="What it's for. People see the start when they point at the badge, and all of it when they open it.">
         <Textarea rows={3} maxLength={500} value={draft.description} onChange={(event) => set({ description: event.target.value })} />
       </Field>
-      <ColorField label="Colour" value={draft.color} onChange={(color) => set({ color })} picker />
+      {original && (
+        <ToggleRow
+          label="Use each profile's own colour"
+          checked={draft.color === null}
+          onCheckedChange={(on) => set({ color: on ? null : (badge?.color ?? FIRST_COLOR) })}
+        />
+      )}
+      {draft.color !== null && <ColorField label="Colour" value={draft.color} onChange={(color) => set({ color })} picker />}
       <div className="hn-field">
         <span className="hn-label">Icon</span>
         <div className="admin-badge-icons" role="group" aria-label="Icon">

@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app.db.models import AuditEvent, Notification, UserBadge, UserPermission
+from app.db.models import AuditEvent, Badge, Notification, UserBadge, UserPermission
 from app.services import badges
 from app.tests.helpers import make_user, sign_in
 
@@ -50,6 +50,7 @@ async def test_making_a_badge(client, db) -> None:
         "icon": "bug",
         "automatic": False,
         "holders": 0,
+        "original": None,
     }
     # One name, one badge; the earned ones' names are taken too.
     for label in ("bug HUNTER", "HungerNet Staff"):
@@ -73,9 +74,54 @@ async def test_making_a_badge(client, db) -> None:
         ("official_creator", True),
         ("early_member", True),
     ]
-    assert (await client.put(f"{ADMIN}/staff", json=BUG_HUNTER)).status_code == 409
     assert (await client.delete(f"{ADMIN}/early_member")).status_code == 409
     assert (await client.delete(f"{ADMIN}/nothing")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_changing_an_automatic_badge(client, db) -> None:
+    await _admin(client, db)
+    original = {
+        "label": "HungerNet staff",
+        "description": "Helps run HungerNet.",
+        "color": None,
+        "icon": "shield",
+    }
+    listed = (await client.get(ADMIN)).json()
+    assert listed[0] == original | {
+        "key": "staff",
+        "automatic": True,
+        "holders": 1,
+        "original": original | {"key": "staff"},
+    }
+
+    crew = {"label": "Crew", "description": "Runs it all.", "color": "#FF5A12", "icon": "crown"}
+    changed = (await client.put(f"{ADMIN}/staff", json=crew)).json()
+    crew["color"] = "#ff5a12"
+    assert changed == listed[0] | crew
+    # Everywhere it's shown, for the same people, and still once in the list.
+    assert (await client.get(ADMIN)).json() == [changed, *listed[1:]]
+    profile = (await client.get(f"{API}/public/users/admin")).json()
+    assert profile["badges"][0] == crew | {"key": "staff"}
+    details = (await client.get(f"{API}/public/badges/staff")).json()
+    assert details["label"] == "Crew" and details["automatic"] is True and details["total"] == 1
+
+    # It keeps its own name on the next change, and nobody else can have it.
+    crew |= {"icon": "gem"}
+    assert (await client.put(f"{ADMIN}/staff", json=crew)).json()["icon"] == "gem"
+    assert (await client.post(ADMIN, json=BUG_HUNTER | {"label": "crew"})).status_code == 409
+    taken = original | {"label": "Early Member"}
+    assert (await client.put(f"{ADMIN}/staff", json=taken)).status_code == 409
+    # Who has it stays up to HungerNet.
+    people = {"user_ids": ["anyone"]}
+    assert (await client.post(f"{ADMIN}/staff/holders", json=people)).status_code == 409
+    assert (await client.delete(f"{ADMIN}/staff")).status_code == 409
+
+    # Back to the original, it follows the code again.
+    assert (await client.put(f"{ADMIN}/staff", json=original)).json() == listed[0]
+    assert await db.scalar(select(Badge.key)) is None
+    log = await db.scalars(select(AuditEvent.details).where(AuditEvent.action == "badge.updated"))
+    assert list(log) == ["Crew", "Crew", "HungerNet staff"]
 
 
 @pytest.mark.asyncio
