@@ -96,7 +96,7 @@ function Editor({ project, meta, onChange }: { project: ProjectDetail; meta: Dir
             {project.listing && project.listing !== "personal" && (
               <Badge tone={LISTING_TONES[project.listing]}>{LISTING_LABELS[project.listing]}</Badge>
             )}
-            <span className="hn-subtle hn-mono" style={{ fontSize: "var(--text-xs)" }}>
+            <span className="hn-subtle hn-mono" style={{ fontSize: "var(--text-xs)", overflowWrap: "anywhere" }}>
               hungernet.dev{projectPath(project)}
             </span>
           </div>

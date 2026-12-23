@@ -1,3 +1,4 @@
+import { projectPath } from "@hungernet/api-client";
 import { useAuth } from "@hungernet/auth";
 import type { DirectoryMeta, ProjectCategory, ProjectDetail } from "@hungernet/types";
 import {
@@ -20,11 +21,9 @@ import { useState, type CSSProperties, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { errorText, toDraft, toPayload, type Draft } from "./draft";
 
-/** The path before the slug: `/p/` for official projects, the owner's profile otherwise. */
-function slugPrefix(project: ProjectDetail | undefined, username: string | undefined) {
-  if (project?.listing === "official") return "/p/";
-  const owner = project?.owners?.find((person) => person.role === "owner")?.username ?? username;
-  return owner ? `@${owner}/` : "/p/";
+/** Where the project's page is, up to the slug. A new project starts on its owner's profile. */
+function pathBeforeSlug(project: ProjectDetail | undefined, username = "") {
+  return projectPath({ ...(project ?? { listing: "personal", owners: [{ username, role: "owner" }] }), slug: "" });
 }
 
 export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetail; meta: DirectoryMeta | null; onSaved?: (p: ProjectDetail) => void }) {
@@ -70,14 +69,22 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
           <Field label="Name">
             <Input value={draft.title} maxLength={160} required autoFocus={!project} onChange={(e) => set("title", e.target.value)} />
           </Field>
-          <Field label="URL" optional={!project} error={slugError || undefined} hint={project ? undefined : "Generated from the name if empty."}>
-            <Input
-              mono
-              value={draft.slug}
-              maxLength={120}
-              icon={<span className="hn-subtle" style={{ fontSize: 11 }}>{slugPrefix(project, user?.username)}</span>}
-              onChange={(e) => set("slug", e.target.value.toLowerCase())}
-            />
+          <Field
+            label="URL"
+            optional={!project}
+            error={slugError || undefined}
+            hint={
+              <>
+                Address:{" "}
+                <span className="hn-mono" style={{ overflowWrap: "anywhere" }}>
+                  hungernet.dev{pathBeforeSlug(project, user?.username)}
+                  {draft.slug || "…"}
+                </span>
+                {!project && !draft.slug && " (generated from the name if empty)"}
+              </>
+            }
+          >
+            <Input mono value={draft.slug} maxLength={120} onChange={(e) => set("slug", e.target.value.toLowerCase())} />
           </Field>
         </div>
         <Field label="Tagline" optional hint="One line shown on cards and at the top of the page.">

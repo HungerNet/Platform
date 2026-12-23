@@ -88,6 +88,30 @@ describe("watching a project", () => {
   });
 });
 
+describe("the address of a project", () => {
+  it("is spelled out below the field while editing", async () => {
+    open("/p/vigil/edit", { "GET /projects/vigil/edit": project });
+    const field = await screen.findByRole("textbox", { name: /^URL/ });
+    expect(field).toHaveValue("vigil");
+    expect(field).toHaveAccessibleDescription("Address: hungernet.dev/p/vigil");
+    await userEvent.type(field, "-2");
+    expect(field).toHaveAccessibleDescription("Address: hungernet.dev/p/vigil-2");
+  });
+
+  it("names the team of a team's project", async () => {
+    open("/p/vigil/edit", { "GET /projects/vigil/edit": { ...project, listing: "personal", team: { slug: "crew", name: "The Crew", avatar_url: null } } });
+    expect(await screen.findByRole("textbox", { name: /^URL/ })).toHaveAccessibleDescription("Address: hungernet.dev/team/crew/vigil");
+  });
+
+  it("comes from the name if it's left empty", async () => {
+    open("/new");
+    const field = await screen.findByRole("textbox", { name: /^URL/ });
+    expect(field).toHaveAccessibleDescription("Address: hungernet.dev/user/sam/… (generated from the name if empty)");
+    await userEvent.type(field, "Lamps");
+    expect(field).toHaveAccessibleDescription("Address: hungernet.dev/user/sam/lamps");
+  });
+});
+
 describe("the notifications page", () => {
   it("asks visitors to sign in", async () => {
     open("/notifications", {}, false);
