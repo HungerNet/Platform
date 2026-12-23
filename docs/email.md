@@ -20,7 +20,7 @@ Password resets appear on the sign-in page as soon as an enabled sender exists.
 - **Cloudflare delivery:** SMTP (`smtp.mx.cloudflare.net:465`) or the REST API, chosen per connection. With fallback on, the other one is tried if the first can't be reached at all.
 - **Retries:** after 30 seconds, 2 minutes, 10 minutes, 30 minutes, 2 hours and 6 hours. Permanent refusals aren't retried, and expired links and codes are dropped.
 - **Blocked addresses:** a mail server's permanent "no such mailbox" blocks the address. Staff can block and unblock in Admin → Email → Blocked. Cloudflare's own list is on the connection's page.
-- **Flood limit:** a number of messages per address per hour (Settings).
+- **Flood limit:** a number of messages per address per hour (Settings). Security mail is counted per account, apart from the rest, so other mail can't hold it back.
 
 Mail goes only to confirmed addresses. The exceptions are the confirmation itself and password resets, which never contain text typed by a user.
 
@@ -34,8 +34,8 @@ Account → **Notifications** has a switch for email, and one for the bell, for 
 | `followed_projects` | The first time someone you follow publishes a project | off | on |
 | `followers` | New followers (a person counts once a week) | off | on |
 | `listing` | A moderator's decision about a place in the directory | on | on |
-| `offers` | Being offered a project, and answers to your offers | on | on |
-| `teams` | Being added to a team | on | on |
+| `offers` | Being offered a project or invited to maintain one, and the answers to yours | on | on |
+| `teams` | Being invited to a team, and the answers to your invitations | on | on |
 | `badges` | Getting a badge | off | on |
 | `minecraft` | A linked player's milestones and wins | off | on |
 | `sign_in` | Sign-ins from a new device | on | not shown |

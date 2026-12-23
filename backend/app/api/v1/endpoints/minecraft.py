@@ -128,7 +128,8 @@ async def _known_players(db: AsyncSession, server_id: str) -> int:
         await db.scalar(
             select(func.count())
             .select_from(MinecraftStats)
-            .where(MinecraftStats.server_id == server_id)
+            .join(MinecraftPlayer, MinecraftPlayer.uuid == MinecraftStats.player_uuid)
+            .where(MinecraftStats.server_id == server_id, MinecraftPlayer.hidden.is_(False))
         )
         or 0
     )
@@ -289,6 +290,7 @@ async def find_players(
         .outerjoin(User, User.id == MinecraftPlayer.user_id)
         .where(
             MinecraftStats.server_id == server.id,
+            MinecraftPlayer.hidden.is_(False),
             or_(
                 MinecraftPlayer.name_lower.startswith(needle, autoescape=True),
                 and_(players.shows_profile(), User.username.startswith(needle, autoescape=True)),
@@ -309,7 +311,7 @@ async def _stats_of(db: AsyncSession, server: MinecraftServer, name: str) -> Min
     except ValueError:
         query = query.where(MinecraftPlayer.name_lower == name.lower())
     row = await db.scalar(
-        query.where(MinecraftStats.server_id == server.id)
+        query.where(MinecraftStats.server_id == server.id, MinecraftPlayer.hidden.is_(False))
         # Someone else may have had the name before.
         .order_by(MinecraftStats.last_seen.desc())
         .limit(1)
@@ -331,6 +333,7 @@ async def player_of_user(
         .join(User, User.id == MinecraftPlayer.user_id)
         .where(
             MinecraftStats.server_id == server.id,
+            MinecraftPlayer.hidden.is_(False),
             players.shows_profile(),
             User.username == username.lower(),
         )
@@ -552,6 +555,7 @@ async def report(
     server.minecraft_version = payload.minecraft_version
     server.mod_version = payload.mod_version
     recorded = await players.record(db, server, payload.players)
+    resend = await players.to_resend(db, server)
     await db.commit()
     return BridgeReportResponse(
         server=server.name,
@@ -565,6 +569,7 @@ async def report(
             )
             for player, milestone in recorded.milestones
         ],
+        resend=resend,
     )
 
 

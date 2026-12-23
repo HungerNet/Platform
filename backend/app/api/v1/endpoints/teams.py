@@ -8,7 +8,9 @@ Signed in (mutations need CSRF)
   GET    /teams/mine                     your teams
   POST   /teams                          create a team (you become its owner)
   PUT    /teams/{slug}                   name and description (owner, admin)
-  POST   /teams/{slug}/members           add someone (owner, admin; only the owner adds admins)
+  POST   /teams/{slug}/members           invite someone (owner, admin; only the owner
+                                         invites admins). They join by accepting: invitations.py
+  DELETE /teams/{slug}/invitations/{user} take an invitation back (owner, admin)
   PATCH  /teams/{slug}/members/{user}    change a role (owner)
   DELETE /teams/{slug}/members/{user}    remove someone (owner, admin) or leave
   POST   /teams/{slug}/owner             hand ownership to another member (owner)
@@ -28,6 +30,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import get_current_user, get_db, require_csrf
 from app.db.models import AuditEvent, Project, Team, TeamMember, User
 from app.schemas.team import (
+    TeamInvitation,
     TeamMemberRequest,
     TeamOwnerRequest,
     TeamPerson,
@@ -35,7 +38,7 @@ from app.schemas.team import (
     TeamRoleRequest,
     TeamWriteRequest,
 )
-from app.services import inbox, notifications
+from app.services import invitations
 from app.services.project_service import Viewer, can_moderate, slugify
 
 router = APIRouter(tags=["teams"])
@@ -89,6 +92,19 @@ def _response(team: Team, viewer: Viewer | None = None) -> TeamResponse:
         created_at=team.created_at,
         members=members,
         viewer_role=_role(team, viewer),
+        invitations=[
+            TeamInvitation(
+                username=invitation.user.username,
+                display_name=invitation.user.display_name,
+                avatar_url=invitation.user.avatar_url,
+                role=invitation.role,
+                expires_at=invitation.expires_at,
+            )
+            for invitation in team.invitations
+            if invitation.user is not None and invitations.is_open(invitation)
+        ]
+        if _role(team, viewer) in ("owner", "admin", "moderator")
+        else [],
     )
 
 
@@ -204,7 +220,7 @@ async def update_team(
 
 
 @router.post("/teams/{slug}/members", response_model=TeamResponse, dependencies=mutation)
-async def add_team_member(
+async def invite_team_member(
     slug: str,
     payload: TeamMemberRequest,
     user: User = Depends(get_current_user),
@@ -215,7 +231,7 @@ async def add_team_member(
     team = await _load(db, slug)
     role = _require(team, viewer, "owner", "admin")
     if payload.role == "admin" and role not in ("owner", "moderator"):
-        raise HTTPException(status_code=403, detail="Only the team owner can add admins")
+        raise HTTPException(status_code=403, detail="Only the team owner can invite admins")
     if len(team.members) >= MAX_TEAM_MEMBERS:
         raise HTTPException(status_code=409, detail="This team is full")
     member = await db.scalar(
@@ -225,25 +241,30 @@ async def add_team_member(
         raise HTTPException(status_code=404, detail="No active account has that username")
     if any(existing.user_id == member.id for existing in team.members):
         raise HTTPException(status_code=409, detail="That person is already in the team")
-    team.members.append(TeamMember(user_id=member.id, role=payload.role))
-    _audit(db, viewer, "team.member_added", team, f"Added @{member.username} ({payload.role})")
-    added_by = await notifications.name_of(db, viewer.id)
-    inbox.add(
-        db,
-        member,
-        "team",
-        f"{added_by} added you to {team.name}",
-        url=notifications.team_url(team.slug),
-    )
-    await notifications.activity(
-        db,
-        member,
-        "team_member_added",
-        team=team.name,
-        added_by=added_by,
-        role=payload.role,
-        url=notifications.team_url(team.slug),
-    )
+    await invitations.invite(db, team, member, by=user, role=payload.role)
+    _audit(db, viewer, "team.member_invited", team, f"Invited @{member.username} ({payload.role})")
+    await db.commit()
+    return _response(await _load(db, slug), viewer)
+
+
+@router.delete(
+    "/teams/{slug}/invitations/{username}", response_model=TeamResponse, dependencies=mutation
+)
+async def withdraw_team_invitation(
+    slug: str,
+    username: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> TeamResponse:
+    viewer = Viewer.of(user)
+    assert viewer is not None
+    team = await _load(db, slug)
+    role = _require(team, viewer, "owner", "admin")
+    invitation = invitations.find(team, username)
+    if invitation.role == "admin" and role not in ("owner", "moderator"):
+        raise HTTPException(status_code=403, detail="Only the team owner can do that")
+    team.invitations.remove(invitation)
+    _audit(db, viewer, "team.invitation_withdrawn", team, f"No longer invites @{username.lower()}")
     await db.commit()
     return _response(await _load(db, slug), viewer)
 

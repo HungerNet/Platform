@@ -4,10 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { AppProviders, OAuthSignIn } from "../src";
 
-const show = () =>
+const show = (returnPath = "/profile") =>
   render(
     <AppProviders app="account">
-      <OAuthSignIn returnPath="/profile" />
+      <OAuthSignIn returnPath={returnPath} />
     </AppProviders>,
   );
 
@@ -23,6 +23,19 @@ describe("sign-in form", () => {
     expect(await screen.findByRole("link", { name: "Forgot your password?" })).toHaveAttribute("href", "/forgot-password");
     expect(screen.getByRole("link", { name: "GitHub" })).toBeInTheDocument();
     expect(screen.queryByText("not-a-provider")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["/profile?tab=1", "/profile?tab=1"],
+    ["//example.com/profile", "/"],
+    ["/\\example.com", "/"],
+    ["https://example.com/", "/"],
+    ["//", "/"],
+  ])("returns to this site only: %s", async (path, expected) => {
+    fakeApi({ "GET /auth/providers": { providers: ["github"], password_reset: false } });
+    show(path);
+    const link = new URL((await screen.findByRole<HTMLAnchorElement>("link", { name: "GitHub" })).href);
+    expect(link.searchParams.get("redirect_to")).toBe(`${window.location.origin}${expected}`);
   });
 
   it("doesn't offer a password reset while email isn't set up", async () => {

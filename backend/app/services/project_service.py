@@ -31,6 +31,7 @@ from app.schemas.project import (
     ExtraLink,
     ProjectDetailResponse,
     ProjectImageResponse,
+    ProjectInvitation,
     ProjectLinks,
     ProjectPerson,
     ProjectPublicResponse,
@@ -271,6 +272,16 @@ def to_detail(
         pending_transfer=transfer_response(transfer)
         if transfer is not None and transfer_open(transfer) and role in ("owner", "moderator")
         else None,
+        invitations=[
+            ProjectInvitation(
+                **_person(invitation.user, invitation.role).model_dump(),
+                expires_at=_aware(invitation.expires_at),
+            )
+            for invitation in project.invitations
+            if invitation.user is not None and _aware(invitation.expires_at) > datetime.now(UTC)
+        ]
+        if role in ("owner", "moderator")
+        else [],
     )
 
 

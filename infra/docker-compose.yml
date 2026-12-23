@@ -37,7 +37,8 @@ x-api-environment: &api-environment
 services:
   db:
     ports:
-      - "5432:5432"
+      # This machine only (psql, backups); the API uses the private network.
+      - "127.0.0.1:5432:5432"
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -78,7 +79,8 @@ services:
       - avatar_data:/srv/app/media
       - backup_data:/srv/app/backups
     ports:
-      - "8000:8000"
+      # This machine only (scripts/health-check.sh); visitors come through Caddy.
+      - "127.0.0.1:8000:8000"
     expose:
       - "8000"
     depends_on:

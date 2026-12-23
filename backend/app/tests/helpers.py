@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
+from app.api.v1.endpoints import invitations
 from app.core.config import settings
 from app.core.security import encrypt_secret
 from app.db.models import EmailMessage, EmailSender, EmailTransport, Role, Session, User
@@ -157,6 +158,11 @@ async def sign_in(
     client.cookies.set(settings.csrf_cookie_name, "csrf-value", domain="api.hungernet.dev")
     client.headers["X-CSRF-Token"] = "csrf-value"
     return session
+
+
+async def accept_invitations(db: AsyncSession, user: Any) -> None:
+    for invitation in await invitations.list_invitations(user, db):
+        await invitations.accept_invitation(invitation.id, user, db)
 
 
 def routes(router: Any) -> Iterator[Any]:

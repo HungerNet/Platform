@@ -34,7 +34,7 @@ from app.schemas.project import (
     ProjectTransferInbox,
     ProjectTransferRequest,
 )
-from app.services import inbox, notifications
+from app.services import inbox, invitations, notifications
 from app.services.project_service import (
     MAX_OWNED_PROJECTS,
     Viewer,
@@ -161,6 +161,7 @@ async def offer_transfer(
         raise HTTPException(status_code=404, detail="No active account has that username")
     if recipient.id == viewer.id:
         raise HTTPException(status_code=409, detail="You already own this project")
+    await invitations.ensure_can_ask(db, user, recipient)
     # One open offer per project: a new one replaces the old.
     if project.transfer is not None:
         await db.delete(project.transfer)
@@ -186,7 +187,7 @@ async def offer_transfer(
         image_url=project.icon_url,
         project_id=project.id,
     )
-    await notifications.activity(
+    await invitations.email(
         db,
         recipient,
         "project_transfer_offered",

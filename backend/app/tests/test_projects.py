@@ -15,7 +15,6 @@ from app.api.v1.endpoints.admin_projects import (
     transfer_project_owner,
 )
 from app.api.v1.endpoints.projects import (
-    add_project_member,
     change_project_listing,
     change_project_state,
     create_project,
@@ -24,6 +23,7 @@ from app.api.v1.endpoints.projects import (
     edit_project,
     get_project,
     get_public_collection,
+    invite_project_member,
     list_projects,
     my_projects,
     remove_project_member,
@@ -43,6 +43,7 @@ from app.schemas.project import (
 )
 from app.services.permission_service import PermissionService
 from app.services.project_service import Viewer
+from app.tests.helpers import accept_invitations
 
 
 async def _people(db: AsyncSession) -> tuple[Viewer, Viewer, Viewer, Viewer]:
@@ -226,9 +227,12 @@ async def test_editing_requires_membership_and_owners_manage_maintainers(db) -> 
             await update_project(project.id, _write("Taken over"), outsider, db)
         assert error.value.status_code == 403
 
-    with_member = await add_project_member(
+    invited = await invite_project_member(
         project.id, ProjectMemberRequest(username="newcomer"), trusted, db
     )
+    assert [person.username for person in invited.owners] == ["trusted"]
+    await accept_invitations(db, newcomer)
+    with_member = await edit_project(project.id, trusted, db)
     assert {o.username: o.role for o in with_member.owners} == {
         "trusted": "owner",
         "newcomer": "maintainer",
@@ -236,7 +240,9 @@ async def test_editing_requires_membership_and_owners_manage_maintainers(db) -> 
     await update_project(project.id, _write("Shared v2"), newcomer, db)
     # Maintainers cannot add members or delete; they can leave.
     with pytest.raises(HTTPException):
-        await add_project_member(project.id, ProjectMemberRequest(username="member"), newcomer, db)
+        await invite_project_member(
+            project.id, ProjectMemberRequest(username="member"), newcomer, db
+        )
     with pytest.raises(HTTPException):
         await delete_project(project.id, newcomer, db)
     await remove_project_member(project.id, "newcomer", newcomer, db)

@@ -9,6 +9,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.endpoints import project_community as community
 from app.api.v1.endpoints import teams
 from app.api.v1.endpoints.admin_projects import (
+    delete_project as admin_delete_project,
+)
+from app.api.v1.endpoints.admin_projects import (
     list_reports,
     moderate_project_listing,
     resolve_report,
@@ -44,6 +47,7 @@ from app.schemas.project import (
 )
 from app.schemas.team import TeamMemberRequest, TeamOwnerRequest, TeamRoleRequest, TeamWriteRequest
 from app.services import project_stats
+from app.tests.helpers import accept_invitations
 from app.tests.test_projects import _people, _write
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
@@ -112,7 +116,7 @@ async def test_pins_keep_order_and_only_your_projects(db) -> None:
 @pytest.mark.asyncio
 async def test_gallery_upload_caption_order_delete(db, tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(settings, "avatar_storage_dir", str(tmp_path))
-    _, trusted, _, member = await _people(db)
+    moderator, trusted, _, member = await _people(db)
     project = await create_project(_write("Gallery"), trusted, db)
 
     one = await community.upload_image(project.id, _Upload(PNG), "  Title screen ", trusted, db)
@@ -140,6 +144,13 @@ async def test_gallery_upload_caption_order_delete(db, tmp_path, monkeypatch) ->
     assert one.gallery  # the first response already had the image
 
     await delete_project(project.id, trusted, db)
+    assert list((tmp_path / "projects").iterdir()) == []
+
+    # The same when staff deletes it.
+    other = await create_project(_write("Other gallery"), trusted, db)
+    await community.upload_image(other.id, _Upload(PNG), None, trusted, db)
+    assert len(list((tmp_path / "projects").iterdir())) == 1
+    await admin_delete_project(other.id, moderator, db)
     assert list((tmp_path / "projects").iterdir()) == []
 
 
@@ -333,10 +344,13 @@ async def test_teams_share_projects(db) -> None:
     with pytest.raises(HTTPException):
         await teams.create_team(TeamWriteRequest(name="Hunger Devs"), newcomer, db)
 
-    await teams.add_team_member("hunger-devs", TeamMemberRequest(username="newcomer"), trusted, db)
+    await teams.invite_team_member(
+        "hunger-devs", TeamMemberRequest(username="newcomer"), trusted, db
+    )
+    await accept_invitations(db, newcomer)
     with pytest.raises(HTTPException):
         # Members cannot add people.
-        await teams.add_team_member(
+        await teams.invite_team_member(
             "hunger-devs", TeamMemberRequest(username="member"), newcomer, db
         )
 
@@ -397,13 +411,14 @@ async def test_report_with_a_live_user_row(db) -> None:
     from sqlalchemy import select
     from sqlalchemy.orm import selectinload
 
-    from app.api.v1.endpoints.projects import add_project_member
+    from app.api.v1.endpoints.projects import invite_project_member
     from app.db.models import Role, User
     from app.schemas.project import ProjectMemberRequest
 
-    _, trusted, _, _ = await _people(db)
+    _, trusted, _, viewer = await _people(db)
     project = await _published(db, trusted, "Live Row")
-    await add_project_member(project.id, ProjectMemberRequest(username="member"), trusted, db)
+    await invite_project_member(project.id, ProjectMemberRequest(username="member"), trusted, db)
+    await accept_invitations(db, viewer)
     member = await db.scalar(
         select(User)
         .where(User.username == "member")

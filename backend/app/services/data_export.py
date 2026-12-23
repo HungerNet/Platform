@@ -80,6 +80,8 @@ SOURCES = (
     Source("project_releases", "author_id", "releases", "Releases you published"),
     Source("project_transfers", "from_user_id", "transfers_offered", "Projects you offered"),
     Source("project_transfers", "to_user_id", "transfers_received", "Projects offered to you"),
+    Source("invitations", "user_id", "invitations", "Teams and projects you're invited to"),
+    Source("invitations", "invited_by_id", "invitations_sent", "People you invited"),
     Source("project_reports", "reporter_id", "project_reports", "Projects you reported"),
     Source("user_reports", "reporter_id", "profile_reports", "Profiles you reported"),
     Source("admin_audit_events", "actor_user_id", "activity_log", "Security and admin actions"),

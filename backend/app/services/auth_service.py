@@ -26,6 +26,7 @@ from app.db.models import (
     UserRole,
 )
 from app.integrations.oauth import OAuthIdentity
+from app.services import account_tokens
 from app.services.permission_service import PermissionService
 from app.services.username_service import generate_username
 
@@ -267,7 +268,10 @@ class AuthService:
     async def revoke_sessions(
         db: AsyncSession, user_ids: list[str], *, keep_session_id: str | None = None
     ) -> None:
-        """Sign accounts out everywhere (except ``keep_session_id``). The caller commits."""
+        """Sign accounts out everywhere (except ``keep_session_id``). The caller commits.
+
+        A change of address somebody asked for in one of those sessions goes with them.
+        """
         if not user_ids:
             return
         now = datetime.now(UTC)
@@ -282,6 +286,7 @@ class AuthService:
             if keep_session_id is not None:
                 conditions.append(session_column != keep_session_id)
             await db.execute(update(model).where(*conditions).values(revoked_at=now))
+        await account_tokens.cancel_email_changes(db, user_ids)
 
     @staticmethod
     async def issue_session(

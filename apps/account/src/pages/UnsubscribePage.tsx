@@ -19,7 +19,7 @@ const LABELS: Record<string, string> = {
   followers: "new followers",
   listing: "directory decisions about your projects",
   offers: "project offers",
-  teams: "teams you're added to",
+  teams: "team invitations",
   badges: "badges you get",
   minecraft: "your Minecraft players",
 };

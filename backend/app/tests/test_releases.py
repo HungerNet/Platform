@@ -589,3 +589,19 @@ async def test_the_sitemap_lists_public_work_only(client, db) -> None:
         "/user/owner/shown",
         "/project/official",
     }
+
+
+@pytest.mark.asyncio
+async def test_switching_the_source_counts_as_checking_it(client, db, source) -> None:
+    owner = await make_user(db, "owner")
+    project = await _project(db, owner)
+    await sign_in(client, db, owner)
+    url = f"{API}/projects/{project.id}/releases"
+    for name in ("github", "modrinth", "github", "modrinth", "github"):
+        assert (await client.put(f"{url}/source", json={"source": name})).status_code == 200
+    assert (await client.post(f"{url}/import")).status_code == 200
+    asked = len(source.asked)
+    assert (await client.put(f"{url}/source", json={"source": "modrinth"})).status_code == 429
+    assert (await client.post(f"{url}/import")).status_code == 429
+    assert (await client.put(f"{url}/source", json={"source": None})).status_code == 200
+    assert len(source.asked) == asked

@@ -29,6 +29,7 @@ import { Crown, LogIn, MoreHorizontal, Plus, Settings, ShieldCheck, Trash2, User
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { CardGridSkeleton, ProjectGrid } from "./Home";
+import { Invitations, PendingInvitations } from "./Invitations";
 
 export const TEAM_ROLE_LABELS: Record<TeamRole, string> = { owner: "Owner", admin: "Admin", member: "Member" };
 
@@ -164,6 +165,7 @@ export function MyTeams() {
           </Button>
         }
       />
+      <Invitations to="team" onAccepted={() => void reload()} />
       {error ? (
         <ErrorState bordered error={error} onRetry={() => void reload()} />
       ) : !teams ? (
@@ -173,7 +175,7 @@ export function MyTeams() {
           bordered
           icon={<Users />}
           title="No teams yet"
-          description="Create one, or ask a team's owner to add you."
+          description="Create one, or ask a team's owner to invite you."
           actions={
             <Button variant="primary" leadingIcon={<Plus />} onClick={() => setCreating(true)}>
               New team
@@ -202,7 +204,7 @@ export function MyTeams() {
         open={creating}
         onOpenChange={(open) => !busy && setCreating(open)}
         title="New team"
-        description="You'll be its owner. You can add people next."
+        description="You'll be its owner. You can invite people next."
         onSubmit={() => void create()}
         footer={
           <>
@@ -292,11 +294,11 @@ function TeamEditor({ slug, team, onChange }: { slug: string; team: Team; onChan
     event.preventDefault();
     void act(() => client.request<Team>(base, { method: "PUT", body: JSON.stringify({ name, description: description || null }) }), "Team saved");
   };
-  const add = (event: FormEvent) => {
+  const invite = (event: FormEvent) => {
     event.preventDefault();
     const who = username.trim().replace(/^@/, "").toLowerCase();
     if (!who) return;
-    void act(() => client.post<Team>(`${base}/members`, { username: who, role }), `@${who} added`).then(() => setUsername(""));
+    void act(() => client.post<Team>(`${base}/members`, { username: who, role }), `@${who} invited`).then(() => setUsername(""));
   };
   const leave = async () => {
     if (!user) return;
@@ -355,7 +357,7 @@ function TeamEditor({ slug, team, onChange }: { slug: string; team: Team; onChan
             </form>
           </Card>
         )}
-        <Card title="Members" description="Members edit the team's projects. Admins also add people and manage the projects like their owner." flush>
+        <Card title="Members" description="Members edit the team's projects. Admins also invite people and manage the projects like their owner." flush>
           <ul className="hub-member-list">
             {team.members.map((person) => {
               const self = person.username === user?.username;
@@ -404,11 +406,16 @@ function TeamEditor({ slug, team, onChange }: { slug: string; team: Team; onChan
                 </li>
               );
             })}
+            <PendingInvitations
+              people={team.invitations}
+              canWithdraw={(person) => isOwner || person.role === "member"}
+              onWithdraw={(name) => void act(() => client.delete<Team>(`${base}/invitations/${encodeURIComponent(name)}`), "Invitation withdrawn")}
+            />
           </ul>
         </Card>
         {isAdmin && (
-          <Card title="Add someone">
-            <form className="hn-cluster" style={{ flexWrap: "wrap" }} onSubmit={add}>
+          <Card title="Invite someone" description="They join once they accept, under Your teams.">
+            <form className="hn-cluster" style={{ flexWrap: "wrap" }} onSubmit={invite}>
               <div style={{ flex: "1 1 12rem" }}>
                 <Input aria-label="Username" placeholder="username" value={username} onChange={(event) => setUsername(event.target.value.toLowerCase())} />
               </div>
@@ -426,7 +433,7 @@ function TeamEditor({ slug, team, onChange }: { slug: string; team: Team; onChan
                 </div>
               )}
               <Button type="submit" leadingIcon={<UserPlus />} loading={busy} disabled={!username.trim()}>
-                Add
+                Invite
               </Button>
             </form>
           </Card>

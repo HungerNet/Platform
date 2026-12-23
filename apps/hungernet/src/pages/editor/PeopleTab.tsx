@@ -5,6 +5,7 @@ import { Trash2, UserPlus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { TeamCard } from "../EditorExtras";
+import { PendingInvitations } from "../Invitations";
 import { TransferCard } from "../Transfers";
 import { errorText } from "./draft";
 
@@ -17,17 +18,27 @@ export function PeopleTab({ project, onChange }: { project: ProjectDetail; onCha
   const [busy, setBusy] = useState(false);
   const isOwner = project.viewer_role === "owner" || project.viewer_role === "moderator";
 
-  const add = async (event: FormEvent) => {
+  const invite = async (event: FormEvent) => {
     event.preventDefault();
+    const name = username.trim().replace(/^@/, "");
     setBusy(true);
     try {
-      onChange(await client.post<ProjectDetail>(`/projects/${project.id}/members`, { username: username.trim().replace(/^@/, ""), role: "maintainer" }));
-      toast.success(`@${username.replace(/^@/, "")} can now edit ${project.title}`);
+      onChange(await client.post<ProjectDetail>(`/projects/${project.id}/members`, { username: name, role: "maintainer" }));
+      toast.success(`@${name} invited`, "They'll find it under Your projects.");
       setUsername("");
     } catch (cause) {
-      toast.error("Couldn't add maintainer", errorText(cause, "Please try again."));
+      toast.error("Couldn't invite them", errorText(cause, "Please try again."));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const withdraw = async (name: string) => {
+    try {
+      onChange(await client.delete<ProjectDetail>(`/projects/${project.id}/invitations/${encodeURIComponent(name)}`));
+      toast.success("Invitation withdrawn");
+    } catch (cause) {
+      toast.error("Couldn't withdraw the invitation", errorText(cause, "Please try again."));
     }
   };
 
@@ -49,7 +60,7 @@ export function PeopleTab({ project, onChange }: { project: ProjectDetail; onCha
   return (
     <div className="hub-editor-form">
       <TeamCard project={project} onChange={onChange} />
-      <Card title="People" description="Add as many maintainers as you like. They can edit everything except people, transfer and deletion." flush>
+      <Card title="People" description="Invite as many maintainers as you like. They can edit everything except people, transfer and deletion." flush>
         <ul className="hub-member-list">
           {(project.owners ?? []).map((person) => (
             <li key={person.username}>
@@ -64,14 +75,15 @@ export function PeopleTab({ project, onChange }: { project: ProjectDetail; onCha
               )}
             </li>
           ))}
+          <PendingInvitations people={project.invitations} onWithdraw={(name) => void withdraw(name)} />
         </ul>
       </Card>
       {isOwner && (
-        <Card title="Add a maintainer">
-          <form className="hn-cluster" style={{ flexWrap: "nowrap" }} onSubmit={add}>
+        <Card title="Invite a maintainer" description="They can edit the project once they accept.">
+          <form className="hn-cluster" style={{ flexWrap: "nowrap" }} onSubmit={invite}>
             <Input aria-label="Username" placeholder="username" value={username} onChange={(e) => setUsername(e.target.value.toLowerCase())} />
             <Button type="submit" leadingIcon={<UserPlus />} loading={busy} disabled={!username.trim()}>
-              Add
+              Invite
             </Button>
           </form>
         </Card>

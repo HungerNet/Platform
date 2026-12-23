@@ -103,6 +103,7 @@ async def past(
             MinecraftWin.server_id == server_id,
             MinecraftWin.kind == kind,
             MinecraftWin.board == board.key,
+            MinecraftPlayer.hidden.is_(False),
         )
         .order_by(MinecraftWin.start.desc(), MinecraftPlayer.name_lower)
         .limit(limit)

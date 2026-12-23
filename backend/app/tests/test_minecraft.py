@@ -111,7 +111,12 @@ async def test_only_the_servers_mod_can_report(client, db, server) -> None:
     for token in ("hnmc_wrong", "", hash_token(TOKEN), TOKEN[:-1]):
         response = await client.post(url, json=body, headers={"Authorization": f"Bearer {token}"})
         assert response.status_code in (401, 403), token
-    assert await _report(client) == {"server": "Hunger SMP", "accepted": 0, "milestones": []}
+    assert await _report(client) == {
+        "server": "Hunger SMP",
+        "accepted": 0,
+        "milestones": [],
+        "resend": [],
+    }
 
 
 @pytest.mark.asyncio
@@ -325,7 +330,10 @@ async def test_your_choices_about_what_is_shown(client, db, server) -> None:
     board = (await client.get(f"{API}/minecraft/servers/hungersmp/leaderboards/playtime")).json()
     assert [entry["player"]["name"] for entry in board["entries"]] == ["Other"]
     await client.patch(mine, json={"hidden": False})
-    assert (await _report(client, _player("Steve")))["accepted"] == 1
+    # Nothing about them changed, so the server is asked to send them again.
+    assert (await _report(client))["resend"] == [_uuid("Steve")]
+    again = await _report(client, _player("Steve"))
+    assert again["accepted"] == 1 and again["resend"] == []
 
     # Someone else's player isn't yours to change.
     await sign_in(client, db, await make_user(db, "blake"))
@@ -652,6 +660,31 @@ async def test_hiding_erases_days_and_milestones(client, db, server) -> None:
     for model in (MinecraftStats, MinecraftDay, MinecraftMilestone):
         assert (await db.scalars(select(model))).all() == [], model
     assert (await client.get(f"{API}/minecraft/servers/hungersmp/milestones")).json() == []
+
+
+@pytest.mark.asyncio
+async def test_what_is_left_of_a_hidden_player_is_never_shown(client, db, server) -> None:
+    await _report(client, _player("Steve"), _player("Other"))
+    await _report(client, _player("Steve", play_seconds=11 * HOUR))
+    db.add(
+        MinecraftWin(
+            server_id=server.id,
+            player_uuid=_uuid("Steve"),
+            board="playtime",
+            kind="week",
+            start=date(2026, 11, 30),
+            value=HOUR,
+        )
+    )
+    await db.execute(update(MinecraftPlayer).values(hidden=True, shown_at=None))
+    await db.commit()
+    base = f"{API}/minecraft/servers/hungersmp"
+    assert (await _board(client))["entries"] == []
+    assert (await _board(client, period="week"))["entries"] == []
+    assert (await client.get(f"{base}/players", params={"q": "Steve"})).json() == []
+    assert (await client.get(f"{base}/milestones")).json() == []
+    assert await _winners(client) == []
+    assert (await client.get(f"{base}/players/Steve")).status_code == 404
 
 
 # Past winners --------------------------------------------------------------------------------

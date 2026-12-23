@@ -242,12 +242,12 @@ async def delete_project(
 ) -> None:
     actor = Viewer.of(actor)  # type: ignore[assignment]
     project = await load_project(db, project_id)
-    icon, banner = project.icon_url, project.banner_url
+    files = [project.icon_url, project.banner_url, *(image.url for image in project.images)]
     _audit(db, actor, "project.deleted", "project", project.id, f"Deleted {project.title}")
     await db.delete(project)
     await db.commit()
-    delete_image(icon, "projects")
-    delete_image(banner, "projects")
+    for url in files:
+        delete_image(url, "projects")
 
 
 # Collections ------------------------------------------------------------------------------

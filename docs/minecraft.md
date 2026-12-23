@@ -37,6 +37,8 @@ Statistics are totals from Minecraft's own files, not differences, so a lost or 
 
 The answer to a report lists the milestones its players just reached. The mod (1.1.0 and later) announces them in the game.
 
+It also lists players to send again (`resend`), though nothing about them changed: those who were hidden and aren't anymore, for a week or until the server has sent them.
+
 ## Linking a player
 
 1. In the game, `/link` asks the API for a code: eight characters without look-alikes, valid once for 10 minutes, at most 5 per player in 10 minutes. Only its hash is stored.

@@ -46,7 +46,7 @@ from app.services.permission_service import (
     other_active_superusers,
     role_identifier,
 )
-from app.services.username_service import unique_username
+from app.services.username_service import ensure_can_rename, unique_username
 
 router = APIRouter()
 
@@ -165,8 +165,11 @@ async def update_user(
     updates = payload.model_dump(exclude_unset=True)
     username = updates.get("username")
     if username is not None and username != user.username:
+        ensure_can_rename(user)
         try:
-            updates["username"] = await unique_username(db, username, exclude_user_id=user.id)
+            updates["username"] = await unique_username(
+                db, username, exclude_user_id=user.id, reserved=is_superuser(user)
+            )
         except ValueError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
     if "email" in updates and updates["email"] is not None:

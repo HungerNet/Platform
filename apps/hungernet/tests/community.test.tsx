@@ -403,3 +403,63 @@ describe("a profile", () => {
     expect(link).toHaveTextContent("1 d 2 h on Hunger SMPWinner of the weekWinner of the month10 hours played");
   });
 });
+
+describe("invitations", () => {
+  const sam = { username: "sam", display_name: "Sam", avatar_url: null };
+  const alex = { username: "alex", display_name: "Alex", avatar_url: null, role: "member", expires_at: "2027-01-06T10:00:00Z" };
+  const invitation = { id: "i1", team: { slug: "crew", name: "Crew" }, project: null, role: "admin", invited_by: sam, created_at: "2026-12-23T10:00:00Z", expires_at: "2027-01-06T10:00:00Z" };
+  const team = { id: "t1", slug: "crew", name: "Crew", description: null, created_at: "2026-12-23T10:00:00Z", members: [{ ...sam, role: "owner" }], viewer_role: "owner", invitations: [] };
+
+  it("to a team are accepted under Your teams", async () => {
+    const api = open("/me/teams", { "GET /teams/mine": [], "GET /invitations": [invitation], "POST /invitations/i1/accept": invitation });
+    expect(await screen.findByText(/From @sam · as an admin/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Accept" }));
+    expect(await screen.findByText("You joined Crew")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+    expect(api.sent("GET /teams/mine")).toHaveLength(2);
+  });
+
+  it("to a project are declined under Your projects, where the ones to teams aren't", async () => {
+    const lumen = { id: "p2", slug: "lumen", title: "Lumen", listing: "personal", icon_url: null };
+    const api = open("/me/projects", {
+      "GET /projects/mine": [],
+      "GET /project-transfers": { incoming: [], outgoing: [] },
+      "GET /invitations": [invitation, { ...invitation, id: "i2", team: null, project: lumen, role: "maintainer" }],
+      "POST /invitations/i2/decline": undefined,
+    });
+    expect(await screen.findByText("Lumen")).toBeInTheDocument();
+    expect(screen.queryByText("Crew")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Decline" }));
+    expect(await screen.findByText("Invitation declined")).toBeInTheDocument();
+    expect(api.sent("POST /invitations/i2/decline")).toHaveLength(1);
+  });
+
+  it("are sent and withdrawn by the team's owner", async () => {
+    const api = open("/team/crew/settings", {
+      "GET /teams/mine": [team],
+      "POST /teams/crew/members": { ...team, invitations: [alex] },
+      "DELETE /teams/crew/invitations/alex": team,
+    });
+    await userEvent.type(await screen.findByRole("textbox", { name: "Username" }), "@Alex");
+    await userEvent.click(screen.getByRole("button", { name: "Invite" }));
+    expect(await screen.findByText("@alex invited")).toBeInTheDocument();
+    expect(api.sent("POST /teams/crew/members")).toEqual([{ username: "alex", role: "member" }]);
+    await userEvent.click(screen.getByRole("button", { name: "Withdraw the invitation of @alex" }));
+    await waitFor(() => expect(screen.queryByText("Invited")).not.toBeInTheDocument());
+  });
+
+  it("to maintain a project are sent from its People tab", async () => {
+    const editable = { ...project, listing: "personal", team: null, invitations: [] };
+    const api = open("/project/vigil/edit", {
+      "GET /projects/vigil/edit": editable,
+      "GET /teams/mine": [],
+      "POST /projects/p1/members": { ...editable, invitations: [{ ...alex, role: "maintainer" }] },
+    });
+    await userEvent.click(await screen.findByRole("tab", { name: /^People/ }));
+    await userEvent.type(await screen.findByRole("textbox", { name: "Username" }), "alex");
+    await userEvent.click(screen.getByRole("button", { name: "Invite" }));
+    expect(await screen.findByText("@alex invited")).toBeInTheDocument();
+    expect(screen.getByText("Invited")).toBeInTheDocument();
+    expect(api.sent("POST /projects/p1/members")).toEqual([{ username: "alex", role: "maintainer" }]);
+  });
+});

@@ -7,12 +7,13 @@ from starlette.requests import Request
 
 from app.api.v1.endpoints import teams
 from app.api.v1.endpoints.admin.users import delete_user, user_deletion_plan
-from app.api.v1.endpoints.projects import add_project_member, create_project, edit_project
+from app.api.v1.endpoints.projects import create_project, edit_project, invite_project_member
 from app.api.v1.endpoints.users import account_deletion_plan, delete_own_account
 from app.db.models import AuditEvent, EmailMessage, Project, Team, TeamMember, User
 from app.schemas.project import ProjectMemberRequest
 from app.schemas.team import TeamMemberRequest, TeamOwnerRequest, TeamWriteRequest
 from app.schemas.user import AccountDeleteRequest
+from app.tests.helpers import accept_invitations
 from app.tests.test_projects import _people, _write
 
 
@@ -32,7 +33,8 @@ async def test_deleting_your_account_takes_owned_projects_and_solo_teams(db) -> 
     _, trusted, newcomer, _ = await _people(db)
     mine = await create_project(_write("Mine"), trusted, db)
     theirs = await create_project(_write("Theirs"), newcomer, db)
-    await add_project_member(theirs.id, ProjectMemberRequest(username="trusted"), newcomer, db)
+    await invite_project_member(theirs.id, ProjectMemberRequest(username="trusted"), newcomer, db)
+    await accept_invitations(db, trusted)
     await teams.create_team(TeamWriteRequest(name="Solo"), trusted, db)
 
     plan = await account_deletion_plan(trusted, db)
@@ -65,9 +67,10 @@ async def test_deleting_your_account_takes_owned_projects_and_solo_teams(db) -> 
 
 @pytest.mark.asyncio
 async def test_shared_teams_and_the_last_superuser_block_deletion(db) -> None:
-    moderator, trusted, _, _ = await _people(db)
+    moderator, trusted, newcomer, _ = await _people(db)
     await teams.create_team(TeamWriteRequest(name="Crew"), trusted, db)
-    await teams.add_team_member("crew", TeamMemberRequest(username="newcomer"), trusted, db)
+    await teams.invite_team_member("crew", TeamMemberRequest(username="newcomer"), trusted, db)
+    await accept_invitations(db, newcomer)
 
     plan = await account_deletion_plan(trusted, db)
     assert [team.slug for team in plan.blocking_teams] == ["crew"]
@@ -98,10 +101,12 @@ async def test_an_admin_deleting_an_account_leaves_nothing_without_an_owner(db) 
     admin = await db.get(User, moderator.id)
     mine = await create_project(_write("Mine"), trusted, db)
     theirs = await create_project(_write("Theirs"), newcomer, db)
-    await add_project_member(theirs.id, ProjectMemberRequest(username="trusted"), newcomer, db)
+    await invite_project_member(theirs.id, ProjectMemberRequest(username="trusted"), newcomer, db)
+    await accept_invitations(db, trusted)
     await teams.create_team(TeamWriteRequest(name="Solo"), trusted, db)
     await teams.create_team(TeamWriteRequest(name="Crew"), trusted, db)
-    await teams.add_team_member("crew", TeamMemberRequest(username="newcomer"), trusted, db)
+    await teams.invite_team_member("crew", TeamMemberRequest(username="newcomer"), trusted, db)
+    await accept_invitations(db, newcomer)
 
     plan = await user_deletion_plan(trusted.id, db)
     assert [project.title for project in plan.projects] == ["Mine"]

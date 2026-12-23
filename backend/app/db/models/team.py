@@ -8,12 +8,16 @@ team (``projects.team_id``); its own owner and maintainers keep their rights alo
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from sqlalchemy import DateTime, ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.db.models.invitation import Invitation
 
 TEAM_ROLES = ("owner", "admin", "member")
 
@@ -34,6 +38,9 @@ class Team(Base):
     )
 
     members: Mapped[list[TeamMember]] = relationship(cascade="all, delete-orphan", lazy="selectin")
+    invitations: Mapped[list[Invitation]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", back_populates="team"
+    )
 
 
 class TeamMember(Base):

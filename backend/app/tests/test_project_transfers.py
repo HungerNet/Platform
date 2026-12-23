@@ -9,9 +9,9 @@ from sqlalchemy import select, update
 from app.api.v1.endpoints import project_transfers as transfers
 from app.api.v1.endpoints.admin_projects import transfer_project_owner
 from app.api.v1.endpoints.projects import (
-    add_project_member,
     create_project,
     edit_project,
+    invite_project_member,
 )
 from app.db.models import AuditEvent, ProjectTransfer
 from app.schemas.project import (
@@ -19,6 +19,7 @@ from app.schemas.project import (
     ProjectOwnerTransferRequest,
     ProjectTransferRequest,
 )
+from app.tests.helpers import accept_invitations
 from app.tests.test_projects import _people, _write
 
 
@@ -30,8 +31,10 @@ def _roles(project) -> dict[str, str]:
 async def test_offer_accept_keeps_previous_owner_as_maintainer(db) -> None:
     _, trusted, newcomer, member = await _people(db)
     project = await create_project(_write("Handover"), trusted, db)
-    await add_project_member(project.id, ProjectMemberRequest(username="member"), trusted, db)
-    await add_project_member(project.id, ProjectMemberRequest(username="newcomer"), trusted, db)
+    await invite_project_member(project.id, ProjectMemberRequest(username="member"), trusted, db)
+    await accept_invitations(db, member)
+    await invite_project_member(project.id, ProjectMemberRequest(username="newcomer"), trusted, db)
+    await accept_invitations(db, newcomer)
     assert _roles(await edit_project(project.id, trusted, db)) == {
         "trusted": "owner",
         "member": "maintainer",
@@ -76,7 +79,8 @@ async def test_offer_accept_keeps_previous_owner_as_maintainer(db) -> None:
 async def test_only_the_owner_offers_and_offers_can_be_declined_or_withdrawn(db) -> None:
     moderator, trusted, newcomer, member = await _people(db)
     project = await create_project(_write("Keepsake"), trusted, db)
-    await add_project_member(project.id, ProjectMemberRequest(username="member"), trusted, db)
+    await invite_project_member(project.id, ProjectMemberRequest(username="member"), trusted, db)
+    await accept_invitations(db, member)
 
     for actor in (member, moderator):  # a maintainer; a moderator uses the admin path instead
         with pytest.raises(HTTPException) as error:

@@ -103,8 +103,11 @@ def ungrantable_nodes(actor: User, keys: list[str] | set[str]) -> list[str]:
 class PermissionService:
     @staticmethod
     def effective_permissions(user: User | None) -> list[str]:
-        if user is None or not user.is_active:
-            return []
+        return PermissionService.held_permissions(user) if user and user.is_active else []
+
+    @staticmethod
+    def held_permissions(user: User) -> list[str]:
+        """What ``user`` may do, or could if the account weren't suspended."""
         if is_superuser(user):
             return sorted(PERMISSION_REGISTRY)
 

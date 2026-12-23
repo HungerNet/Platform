@@ -10,6 +10,7 @@ from app.api.v1.endpoints import (
     auth,
     email_public,
     inbox,
+    invitations,
     minecraft,
     project_community,
     project_transfers,
@@ -48,6 +49,7 @@ router.include_router(minecraft.router)
 router.include_router(project_community.router)
 router.include_router(project_transfers.router)
 router.include_router(teams.router)
+router.include_router(invitations.router)
 router.include_router(projects.router)
 router.include_router(admin.router)
 router.include_router(admin_projects.router)

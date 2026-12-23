@@ -23,6 +23,7 @@ alias for the collection of the same key.
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -38,6 +39,9 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.db.models.invitation import Invitation
 
 # Supported link types. Deliberately closed: new types require a schema change.
 PROJECT_LINK_TYPES = ("website", "github", "modrinth", "pypi")
@@ -262,6 +266,9 @@ class Project(Base):
         cascade="all, delete-orphan",
         lazy="selectin",
         back_populates="project",
+    )
+    invitations: Mapped[list[Invitation]] = relationship(
+        cascade="all, delete-orphan", lazy="selectin", back_populates="project"
     )
 
     @property

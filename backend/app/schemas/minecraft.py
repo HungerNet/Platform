@@ -99,6 +99,8 @@ class BridgeReportResponse(BaseModel):
     server: str
     accepted: int
     milestones: list[BridgeMilestone] = Field(default_factory=list)
+    resend: list[UUID] = Field(default_factory=list)
+    """Players to send again, though nothing about them changed: they aren't hidden anymore."""
 
 
 class BridgeLinkRequest(BaseModel):

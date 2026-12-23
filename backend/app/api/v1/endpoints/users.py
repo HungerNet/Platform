@@ -64,7 +64,7 @@ from app.services.presence_service import (
     expire_invisibility,
     presence_for,
 )
-from app.services.username_service import unique_username
+from app.services.username_service import ensure_can_rename, unique_username
 
 router = APIRouter(prefix="/users", tags=["users"])
 logger = logging.getLogger("hungernet.api")
@@ -121,9 +121,10 @@ async def update_current_user(
 ) -> UserMeResponse:
     updates = payload.model_dump(exclude_unset=True)
     if "username" in updates and updates["username"] != user.username:
+        ensure_can_rename(user)
         try:
             updates["username"] = await unique_username(
-                db, updates["username"], exclude_user_id=user.id
+                db, updates["username"], exclude_user_id=user.id, reserved=user.is_superuser
             )
         except ValueError as error:
             raise HTTPException(status_code=409, detail=str(error)) from error
@@ -594,13 +595,7 @@ async def revoke_other_sessions(
     current: Session = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
-    sessions = await db.scalars(
-        select(Session).where(Session.user_id == current.user_id, Session.revoked_at.is_(None))
-    )
-    now = datetime.now(UTC)
-    for session in sessions:
-        if session.id != current.id:
-            session.revoked_at = now
+    await AuthService.revoke_sessions(db, [current.user_id], keep_session_id=current.id)
     await db.commit()
     return Response(status_code=204)
 

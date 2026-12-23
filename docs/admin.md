@@ -32,7 +32,7 @@ Registry: `PERMISSIONS` in `backend/app/services/permission_service.py`. Unknown
 Safeguards:
 
 - **Grant ceiling.** Only superusers can grant anything. Everyone else can only create, edit, assign or revoke roles whose nodes they hold themselves, and never the `superuser` role. The role editor disables nodes you don't hold, and the API enforces it (`permission_service`).
-- **Protected superusers.** Non-superusers can't edit, suspend, delete, reset or change the roles of a superuser account.
+- **Protected superusers.** Non-superusers can't edit, suspend, delete, reset or change the roles of a superuser account. The same goes for any account with a permission they don't hold themselves.
 - System roles can't be edited. You can't remove your own superuser role, disable or delete yourself, or remove, disable or delete the last active superuser.
 - **Sudo Mode** is required for: user suspend/restore/delete, sign-out-everywhere, 2FA reset, role assignment changes, role create/edit/delete, provider changes, email connections, senders and settings, Minecraft servers and tokens, project owner transfer and project deletion ([sudo-mode.md](sudo-mode.md)).
 - Everything is written to the audit log (actor, target, action, request id; never secrets).

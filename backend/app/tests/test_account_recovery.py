@@ -22,7 +22,7 @@ from app.api.v1.endpoints.auth import (
     verify_mfa,
 )
 from app.api.v1.endpoints.users import update_current_user
-from app.db.models import AccountToken, Identity, RecoveryCode, Session, User
+from app.db.models import AccountToken, Identity, Passkey, RecoveryCode, Session, User
 from app.schemas.auth import (
     CredentialsRequest,
     EmailTokenRequest,
@@ -39,6 +39,7 @@ from app.tests.helpers import (
     link_token,
     make_request,
     set_up_email,
+    sign_in,
     templates,
     totp_code,
 )
@@ -213,6 +214,57 @@ async def test_a_pending_change_can_be_cancelled_and_never_takes_a_used_address(
     await db.commit()
     assert await _status(verify_email(token, make_request(), db)) == 409
     assert user.email == ADDRESS
+
+
+@pytest.mark.asyncio
+async def test_a_reset_and_signing_out_drop_a_requested_address(client, db) -> None:
+    mailbox = await set_up_email(db)
+    user = await _verified(db, mailbox)
+
+    async def ask() -> EmailTokenRequest:
+        session = await sign_in(client, db, user, sudo=True)
+        await update_current_user(UserUpdateRequest(email="new@example.test"), session, user, db)
+        await mailbox.deliver(db)
+        return EmailTokenRequest(token=link_token(mailbox.to("new@example.test")[-1]))
+
+    token = await ask()
+    await _forgot(db)
+    [message] = await mailbox.deliver(db)
+    await reset_password(
+        PasswordResetRequest(token=link_token(message), password=NEW_PASSWORD), make_request(), db
+    )
+    assert await _status(verify_email(token, make_request(), db)) == 400
+
+    token = await ask()
+    assert (await client.delete("/api/v1/users/me/sessions")).status_code == 204
+    assert await _status(verify_email(token, make_request(), db)) == 400
+    assert user.email == ADDRESS
+
+
+@pytest.mark.asyncio
+async def test_a_reset_that_confirms_the_address_removes_every_other_way_in(db) -> None:
+    mailbox = await set_up_email(db)
+    user = await _register(db)
+    await mailbox.deliver(db)
+    await _forgot(db)
+    [message] = await mailbox.deliver(db)
+    # Added by whoever signed up with the address, before its owner used the link.
+    user.totp_enabled, user.totp_secret = True, "secret"
+    db.add_all(
+        [
+            Passkey(user_id=user.id, credential_id="id", public_key="key", rp_id="x", name="Phone"),
+            Identity(user_id=user.id, provider="discord", provider_subject="attacker"),
+            RecoveryCode(user_id=user.id, code_hash="hash"),
+        ]
+    )
+    await db.commit()
+    await reset_password(
+        PasswordResetRequest(token=link_token(message), password=NEW_PASSWORD), make_request(), db
+    )
+    await db.refresh(user)
+    assert not user.totp_enabled and user.totp_secret is None
+    for model in (Passkey, Identity, RecoveryCode):
+        assert (await db.scalars(select(model))).all() == [], model
 
 
 @pytest.mark.asyncio

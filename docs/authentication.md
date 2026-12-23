@@ -54,6 +54,7 @@ The superuser is the single canonical top-level account.
 
 - Configured by `SUPERUSER_USERNAME`, `SUPERUSER_DISPLAYNAME`, `SUPERUSER_PASSWORD` ([environment.md](environment.md)).
 - **Created automatically** on every API start if the account doesn't exist and a password is set (`app/services/bootstrap.py`). It gets the `superuser` system role, `is_superuser`, and therefore every permission node. An existing superuser's password is never overwritten at startup; the display name is kept in sync.
+- The username is reserved: nobody else can sign up with it or change to it, and the superuser can't change theirs. If another account already has it, the API makes no superuser and says so in its log. Rename that account, or choose another `SUPERUSER_USERNAME`.
 - First sign-in enrolls an authenticator (the superuser role requires MFA).
 - Rotate password + issue a fresh TOTP seed (printed once; revokes all sessions): `cd backend && uv run python -m app.cli setup-superuser` (panel: set *Rotate Superuser On Start* to 1 for one start).
 - The last active superuser can't be disabled, deleted, or demoted.

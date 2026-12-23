@@ -25,6 +25,7 @@ Tests run against in-memory SQLite with foreign keys on; `conftest.py` provides 
 | Project directory: states, ownership, members, collections, permissions | `test_projects.py` |
 | App registry parity (`apps.json` ↔ `APPLICATIONS`) | `test_app_registry.py` |
 | Superuser bootstrap | `test_bootstrap.py` |
+| Invitations to teams and projects, and their limits | `test_invitations.py` |
 | Password reset, address confirmation, recovery codes, sudo by email | `test_account_recovery.py` |
 | Lockouts and quotas · the visitor's address | `test_throttle.py`, `test_client_ip.py` |
 | Email: outbox, transports against real local SMTP servers, admin API | `test_email_delivery.py`, `test_email_transports.py`, `test_admin_email.py` |

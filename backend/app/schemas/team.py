@@ -45,6 +45,12 @@ class TeamPerson(BaseModel):
     role: str
 
 
+class TeamInvitation(TeamPerson):
+    """Someone who hasn't answered yet, with the role they would have."""
+
+    expires_at: datetime
+
+
 class TeamResponse(BaseModel):
     id: str
     slug: str
@@ -54,3 +60,5 @@ class TeamResponse(BaseModel):
     members: list[TeamPerson] = Field(default_factory=list)
     # owner | admin | member | moderator | None (for the signed-in viewer)
     viewer_role: str | None = None
+    # Shown to the people who can invite only.
+    invitations: list[TeamInvitation] = Field(default_factory=list)

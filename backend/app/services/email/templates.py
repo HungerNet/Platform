@@ -510,18 +510,39 @@ def _transfer_answered(ctx: dict[str, Any], brand: Brand) -> EmailContent:
     )
 
 
-def _team_member_added(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+def _team_invitation(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    role = "an admin" if ctx.get("role") == "admin" else "a member"
     return EmailContent(
-        subject=f"You were added to {ctx['team']}",
-        preheader=f"{ctx['added_by']} added you to a team.",
+        subject=f"{ctx['invited_by']} invited you to {ctx['team']}",
+        preheader="Accept or decline the invitation.",
         blocks=[
-            Heading(f"You're in {ctx['team']}"),
+            Heading(f"Join {ctx['team']}?"),
             _hi(ctx),
             Paragraph(
-                f"**{ctx['added_by']}** added you to **{ctx['team']}** as "
-                f"{ctx.get('role', 'member')}."
+                f"**{ctx['invited_by']}** invited you to the team **{ctx['team']}** as {role}. "
+                "You only join if you accept."
             ),
-            Button("Open the team", ctx["url"]),
+            Button("Review the invitation", ctx["url"]),
+            Note(f"The invitation lapses after {ctx.get('days', 14)} days."),
+        ],
+        reason="You're receiving this because activity emails are on for your account.",
+    )
+
+
+def _project_invitation(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    return EmailContent(
+        subject=f"{ctx['invited_by']} invited you to maintain {ctx['project']}",
+        preheader="Accept or decline the invitation.",
+        blocks=[
+            Heading(f"Help maintain {ctx['project']}?"),
+            _hi(ctx),
+            Paragraph(
+                f"**{ctx['invited_by']}** invited you to maintain **{ctx['project']}**. You could "
+                "edit it and publish releases, and you'd be listed as a maintainer. Nothing "
+                "changes unless you accept."
+            ),
+            Button("Review the invitation", ctx["url"]),
+            Note(f"The invitation lapses after {ctx.get('days', 14)} days."),
         ],
         reason="You're receiving this because activity emails are on for your account.",
     )
@@ -1137,18 +1158,31 @@ TEMPLATES: dict[str, Template] = {
             "offers",
         ),
         Template(
-            "team_member_added",
+            "team_invitation",
             "activity",
-            "You were added to a team",
-            _team_member_added,
+            "Someone invites you to a team",
+            _team_invitation,
             {
                 "name": "Alex",
                 "team": "Night Shift",
-                "added_by": "Sam",
+                "invited_by": "Sam",
                 "role": "member",
-                "url": "https://hungernet.dev/team/night-shift",
+                "url": "https://hungernet.dev/me/teams",
             },
             "teams",
+        ),
+        Template(
+            "project_invitation",
+            "activity",
+            "Someone invites you to maintain a project",
+            _project_invitation,
+            {
+                "name": "Alex",
+                "project": "Lumen",
+                "invited_by": "Sam",
+                "url": "https://hungernet.dev/me/projects",
+            },
+            "offers",
         ),
         Template(
             "admin_message",

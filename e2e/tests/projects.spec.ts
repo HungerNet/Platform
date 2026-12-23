@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ACCOUNT, HUB, register } from "./support";
+import { ACCOUNT, HUB, linkIn, mailTo, register } from "./support";
 
 test("make a project, publish it, and find it on the profile", async ({ page }) => {
   await register(page, { email: "kim@example.com", name: "Kim Park", password: "marble signal orchard! 12" });
@@ -82,4 +82,33 @@ test("watch a project and hear about its next release", async ({ browser }) => {
   await expect(fan.getByText("Latest release")).toBeVisible();
   await owner.close();
   await fan.close();
+});
+
+test("invite someone to a team, who joins by accepting", async ({ browser }) => {
+  const owner = await browser.newPage();
+  const guest = await browser.newPage();
+  await register(owner, { email: "ira@example.com", name: "Ira Vale", password: "copper thistle lagoon! 31" });
+  await register(guest, { email: "noor@example.com", name: "Noor Finch", password: "velvet anchor maple! 58" });
+
+  // Only people with a confirmed address can invite others.
+  await owner.goto(linkIn(await mailTo("ira@example.com", /confirm/i)));
+  await owner.getByRole("button", { name: "Confirm this address" }).click();
+  await expect(owner.getByText("Email confirmed")).toBeVisible();
+
+  await owner.goto(`${HUB}/me/teams`);
+  await owner.getByRole("button", { name: "New team" }).first().click();
+  await owner.getByLabel("Name").fill("Night Shift");
+  await owner.getByRole("button", { name: "Create team" }).click();
+  await owner.getByRole("textbox", { name: "Username" }).fill("noorfinch");
+  await owner.getByRole("button", { name: "Invite" }).click();
+  await expect(owner.getByText("Invited", { exact: true })).toBeVisible();
+
+  await guest.goto(`${HUB}/me/teams`);
+  await expect(guest.getByText(/From @iravale/)).toBeVisible();
+  await expect(guest.getByRole("link", { name: /Night Shift/ })).toHaveCount(0);
+  await guest.getByRole("button", { name: "Accept" }).click();
+  await expect(guest.getByRole("link", { name: /Night Shift/ })).toBeVisible();
+
+  await owner.goto(`${HUB}/team/night-shift`);
+  await expect(owner.getByRole("list", { name: "Members" }).getByText("Noor Finch")).toBeVisible();
 });

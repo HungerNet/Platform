@@ -263,5 +263,9 @@ def projects_url() -> str:
     return f"{HUB}/me/projects"
 
 
+def teams_url() -> str:
+    return f"{HUB}/me/teams"
+
+
 def team_url(slug: str) -> str:
     return f"{HUB}/team/{slug}"

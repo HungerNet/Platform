@@ -76,6 +76,18 @@ export function SsoProviderButtons({ returnTo }: { returnTo: string }) {
   );
 }
 
+/** `path` on this site. Anything that would lead to another one ("//example.com") is the home page. */
+function onThisSite(path: string): string {
+  const { origin } = window.location;
+  try {
+    const url = new URL(path, origin);
+    if (url.origin === origin) return url.href;
+  } catch {
+    // Not an address at all.
+  }
+  return `${origin}/`;
+}
+
 export interface OAuthSignInProps {
   returnPath?: string;
   initialMode?: "signin" | "register";
@@ -88,7 +100,7 @@ export interface OAuthSignInProps {
  * first-time authenticator enrollment). After success it navigates to `returnPath`.
  */
 export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context }: OAuthSignInProps) {
-  const returnTo = new URL(returnPath, window.location.origin).toString();
+  const returnTo = onThisSite(returnPath);
   const [oauthChallenge] = useState(
     () => new URLSearchParams(window.location.search).get("mfa_challenge") ?? "",
   );

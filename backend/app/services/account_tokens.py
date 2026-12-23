@@ -35,11 +35,11 @@ def _link_hash(token: str) -> str:
     return keyed_hash(token, _LINK_PURPOSE)
 
 
-async def _retire(db: AsyncSession, user_id: str, purpose: str) -> None:
+async def _retire(db: AsyncSession, user_ids: list[str], purpose: str) -> None:
     await db.execute(
         update(AccountToken)
         .where(
-            AccountToken.user_id == user_id,
+            AccountToken.user_id.in_(user_ids),
             AccountToken.purpose == purpose,
             AccountToken.used_at.is_(None),
         )
@@ -52,7 +52,7 @@ async def issue_link(
     db: AsyncSession, user: User, purpose: str, *, email: str | None = None
 ) -> tuple[str, AccountToken]:
     """A new link token for ``purpose`` (older ones of the same purpose stop working)."""
-    await _retire(db, user.id, purpose)
+    await _retire(db, [user.id], purpose)
     token = new_token()
     row = AccountToken(
         user_id=user.id,
@@ -84,7 +84,7 @@ async def find_link(db: AsyncSession, token: str, purposes: tuple[str, ...]) -> 
 
 
 async def issue_code(db: AsyncSession, user: User, purpose: str = "sudo_code") -> str:
-    await _retire(db, user.id, purpose)
+    await _retire(db, [user.id], purpose)
     code = new_numeric_code()
     row_id = str(uuid4())  # salts the hash, so equal codes for different people never collide
     db.add(
@@ -155,4 +155,8 @@ async def pending_email_change(db: AsyncSession, user: User) -> str | None:
 
 
 async def cancel_email_change(db: AsyncSession, user: User) -> None:
-    await _retire(db, user.id, "email_change")
+    await _retire(db, [user.id], "email_change")
+
+
+async def cancel_email_changes(db: AsyncSession, user_ids: list[str]) -> None:
+    await _retire(db, user_ids, "email_change")

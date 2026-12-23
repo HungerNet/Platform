@@ -62,6 +62,8 @@ def ensure_can_modify_user(actor: User, target: User, *, access_change: bool = F
     """Authorization boundary for acting on an account.
 
     * Only superusers may modify superuser accounts (profile, MFA, status, roles, deletion).
+    * Nor may anyone modify an account with permissions they don't have themselves: with its
+      email address and a password reset they could take it over.
     * Non-superusers may not change their own roles (no self-elevation).
     """
     if is_superuser(actor):
@@ -70,6 +72,10 @@ def ensure_can_modify_user(actor: User, target: User, *, access_change: bool = F
         raise forbid("Only superusers can modify a superuser account")
     if access_change and target.id == actor.id:
         raise forbid("You cannot change your own roles")
+    if target.id != actor.id and ungrantable_nodes(
+        actor, PermissionService.held_permissions(target)
+    ):
+        raise forbid("You cannot modify an account with permissions you do not hold")
 
 
 def ensure_can_grant(actor: User, keys: list[str] | set[str]) -> None:
@@ -146,7 +152,10 @@ async def load_target(db: AsyncSession, user_id: str) -> User:
     user = await db.scalar(
         select(User)
         .where(User.id == user_id)
-        .options(selectinload(User.roles).selectinload(Role.permissions))
+        .options(
+            selectinload(User.roles).selectinload(Role.permissions),
+            selectinload(User.permissions),
+        )
     )
     if user is None:
         raise HTTPException(status_code=404, detail="User not found")

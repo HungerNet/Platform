@@ -10,14 +10,14 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints.auth.common import _require_trusted_auth_origin
 from app.core.deps import get_db
 from app.core.security import hash_password
-from app.db.models import AccountToken, AuditEvent, User
+from app.db.models import AccountToken, AuditEvent, Identity, Passkey, User
 from app.schemas.auth import (
     EmailConfirmedResponse,
     EmailTokenRequest,
@@ -25,7 +25,7 @@ from app.schemas.auth import (
     PasswordResetCheckResponse,
     PasswordResetRequest,
 )
-from app.services import account_tokens, notifications, throttle
+from app.services import account_tokens, mfa_service, notifications, throttle
 from app.services.auth_service import AuthService
 from app.services.email import mask_email, verified_address
 
@@ -90,7 +90,9 @@ async def reset_password(
 ) -> dict[str, bool]:
     """Set a new password with an emailed link and sign the account out everywhere.
 
-    Two-factor stays on: the next sign-in still asks for a code (or a recovery code).
+    Two-factor stays on: the next sign-in still asks for a code (or a recovery code). Not if the
+    address was never confirmed: then whoever signed up with it may be somebody else, and
+    nothing they could sign in with is kept.
     """
     _require_trusted_auth_origin(request)
     row, user = await _redeem(db, payload.token, ("password_reset",))
@@ -100,6 +102,9 @@ async def reset_password(
     user.password_hash = hash_password(payload.password)
     if user.email_verified_at is None:
         user.email_verified_at = now
+        await mfa_service.disable_mfa(db, user)
+        await db.execute(delete(Passkey).where(Passkey.user_id == user.id))
+        await db.execute(delete(Identity).where(Identity.user_id == user.id))
     await AuthService.revoke_sessions(db, [user.id])
     db.add(
         AuditEvent(

@@ -124,7 +124,16 @@ async def verify_second_factor(
     code: str | None = None,
     recovery_code: str | None = None,
 ) -> SecondFactor | None:
-    """Which factor ``user`` proved, if any. A used recovery code is spent."""
+    """Which factor ``user`` proved, if any. A used recovery code is spent.
+
+    One check at a time per account, until the caller commits: the same code sent several times
+    at once must not work more than once.
+    """
+    await db.refresh(
+        user,
+        attribute_names=["totp_secret", "totp_secret_hash", "totp_last_step"],
+        with_for_update=True,
+    )
     if code and check_totp(user, code):
         return "totp"
     if recovery_code and await use_recovery_code(db, user, recovery_code):

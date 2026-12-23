@@ -100,16 +100,21 @@ class Entry:
 
 
 def _values(server_id: str, board: Board, span: Period | None) -> Select[Any]:
-    """Everyone on ``board`` with their value. Nobody is ranked for having none."""
+    """Everyone on ``board`` with their value. Nobody is ranked for having none, or hidden."""
+    shown = MinecraftPlayer.hidden.is_(False)
     if span is None:
         column = getattr(MinecraftStats, board.column)
-        return select(MinecraftStats.player_uuid, column.label("value")).where(
-            MinecraftStats.server_id == server_id, column > 0
+        return (
+            select(MinecraftStats.player_uuid, column.label("value"))
+            .join(MinecraftPlayer, MinecraftPlayer.uuid == MinecraftStats.player_uuid)
+            .where(MinecraftStats.server_id == server_id, column > 0, shown)
         )
     total = func.sum(getattr(MinecraftDay, board.column))
     return (
         select(MinecraftDay.player_uuid, total.label("value"))
+        .join(MinecraftPlayer, MinecraftPlayer.uuid == MinecraftDay.player_uuid)
         .where(
+            shown,
             MinecraftDay.server_id == server_id,
             MinecraftDay.day >= span.start,
             MinecraftDay.day <= span.end,
@@ -151,7 +156,9 @@ async def rank(db: AsyncSession, row: MinecraftStats, board: Board) -> int | Non
     ahead = await db.scalar(
         select(func.count())
         .select_from(MinecraftStats)
+        .join(MinecraftPlayer, MinecraftPlayer.uuid == MinecraftStats.player_uuid)
         .where(
+            MinecraftPlayer.hidden.is_(False),
             MinecraftStats.server_id == row.server_id,
             getattr(MinecraftStats, board.column) > value,
         )

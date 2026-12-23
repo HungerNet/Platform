@@ -6,6 +6,8 @@ Runs on every API start (idempotent). The superuser is the canonical top-level a
 * shown as ``SUPERUSER_DISPLAYNAME``,
 * created with ``SUPERUSER_PASSWORD`` only when the account does not exist yet.
 
+An account that has the name but isn't a superuser is never made one: it could be anybody's.
+
 An existing superuser's password is never overwritten at startup; use
 ``python -m app.cli setup-superuser`` to rotate the password and issue a TOTP seed. A newly
 created superuser has no authenticator yet, so the first sign-in walks through the normal
@@ -24,10 +26,14 @@ from sqlalchemy.orm import selectinload
 from app.core.config import settings
 from app.core.security import hash_password, validate_password
 from app.db.models import AuditEvent, User
-from app.services.permission_service import PermissionService
-from app.services.username_service import USERNAME_PATTERN
+from app.services.permission_service import PermissionService, is_superuser
+from app.services.username_service import USERNAME_PATTERN, superuser_username
 
 logger = logging.getLogger("hungernet.api")
+
+
+class UsernameTakenError(ValueError):
+    """``SUPERUSER_USERNAME`` belongs to an account that isn't a superuser."""
 
 
 @dataclass(frozen=True)
@@ -38,7 +44,7 @@ class SuperuserConfig:
 
 
 def superuser_config() -> SuperuserConfig:
-    username = (settings.superuser_username or "").strip().lower()
+    username = superuser_username()
     if not USERNAME_PATTERN.fullmatch(username):
         raise ValueError(
             "SUPERUSER_USERNAME must be 1-64 lowercase letters, numbers, or underscores"
@@ -56,7 +62,8 @@ async def ensure_superuser(db: AsyncSession, config: SuperuserConfig) -> tuple[U
     """Create the superuser if missing and ensure it holds the superuser role.
 
     Returns ``(user, created)``. ``user`` is ``None`` when the account does not exist and no
-    password is configured (nothing can be created safely).
+    password is configured (nothing can be created safely). Raises ``UsernameTakenError`` if
+    somebody else has the name.
     """
     _, superuser_role = await PermissionService.seed_system_roles(db)
     user = await db.scalar(
@@ -85,6 +92,11 @@ async def ensure_superuser(db: AsyncSession, config: SuperuserConfig) -> tuple[U
             )
         )
         created = True
+    elif not is_superuser(user):
+        raise UsernameTakenError(
+            f"@{config.username} exists and is not a superuser. Rename that account, or choose "
+            "another SUPERUSER_USERNAME"
+        )
     user.is_superuser = True
     user.is_active = True
     user.display_name = config.display_name
@@ -108,5 +120,7 @@ async def run_startup_bootstrap(session_factory) -> None:
             )
         elif created:
             logger.info("superuser_created", extra={"username": config.username})
+    except UsernameTakenError as error:
+        logger.error("superuser_bootstrap_skipped", extra={"reason": str(error)})
     except Exception:  # noqa: BLE001 - never block API startup; health checks report DB issues
         logger.exception("superuser_bootstrap_failed")

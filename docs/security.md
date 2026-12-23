@@ -38,6 +38,7 @@ The account limit (`backend/app/services/throttle.py`) stops guessing spread ove
 ## Links, codes and tokens
 
 - Password reset links last 60 minutes, address confirmations 48 hours and emailed codes 10 minutes with 5 tries. All work once and are stored as hashes. Links carry the token after `#`, so it stays out of server logs.
+- Signing out everywhere, which a password reset does too, cancels a change of address that wasn't confirmed yet. A reset that confirms the address for the first time also removes every passkey, authenticator and linked provider.
 - Passkeys are tied to `hungernet.dev`, so a look-alike site can't use them, and each sign-in answers a challenge that works once ([authentication.md](authentication.md#passkeys)).
 - Codes for linking a Minecraft player last 10 minutes and work once. A Minecraft server's token is stored as a hash, can be replaced in Admin, and gives access to that server's players only. The Discord bot has a token of its own that only reads the leaderboards and which Discord accounts have linked a player.
 - An authenticator code works once. Two-factor comes with 10 single-use recovery codes.

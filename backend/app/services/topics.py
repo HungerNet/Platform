@@ -52,6 +52,7 @@ KIND_TOPICS = {
     "follower": "followers",
     "listing": "listing",
     "transfer": "offers",
+    "maintainer": "offers",
     "team": "teams",
     "badge": "badges",
     "minecraft": "minecraft",

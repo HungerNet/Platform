@@ -132,7 +132,9 @@ async def latest(
         select(MinecraftMilestone, MinecraftPlayer)
         .join(MinecraftPlayer, MinecraftPlayer.uuid == MinecraftMilestone.player_uuid)
         .where(
-            MinecraftMilestone.server_id == server_id, MinecraftMilestone.reached_at.is_not(None)
+            MinecraftMilestone.server_id == server_id,
+            MinecraftMilestone.reached_at.is_not(None),
+            MinecraftPlayer.hidden.is_(False),
         )
         .order_by(MinecraftMilestone.reached_at.desc(), MinecraftMilestone.value.desc())
         .limit(limit)

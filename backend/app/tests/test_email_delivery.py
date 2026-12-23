@@ -154,6 +154,25 @@ async def test_suppressed_and_flooded_addresses_get_nothing(db) -> None:
 
 
 @pytest.mark.asyncio
+async def test_other_mail_never_holds_back_security_mail(db) -> None:
+    await set_up_email(db)
+    user = await _member(db)
+    (await get_settings(db, for_update=True)).recipient_hourly_limit = 2
+    await db.commit()
+    assert [(await _queue(db)).status for _ in range(3)] == ["queued", "queued", "cancelled"]
+    for _ in range(3):
+        await notifications.send_sudo_code(db, user)
+        await db.commit()
+    codes = await db.scalars(
+        select(EmailMessage.status)
+        .where(EmailMessage.category == "security")
+        .order_by(EmailMessage.created_at)
+    )
+    # Security mail has the same limit, of its own.
+    assert list(codes) == ["queued", "queued", "cancelled"]
+
+
+@pytest.mark.asyncio
 async def test_nothing_is_queued_twice_or_while_email_is_off(db) -> None:
     assert not await email_available(db)
     assert await _queue(db) is None

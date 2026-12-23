@@ -19,6 +19,7 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { canCreateProjects, formatDate } from "../lib";
 import { LISTING_LABELS, LISTING_TONES, STATE_LABELS, STATE_TONES } from "./editor/labels";
+import { Invitations } from "./Invitations";
 import { OwnershipOffers } from "./Transfers";
 
 type Filter = "all" | "live" | "drafts" | "archived";
@@ -89,6 +90,7 @@ export function MyProjects() {
         }
       />
       <OwnershipOffers onAccepted={() => void list.reload()} />
+      <Invitations to="project" onAccepted={() => void list.reload()} />
       {list.error ? (
         <ErrorState bordered error={list.error} onRetry={() => void list.reload()} />
       ) : projects && projects.length === 0 ? (

@@ -6,7 +6,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.security import hash_password, verify_password
 from app.db.models import User
-from app.services.bootstrap import SuperuserConfig, ensure_superuser
+from app.services.bootstrap import SuperuserConfig, UsernameTakenError, ensure_superuser
 from app.services.permission_service import PERMISSION_REGISTRY, PermissionService
 
 PASSWORD = "cobalt river lantern! 82"
@@ -39,6 +39,19 @@ async def test_superuser_is_created_once_and_never_overwritten(db) -> None:
     assert not created_again
     assert again.id == user.id and again.display_name == "HungerNet HQ"
     assert verify_password("a different pass phrase!", again.password_hash)
+
+
+@pytest.mark.asyncio
+async def test_somebody_elses_account_is_never_made_the_superuser(db) -> None:
+    db.add(User(username="hungernet", display_name="Somebody"))
+    await db.commit()
+    with pytest.raises(UsernameTakenError):
+        await ensure_superuser(
+            db, SuperuserConfig(username="hungernet", display_name="HungerNet", password=PASSWORD)
+        )
+    await db.rollback()
+    somebody = await db.scalar(select(User).where(User.username == "hungernet"))
+    assert not somebody.is_superuser and somebody.display_name == "Somebody"
 
 
 @pytest.mark.asyncio

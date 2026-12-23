@@ -23,7 +23,9 @@ Owners and maintainers (any account creates; membership to edit)
   POST   /projects/{id}/listing     personal | official (owner; ``requested`` w/o official)
   POST   /projects/{id}/media/{kind}   upload icon or banner (raw image body)
   DELETE /projects/{id}/media/{kind}
-  POST   /projects/{id}/members     add a maintainer (owner only; any number)
+  POST   /projects/{id}/members     invite a maintainer (owner only; any number). They join by
+                                    accepting: invitations.py
+  DELETE /projects/{id}/invitations/{username}  take that back
   (ownership offers between users: ``project_transfers.py``)
   DELETE /projects/{id}/members/{username}
   DELETE /projects/{id}             delete (owner)
@@ -66,7 +68,7 @@ from app.schemas.project import (
     ProjectWriteRequest,
     TaxonomyResponse,
 )
-from app.services import inbox
+from app.services import inbox, invitations
 from app.services.media_service import delete_image, read_upload, write_image
 from app.services.project_service import (
     MAX_OWNED_PROJECTS,
@@ -393,15 +395,16 @@ async def remove_project_media(
     response_model=ProjectDetailResponse,
     dependencies=mutation,
 )
-async def add_project_member(
+async def invite_project_member(
     project_id: str,
     payload: ProjectMemberRequest,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ProjectDetailResponse:
-    user = Viewer.of(user)  # type: ignore[assignment]
+    viewer = Viewer.of(user)
+    assert viewer is not None
     project = await load_project(db, project_id)
-    ensure_owner(project, user)
+    ensure_owner(project, viewer)
     if payload.role != "maintainer":
         raise HTTPException(
             status_code=422, detail="Offer ownership with POST /projects/{id}/transfer"
@@ -413,11 +416,40 @@ async def add_project_member(
         raise HTTPException(status_code=404, detail="No active account has that username")
     if any(existing.user_id == member.id for existing in project.members):
         raise HTTPException(status_code=409, detail="That person is already a member")
-    project.members.append(ProjectMember(user_id=member.id, role="maintainer"))
-    _audit(db, user, "project.member_added", project, f"Added @{member.username} as maintainer")
+    await invitations.invite(db, project, member, by=user, role="maintainer")
+    _audit(db, viewer, "project.member_invited", project, f"Invited @{member.username}")
     await db.commit()
     return to_detail(
-        await load_project(db, project.id), user, await collection_keys(db, project.id)
+        await load_project(db, project.id), viewer, await collection_keys(db, project.id)
+    )
+
+
+@router.delete(
+    "/projects/{project_id}/invitations/{username}",
+    response_model=ProjectDetailResponse,
+    dependencies=mutation,
+)
+async def withdraw_project_invitation(
+    project_id: str,
+    username: str,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    viewer = Viewer.of(user)
+    assert viewer is not None
+    project = await load_project(db, project_id)
+    ensure_owner(project, viewer)
+    project.invitations.remove(invitations.find(project, username))
+    _audit(
+        db,
+        viewer,
+        "project.invitation_withdrawn",
+        project,
+        f"No longer invites @{username.lower()}",
+    )
+    await db.commit()
+    return to_detail(
+        await load_project(db, project.id), viewer, await collection_keys(db, project.id)
     )
 
 

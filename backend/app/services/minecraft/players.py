@@ -44,6 +44,9 @@ _CODE_PURPOSE = "minecraft-link"
 _TOKEN_PREFIX = "hnmc_"
 _BOT_TOKEN_PREFIX = "hnmb_"
 _DAY = 24 * 3600
+# A server is asked for a player's statistics this long. It may not have any.
+_RESEND_FOR = timedelta(days=7)
+_RESEND_AT_ONCE = 100
 
 
 # Servers and tokens --------------------------------------------------------------------------
@@ -140,8 +143,13 @@ async def record(
     )
     known = {
         player.uuid: player
+        # Locked, so that nobody is hidden while their statistics are being stored.
         for player in await db.scalars(
-            select(MinecraftPlayer).where(MinecraftPlayer.uuid.in_(by_uuid))
+            select(MinecraftPlayer)
+            .where(MinecraftPlayer.uuid.in_(by_uuid))
+            .order_by(MinecraftPlayer.uuid)
+            .with_for_update(of=MinecraftPlayer)
+            .execution_options(populate_existing=True)
         )
     }
     stats = {
@@ -252,10 +260,33 @@ def board_url(server: MinecraftServer, board: str, period: str) -> str | None:
 
 async def set_hidden(db: AsyncSession, player: MinecraftPlayer, hidden: bool) -> None:
     """Hiding erases the player's statistics; the mod sends them again once they're back."""
+    await db.refresh(player, attribute_names=["hidden"], with_for_update=True)
+    if player.hidden != hidden:
+        player.shown_at = None if hidden else datetime.now(UTC)
     player.hidden = hidden
     if hidden:
         for model in (MinecraftStats, MinecraftDay, MinecraftMilestone, MinecraftWin):
             await db.execute(delete(model).where(model.player_uuid == player.uuid))
+
+
+async def to_resend(db: AsyncSession, server: MinecraftServer) -> list[str]:
+    """Players who were hidden and aren't anymore, whose statistics ``server`` still has to send."""
+    rows = await db.scalars(
+        select(MinecraftPlayer.uuid)
+        .where(
+            MinecraftPlayer.hidden.is_(False),
+            MinecraftPlayer.shown_at > datetime.now(UTC) - _RESEND_FOR,
+            ~select(MinecraftStats.player_uuid)
+            .where(
+                MinecraftStats.server_id == server.id,
+                MinecraftStats.player_uuid == MinecraftPlayer.uuid,
+            )
+            .exists(),
+        )
+        .order_by(MinecraftPlayer.shown_at.desc())
+        .limit(_RESEND_AT_ONCE)
+    )
+    return list(rows)
 
 
 # Linking -------------------------------------------------------------------------------------

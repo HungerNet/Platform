@@ -277,11 +277,18 @@ async def queue_email(
             message.status = "suppressed"
             message.last_error = "Address is on the suppression list"
         else:
+            # Security mail has an allowance of its own, per account: nobody else's mail to
+            # the address, however much, can hold back somebody's password reset.
+            counted = (
+                (EmailMessage.user_id == user.id, EmailMessage.category == "security")
+                if user is not None and category == "security"
+                else (EmailMessage.to_address == address,)
+            )
             recent = await db.scalar(
                 select(func.count())
                 .select_from(EmailMessage)
                 .where(
-                    EmailMessage.to_address == address,
+                    *counted,
                     EmailMessage.created_at > _now() - timedelta(hours=1),
                     EmailMessage.status.in_(("queued", "sending", "sent")),
                 )

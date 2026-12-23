@@ -20,6 +20,7 @@ from app.schemas.public import UserReportRequest
 from app.schemas.team import TeamMemberRequest, TeamWriteRequest
 from app.schemas.user import UserUpdateRequest
 from app.services import badges
+from app.tests.helpers import accept_invitations
 from app.tests.test_project_community import _published
 from app.tests.test_projects import _people
 
@@ -130,7 +131,8 @@ async def test_follow_and_feed(db) -> None:
     project = await _published(db, trusted, "Feed thing")
     await create_release(project.id, ReleaseWriteRequest(version="1.0.0"), trusted, db)
     await teams.create_team(TeamWriteRequest(name="Makers"), trusted, db)
-    await teams.add_team_member("makers", TeamMemberRequest(username="newcomer"), trusted, db)
+    await teams.invite_team_member("makers", TeamMemberRequest(username="newcomer"), trusted, db)
+    await accept_invitations(db, newcomer)
     await add_star(project.id, trusted, db)
 
     feed = await public.following_feed(30, member, db)

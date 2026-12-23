@@ -95,6 +95,8 @@ class MinecraftPlayer(Base):
     edition: Mapped[str] = mapped_column(String(8), default="java", nullable=False)
     # Hidden players have no statistics here and show up nowhere public.
     hidden: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # When they stopped being hidden: the servers are asked for their statistics again.
+    shown_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # The skin's id on textures.minecraft.net, looked up now and then.
     skin: Mapped[str | None] = mapped_column(String(80), nullable=True)
     skin_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

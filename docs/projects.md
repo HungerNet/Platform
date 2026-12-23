@@ -39,7 +39,7 @@ Slugs stay globally unique, so a project keeps its slug when its listing changes
 
 | Feature | How it works |
 | --- | --- |
-| **Teams** | `teams` + `team_members` (one `owner`, `admin`s, `member`s). A project can belong to one team (`projects.team_id`): members edit it, owners/admins manage it like its owner. Personal team projects live at `/team/<team>/<slug>`. Pages: `/team/<slug>`, `/team/<slug>/settings`, `/me/teams`. Up to 10 owned teams and 100 members each. Deleting a team keeps its projects with their own owners. |
+| **Teams** | `teams` + `team_members` (one `owner`, `admin`s, `member`s). A project can belong to one team (`projects.team_id`): members edit it, owners/admins manage it like its owner. Personal team projects live at `/team/<team>/<slug>`. Pages: `/team/<slug>`, `/team/<slug>/settings`, `/me/teams`. People join by [accepting an invitation](#people). Up to 10 owned teams and 100 members each. Deleting a team keeps its projects with their own owners. |
 | **Stars** | `project_stars`; `projects.star_count` is kept in sync (without touching `updated_at`). Directory sort "Most starred"; profiles list what a person starred. |
 | **Pins** | `project_pins`: up to 6 projects you own or maintain, shown first on your profile (`/me/projects` → pin icon). |
 | **Gallery** | `project_images` (ordered, captioned, up to 24), uploaded like icons; editor Media tab, project page Gallery tab with a lightbox. Files are deleted with the image or the project. |
@@ -91,7 +91,11 @@ Summaries (`release_digest.py`) wait in `release_digest_items` and go out at 08:
 
 ## People
 
-One **owner** and any number of **maintainers** (`project_members`). Maintainers edit everything except people and deletion. Only the owner (or a moderator) adds/removes maintainers or deletes the project.
+One **owner** and any number of **maintainers** (`project_members`). Maintainers edit everything except people and deletion. Only the owner (or a moderator) invites and removes maintainers or deletes the project.
+
+**Invitations.** Nobody is put on a project or in a team without agreeing to it. The owner (for a team also its admins) invites a username; the person finds it under **Your projects** or **Your teams** and accepts or declines. Until then nothing changes, and only the people who can invite see it. An invitation can be withdrawn and lapses after 14 days (table `invitations`). Endpoints: `GET /invitations`, `POST /invitations/{id}/accept|decline`, `DELETE /teams/{slug}/invitations/{username}`, `DELETE /projects/{id}/invitations/{username}`.
+
+So that nobody can be flooded, inviting people and offering them projects needs a confirmed email address (while the platform can send email) and is limited: 30 people an hour, the same person 3 times a week. Somebody gets at most 10 emails an hour about it; more only show in the bell (`services/invitations.py`).
 
 **Ownership transfer** needs no moderator. The owner offers the project to a username (editor → People → Transfer ownership; requires [Sudo Mode](sudo-mode.md)), optionally with a message. The recipient sees it under **Your projects → Ownership offers** and accepts or declines; nothing changes until they accept. On acceptance they become the owner and the previous owner stays on as a maintainer (and can leave). One open offer per project: a new one replaces it, the owner can withdraw it, and it lapses after 14 days. An offer is void if the project changed hands meanwhile, and the usual limit on owned projects applies to the recipient. Moderators can still reassign ownership directly (Admin → Projects), which cancels any open offer. Endpoints: `POST`/`DELETE /projects/{id}/transfer`, `GET /project-transfers`, `POST /project-transfers/{id}/accept|decline` (table `project_transfers`).
 
@@ -131,7 +135,7 @@ Signed in (mutations need CSRF):
 | `POST /projects/{id}/state {state}` | owner, maintainer, moderator |
 | `POST /projects/{id}/listing {listing: personal\|official}` | owner, moderator; `official` becomes `requested` without `projects.official`, and is refused without `projects.submit` either |
 | `POST` / `DELETE /projects/{id}/media/{icon\|banner}` | owner, maintainer, moderator |
-| `POST /projects/{id}/members {username}` · `DELETE /projects/{id}/members/{username}` | owner, moderator (a maintainer may remove themselves) |
+| `POST /projects/{id}/members {username}` (invites) · `DELETE /projects/{id}/members/{username}` | owner, moderator (a maintainer may remove themselves) |
 | `DELETE /projects/{id}` | owner, moderator |
 
 Admin (`/admin`, `admin.access` + `admin.projects.manage`): `GET /projects?state&listing&q`, `POST /projects/{id}/state`, `POST /projects/{id}/listing` (approve: `official`, decline: `personal`), `POST /projects/{id}/owner` (sudo), `DELETE /projects/{id}` (sudo), collections CRUD and `PUT /collections/{key}/projects` (order), `…/project-taxonomy/{tags|creators|statuses}`.

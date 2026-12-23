@@ -244,7 +244,10 @@ async def assign_role(
     user = await db.scalar(
         select(User)
         .where(User.id == user_id)
-        .options(selectinload(User.roles).selectinload(Role.permissions))
+        .options(
+            selectinload(User.roles).selectinload(Role.permissions),
+            selectinload(User.permissions),
+        )
     )
     role = await find_role(db, role_id)
     if user is None or role is None:
@@ -286,7 +289,10 @@ async def revoke_role(
     user = await db.scalar(
         select(User)
         .where(User.id == user_id)
-        .options(selectinload(User.roles).selectinload(Role.permissions))
+        .options(
+            selectinload(User.roles).selectinload(Role.permissions),
+            selectinload(User.permissions),
+        )
     )
     role = await find_role(db, role_id)
     if user is None or role is None:

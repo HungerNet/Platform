@@ -1,13 +1,20 @@
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from app.core.config import settings
 from app.db import models  # noqa: F401
 from app.db.base import Base
 from app.db.models import User
 from app.schemas.auth import RegisterRequest
 from app.services.auth_service import AuthService
-from app.services.username_service import generate_username, slugify_username, unique_username
+from app.services.username_service import (
+    ensure_can_rename,
+    generate_username,
+    slugify_username,
+    unique_username,
+)
 
 PASSWORD = "cobalt river lantern! 82"
 
@@ -128,3 +135,15 @@ async def test_every_new_account_records_the_terms_it_accepted() -> None:
             assert user.terms_version == TERMS_VERSION
             assert user.terms_accepted_at is not None
     await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_the_superusers_name_is_reserved(db, monkeypatch) -> None:
+    monkeypatch.setattr(settings, "superuser_username", "Boss")
+    assert await unique_username(db, "boss") == "boss2"
+    assert await unique_username(db, "boss", reserved=True) == "boss"
+    root = User(username="boss", display_name="Boss", is_superuser=True)
+    with pytest.raises(HTTPException) as error:
+        ensure_can_rename(root)
+    assert error.value.status_code == 409
+    ensure_can_rename(User(username="other", display_name="Other", is_superuser=True))

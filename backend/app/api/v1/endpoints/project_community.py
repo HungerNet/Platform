@@ -368,6 +368,12 @@ def _release_source(project: Project) -> ReleaseSourceResponse:
     )
 
 
+async def _count_import(project: Project) -> None:
+    """429 when the project was imported too often: each time asks GitHub or Modrinth."""
+    if not await throttle.allow("release-import", project.id, limit=6, window_seconds=600):
+        raise throttle.too_many_attempts(await throttle.retry_after("release-import", project.id))
+
+
 @router.get("/projects/{project_id}/releases/source", response_model=ReleaseSourceResponse)
 async def get_release_source(
     project_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
@@ -406,6 +412,7 @@ async def set_release_source(
         name = release_import.SOURCE_NAMES[source]
         raise HTTPException(status_code=422, detail=f"Add a {name} link to the project first")
     if source:
+        await _count_import(project)
         await db.execute(
             delete(ProjectRelease).where(
                 ProjectRelease.project_id == project.id,
@@ -445,8 +452,7 @@ async def import_releases_now(
     ensure_can_edit(project, viewer)
     if project.release_source is None:
         raise HTTPException(status_code=409, detail="Choose where to import releases from first")
-    if not await throttle.allow("release-import", project.id, limit=6, window_seconds=600):
-        raise throttle.too_many_attempts(await throttle.retry_after("release-import", project.id))
+    await _count_import(project)
     await release_import.import_releases(db, project)
     return _release_source(project)
 

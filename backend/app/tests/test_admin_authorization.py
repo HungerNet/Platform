@@ -257,6 +257,34 @@ async def test_v4_superuser_accounts_are_protected_from_delegated_admins(
 
 
 @pytest.mark.asyncio
+async def test_staff_cannot_change_colleagues_with_more_rights(db: AsyncSession) -> None:
+    admin, _, member, _ = await _setup(db, "admin.users.update", "admin.roles.manage")
+    rows = await PermissionService.ensure_permission_rows(db)
+    above = Role(
+        key="above", name="Above", permissions=[r for r in rows if r.key == "admin.roles.create"]
+    )
+    plain = Role(key="plain", name="Plain")
+    colleague = User(username="colleague", display_name="Colleague", roles=[above])
+    suspended = User(username="away", display_name="Away", roles=[above], is_active=False)
+    db.add_all([above, plain, colleague, suspended])
+    await db.commit()
+
+    for target in (colleague.id, suspended.id):
+        for attempt in (
+            update_user(target, AdminUserUpdateRequest(email="x@example.test"), admin, db),
+            update_user(target, AdminUserUpdateRequest(totp_enabled=False), admin, db),
+            update_user_status(target, UserStatusUpdateRequest(active=True), admin, db),
+            assign_role(target, plain.id, None, admin, db),
+            delete_user(target, admin, db),
+        ):
+            with pytest.raises(HTTPException) as error:
+                await attempt
+            _forbidden(error)
+    # Somebody with no more than the actor's own rights can still be edited.
+    await update_user(member.id, AdminUserUpdateRequest(display_name="Edited"), admin, db)
+
+
+@pytest.mark.asyncio
 async def test_superusers_keep_full_powers(db: AsyncSession) -> None:
     _, root, member, superuser_role = await _setup(db)
     await assign_role(member.id, superuser_role.key, None, root, db)

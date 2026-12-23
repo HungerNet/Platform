@@ -269,6 +269,31 @@ export interface ProjectDetail extends ProjectSummary {
   created_at: string | null;
   /** The owner's open offer to hand the project to someone (owner and moderators only). */
   pending_transfer?: ProjectTransfer | null;
+  /** People asked to maintain it who haven't answered (owner and moderators only). */
+  invitations?: PendingInvitation[];
+}
+
+/** Someone who was invited to a team or project and hasn't answered yet. */
+export interface PendingInvitation {
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  role: string;
+  expires_at: string;
+}
+
+/**
+ * An open invitation you got (`GET /invitations`), to a team or a project. Nothing changes
+ * until you accept; it lapses at `expires_at`.
+ */
+export interface Invitation {
+  id: string;
+  team: TeamRef | null;
+  project: ProjectTransfer["project"] | null;
+  role: string;
+  invited_by: Omit<ProjectPerson, "role"> | null;
+  created_at: string;
+  expires_at: string;
 }
 
 /**
@@ -421,6 +446,8 @@ export interface Team {
   created_at: string;
   members: TeamPerson[];
   viewer_role: TeamRole | "moderator" | null;
+  /** People who haven't answered yet (owner and admins only). */
+  invitations?: PendingInvitation[];
 }
 
 export type ReportReason = "spam" | "malware" | "copyright" | "inappropriate" | "impersonation" | "other";
