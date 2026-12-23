@@ -37,7 +37,7 @@ class Notification(Base):
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
-    # What it's about (``release``, ``transfer``, ``team``, ``minecraft``): picks the icon.
+    # What it's about (``release``, ``transfer``, ``badge``, ...): picks the icon.
     kind: Mapped[str] = mapped_column(String(24), nullable=False)
     title: Mapped[str] = mapped_column(String(200), nullable=False)
     body: Mapped[str | None] = mapped_column(String(500), nullable=True)

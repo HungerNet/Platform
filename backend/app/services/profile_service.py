@@ -1,4 +1,4 @@
-"""Public profile extras: badges, stats and the activity feed.
+"""Public profile extras: stats and the activity feed (badges are in ``badges.py``).
 
 Everything here only counts what the public can see: ``published`` projects that are not
 taken down. Privacy switches are respected (``show_starred``, ``show_teams``).
@@ -30,7 +30,6 @@ from app.db.models import (
 from app.schemas.public import (
     ActivityItem,
     ActivityProject,
-    ProfileBadge,
     ProfilePerson,
     ProfilePlayer,
     ProfileStats,
@@ -38,10 +37,7 @@ from app.schemas.public import (
 )
 from app.services.minecraft import milestones, winners
 from app.services.minecraft.players import page_url
-from app.services.permission_service import PermissionService, is_superuser
 
-# The first accounts ever created get the "Early member" badge.
-EARLY_MEMBERS = 100
 ACTIVITY_LIMIT = 50
 
 
@@ -67,45 +63,6 @@ def person(user: User) -> ProfilePerson:
 
 def _public_project():
     return (Project.state == "published") & Project.taken_down_at.is_(None)
-
-
-async def badges(db: AsyncSession, user: User) -> list[ProfileBadge]:
-    """Earned, never assigned by hand (roles cover that)."""
-    result: list[ProfileBadge] = []
-    if is_superuser(user) or "admin.access" in PermissionService.effective_permissions(user):
-        result.append(
-            ProfileBadge(
-                key="staff",
-                label="HungerNet staff",
-                description="Helps run HungerNet.",
-            )
-        )
-    official = await db.scalar(
-        select(func.count())
-        .select_from(Project)
-        .join(ProjectMember, ProjectMember.project_id == Project.id)
-        .where(ProjectMember.user_id == user.id, _public_project(), Project.listing == "official")
-    )
-    if official:
-        result.append(
-            ProfileBadge(
-                key="official_creator",
-                label="Official creator",
-                description="Works on a project in the official HungerNet directory.",
-            )
-        )
-    earlier = await db.scalar(
-        select(func.count()).select_from(User).where(User.created_at < user.created_at)
-    )
-    if (earlier or 0) < EARLY_MEMBERS:
-        result.append(
-            ProfileBadge(
-                key="early_member",
-                label="Early member",
-                description=f"One of the first {EARLY_MEMBERS} HungerNet accounts.",
-            )
-        )
-    return result
 
 
 async def stats(db: AsyncSession, user: User) -> ProfileStats:

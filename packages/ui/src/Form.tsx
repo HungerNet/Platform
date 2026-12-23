@@ -4,7 +4,9 @@ import {
   cloneElement,
   forwardRef,
   isValidElement,
+  useEffect,
   useId,
+  useState,
   type InputHTMLAttributes,
   type ReactElement,
   type ReactNode,
@@ -107,6 +109,82 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<H
     return <textarea ref={ref} className={cx("hn-textarea", className)} {...props} />;
   },
 );
+
+/* ── Colour ───────────────────────────────────────────────────────────────────────── */
+
+export const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+const SWATCHES = [
+  "#f97316",
+  "#ef4444",
+  "#ec4899",
+  "#a855f7",
+  "#6366f1",
+  "#3b82f6",
+  "#06b6d4",
+  "#10b981",
+  "#84cc16",
+  "#eab308",
+  "#71717a",
+  "#18181b",
+];
+
+export interface ColorFieldProps {
+  label: string;
+  /** `#rrggbb`. */
+  value: string;
+  onChange: (value: string) => void;
+  /** Also offer the browser's own colour picker. */
+  picker?: boolean;
+}
+
+/** A colour: typed as hex, or picked from the presets. */
+export function ColorField({ label, value, onChange, picker }: ColorFieldProps) {
+  const [text, setText] = useState(value.toUpperCase());
+  useEffect(() => setText(value.toUpperCase()), [value]);
+  return (
+    <div className="hn-stack" style={{ gap: "var(--space-2)" }}>
+      <Field label={label} error={HEX_COLOR.test(text) ? undefined : "Use a six-digit hex colour, e.g. #3B82F6."}>
+        <Input
+          mono
+          value={text}
+          // Keeps a form from being sent with the last finished colour instead of the typed one.
+          pattern={HEX_COLOR.source}
+          autoComplete="off"
+          spellCheck={false}
+          icon={<span className="hn-swatch hn-swatch--inline" style={{ background: value }} />}
+          onChange={(event) => {
+            const next = `#${event.target.value.replace(/[#\s]/g, "").slice(0, 6)}`;
+            setText(next.toUpperCase());
+            if (HEX_COLOR.test(next)) onChange(next.toLowerCase());
+          }}
+        />
+      </Field>
+      <div className="hn-swatches" role="group" aria-label={`${label} presets`}>
+        {SWATCHES.map((swatch) => (
+          <button
+            key={swatch}
+            type="button"
+            className="hn-swatch"
+            style={{ background: swatch }}
+            aria-label={swatch}
+            aria-pressed={swatch === value.toLowerCase()}
+            onClick={() => onChange(swatch)}
+          />
+        ))}
+        {picker && (
+          <input
+            type="color"
+            className="hn-swatch hn-swatch--picker"
+            aria-label="Pick another colour"
+            title="Pick another colour"
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
 
 /* ── Select ───────────────────────────────────────────────────────────────────────── */
 

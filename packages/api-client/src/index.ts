@@ -1,5 +1,6 @@
 import type {
   ActivityItem,
+  BadgeDetails,
   DirectoryMeta,
   ProfilePerson,
   ProjectRelease,
@@ -482,6 +483,15 @@ export async function fetchProfileActivity(username: string, limit = 20, signal?
   const client = createApiClient({ credentials: "omit" });
   return client.get<ActivityItem[]>(
     `/public/users/${encodeURIComponent(username)}/activity${queryString({ limit: String(limit) })}`,
+    { signal },
+  );
+}
+
+/** A badge and, `limit` at a time, the people who have it. */
+export async function fetchBadge(key: string, offset = 0, limit = 50, signal?: AbortSignal) {
+  const client = createApiClient({ credentials: "omit" });
+  return client.get<BadgeDetails>(
+    `/public/badges/${encodeURIComponent(key)}${queryString({ offset: String(offset), limit: String(limit) })}`,
     { signal },
   );
 }

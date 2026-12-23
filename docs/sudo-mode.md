@@ -57,6 +57,7 @@ Cancelling rejects with `SudoCancelledError`.
 | Download your data · make new recovery codes · set a first password | `POST /users/me/export`, `POST /users/me/mfa/recovery-codes`, `POST /users/me/password/setup` |
 | Add / remove a passkey | `POST /auth/passkeys/options`, `POST /auth/passkeys`, `DELETE /auth/passkeys/{id}` |
 | Add, change or delete a Minecraft server · make or remove a token for its mod or the Discord bot | `/admin/minecraft/*` (changes) |
+| Make, change or delete a badge · give or take one | `/admin/badges/*` (changes) |
 | Transfer project ownership · delete any project (moderation) | `POST /admin/projects/{id}/owner`, `DELETE /admin/projects/{id}` |
 
 ## Limitations

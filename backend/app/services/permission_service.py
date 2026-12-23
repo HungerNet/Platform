@@ -29,6 +29,7 @@ PERMISSIONS: dict[str, str] = {
     "admin.errors.manage": "See and resolve errors from the API and the sites",
     "admin.backups.manage": "See backups and start one",
     "admin.minecraft.manage": "Manage Minecraft servers and the tokens their mods use",
+    "admin.badges.manage": "Make badges and choose who gets them",
     "admin.projects.manage": "Moderate every project, collections, and the project taxonomy",
     "projects.submit": (
         "Submit your projects to the official HungerNet directory (a moderator reviews them)"
@@ -45,6 +46,7 @@ PERMISSION_GROUPS: dict[str, list[str]] = {
     "Email": ["admin.email.read", "admin.email.manage", "admin.email.send"],
     "Operations": ["admin.errors.manage", "admin.backups.manage"],
     "Minecraft": ["admin.minecraft.manage"],
+    "Badges": ["admin.badges.manage"],
     "Projects": ["admin.projects.manage", "projects.submit", "projects.official"],
 }
 PERMISSION_REGISTRY = frozenset(PERMISSIONS)

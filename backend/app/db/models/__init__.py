@@ -2,6 +2,7 @@ from app.db.models.account_token import TOKEN_PURPOSES, AccountToken, RecoveryCo
 from app.db.models.app_grant import AppGrant
 from app.db.models.app_refresh_token import AppRefreshToken
 from app.db.models.audit import AuditEvent
+from app.db.models.badge import Badge, UserBadge
 from app.db.models.email import (
     DELIVERY_METHODS,
     EMAIL_CATEGORIES,
@@ -81,6 +82,7 @@ __all__ = [
     "RELEASE_SOURCES",
     "AccountToken",
     "BACKUP_STATUSES",
+    "Badge",
     "BackupRun",
     "DELIVERY_METHODS",
     "EMAIL_CATEGORIES",
@@ -112,6 +114,7 @@ __all__ = [
     "ProjectTransfer",
     "TEAM_ROLES",
     "USER_REPORT_REASONS",
+    "UserBadge",
     "UserFollow",
     "UserReport",
     "Team",

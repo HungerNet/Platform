@@ -19,7 +19,7 @@ from app.schemas.project import (
 from app.schemas.public import UserReportRequest
 from app.schemas.team import TeamMemberRequest, TeamWriteRequest
 from app.schemas.user import UserUpdateRequest
-from app.services import profile_service
+from app.services import badges
 from app.tests.test_project_community import _published
 from app.tests.test_projects import _people
 
@@ -176,7 +176,7 @@ async def test_profile_reports(db) -> None:
 
 @pytest.mark.asyncio
 async def test_early_member_badge_is_limited(db, monkeypatch) -> None:
-    monkeypatch.setattr(profile_service, "EARLY_MEMBERS", 1)
+    monkeypatch.setattr(badges, "EARLY_MEMBERS", 1)
     await _people(db)
     first = await public.public_profile("curator", db)
     later = await public.public_profile("member", db)

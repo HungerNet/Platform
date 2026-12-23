@@ -3,6 +3,7 @@
 Public
   GET  /public/users/{username}               profile: links, About, badges, stats
   GET  /public/users/{username}/activity      recent public activity (?limit=, max 50)
+  GET  /public/badges/{key}                   a badge and the people who have it
   GET  /public/sitemap                        pages worth listing in search engines
   GET  /public/users/{username}/followers     people following them · /following the reverse
 
@@ -24,6 +25,7 @@ from sqlalchemy.orm import selectinload
 
 from app.core.deps import get_current_user, get_db, require_csrf
 from app.db.models import User, UserFollow, UserReport
+from app.schemas.badge import BadgeDetailsResponse
 from app.schemas.public import (
     ActivityItem,
     FollowState,
@@ -34,7 +36,7 @@ from app.schemas.public import (
     UserReportRequest,
 )
 from app.schemas.user import ProfileGradient, ProfileLink
-from app.services import profile_service
+from app.services import badges, profile_service
 from app.services.permission_service import role_identifier
 from app.services.presence_service import presence_for
 
@@ -75,11 +77,31 @@ async def public_profile(
         readme=user.profile_readme,
         accent_color=user.accent_color,
         joined_at=user.created_at,
-        badges=await profile_service.badges(db, user),
+        badges=await badges.of_user(db, user.id),
         stats=await profile_service.stats(db, user),
         minecraft=await profile_service.minecraft_accounts(db, user),
         show_starred=user.show_starred,
         show_teams=user.show_teams,
+    )
+
+
+@router.get("/badges/{key}", response_model=BadgeDetailsResponse)
+async def badge_details(
+    key: str,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    db: AsyncSession = Depends(get_db),
+) -> BadgeDetailsResponse:
+    badge = await badges.load(db, key)
+    query = badges.holders(badge).where(
+        User.is_active.is_(True), User.profile_visibility == "public"
+    )
+    people = await db.scalars(query.offset(offset).limit(limit))
+    return BadgeDetailsResponse(
+        **badges.as_shown(badge).model_dump(),
+        automatic=key in badges.AUTOMATIC,
+        total=await badges.count(db, query),
+        holders=[profile_service.person(person) for person in people],
     )
 
 

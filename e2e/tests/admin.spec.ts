@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, ADMIN, API, mailTo, signIn, SUPERUSER, totp } from "./support";
+import { ACCOUNT, ADMIN, API, HUB, mailTo, signIn, SUPERUSER, totp } from "./support";
 
 let page: Page;
 let secret = "";
@@ -152,4 +152,37 @@ test("connect a Minecraft server, then link a player with the code from the game
   const state = await request.get(`${API}/api/v1/minecraft/bridge/players/${uuid}`, mod);
   expect(await state.json()).toMatchObject({ hidden: false, linked_to: { username: expect.stringMatching(/^steve/) } });
   await player.close();
+});
+
+test("make a badge, give it to someone, and find it on their profile", async ({ browser }) => {
+  await page.goto(`${ADMIN}/badges`);
+  await page.getByRole("button", { name: "New badge" }).click();
+  const editor = page.getByRole("dialog", { name: "New badge" });
+  await editor.getByLabel("Name").fill("Pathfinder");
+  await editor.getByLabel("Description").fill("Mapped the whole realm.");
+  await editor.getByLabel("Colour", { exact: true }).fill("#22aa66");
+  await editor.getByRole("button", { name: "map", exact: true }).click();
+  await editor.getByRole("button", { name: "Create badge" }).click();
+
+  // Sudo may still be on from before. Steve signed up in the test before this one.
+  const people = page.getByRole("dialog", { name: "Pathfinder" });
+  const confirm = page.getByRole("dialog", { name: "Confirm it's you" });
+  await people.or(confirm).first().waitFor();
+  if (await confirm.isVisible()) await confirmIdentity(0);
+  await people.getByLabel("Give it to").fill("steve");
+  await people.getByRole("button", { name: "Add Steve" }).click();
+  await people.getByRole("button", { name: "Give to 1 person" }).click();
+  await expect(people.getByText("1 person has it")).toBeVisible();
+  const username = (await people.getByText(/^@steve/).innerText()).match(/^@(\w+)/)?.[1] ?? "";
+
+  const visitor = await browser.newPage();
+  await visitor.goto(`${HUB}/user/${username}`);
+  const badge = visitor.getByRole("button", { name: "Pathfinder" });
+  await badge.hover();
+  await expect(visitor.getByRole("tooltip")).toHaveText("Mapped the whole realm.");
+  await badge.click();
+  const details = visitor.getByRole("dialog", { name: "Pathfinder" });
+  await expect(details.getByText("1 person has this badge")).toBeVisible();
+  await expect(details.getByRole("link", { name: /Steve/ })).toBeVisible();
+  await visitor.close();
 });

@@ -102,9 +102,21 @@ export interface ProfileLink {
 }
 
 export interface ProfileBadge {
-  key: "staff" | "official_creator" | "early_member";
+  key: string;
   label: string;
   description: string;
+  /** `#rrggbb`; `null` for the profile's accent colour. */
+  color: string | null;
+  /** One of `BADGE_ICONS` in @hungernet/ui. */
+  icon: string;
+}
+
+/** `GET /public/badges/{key}`: a badge and the people with a public profile who have it. */
+export interface BadgeDetails extends ProfileBadge {
+  /** Earned, not given by hand. */
+  automatic: boolean;
+  total: number;
+  holders: ProfilePerson[];
 }
 
 export interface ProfileStats {
@@ -436,7 +448,7 @@ export interface Passkey {
 /** Something in the bell (`GET /notifications`). */
 export interface InboxItem {
   id: string;
-  /** `release`, `minecraft`, `transfer`, `team`, ...: decides the icon. */
+  /** `release`, `minecraft`, `transfer`, `team`, `badge`, ...: decides the icon. */
   kind: string;
   title: string;
   body: string | null;

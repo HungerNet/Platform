@@ -190,6 +190,71 @@ describe("importing releases", () => {
 });
 
 describe("a profile", () => {
+  const profile = {
+    id: "u1",
+    username: "alex",
+    display_name: "Alex",
+    avatar_url: null,
+    bio: null,
+    background_url: null,
+    background_gradient: null,
+    presence: "offline",
+    custom_status: null,
+    roles: [],
+    links: [],
+    readme: null,
+    accent_color: null,
+    joined_at: "2026-01-01T00:00:00Z",
+    stats: { projects: 0, stars: 0, downloads: null, followers: 0, following: 0 },
+    show_starred: true,
+    show_teams: true,
+    minecraft: [],
+  };
+  const hunter = { key: "bug-hunter", label: "Bug hunter", description: "Found a bug that mattered.", color: "#ff5a12", icon: "bug" };
+  const early = { key: "early_member", label: "Early member", description: "One of the first 100 HungerNet accounts.", color: null, icon: "sparkles" };
+
+  it("explains a badge on hover, and lists who has it after a click", async () => {
+    const people = [
+      { username: "alex", display_name: "Alex", avatar_url: null },
+      { username: "bea", display_name: "Bea", avatar_url: null },
+    ];
+    const api = open("/user/alex", {
+      "GET /public/users/alex": { ...profile, badges: [early, hunter] },
+      "GET /public/users/bea": { ...profile, id: "u2", username: "bea", display_name: "Bea", badges: [hunter] },
+      "GET /public/badges/bug-hunter": { ...hunter, automatic: false, total: 2, holders: people },
+    });
+    const badge = await screen.findByRole("button", { name: "Bug hunter" });
+    expect(badge.style.getPropertyValue("--badge")).toBe("#ff5a12");
+    expect(screen.getByRole("button", { name: "Early member" }).style.getPropertyValue("--badge")).toBe("");
+    await userEvent.hover(badge);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Found a bug that mattered.");
+    expect(api.calls.some((call) => call.path.startsWith("/public/badges"))).toBe(false);
+
+    await userEvent.click(badge);
+    const dialog = within(await screen.findByRole("dialog", { name: "Bug hunter" }));
+    expect(dialog.getByText("Found a bug that mattered.")).toBeInTheDocument();
+    expect(await dialog.findByText("2 people have this badge")).toBeInTheDocument();
+    await userEvent.click(dialog.getByRole("link", { name: /Bea/ }));
+    expect(await screen.findByRole("heading", { name: "Bea", level: 1 })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("goes through a badge's people page by page", async () => {
+    const holders = (request: FakeRequest) => {
+      const offset = Number(request.query.get("offset"));
+      const names = Array.from({ length: 60 }, (_, n) => `user_${n + 1}`).slice(offset, offset + Number(request.query.get("limit")));
+      return { ...early, automatic: true, total: 60, holders: names.map((name) => ({ username: name, display_name: name, avatar_url: null })) };
+    };
+    open("/user/alex", { "GET /public/users/alex": { ...profile, badges: [early] }, "GET /public/badges/early_member": holders });
+    await userEvent.click(await screen.findByRole("button", { name: "Early member" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Early member" }));
+    expect(await dialog.findByText("60 people have this badge")).toBeInTheDocument();
+    expect(dialog.getAllByRole("listitem")).toHaveLength(50);
+    await userEvent.click(dialog.getByRole("button", { name: "Next" }));
+    expect(await dialog.findByText("@user_60")).toBeInTheDocument();
+    expect(dialog.getAllByRole("listitem")).toHaveLength(10);
+  });
+
   it("shows linked Minecraft players with their play time", async () => {
     open(
       "/user/sam",

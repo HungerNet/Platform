@@ -57,6 +57,7 @@ SOURCES = (
     Source("user_roles", "user_id", "roles", "Roles you hold"),
     Source("user_permissions", "user_id", "permissions", "Extra permissions you were given"),
     Source("team_members", "user_id", "teams", "Teams you're in"),
+    Source("user_badges", "user_id", "badges", "Badges you were given"),
     Source("passkeys", "user_id", "passkeys", "Passkeys you added (their public details)"),
     Source(
         "minecraft_players",
@@ -96,6 +97,7 @@ _LABELS = {
     "projects": ("slug", "title"),
     "teams": ("slug", "name"),
     "roles": ("key", "name"),
+    "badges": ("key", "label"),
     "users": ("username", "display_name"),
 }
 

@@ -15,9 +15,13 @@ class PublicRoleResponse(BaseModel):
 
 
 class ProfileBadge(BaseModel):
-    key: Literal["staff", "official_creator", "early_member"]
+    key: str
     label: str
     description: str
+    # ``#rrggbb``; without one it takes the profile's accent colour.
+    color: str | None = None
+    # One of ``BADGE_ICONS`` (schemas/badge.py).
+    icon: str
 
 
 class ProfileStats(BaseModel):

@@ -1,6 +1,7 @@
 import {
   adminUrl,
   ApiClientError,
+  fetchBadge,
   fetchFollowers,
   fetchProfileActivity,
   fetchProjects,
@@ -11,7 +12,9 @@ import {
 import { useApiQuery, useAuth, useLoader } from "@hungernet/auth";
 import type {
   FollowState,
+  ProfileBadge,
   ProfileLink,
+  ProfilePerson,
   ProfilePlayer,
   ProjectSummary,
   PublicProfile,
@@ -20,6 +23,7 @@ import type {
 import {
   Avatar,
   Badge,
+  BadgeIcon,
   Button,
   Dialog,
   DiscordIcon,
@@ -33,9 +37,11 @@ import {
   Markdown,
   ModrinthIcon,
   NotFoundState,
+  Pagination,
   PlayerHead,
   PRESENCE_LABELS,
   PresenceIndicator,
+  ProfileBadgeChip,
   Select,
   Skeleton,
   Tabs,
@@ -48,7 +54,6 @@ import {
 import {
   AtSign,
   Award,
-  BadgeCheck,
   Check,
   Circle,
   Flag,
@@ -58,7 +63,6 @@ import {
   Plus,
   Settings,
   Shield,
-  Sparkles,
   Star,
   Trophy,
   Tv,
@@ -67,7 +71,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { useState, type CSSProperties } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { formatDate } from "../lib";
 import { ActivityList } from "./Activity";
@@ -121,12 +125,6 @@ function linkText(link: ProfileLink): string {
     return link.url;
   }
 }
-
-const BADGE_ICONS: Record<string, ReactNode> = {
-  staff: <Shield size={13} aria-hidden="true" />,
-  official_creator: <BadgeCheck size={13} aria-hidden="true" />,
-  early_member: <Sparkles size={13} aria-hidden="true" />,
-};
 
 export function UserProfile() {
   const { username = "" } = useParams();
@@ -222,20 +220,7 @@ export function UserProfile() {
 
         {profile && (
           <div className="hub-profile-about">
-            {profile.badges.length > 0 && (
-              <ul className="hub-profile-badges" aria-label="Badges">
-                {profile.badges.map((badge) => (
-                  <li key={badge.key}>
-                    <Tooltip content={badge.description}>
-                      <span className="hub-profile-badge" data-badge={badge.key} tabIndex={0}>
-                        {BADGE_ICONS[badge.key]}
-                        {badge.label}
-                      </span>
-                    </Tooltip>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {profile.badges.length > 0 && <ProfileBadges badges={profile.badges} />}
             {profile.custom_status && <p className="hub-profile-status">{profile.custom_status}</p>}
             {profile.bio && <p className="hub-profile-bio">{profile.bio}</p>}
             {profile.links.length > 0 && (
@@ -396,6 +381,59 @@ export function UserProfile() {
   );
 }
 
+/* ── Badges ────────────────────────────────────────────────────────────────────────── */
+
+const BADGE_PEOPLE = 50;
+
+/** What a badge is for on hover, and who else has it after a click. */
+function ProfileBadges({ badges }: { badges: ProfileBadge[] }) {
+  const [open, setOpen] = useState<ProfileBadge | null>(null);
+  return (
+    <>
+      <ul className="hub-profile-badges" aria-label="Badges">
+        {badges.map((badge) => (
+          <li key={badge.key}>
+            <Tooltip content={<span className="hn-tooltip-clamp">{badge.description}</span>}>
+              <ProfileBadgeChip badge={badge} aria-haspopup="dialog" onClick={() => setOpen(badge)} />
+            </Tooltip>
+          </li>
+        ))}
+      </ul>
+      {open && <BadgeDialog badge={open} onClose={() => setOpen(null)} />}
+    </>
+  );
+}
+
+function BadgeDialog({ badge, onClose }: { badge: ProfileBadge; onClose: () => void }) {
+  const [offset, setOffset] = useState(0);
+  const details = useLoader(["badge", badge.key, offset], (signal) => fetchBadge(badge.key, offset, BADGE_PEOPLE, signal), { keepPrevious: true });
+  const { total = 0, holders } = details.data ?? {};
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => !open && onClose()}
+      size="sm"
+      icon={<BadgeIcon badge={badge} />}
+      title={badge.label}
+      description={<span className="hub-badge-description">{badge.description}</span>}
+    >
+      {details.error ? (
+        <ErrorState error={details.error} onRetry={() => void details.reload()} />
+      ) : !holders ? (
+        <LoadingState />
+      ) : total === 0 ? (
+        <p className="hn-subtle">Nobody with a public profile has this badge.</p>
+      ) : (
+        <>
+          <p className="hn-subtle">{total === 1 ? "1 person has this badge" : `${total.toLocaleString()} people have this badge`}</p>
+          <PeopleList people={holders} onOpen={onClose} />
+          {total > BADGE_PEOPLE && <Pagination offset={offset} limit={BADGE_PEOPLE} total={total} noun="people" onChange={setOffset} />}
+        </>
+      )}
+    </Dialog>
+  );
+}
+
 /* ── Minecraft ─────────────────────────────────────────────────────────────────────── */
 
 /** The players they linked and chose to show. */
@@ -520,21 +558,27 @@ function PeopleDialog({
       ) : people.length === 0 ? (
         <p className="hn-subtle">{direction === "following" ? "Not following anyone yet." : "No followers yet."}</p>
       ) : (
-        <ul className="hub-people-list">
-          {people.map((person) => (
-            <li key={person.username}>
-              <Link to={`/user/${encodeURIComponent(person.username)}`} onClick={onClose}>
-                <Avatar src={person.avatar_url} name={person.display_name} size={32} />
-                <span>
-                  <strong>{person.display_name}</strong>
-                  <span className="hn-subtle">@{person.username}</span>
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <PeopleList people={people} onOpen={onClose} />
       )}
     </Dialog>
+  );
+}
+
+function PeopleList({ people, onOpen }: { people: ProfilePerson[]; onOpen: () => void }) {
+  return (
+    <ul className="hub-people-list">
+      {people.map((person) => (
+        <li key={person.username}>
+          <Link to={`/user/${encodeURIComponent(person.username)}`} onClick={onOpen}>
+            <Avatar src={person.avatar_url} name={person.display_name} size={32} />
+            <span>
+              <strong>{person.display_name}</strong>
+              <span className="hn-subtle">@{person.username}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 

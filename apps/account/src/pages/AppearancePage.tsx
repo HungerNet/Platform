@@ -2,10 +2,10 @@ import { useAuth } from "@hungernet/auth";
 import type { ProfileGradient } from "@hungernet/types";
 import {
   Button,
+  ColorField,
   ErrorState,
-  Field,
   FileUpload,
-  Input,
+  HEX_COLOR,
   PageHeader,
   SegmentedControl,
   SettingsSection,
@@ -14,27 +14,12 @@ import {
   usePageTitle,
   useToast,
 } from "@hungernet/ui";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { failure, useAccount, type ProfileRecord } from "../lib";
 
 type BannerMode = "default" | "image" | "gradient";
 
 const DEFAULT_GRADIENT: ProfileGradient = { start: "#3b82f6", end: "#18181b" };
-const SWATCHES = [
-  "#f97316",
-  "#ef4444",
-  "#ec4899",
-  "#a855f7",
-  "#6366f1",
-  "#3b82f6",
-  "#06b6d4",
-  "#10b981",
-  "#84cc16",
-  "#eab308",
-  "#71717a",
-  "#18181b",
-];
-const HEX = /^#[0-9a-fA-F]{6}$/;
 
 export function AppearancePage() {
   usePageTitle("Appearance", "HungerNet Account");
@@ -65,41 +50,6 @@ export function AppearancePage() {
         </SettingsSection>
       )}
     </>
-  );
-}
-
-function ColorField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const [text, setText] = useState(value.toUpperCase());
-  useEffect(() => setText(value.toUpperCase()), [value]);
-  return (
-    <Field label={label} error={HEX.test(text) ? undefined : "Use a six-digit hex colour, e.g. #3B82F6."}>
-      <div className="hn-stack" style={{ gap: "var(--space-2)" }}>
-        <Input
-          mono
-          value={text}
-          maxLength={7}
-          icon={<span className="account-swatch account-swatch--inline" style={{ background: value }} />}
-          onChange={(event) => {
-            const next = event.target.value.startsWith("#") ? event.target.value : `#${event.target.value}`;
-            setText(next.toUpperCase());
-            if (HEX.test(next)) onChange(next.toLowerCase());
-          }}
-        />
-        <div className="account-swatches" role="group" aria-label={`${label} presets`}>
-          {SWATCHES.map((swatch) => (
-            <button
-              key={swatch}
-              type="button"
-              className="account-swatch"
-              style={{ background: swatch }}
-              aria-label={swatch}
-              aria-pressed={swatch === value.toLowerCase()}
-              onClick={() => onChange(swatch)}
-            />
-          ))}
-        </div>
-      </div>
-    </Field>
   );
 }
 
@@ -147,7 +97,7 @@ function AccentSection({ record, onSaved }: { record: ProfileRecord; onSaved: (p
         <div className="hn-cluster">
           <Button
             loading={busy}
-            disabled={!HEX.test(draft) || draft.toLowerCase() === record.accent_color}
+            disabled={!HEX_COLOR.test(draft) || draft.toLowerCase() === record.accent_color}
             onClick={() => void save(draft.toLowerCase())}
           >
             Save accent

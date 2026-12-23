@@ -24,8 +24,8 @@ export { ErrorBoundary } from "./ErrorBoundary";
 export type { ErrorBoundaryProps } from "./ErrorBoundary";
 export { CodeInput } from "./CodeInput";
 export type { CodeInputProps } from "./CodeInput";
-export { Checkbox, Field, Input, RadioCards, SearchInput, Select, Switch, Textarea, ToggleRow } from "./Form";
-export type { FieldProps, InputProps, RadioCardOption, SelectOption, SelectProps, ToggleRowProps } from "./Form";
+export { Checkbox, ColorField, Field, HEX_COLOR, Input, RadioCards, SearchInput, Select, Switch, Textarea, ToggleRow } from "./Form";
+export type { ColorFieldProps, FieldProps, InputProps, RadioCardOption, SelectOption, SelectProps, ToggleRowProps } from "./Form";
 export { AppShell, EcosystemFooter, PageHeader, SettingsSection, SidebarNav, SiteHeader } from "./Layout";
 export type { AppShellProps, EcosystemFooterProps, NavItem, PageHeaderProps, SidebarSection, SiteHeaderProps } from "./Layout";
 export { Aurora, CountUp, Marquee, Particles, useMotion } from "./Motion";
@@ -50,6 +50,7 @@ export type { ConfirmDialogProps, ConfirmOptions, DialogProps, MenuItemProps, Me
 export { formatStat, prettyId } from "./minecraft";
 export { PlayerHead } from "./PlayerHead";
 export type { PlayerHeadProps } from "./PlayerHead";
+export { BADGE_ICONS, BadgeIcon, ProfileBadgeChip } from "./ProfileBadge";
 export { CATEGORY_LABELS, ProjectCard, ProjectIcon, resolveProjectIconUrl } from "./ProjectCard";
 export type { ProjectCardProps } from "./ProjectCard";
 export { UIProvider, useConfirm, useToast } from "./Provider";

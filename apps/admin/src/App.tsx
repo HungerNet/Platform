@@ -13,6 +13,7 @@ import {
 } from "@hungernet/ui";
 import {
   ArrowUpRight,
+  Award,
   Bug,
   DatabaseBackup,
   Flag,
@@ -31,6 +32,7 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import { useHasPermission } from "./lib";
 import { AuditPage } from "./pages/AuditPage";
 import { BackupsPage } from "./pages/BackupsPage";
+import { BadgesPage } from "./pages/BadgesPage";
 import { EmailPage } from "./pages/email/EmailPage";
 import { ErrorDetailPage, ErrorsPage } from "./pages/ErrorsPage";
 import { MinecraftPage } from "./pages/MinecraftPage";
@@ -51,6 +53,7 @@ function AdminShell() {
       items: [
         ...(can("admin.users.read") ? [{ to: "/users", label: "Users", icon: <Users /> }] : []),
         ...(can("admin.users.read") ? [{ to: "/roles", label: "Roles & permissions", icon: <ShieldCheck /> }] : []),
+        ...(can("admin.badges.manage") ? [{ to: "/badges", label: "Badges", icon: <Award /> }] : []),
         ...(can("admin.users.update") ? [{ to: "/users/reports", label: "Profile reports", icon: <Flag /> }] : []),
       ],
     },
@@ -114,6 +117,7 @@ function AdminShell() {
           {can("admin.users.update") && <Route path="/users/reports" element={<UserReportsPage />} />}
           {can("admin.users.read") && <Route path="/users/:id/*" element={<UserDetailPage />} />}
           {can("admin.users.read") && <Route path="/roles" element={<RolesPage />} />}
+          {can("admin.badges.manage") && <Route path="/badges" element={<BadgesPage />} />}
           {can("admin.projects.manage") && <Route path="/projects/*" element={<ProjectsPage />} />}
           {can("admin.minecraft.manage") && <Route path="/minecraft" element={<MinecraftPage />} />}
           {can("admin.email.read") && <Route path="/email/*" element={<EmailPage />} />}
