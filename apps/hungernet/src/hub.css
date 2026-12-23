@@ -432,10 +432,6 @@ a.hn-badge:hover {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
-.hub-tag-toggle:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
 .hub-banner-preview {
   display: block;
   width: 100%;
@@ -509,10 +505,6 @@ a.hn-badge:hover {
 }
 .hub-tool-card:hover .hn-card {
   border-color: var(--border-strong);
-}
-.hub-tool-card:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 .hub-tool-card h3 {
   font-size: var(--text-md);
@@ -590,10 +582,6 @@ a.hn-badge:hover {
 .hub-output--lines {
   white-space: pre;
 }
-.hub-output:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
 .hub-unit {
   padding-inline: var(--space-2);
   color: var(--text-subtle);
@@ -669,10 +657,6 @@ a.hn-badge:hover {
 }
 .hub-swatch:hover {
   transform: scale(1.1);
-}
-.hub-swatch:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 .hub-motd-custom {
   display: inline-flex;
@@ -949,10 +933,6 @@ a.hn-badge:hover {
   background: var(--bg-subtle);
   cursor: zoom-in;
   aspect-ratio: 16 / 9;
-}
-.hub-gallery button:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 .hub-gallery img {
   width: 100%;
@@ -1271,10 +1251,6 @@ a.hn-badge:hover {
 }
 .hub-profile-stats button:hover {
   text-decoration: underline;
-}
-.hub-profile-stats button:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
 }
 .hub-profile-tabs {
   margin-top: var(--space-8);

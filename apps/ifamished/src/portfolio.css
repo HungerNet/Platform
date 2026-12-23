@@ -278,10 +278,6 @@
 .if-contact a:hover {
   border-color: var(--border-strong);
 }
-.if-contact a:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
 .if-contact-icon {
   display: inline-grid;
   place-items: center;
