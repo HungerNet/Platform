@@ -33,7 +33,7 @@ The mod only makes requests, so the server opens no port. Every request carries 
 | `PUT /minecraft/bridge/players/{uuid}/privacy` | `/link hide`, `/link show` |
 | `DELETE /minecraft/bridge/players/{uuid}/link` | `/unlink` |
 
-Statistics are totals from Minecraft's own files, not differences, so a lost or repeated report does no harm. The mod sends everyone once after setup, and again after `smplink sync`.
+Statistics are totals from Minecraft's own files, not differences, so a lost or repeated report does no harm. A player the API can't take in, for example because of an invalid name, is skipped and logged; the rest of the report counts. The mod sends everyone once after setup, and again after `smplink sync`.
 
 The answer to a report lists the milestones its players just reached. The mod (1.1.0 and later) announces them in the game.
 

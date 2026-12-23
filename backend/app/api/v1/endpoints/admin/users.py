@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import ColumnElement, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -22,9 +22,7 @@ from app.core.deps import (
     require_permission,
 )
 from app.db.models import (
-    AppRefreshToken,
     AuditEvent,
-    OAuthTransaction,
     Passkey,
     Role,
     User,
@@ -35,10 +33,12 @@ from app.schemas.admin import (
     AdminUserUpdateRequest,
     UserStatusUpdateRequest,
 )
+from app.schemas.user import AccountDeletionPlanResponse
 from app.services import account_tokens, mfa_service, notifications
+from app.services.account_deletion import delete_account, deletion_plan, plan_response
 from app.services.auth_service import AuthService
 from app.services.email import mask_email, verified_address
-from app.services.media_service import delete_image, stored_file
+from app.services.media_service import stored_file
 from app.services.permission_service import (
     SUPERUSER_ROLE_KEY,
     PermissionService,
@@ -316,6 +316,18 @@ async def send_user_password_reset(
     return {"email": mask_email(user.email)}
 
 
+@router.get(
+    "/users/{user_id}/deletion",
+    response_model=AccountDeletionPlanResponse,
+    dependencies=[Depends(require_permission("admin.users.update"))],
+)
+async def user_deletion_plan(
+    user_id: str, db: AsyncSession = Depends(get_db)
+) -> AccountDeletionPlanResponse:
+    """What deleting this account would remove, and anything that has to happen first."""
+    return plan_response(await deletion_plan(db, await load_target(db, user_id)))
+
+
 @router.delete(
     "/users/{user_id}",
     status_code=status.HTTP_204_NO_CONTENT,
@@ -332,25 +344,13 @@ async def delete_user(
             status_code=409, detail="Administrators cannot delete their own account"
         )
     ensure_can_modify_user(actor, user)
-    if user.is_active and is_superuser(user) and await other_active_superusers(db, user.id) == 0:
+    plan = await deletion_plan(db, user)
+    if plan.last_superuser:
         raise HTTPException(status_code=409, detail="Cannot delete the last active superuser")
-
-    avatar_url, background_url = user.avatar_url, user.profile_background_url
-    await db.execute(delete(AppRefreshToken).where(AppRefreshToken.user_id == user.id))
-    await db.execute(delete(OAuthTransaction).where(OAuthTransaction.user_id == user.id))
-    await db.execute(
-        update(AuditEvent).where(AuditEvent.actor_user_id == user.id).values(actor_user_id=None)
-    )
-    db.add(
-        AuditEvent(
-            actor_user_id=actor.id,
-            action="user.deleted",
-            target_type="user",
-            target_id=user.id,
-            details=f"Deleted @{user.username}",
+    if plan.blocking_teams:
+        names = ", ".join(team.name for team in plan.blocking_teams)
+        raise HTTPException(
+            status_code=409,
+            detail=f"Hand on ownership of these teams first: {names}",
         )
-    )
-    await db.delete(user)
-    await db.commit()
-    delete_image(avatar_url, "avatars")
-    delete_image(background_url, "backgrounds")
+    await delete_account(db, user, plan, actor=actor)

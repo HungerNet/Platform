@@ -1,10 +1,10 @@
 """Deleting an account: what goes with it, and the delete itself.
 
-Used by ``DELETE /users/me`` (the person themselves). Projects the account owns would be left
-without an owner, so they are deleted with it; the plan lists them first so the person can
-offer them to someone else. A team the account owns with nobody else in it is deleted too,
-but a team that still has other members blocks the deletion until its ownership is handed
-on, and so does being the last active superuser.
+Used by ``POST /users/me/delete`` (the person themselves) and ``DELETE /admin/users/{id}``.
+Projects the account owns would be left without an owner, so they are deleted with it; the plan
+lists them first so they can be offered to someone else. A team the account owns with nobody
+else in it is deleted too, but a team that still has other members blocks the deletion until its
+ownership is handed on, and so does being the last active superuser.
 
 Everything tied to the user row (sessions, sign-in links, follows, stars, memberships, reports
 about them, ownership offers) goes by cascade. Audit entries they made stay without the actor.
@@ -29,6 +29,8 @@ from app.db.models import (
     TeamMember,
     User,
 )
+from app.schemas.project import ProjectRef
+from app.schemas.user import AccountDeletionPlanResponse, AccountDeletionTeam
 from app.services.media_service import delete_image
 from app.services.notifications import security_notice
 from app.services.permission_service import is_superuser, other_active_superusers
@@ -78,8 +80,36 @@ async def deletion_plan(db: AsyncSession, user: User) -> DeletionPlan:
     return plan
 
 
-async def delete_account(db: AsyncSession, user: User, plan: DeletionPlan) -> None:
-    """Delete ``user`` and everything in ``plan``. The caller checks ``plan.blocked`` first."""
+def plan_response(plan: DeletionPlan) -> AccountDeletionPlanResponse:
+    def team(item: Team) -> AccountDeletionTeam:
+        return AccountDeletionTeam(slug=item.slug, name=item.name, members=len(item.members))
+
+    return AccountDeletionPlanResponse(
+        projects=[
+            ProjectRef(
+                id=project.id,
+                slug=project.slug,
+                title=project.title,
+                listing=project.listing,
+                icon_url=project.icon_url,
+            )
+            for project in plan.projects
+        ],
+        teams=[team(item) for item in plan.teams],
+        blocking_teams=[team(item) for item in plan.blocking_teams],
+        last_superuser=plan.last_superuser,
+        blocked=plan.blocked,
+    )
+
+
+async def delete_account(
+    db: AsyncSession, user: User, plan: DeletionPlan, *, actor: User | None = None
+) -> None:
+    """Delete ``user`` and everything in ``plan``. The caller checks ``plan.blocked`` first.
+
+    ``actor`` is the admin who does it, or ``None`` for people deleting their own account. Only
+    they get the goodbye note.
+    """
     files: list[tuple[str | None, str]] = [
         (user.avatar_url, "avatars"),
         (user.profile_background_url, "backgrounds"),
@@ -111,20 +141,19 @@ async def delete_account(db: AsyncSession, user: User, plan: DeletionPlan) -> No
     )
     # The email log goes with the account, except the goodbye note itself.
     await db.execute(delete(EmailMessage).where(EmailMessage.user_id == user.id))
-    await security_notice(db, user, "account_deleted", username=user.username)
-    await db.execute(
-        update(EmailMessage).where(EmailMessage.user_id == user.id).values(user_id=None)
-    )
+    if actor is None:
+        await security_notice(db, user, "account_deleted", username=user.username)
+        await db.execute(
+            update(EmailMessage).where(EmailMessage.user_id == user.id).values(user_id=None)
+        )
+    what = f"Deleted @{user.username}" if actor else "Account deleted by its owner"
     db.add(
         AuditEvent(
-            actor_user_id=None,
-            action="user.self_deleted",
+            actor_user_id=actor.id if actor else None,
+            action="user.deleted" if actor else "user.self_deleted",
             target_type="user",
             target_id=user.id,
-            details=(
-                f"Account deleted by its owner, with {len(plan.projects)} project(s) "
-                f"and {len(plan.teams)} team(s)"
-            ),
+            details=f"{what}, with {len(plan.projects)} project(s) and {len(plan.teams)} team(s)",
         )
     )
     await db.delete(user)

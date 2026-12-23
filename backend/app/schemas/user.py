@@ -285,7 +285,7 @@ class AccountDeletionTeam(BaseModel):
 
 
 class AccountDeletionPlanResponse(BaseModel):
-    """What ``POST /users/me/delete`` would remove, and what stops it."""
+    """What deleting the account would remove, and what stops it."""
 
     projects: list[ProjectRef]
     teams: list[AccountDeletionTeam]

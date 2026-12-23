@@ -1,23 +1,28 @@
 FROM python:3.12-slim AS build
 
-ENV PIP_DISABLE_PIP_VERSION_CHECK=1 \
-    PIP_NO_CACHE_DIR=1
+COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_NO_CACHE=1 \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never
 WORKDIR /build
 
-COPY pyproject.toml README.md ./
+# The versions in uv.lock, which are the ones the tests ran with.
+COPY pyproject.toml uv.lock README.md ./
 COPY app ./app
-RUN python -m pip install --prefix=/install .
+RUN uv sync --locked --no-dev --no-editable
 
 FROM python:3.12-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_DISABLE_PIP_VERSION_CHECK=1
+    PATH="/opt/venv/bin:$PATH"
 WORKDIR /srv/app
 
 RUN groupadd --system app && useradd --system --gid app --create-home app \
     && install -d -o app -g app /srv/app/media /srv/app/backups
-COPY --from=build /install /usr/local
+COPY --from=build /opt/venv /opt/venv
 COPY --chown=app:app alembic.ini ./alembic.ini
 COPY --chown=app:app alembic ./alembic
 

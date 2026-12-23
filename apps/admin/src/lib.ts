@@ -44,6 +44,19 @@ export interface AdminUserDetail extends AdminUser {
   storage: { avatar_filename: string | null; avatar_exists: boolean; avatar_bytes: number };
 }
 
+interface DeletionTeam {
+  slug: string;
+  name: string;
+  members: number;
+}
+
+/** `GET /admin/users/{id}/deletion`: what goes with an account, and what has to happen first. */
+export interface DeletionPlan {
+  projects: Array<{ id: string; slug: string; title: string }>;
+  teams: DeletionTeam[];
+  blocking_teams: DeletionTeam[];
+}
+
 export interface Role {
   id: string;
   key: string;

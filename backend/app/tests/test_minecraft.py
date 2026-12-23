@@ -160,10 +160,32 @@ async def test_a_clock_that_runs_ahead_cannot_put_players_in_the_future(client, 
         {"uuid": "not-a-uuid"},
         {"stats": {"deaths": -1}},
         {"stats": {"deaths": 2**70}},
+        {"last_seen": None},
+    ],
+)
+async def test_a_player_who_makes_no_sense_does_not_hold_up_the_others(
+    client, db, server, bad: dict, caplog
+) -> None:
+    answer = await _report(client, _player("Alex"), _player("Steve") | bad, _player("Bea"))
+    assert answer["accepted"] == 2
+    names = set(await db.scalars(select(MinecraftPlayer.name)))
+    assert names == {"Alex", "Bea"}
+    [skipped] = [r.getMessage() for r in caplog.records if "Skipped a reported" in r.getMessage()]
+    assert next(iter(bad)) in skipped
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"online": -1},
+        {"players": "everyone"},
+        {"players": [_player(f"Player{n}") for n in range(201)]},
     ],
 )
 async def test_nonsense_from_a_mod_is_refused(client, db, server, bad: dict) -> None:
-    await _report(client, _player("Steve") | bad, status=422)
+    await _report(client, status=422, **bad)
+    assert await db.scalar(select(MinecraftPlayer.uuid)) is None
 
 
 @pytest.mark.asyncio
@@ -739,7 +761,7 @@ async def test_hiding_erases_wins_and_passes_them_to_nobody(client, db, server) 
 @pytest.mark.asyncio
 async def test_details_are_kept_small(client, db, server) -> None:
     mined = {f"minecraft:block_{n}": n for n in range(1, 30)}
-    await _report(client, _player("Steve", jumps=7, top_mined=mined), status=422)
+    assert (await _report(client, _player("Steve", jumps=7, top_mined=mined)))["accepted"] == 0
     few = {"minecraft:stone": 500, "minecraft:dirt": 20}
     await _report(client, _player("Steve", jumps=7, top_mined=few))
     page = (await client.get(f"{API}/minecraft/servers/hungersmp/players/Steve")).json()

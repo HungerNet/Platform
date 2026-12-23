@@ -1,4 +1,4 @@
-import { profileUrl } from "@hungernet/api-client";
+import { hubUrl, profileUrl } from "@hungernet/api-client";
 import { useApiQuery, useAuth, useSudo } from "@hungernet/auth";
 import {
   Avatar,
@@ -28,7 +28,7 @@ import {
   type Column,
 } from "@hungernet/ui";
 import { ArrowUpRight, Ban, KeyRound, LogOut, Mail, MoreHorizontal, RectangleEllipsis, RotateCcw, ShieldCheck, Trash2 } from "lucide-react";
-import { useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { Fragment, useEffect, useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   failure,
@@ -38,6 +38,7 @@ import {
   useHasPermission,
   type AdminUserDetail,
   type AuditEvent,
+  type DeletionPlan,
   type Page,
   type Role,
 } from "../lib";
@@ -145,11 +146,41 @@ function UserDetail({
   };
 
   const remove = async () => {
+    let plan: DeletionPlan;
+    try {
+      plan = await client.get<DeletionPlan>(`${path}/deletion`);
+    } catch (cause) {
+      const message = failure(cause, "Couldn't check what would be deleted.");
+      if (message) toast.error(message);
+      return;
+    }
+    if (plan.blocking_teams.length > 0) {
+      toast.error(
+        "Hand on their teams first",
+        <>
+          These have other members, so make one of them the owner:{" "}
+          {plan.blocking_teams.map((team, index) => (
+            <Fragment key={team.slug}>
+              {index > 0 && ", "}
+              <a href={hubUrl(`/team/${encodeURIComponent(team.slug)}/settings`)}>{team.name}</a>
+            </Fragment>
+          ))}
+          .
+        </>,
+      );
+      return;
+    }
     const ok = await confirm({
       title: `Delete @${user.username} permanently?`,
       description: "The account, its sessions, linked identities and uploaded images are deleted. Audit records are kept. This can't be undone.",
       confirmLabel: "Delete account",
       tone: "danger",
+      details: (plan.projects.length > 0 || plan.teams.length > 0) && (
+        <Callout tone="warning" title="Deleted with the account">
+          {plan.projects.length > 0 && <div>Projects they own: {plan.projects.map((project) => project.title).join(", ")}.</div>}
+          {plan.teams.length > 0 && <div>Teams with no one else in them: {plan.teams.map((team) => team.name).join(", ")}.</div>}
+        </Callout>
+      ),
       confirmText: user.username,
       onConfirm: () => withSudo(() => client.delete(path)),
     });

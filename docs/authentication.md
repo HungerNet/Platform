@@ -94,7 +94,7 @@ People delete their own account under **Sign-in & security** in Account (`/secur
 - A team they own alone is deleted; a team with other members blocks deletion until ownership is handed on (409). So does being the last active superuser.
 - Sessions, sign-in links, follows, stars, memberships, reports about them and ownership offers go by cascade. Audit entries they made stay with `actor_user_id` cleared, and one `user.self_deleted` entry is recorded without their name.
 
-The privacy policy (`apps/hungernet/src/pages/Legal.tsx`, section "How long we keep it") describes this; keep the two in step. Admins can still delete an account from Admin.
+The privacy policy (`apps/hungernet/src/pages/Legal.tsx`, section "How long we keep it") describes this; keep the two in step. Admins can delete an account from Admin (`DELETE /admin/users/{id}`, with `GET /admin/users/{id}/deletion` for what goes with it). The same rules apply; the entry in the audit log is `user.deleted`, and no email is sent.
 
 
 ## Related

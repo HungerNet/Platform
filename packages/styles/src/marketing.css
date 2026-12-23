@@ -204,6 +204,8 @@
   }
   .hn-steps > li {
     position: relative;
+    /* So a long command is cut off instead of making the page wider than a phone. */
+    min-width: 0;
     padding: var(--space-5) var(--space-5) var(--space-5) calc(var(--space-5) + 40px);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);

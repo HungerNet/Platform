@@ -34,13 +34,11 @@ from app.core.security import (
     verify_password,
     verify_session_token,
 )
-from app.db.models import AuditEvent, Identity, Session, Team, User
+from app.db.models import AuditEvent, Identity, Session, User
 from app.integrations.oauth import OAuthProviderError, authorization_url, load_provider_config
-from app.schemas.project import ProjectRef
 from app.schemas.user import (
     AccountDeleteRequest,
     AccountDeletionPlanResponse,
-    AccountDeletionTeam,
     LegalAcceptRequest,
     LegalStatusResponse,
     LinkedIdentityResponse,
@@ -56,7 +54,7 @@ from app.schemas.user import (
     UserUpdateRequest,
 )
 from app.services import account_tokens, mfa_service, notifications, passkeys, throttle
-from app.services.account_deletion import DeletionPlan, delete_account, deletion_plan
+from app.services.account_deletion import delete_account, deletion_plan, plan_response
 from app.services.auth_service import AuthFlowError, AuthService
 from app.services.email import email_available
 from app.services.media_service import MediaKind, delete_image, read_upload, write_image
@@ -619,35 +617,13 @@ async def _account(db: AsyncSession, user_id: str) -> User:
     return account
 
 
-def _plan_response(plan: DeletionPlan) -> AccountDeletionPlanResponse:
-    def team(item: Team) -> AccountDeletionTeam:
-        return AccountDeletionTeam(slug=item.slug, name=item.name, members=len(item.members))
-
-    return AccountDeletionPlanResponse(
-        projects=[
-            ProjectRef(
-                id=project.id,
-                slug=project.slug,
-                title=project.title,
-                listing=project.listing,
-                icon_url=project.icon_url,
-            )
-            for project in plan.projects
-        ],
-        teams=[team(item) for item in plan.teams],
-        blocking_teams=[team(item) for item in plan.blocking_teams],
-        last_superuser=plan.last_superuser,
-        blocked=plan.blocked,
-    )
-
-
 @router.get("/me/deletion", response_model=AccountDeletionPlanResponse)
 async def account_deletion_plan(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> AccountDeletionPlanResponse:
     """What deleting your account would remove, and anything that has to happen first."""
-    return _plan_response(await deletion_plan(db, await _account(db, user.id)))
+    return plan_response(await deletion_plan(db, await _account(db, user.id)))
 
 
 @router.post(

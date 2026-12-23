@@ -1,19 +1,23 @@
 from __future__ import annotations
 
+import logging
 import re
 from datetime import date, datetime
 from typing import Annotated, Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.schemas.public import ProfilePerson
+
+logger = logging.getLogger("hungernet.api")
 
 # Java names are 3-16 characters; Floodgate puts a prefix such as "." in front of Bedrock ones,
 # which may contain spaces (it turns them into "_").
 PlayerName = Annotated[str, Field(min_length=1, max_length=32, pattern=r"^[^\s\x00-\x1f<>]+$")]
 Total = Annotated[int, Field(ge=0, le=2**62)]
 _ID = re.compile(r"^[a-z0-9_.-]+:[a-z0-9_./-]+$")
+MAX_REPORTED_PLAYERS = 200
 
 # From the mod --------------------------------------------------------------------------------
 
@@ -61,7 +65,25 @@ class BridgeReport(BaseModel):
     platform: str | None = Field(default=None, max_length=32)
     minecraft_version: str | None = Field(default=None, max_length=32)
     mod_version: str | None = Field(default=None, max_length=32)
-    players: list[BridgePlayer] = Field(default_factory=list, max_length=200)
+    players: list[BridgePlayer] = Field(default_factory=list, max_length=MAX_REPORTED_PLAYERS)
+
+    @field_validator("players", mode="before")
+    @classmethod
+    def skip_invalid(cls, value: Any) -> Any:
+        """Leave out players that can't be taken in, so the others still get through."""
+        if not isinstance(value, list) or len(value) > MAX_REPORTED_PLAYERS:
+            return value
+        players = []
+        for item in value:
+            try:
+                players.append(BridgePlayer.model_validate(item))
+            except ValidationError as exc:
+                name = item.get("name") if isinstance(item, dict) else None
+                problems = "; ".join(
+                    f"{'.'.join(map(str, error['loc']))}: {error['msg']}" for error in exc.errors()
+                )
+                logger.warning("Skipped a reported Minecraft player, %.40r: %s", name, problems)
+        return players
 
 
 class BridgeMilestone(BaseModel):
