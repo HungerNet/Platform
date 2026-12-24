@@ -167,7 +167,7 @@ export function PrivacyPolicy() {
       <h3 id="minecraft">When you play on Hunger SMP</h3>
       <p>
         The server sends us your Minecraft name and ID, when you first and last played, and the totals the game itself keeps, such as time
-        played, deaths, kills, distance travelled and blocks mined. This happens whether or not you have a HungerNet account. It never
+        played, deaths, kills, distance travelled, blocks mined and villager trades. This happens whether or not you have a HungerNet account. It never
         sends chat, your position or your IP address.
       </p>
       <p>

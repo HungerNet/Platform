@@ -651,6 +651,37 @@ async def test_totals_from_before_milestones_existed_still_count(client, db, ser
 
 
 @pytest.mark.asyncio
+async def test_a_total_the_mod_starts_to_send_is_from_the_past(client, db, server) -> None:
+    async def trades(period: str) -> dict:
+        return _values(await _board(client, "villager-trades", period=period))
+
+    url = f"{API}/minecraft/servers/hungersmp/players/Steve"
+    # A mod from before 1.2.0 doesn't know.
+    await _report(client, _player("Steve"))
+    stats = {stat["key"]: stat for stat in (await client.get(url)).json()["stats"]}
+    assert stats["villager-trades"]["value"] == 0 and stats["villager-trades"]["rank"] is None
+    assert await trades("all") == {}
+
+    # After the update: years of trading, none of it from today.
+    first = await _report(client, _player("Steve", villager_trades=4990))
+    assert first["milestones"] == []
+    assert await trades("all") == {"Steve": 4990} and await trades("week") == {}
+
+    news = await _report(client, _player("Steve", villager_trades=5002))
+    assert [m["title"] for m in news["milestones"]] == ["5,000 villager trades"]
+    assert await trades("week") == {"Steve": 12}
+
+    # Back to the old mod: what is known stays.
+    await _report(client, _player("Steve"))
+    assert await trades("all") == {"Steve": 5002}
+
+    # Somebody who just joined has no past.
+    joined = {"first_seen": (NOW - timedelta(minutes=20)).isoformat()}
+    await _report(client, _player("New", play_seconds=1100, villager_trades=7) | joined)
+    assert await trades("week") == {"Steve": 12, "New": 7}
+
+
+@pytest.mark.asyncio
 async def test_hiding_erases_days_and_milestones(client, db, server) -> None:
     await _report(client, _player("Steve"))
     await _report(client, _player("Steve", play_seconds=11 * HOUR))

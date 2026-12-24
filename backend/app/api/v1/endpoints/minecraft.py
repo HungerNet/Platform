@@ -360,7 +360,7 @@ async def player_page(
         stats.append(
             PlayerStat(
                 **_info(board).model_dump(),
-                value=getattr(row, board.column),
+                value=board.total(row),
                 rank=await rankings.rank(db, row, board),
                 this_week=gained[board.key],
             )

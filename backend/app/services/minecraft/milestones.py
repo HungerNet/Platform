@@ -42,6 +42,9 @@ MILESTONES: Mapping[str, tuple[Milestone, ...]] = {
     "blocks-mined": _steps(
         "blocks-mined", 1, "blocks mined", 1000, 10_000, 50_000, 100_000, 500_000, 1_000_000
     ),
+    "villager-trades": _steps(
+        "villager-trades", 1, "villager trades", 100, 1000, 5000, 10_000, 50_000, 100_000
+    ),
 }
 _BY_KEY = {(m.board, m.value): m for steps in MILESTONES.values() for m in steps}
 
@@ -55,7 +58,7 @@ def passed(row: MinecraftStats) -> list[Milestone]:
         milestone
         for board, steps in MILESTONES.items()
         for milestone in steps
-        if getattr(row, BOARDS[board].column) >= milestone.value
+        if BOARDS[board].total(row) >= milestone.value
     ]
 
 
@@ -77,11 +80,12 @@ def reach(
     db: AsyncSession,
     row: MinecraftStats,
     *,
-    before: Mapping[str, int],
+    before: Mapping[str, int | None],
     had: Stored,
     at: datetime | None,
 ) -> list[Milestone]:
-    """Store what ``row`` reached. ``before`` are the totals (by column) of the last report.
+    """Store what ``row`` reached. ``before`` are the totals (by column) of the last report,
+    ``None`` for one that wasn't reported then.
 
     Returns the news: the highest milestone passed on each board since then, if that happened
     at a known time (``at``).
@@ -90,7 +94,8 @@ def reach(
     for milestone in passed(row):
         if (milestone.board, milestone.value) in had:
             continue
-        is_new = at is not None and before[BOARDS[milestone.board].column] < milestone.value
+        last = before[BOARDS[milestone.board].column]
+        is_new = at is not None and last is not None and last < milestone.value
         db.add(
             MinecraftMilestone(
                 server_id=row.server_id,

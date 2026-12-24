@@ -27,6 +27,10 @@ class Board:
     unit: str
     """How to show the value: ``duration`` (seconds), ``distance`` (centimetres), ``count``."""
 
+    def total(self, row: MinecraftStats) -> int:
+        """All a player has. Zero too when the mod hasn't reported it yet."""
+        return getattr(row, self.column) or 0
+
 
 BOARDS = {
     board.key: board
@@ -37,6 +41,7 @@ BOARDS = {
         Board("deaths", "deaths", "Deaths", "count"),
         Board("distance", "distance_cm", "Distance travelled", "distance"),
         Board("blocks-mined", "blocks_mined", "Blocks mined", "count"),
+        Board("villager-trades", "villager_trades", "Villager trades", "count"),
     )
 }
 
@@ -150,7 +155,7 @@ async def leaderboard(
 
 async def rank(db: AsyncSession, row: MinecraftStats, board: Board) -> int | None:
     """The player's place of all time. ``None`` for a value of zero."""
-    value = getattr(row, board.column)
+    value = board.total(row)
     if value <= 0:
         return None
     ahead = await db.scalar(

@@ -31,6 +31,8 @@ class BridgeStats(BaseModel):
     mob_kills: Total = 0
     distance_cm: Total = 0
     blocks_mined: Total = 0
+    # Since 1.2.0 of the mod; ``None`` from an older one, which doesn't know.
+    villager_trades: Total | None = None
     jumps: Total = 0
     damage_dealt: Total = 0
     items_crafted: Total = 0

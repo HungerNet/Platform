@@ -110,8 +110,8 @@ class _Update:
     player: MinecraftPlayer
     row: MinecraftStats
     """With the new totals."""
-    before: dict[str, int]
-    """The totals of the last report, by column."""
+    before: dict[str, int | None]
+    """The totals of the last report, by column. ``None`` for one the mod didn't send yet."""
     at: datetime | None
     """When the difference was played. ``None`` when nobody knows."""
 
@@ -181,7 +181,9 @@ async def record(
         row.last_seen = max(last_seen, aware(row.last_seen)) if row.last_seen else last_seen
         # Totals as they are now, not increments: the world was reset if they went down.
         for board in BOARDS.values():
-            setattr(row, board.column, getattr(report.stats, board.column))
+            value = getattr(report.stats, board.column)
+            if value is not None:  # an older mod doesn't send all of them
+                setattr(row, board.column, value)
         row.details = report.stats.details()
         updates.append(_Update(player, row, before, at))
     await db.flush()
@@ -197,7 +199,7 @@ async def _add_to_days(
         gained = {
             column: getattr(update.row, column) - value
             for column, value in update.before.items()
-            if getattr(update.row, column) > value
+            if value is not None and (getattr(update.row, column) or 0) > value
         }
         if update.at is not None and gained:
             gains[(update.at.astimezone(UTC).date(), update.player.uuid)] = gained

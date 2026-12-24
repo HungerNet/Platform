@@ -126,6 +126,7 @@ class MinecraftStats(Base):
             "mob_kills",
             "distance_cm",
             "blocks_mined",
+            "villager_trades",
         )
     )
 
@@ -143,6 +144,8 @@ class MinecraftStats(Base):
     mob_kills: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     distance_cm: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     blocks_mined: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    # ``None`` until the mod has reported it: what it says first is the past, not today's.
+    villager_trades: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     # Shown on the player's page only: jumps, damage dealt, most mined blocks, most killed mobs.
     details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
 
@@ -167,6 +170,7 @@ class MinecraftDay(Base):
     mob_kills: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     distance_cm: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
     blocks_mined: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    villager_trades: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
 
 
 class MinecraftMilestone(Base):

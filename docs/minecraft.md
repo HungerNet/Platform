@@ -49,7 +49,7 @@ The code proves both halves: the server vouches for the player, the sign-in for 
 
 ## Leaderboards and player pages
 
-`BOARDS` in `services/minecraft/rankings.py` lists what is ranked: time played, player kills, mob kills, deaths, distance and blocks mined. Adding one means adding a column to `minecraft_stats` and `minecraft_days`, a field to `BridgeStats`, its milestones, and the mod sending it. Everything else a player page shows is in `minecraft_stats.details`.
+`BOARDS` in `services/minecraft/rankings.py` lists what is ranked: time played, player kills, mob kills, deaths, distance, blocks mined and villager trades (which the mod sends since 1.2.0). Adding one means adding a column to `minecraft_stats` and `minecraft_days`, a field to `BridgeStats`, its milestones, the mod sending it, and the choice in the bot's `/<bot-id> top`. Make the column in `minecraft_stats` and the field optional, like `villager_trades`: the first total the mod reports is what players did in the past, so it counts toward no week and announces no milestone. In the mod, raise `StatisticsTracker.CONTENTS`, so it sends everyone again after the update. Everything else a player page shows is in `minecraft_stats.details`.
 
 ### By week and month
 
