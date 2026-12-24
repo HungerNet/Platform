@@ -532,11 +532,11 @@ code,
 .vg-cell:focus-visible {
   outline-offset: -2px;
 }
+/* Not what the filters ask for. It keeps its color: that says what the status is. */
 .vg-cell[data-dim] {
-  opacity: 0.75;
+  opacity: 0.6;
 }
 .vg-cell[data-dim] .vg-status {
-  color: var(--text-muted);
   font-weight: var(--weight-regular);
 }
 
