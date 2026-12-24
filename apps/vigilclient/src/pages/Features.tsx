@@ -6,7 +6,7 @@ const FEATURES = [
   {
     icon: <Crosshair />,
     title: "Eleven checks on one framework",
-    text: "KillAura, Reach, AutoClicker, Velocity, AutoBlock, Speed, BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat) and LegitScaff, each with independent indicators, a confidence model with decay and an evidence gate. Movement limits follow each player's real movement modifiers; measurements account for latency, lag catch-ups and server stalls. In Minecraft 1.21.11 and later the checks are on trial: they collect evidence, but alert only if you switch that on.",
+    text: "KillAura, Reach, AutoClicker, Velocity, AutoBlock, Speed, BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat) and LegitScaff, each with independent indicators, a confidence model with decay and an evidence gate. Movement limits follow each player's real movement modifiers; measurements account for latency, lag catch-ups and server stalls. Where a version of Minecraft has them on trial, they collect evidence, but alert only if you switch that on.",
   },
   {
     icon: <ListChecks />,

@@ -88,8 +88,7 @@ export function Download() {
               <div className="hn-band-head">
                 <h2 id="older-title">Earlier versions</h2>
                 <p>
-                  Published versions are never replaced. See the <Link to="/changelog">changelog</Link> for what changed. Older ones have no Vigil Mod
-                  yet.
+                  Published versions are never replaced. See the <Link to="/changelog">changelog</Link> for what changed.
                 </p>
               </div>
               <ul className="vg-release-list">
