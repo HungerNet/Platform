@@ -64,6 +64,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
             "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
         )
         response.headers.setdefault("Cache-Control", "no-store")
+        # Crawlers may read the API (pages are built from it), but its answers aren't search
+        # results. Pictures are.
+        if not request.url.path.startswith("/media/"):
+            response.headers.setdefault("X-Robots-Tag", "noindex")
         if request.url.scheme == "https":
             response.headers.setdefault(
                 "Strict-Transport-Security", "max-age=31536000; includeSubDomains"

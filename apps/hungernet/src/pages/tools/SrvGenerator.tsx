@@ -2,12 +2,13 @@ import { Breadcrumbs, Button, Callout, Card, CopyField, Field, Input, PageHeader
 import { RotateCcw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import { PAGES } from "../../sitePages";
 
 const DOMAIN = /^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))+$/;
 const HOST = /^[a-zA-Z0-9.-]+$/;
 
 export function SrvGenerator() {
-  usePageTitle("SRV record generator", "HungerNet");
+  usePageTitle(PAGES["/tools/srv-generator"].title);
   const [params, setParams] = useSearchParams();
   const [endDomain, setEndDomain] = useState(params.get("endDomain") ?? "");
   const [hostname, setHostname] = useState(params.get("hostname") ?? "");

@@ -60,13 +60,13 @@ The same on every site: the singular for one thing (`/user/{username}`, `/team/{
 
 `/user/` always means a HungerNet account. Minecraft names are often different, and someone else may play under that name, so the API is asked which player it is (`GET /minecraft/servers/{key}/users/{username}`). That redirect is temporary (302, one minute), because links change; the other two are permanent (301, kept for a day).
 
-The Workers redirect links from elsewhere, so chat apps get the right preview. The apps have the same routes for links inside a page and for development (`Moved` in `@hungernet/ui`, `UserPlayer` in the Hunger SMP site). A new section also has to be in `run_worker_first` in the site's `wrangler.jsonc`.
+The Workers redirect links from elsewhere, so chat apps get the right preview. The apps have the same routes for links inside a page and for development (`Moved` in `@hungernet/ui`, `UserPlayer` in the Hunger SMP site). A new redirect also has to be in `run_worker_first` in the site's `wrangler.jsonc`.
 
 ## Sitemaps and robots.txt
 
-Every site has a `public/robots.txt`; Account's and Admin's keep search engines out.
+Every site has a `public/robots.txt`; Account's and Admin's keep search engines out. How the pages themselves are made for crawlers: [seo.md](seo.md).
 
-- **hungernet.dev/sitemap.xml** is made by its Worker (`apps/hungernet/src/sitemap.ts`): the site's own pages, plus published projects and the people and teams behind them from `GET /public/sitemap`. Private profiles are left out. A test compares `SITE_PAGES` with the app's routes, so a new page can't be forgotten.
+- **hungernet.dev/sitemap.xml** is made by its Worker (`apps/hungernet/src/sitemap.ts`): the site's own pages, plus published projects and the people and teams behind them from `GET /public/sitemap`. Private profiles are left out. Its own pages are those in `src/sitePages.ts`. A test compares them with the app's routes, so a new page can't be forgotten.
 - The product sites have a plain `public/sitemap.xml`. Add new pages there by hand. Hunger SMP's player pages are left out on purpose ([minecraft.md](minecraft.md#privacy)).
 
 ## Cookies

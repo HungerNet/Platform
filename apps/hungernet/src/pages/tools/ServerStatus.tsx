@@ -29,7 +29,7 @@ export function ServerStatus() {
   };
 
   return (
-    <ToolPage title="Server status checker" crumb="Server status" description="Is a Minecraft server up, who is on it, and does its address work from the outside?">
+    <ToolPage path="/tools/server-status" title="Server status checker" crumb="Server status" description="Is a Minecraft server up, who is on it, and does its address work from the outside?">
       <Card>
         <form className="hn-stack" onSubmit={submit} noValidate>
           <Field label="Server address" error={error || undefined} hint="mcsrvstat.us does the checking, so it sees the address you enter.">

@@ -56,7 +56,7 @@ export function escapeHtml(value: string): string {
     .replace(/'/g, "&#39;");
 }
 
-/** Swaps the title, description and any social tags in index.html for the page's own. */
+/** Swaps the title, description, address and any social tags in a page for its own. */
 export function injectMeta(html: string, meta: PageMeta, siteName = "HungerNet"): string {
   const title = escapeHtml(meta.title);
   const description = escapeHtml(meta.description);
@@ -74,7 +74,7 @@ export function injectMeta(html: string, meta: PageMeta, siteName = "HungerNet")
   ].join("\n    ");
   // Replacements as functions: in a string, "$&" in somebody's text would mean something.
   return html
-    .replace(/\s*<meta (?:property="og:|name="twitter:)[^>]*>/g, "")
+    .replace(/\s*<(?:meta (?:property="og:|name="twitter:)|link rel="canonical")[^>]*>/g, "")
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${description}" />`)
     .replace("</head>", () => `    ${tags}\n  </head>`);

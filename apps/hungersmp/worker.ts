@@ -1,17 +1,16 @@
 /**
- * hungersmp.com Worker: the shared SPA + `/api/v1` proxy, plus link previews. Every page gets
- * its own <title>, description and Open Graph tags, so a shared link shows the player or the
- * leaderboard it points to (see src/preview.ts). `/heads/<skin>.png` is a player's face for them.
- * `/user/<HungerNet username>` goes on to that person's player.
+ * hungersmp.com Worker: the fixed pages (made at build time), the `/api/v1` proxy, and link
+ * previews: a shared link shows the player or the leaderboard it points to (see src/preview.ts).
+ * `/heads/<skin>.png` is a player's face for them. `/user/<HungerNet username>` goes on to that
+ * person's player.
  */
-import { lookup, text, withMeta } from "../../packages/api-client/src/preview";
-import proxy, { redirect } from "../../packages/api-client/src/worker";
+import { ask, isRead, servePage, serveSite, type PageEnvironment } from "../../packages/api-client/src/pages";
+import { lookup, text } from "../../packages/api-client/src/preview";
+import { redirect } from "../../packages/api-client/src/worker";
 import { headPng } from "./src/head";
-import { metaFor, movedPath, previewApiPath, previewRoute, SITE, userApiPath } from "./src/preview";
+import { isAppPath, metaFor, movedPath, previewApiPath, previewRoute, userApiPath } from "./src/preview";
+import { PAGES, SITE } from "./src/sitePages";
 
-interface Environment {
-  ASSETS: { fetch(request: Request): Promise<Response> };
-}
 interface Context {
   waitUntil(promise: Promise<unknown>): void;
 }
@@ -37,24 +36,33 @@ async function head(request: Request, skin: string, context: Context): Promise<R
 }
 
 export default {
-  async fetch(request: Request, env: Environment, context: Context): Promise<Response> {
+  async fetch(request: Request, env: PageEnvironment, context: Context): Promise<Response> {
+    if (!isRead(request)) return serveSite(request, env, SITE, isAppPath);
     const url = new URL(request.url);
-    if (request.method === "GET" || request.method === "HEAD") {
-      const moved = movedPath(url);
-      if (moved) return redirect(url, moved, 301);
-      const userPath = userApiPath(url);
-      const player = userPath && text((await lookup(userPath))?.name);
-      // Without an answer the app is served, which asks again and can say what's wrong.
-      if (player) return redirect(url, `/player/${encodeURIComponent(player)}`, 302);
-    }
-    if (request.method !== "GET") return proxy.fetch(request, env);
+    const moved = movedPath(url);
+    if (moved) return redirect(url, moved, 301);
     const skin = HEAD_PATH.exec(url.pathname)?.[1];
-    if (skin) return head(request, skin, context);
-    const route = previewRoute(url);
-    if (!route) return proxy.fetch(request, env);
+    if (skin && request.method === "GET") return head(request, skin, context);
 
-    const path = previewApiPath(route);
-    const meta = Promise.resolve(path ? lookup(path) : null).then((data) => metaFor(route, data, url.origin));
-    return withMeta(env.ASSETS.fetch(request), meta, SITE);
+    const userPath = userApiPath(url);
+    if (userPath) {
+      const answer = await ask<{ name?: unknown }>(userPath);
+      const player = answer.state === "found" && text(answer.data.name);
+      if (player) return redirect(url, `/player/${encodeURIComponent(player)}`, 302);
+      // The app asks again and can say what's wrong.
+      return servePage(request, env, SITE, { status: answer.state === "unavailable" ? 503 : 404, main: "" });
+    }
+
+    const route = previewRoute(url);
+    if (!route) return serveSite(request, env, SITE, isAppPath);
+    if (route.kind === "leaderboard") {
+      const meta = metaFor(route, await lookup(previewApiPath(route)), SITE.origin);
+      // Without a board in its address it's the page of all of them.
+      return servePage(request, env, SITE, { from: "/leaderboards", meta: meta && !url.search ? { ...meta, title: PAGES["/leaderboards"].title } : meta });
+    }
+    const answer = await ask<Record<string, unknown>>(previewApiPath(route));
+    if (answer.state !== "found") return servePage(request, env, SITE, { status: answer.state === "missing" ? 404 : 503, main: "" });
+    // For link previews only: people's own pages stay out of search engines (docs/minecraft.md).
+    return servePage(request, env, SITE, { main: "", meta: metaFor(route, answer.data, SITE.origin), index: false });
   },
 };

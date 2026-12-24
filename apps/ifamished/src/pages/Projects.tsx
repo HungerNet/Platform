@@ -3,6 +3,7 @@ import type { ProjectSummary } from "@hungernet/types";
 import { Button, EmptyState, ErrorState, ProjectCard, Skeleton, usePageTitle } from "@hungernet/ui";
 import { ArrowUpRight } from "lucide-react";
 import { usePortfolioProjects } from "../data";
+import { PAGES } from "../sitePages";
 
 export function ProjectList({ projects }: { projects: ProjectSummary[] }) {
   return (
@@ -16,7 +17,8 @@ export function ProjectList({ projects }: { projects: ProjectSummary[] }) {
 
 export function ProjectListSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div className="if-grid" aria-busy="true">
+    // The Worker puts the projects here for readers without JavaScript (worker.ts).
+    <div className="if-grid" aria-busy="true" data-slot="projects">
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="hn-project-card" aria-hidden="true">
           <Skeleton width={40} height={40} radius={8} />
@@ -29,7 +31,7 @@ export function ProjectListSkeleton({ count = 6 }: { count?: number }) {
 }
 
 export function Projects() {
-  usePageTitle("Work", "iFamished");
+  usePageTitle(PAGES["/projects"].title);
   const projects = usePortfolioProjects();
   return (
     <div className="hn-container hn-container--wide if-page">
@@ -38,7 +40,7 @@ export function Projects() {
         <h1>Projects</h1>
         <p className="hn-lede">Tools, mods, and infrastructure across the Minecraft ecosystem. Each one has a full page on the HungerNet directory.</p>
       </header>
-      {projects.error ? (
+      {projects.error && !projects.data ? (
         <ErrorState bordered error={projects.error} onRetry={projects.retry} title="Couldn't load projects" />
       ) : !projects.data ? (
         <ProjectListSkeleton />

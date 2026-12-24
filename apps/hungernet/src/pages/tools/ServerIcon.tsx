@@ -69,7 +69,7 @@ export function ServerIcon() {
   };
 
   return (
-    <ToolPage title="Server icon" description="Turn any picture into the 64×64 PNG Minecraft wants. It stays in your browser.">
+    <ToolPage path="/tools/server-icon" title="Server icon" description="Turn any picture into the 64×64 PNG Minecraft wants. It stays in your browser.">
       <Card
         onDragOver={(event) => {
           event.preventDefault();

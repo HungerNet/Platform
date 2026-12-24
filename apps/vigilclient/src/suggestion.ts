@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { useCompatibility } from "./compatibility/load";
 import { cellsOf, coverageOf, joinWords, type Compatibility } from "./compatibility/model";
 import { EDITION_IDS, EDITIONS, type Edition } from "./vigil";
@@ -69,9 +69,12 @@ export function suggestionFor(file: Compatibility, device: Device | null): Sugge
   return { order, fits, system, title: `Vigil doesn't run on ${system}${outlook.length ? " yet" : ""}`, text: outlook.join(" ") };
 }
 
+const neverChanges = () => () => undefined;
+
 /** The suggestion for this visitor. `pending` while an answer could still change which edition comes first. */
 export function useSuggestion(): { suggestion: Suggestion | null; pending: boolean } {
-  const [device] = useState(() => deviceOf(navigator));
+  // Not known while the page is made at build time.
+  const device = useSyncExternalStore(neverChanges, () => deviceOf(navigator), () => null);
   const { data, error } = useCompatibility();
   const file = data?.file;
   const suggestion = useMemo(() => (file ? suggestionFor(file, device) : null), [file, device]);

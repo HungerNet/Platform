@@ -20,7 +20,7 @@ export function NetherPortal() {
   );
 
   return (
-    <ToolPage title="Nether portal calculator" crumb="Nether portals" description="Where to build the portal on the other side so the two link up.">
+    <ToolPage path="/tools/nether-portal" title="Nether portal calculator" crumb="Nether portals" description="Where to build the portal on the other side so the two link up.">
       <Card>
         <div className="hn-stack">
           <SegmentedControl<Dimension>

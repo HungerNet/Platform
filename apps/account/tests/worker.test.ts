@@ -46,6 +46,16 @@ describe("production same-origin API proxy", () => {
     expect(assetFetch).toHaveBeenCalledOnce();
   });
 
+  it("keeps the API's answers out of search engines, and says when it can't be reached", async () => {
+    const ask = () => accountWorker.fetch(new Request("https://hungernet.dev/api/v1/projects"), { ASSETS: { fetch: vi.fn() } });
+    vi.stubGlobal("fetch", async () => new Response("[]"));
+    expect((await ask()).headers.get("X-Robots-Tag")).toBe("noindex");
+    vi.stubGlobal("fetch", async () => Promise.reject(new Error("refused")));
+    const down = await ask();
+    expect(down.status).toBe(502);
+    expect(await down.json()).toMatchObject({ code: "api_unreachable" });
+  });
+
   describe("the visitor's address", () => {
     const forwarded = async (headers: Record<string, string>, secret?: string) => {
       const upstreamFetch = vi.fn<(request: Request) => Promise<Response>>(async () => new Response("ok"));

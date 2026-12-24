@@ -4,6 +4,7 @@ import { Breadcrumbs, Button, Callout, Card, CopyField, Field, Input, PageHeader
 import { RotateCcw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
+import { PAGES } from "../../sitePages";
 
 /** Cloudflare API tokens: made for a user, or for a whole account. */
 const TOKEN = /^cf[ua]t_./;
@@ -17,7 +18,7 @@ const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
  * into history, referrers and logs).
  */
 export function EmailGuide() {
-  usePageTitle("Email setup", "HungerNet");
+  usePageTitle(PAGES["/tools/email"].title);
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const provider = params.get("provider") === "hungernet" ? "hungernet" : "cloudflare";

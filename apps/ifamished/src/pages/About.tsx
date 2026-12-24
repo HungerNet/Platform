@@ -1,4 +1,5 @@
 import { usePageTitle } from "@hungernet/ui";
+import { PAGES } from "../sitePages";
 
 const TIMELINE = [
   { year: "Started", title: "Minecraft modding", text: "Began building client-side enhancements, performance patches, and QoL mods for Fabric-based environments." },
@@ -9,7 +10,7 @@ const TIMELINE = [
 ];
 
 export function About() {
-  usePageTitle("About", "iFamished");
+  usePageTitle(PAGES["/about"].title);
   return (
     <div className="hn-container if-page">
       <div className="if-about">

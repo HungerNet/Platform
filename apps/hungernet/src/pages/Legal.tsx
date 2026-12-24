@@ -2,6 +2,7 @@ import { PageHeader, usePageTitle } from "@hungernet/ui";
 import { settingsUrl } from "@hungernet/api-client";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { PAGES } from "../sitePages";
 
 /*
  * The privacy policy and terms for every HungerNet site. Each site's footer links here; there is
@@ -43,17 +44,19 @@ function Mail() {
 }
 
 function LegalPage({
+  path,
   title,
   description,
   effective,
   children,
 }: {
+  path: "/privacy" | "/terms";
   title: string;
   description: string;
   effective: string;
   children: ReactNode;
 }) {
-  usePageTitle(title, "HungerNet");
+  usePageTitle(PAGES[path].title);
   return (
     <div className="hn-container hub-page">
       <PageHeader title={title} description={description} />
@@ -68,8 +71,9 @@ function LegalPage({
 export function PrivacyPolicy() {
   return (
     <LegalPage
+      path="/privacy"
       title="Privacy policy"
-      description="What we collect across the HungerNet sites, why, who else sees it and how to get it changed or deleted."
+      description={PAGES["/privacy"].description}
       effective={PRIVACY_EFFECTIVE}
     >
       <h2 id="summary">The short version</h2>
@@ -410,8 +414,9 @@ export function PrivacyPolicy() {
 export function TermsOfService() {
   return (
     <LegalPage
+      path="/terms"
       title="Terms of service"
-      description="The rules for using the HungerNet sites, your account and what you publish."
+      description={PAGES["/terms"].description}
       effective={TERMS_EFFECTIVE}
     >
       <h2 id="agreement">Agreement</h2>

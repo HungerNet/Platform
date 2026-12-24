@@ -569,6 +569,7 @@ export {
   getThemePreference,
   resolveThemeMode,
   setThemePreference,
+  DEFAULT_THEME,
   THEME_PREFERENCES,
   watchSystemTheme,
 } from "./theme-mode";
@@ -583,4 +584,4 @@ export {
   fetchModrinthProjectVersions,
   getPackVersion,
 } from "./modrinth";
-export type { ModrinthProject, ModrinthVersion } from "./modrinth";
+export type { ModrinthProject, ModrinthVersion, ModrinthVersionFile } from "./modrinth";

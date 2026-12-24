@@ -7,13 +7,12 @@ import {
   type ModrinthVersion,
 } from "@hungernet/api-client";
 import { useLoader } from "@hungernet/auth";
+import { MODRINTH_URL, newestFirst, packFile, PROJECT_SLUG } from "./versions";
 
-export const PROJECT_SLUG = "optifine-for-fabric";
-export const MODRINTH_URL = "https://modrinth.com/modpack/optifine-for-fabric";
 export const GITHUB_URL = "https://github.com/iFamishedX/optifine-for-fabric";
 export const DISCORD_URL = "https://discord.gg/aNUYADauTJ";
 
-export { getPackVersion };
+export { getPackVersion, MODRINTH_URL, packFile };
 
 export type Loadable<T> = { data?: T; error?: unknown };
 
@@ -29,10 +28,7 @@ export const useProject = () => useModrinth<ModrinthProject>(["project"], () => 
 
 /** Every version, newest first. */
 export const useVersions = () =>
-  useModrinth<ModrinthVersion[]>(["versions"], async () => {
-    const list = await fetchModrinthProjectVersions(PROJECT_SLUG);
-    return [...list].sort((a, b) => new Date(b.date_published ?? 0).getTime() - new Date(a.date_published ?? 0).getTime());
-  });
+  useModrinth<ModrinthVersion[]>(["versions"], async () => newestFirst(await fetchModrinthProjectVersions(PROJECT_SLUG)));
 
 export const useVersion = (id: string) =>
   useModrinth<ModrinthVersion>(["version", id], () => fetchModrinthProjectVersion(PROJECT_SLUG, id));

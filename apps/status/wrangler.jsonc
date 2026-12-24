@@ -16,7 +16,8 @@
     "binding": "ASSETS",
     // Unlike the other sites there is no /api/v1 proxy: this page has to work without the API.
     "run_worker_first": ["/status.json"],
-    "not_found_handling": "single-page-application"
+    // Other addresses go to the Worker, which answers with a 404.
+    "not_found_handling": "none"
   },
   // Every minute: check everything (docs/status.md).
   "triggers": { "crons": ["* * * * *"] },

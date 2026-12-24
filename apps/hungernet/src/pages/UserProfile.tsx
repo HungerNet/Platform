@@ -146,7 +146,7 @@ export function UserProfile() {
   if (error instanceof ApiClientError && error.status === 404) {
     return <NotFoundState title="User not found" description={`There's no HungerNet account called @${username}.`} />;
   }
-  if (error) return <ErrorState page error={error} onRetry={() => void reload()} />;
+  if (error && !profile) return <ErrorState page error={error} onRetry={() => void reload()} />;
 
   const isSelf = !!user && user.username === profile?.username;
   const canManage = !!profile && !!user?.permissions?.includes("admin.users.read");

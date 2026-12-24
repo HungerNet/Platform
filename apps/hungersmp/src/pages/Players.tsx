@@ -8,9 +8,10 @@ import { PlayerCounts } from "../components/PlayerCounts";
 import { PlayerEntry } from "../components/PlayerRow";
 import { TopPlayers } from "../components/TopPlayers";
 import { playerPath, usePlayerSearch } from "../stats";
+import { PAGES } from "../sitePages";
 
 export function Players() {
-  usePageTitle("Players", "Hunger SMP");
+  usePageTitle(PAGES["/players"].title);
   return (
     <>
       <PageHero eyebrow="Players" title="Who's playing." description="Look up a player, and see how busy the server is." actions={<PlayerSearch />} />

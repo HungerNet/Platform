@@ -15,6 +15,7 @@ import { SearchX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useDirectoryMeta } from "../lib";
+import { PAGES } from "../sitePages";
 import { CardGridSkeleton, CATEGORY_ICONS, ProjectGrid } from "./Home";
 
 const SORTS = [
@@ -40,7 +41,8 @@ export function Directory() {
   const listing = useLoader(["projects", filters], (signal) => fetchProjects(filters, signal), { keepPrevious: true });
   const projects = listing.data;
   const meta = useDirectoryMeta().data;
-  usePageTitle(category !== "all" ? `${CATEGORY_LABELS[category as ProjectCategory] ?? "Projects"}` : "Projects", "HungerNet");
+  const label = CATEGORY_LABELS[category as ProjectCategory];
+  usePageTitle(label ? `${label} · HungerNet` : PAGES["/projects"].title);
 
   const update = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
@@ -126,10 +128,10 @@ export function Directory() {
               options={SORTS}
             />
           </div>
-          {listing.error ? (
+          {listing.error && !projects ? (
             <ErrorState bordered error={listing.error} onRetry={() => void listing.reload()} title="Couldn't load projects" />
           ) : !projects ? (
-            <CardGridSkeleton count={9} />
+            <CardGridSkeleton count={9} slot="projects" />
           ) : projects.length === 0 ? (
             <EmptyState
               bordered

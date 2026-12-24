@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { JoinActions } from "../components/JoinActions";
 import { LiveStatus } from "../components/LiveStatus";
 import { COMPARISON } from "../content";
+import { PAGES } from "../sitePages";
 
 const FEATURES = [
   { icon: <Gamepad2 />, title: "Version", description: "We run Minecraft 1.21.11, but support clients 1.21+. Bedrock clients are also supported." },
@@ -18,7 +19,7 @@ const FEATURES = [
 ];
 
 export function Info() {
-  usePageTitle("Server info", "Hunger SMP");
+  usePageTitle(PAGES["/info"].title);
   return (
     <>
       <PageHero eyebrow="Server info" title="Everything before you join." description="Everything you need to know before joining the Hunger SMP." actions={<LiveStatus />} />

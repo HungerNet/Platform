@@ -4,6 +4,7 @@
  * with this; the other sites have a plain file in `public/`.
  */
 import { escapeHtml } from "./preview";
+import { PAGES } from "./sitePages";
 
 export interface SitemapEntry {
   path: string;
@@ -11,22 +12,7 @@ export interface SitemapEntry {
 }
 
 /** Pages that are the same for everyone. A test compares this with the app's routes. */
-export const SITE_PAGES = [
-  "/",
-  "/projects",
-  "/tools",
-  "/tools/server-status",
-  "/tools/motd",
-  "/tools/server-properties",
-  "/tools/start-script",
-  "/tools/server-icon",
-  "/tools/nether-portal",
-  "/tools/srv-generator",
-  "/tools/email",
-  "/hosting",
-  "/privacy",
-  "/terms",
-];
+export const SITE_PAGES = Object.keys(PAGES);
 
 /** What the API sent, without anything that isn't a path on this site. */
 export function readEntries(data: unknown): SitemapEntry[] {

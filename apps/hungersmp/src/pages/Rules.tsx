@@ -4,6 +4,7 @@ import { CircleCheck, CircleHelp, CircleX } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { DISCORD_URL } from "../server";
+import { PAGES } from "../sitePages";
 
 function Columns({ yesTitle = "Allowed", noTitle = "Not allowed", yes, no }: { yesTitle?: string; noTitle?: string; yes: ReactNode[]; no: ReactNode }) {
   return (
@@ -116,7 +117,7 @@ const SECTIONS = [
 ];
 
 export function Rules() {
-  usePageTitle("Rules", "Hunger SMP");
+  usePageTitle(PAGES["/rules"].title);
   return (
     <>
       <PageHero eyebrow="Rules" title="Few rules, all enforced." description="Open each section to see what's allowed. These rules apply only to the Minecraft server." />

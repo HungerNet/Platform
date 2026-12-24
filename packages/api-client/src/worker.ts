@@ -65,6 +65,20 @@ export default {
       init.body = request.body;
     }
 
-    return fetch(new Request(upstreamUrl, init));
+    let answer: Response;
+    try {
+      answer = await fetch(new Request(upstreamUrl, init));
+    } catch (error) {
+      console.error("api_unreachable", error);
+      return Response.json(
+        { code: "api_unreachable", message: "HungerNet can't be reached right now." },
+        { status: 502, headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } },
+      );
+    }
+    if (request.method !== "GET") return answer;
+    // Crawlers may read the API, because pages need it, but its answers aren't search results.
+    const response = new Response(answer.body, answer);
+    response.headers.set("X-Robots-Tag", "noindex");
+    return response;
   },
 };

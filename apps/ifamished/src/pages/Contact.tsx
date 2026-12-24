@@ -3,9 +3,10 @@ import { getDomainConfig } from "@hungernet/api-client";
 import { ArrowUpRight, Mail } from "lucide-react";
 import type { ReactNode } from "react";
 import { SOCIALS } from "../data";
+import { PAGES } from "../sitePages";
 
 export function Contact() {
-  usePageTitle("Contact", "iFamished");
+  usePageTitle(PAGES["/contact"].title);
   const domains = getDomainConfig();
   const channels: Array<{ label: string; href: string; description: string; icon: ReactNode }> = [
     { label: "Discord", href: SOCIALS.discord, description: "DM me directly or ping me in shared servers.", icon: <DiscordIcon size={20} /> },

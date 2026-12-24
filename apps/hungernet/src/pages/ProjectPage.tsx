@@ -63,7 +63,7 @@ export function ProjectPage({ section }: { section: ProjectSection }) {
       />
     );
   }
-  if (error) return <ErrorState page error={error} onRetry={() => void reload()} title="Couldn't load this project" />;
+  if (error && !project) return <ErrorState page error={error} onRetry={() => void reload()} title="Couldn't load this project" />;
   if (!project) return <ProjectSkeleton />;
   const path = projectPath(project);
   // Releases used to be a tab at #changelog; older notifications and emails link there.

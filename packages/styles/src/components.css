@@ -758,6 +758,10 @@
     font-size: var(--text-2xs);
     line-height: 1.6;
   }
+  .hn-tabs-content[data-state="inactive"] {
+    display: none;
+  }
+
   .hn-tabs-content:focus-visible {
     outline: none;
   }
@@ -1394,34 +1398,26 @@
     transform: rotate(45deg);
   }
   .hn-accordion-content {
-    overflow: hidden;
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
     color: var(--text-muted);
+    transition:
+      grid-template-rows var(--duration) var(--ease-out),
+      visibility var(--duration);
   }
   .hn-accordion-content[data-state="open"] {
-    animation: hn-accordion-down var(--duration-slow) var(--ease-out);
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition-duration: var(--duration-slow);
   }
-  .hn-accordion-content[data-state="closed"] {
-    animation: hn-accordion-up var(--duration) var(--ease-out);
+  .hn-accordion-content > div {
+    min-height: 0;
+    overflow: hidden;
   }
   .hn-accordion-content-inner {
     padding-bottom: var(--space-5);
     max-width: 46rem;
-  }
-  @keyframes hn-accordion-down {
-    from {
-      height: 0;
-    }
-    to {
-      height: var(--radix-accordion-content-height);
-    }
-  }
-  @keyframes hn-accordion-up {
-    from {
-      height: var(--radix-accordion-content-height);
-    }
-    to {
-      height: 0;
-    }
   }
 
   /* ── Copy field ─────────────────────────────────────────────────────────────────── */

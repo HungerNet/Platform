@@ -3,6 +3,7 @@ import { BookOpen, Download, Palette, Puzzle, Sparkles, Zap } from "lucide-react
 import { Link } from "react-router-dom";
 import { LatestRelease, LogoStage } from "../components/Showcase";
 import { formatCount, useProject, useVersions } from "../project";
+import { PAGES } from "../sitePages";
 
 const HIGHLIGHTS = [
   {
@@ -62,7 +63,7 @@ const STEPS = [
 ];
 
 export function Home() {
-  usePageTitle("OptiFine for Fabric");
+  usePageTitle(PAGES["/"].title);
   const project = useProject();
   const versions = useVersions();
   const latestGame = project.data?.game_versions?.at(-1) ?? versions.data?.[0]?.game_versions?.[0];

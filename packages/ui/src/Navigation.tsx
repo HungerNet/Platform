@@ -20,6 +20,8 @@ export interface TabsProps<T extends string = string> {
   defaultValue?: T;
   onValueChange?: (value: T) => void;
   className?: string;
+  /** Has every panel in the page and hides the others, for text that search engines should find. */
+  keepMounted?: boolean;
   "aria-label"?: string;
 }
 
@@ -29,6 +31,7 @@ export function Tabs<T extends string = string>({
   defaultValue,
   onValueChange,
   className,
+  keepMounted,
   ...aria
 }: TabsProps<T>) {
   return (
@@ -48,7 +51,7 @@ export function Tabs<T extends string = string>({
         ))}
       </RadixTabs.List>
       {items.map((item) => (
-        <RadixTabs.Content key={item.value} value={item.value} className="hn-tabs-content">
+        <RadixTabs.Content key={item.value} value={item.value} className="hn-tabs-content" forceMount={keepMounted || undefined}>
           {item.content}
         </RadixTabs.Content>
       ))}

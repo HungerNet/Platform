@@ -72,7 +72,7 @@ export function TeamPage() {
   if (error instanceof ApiClientError && error.status === 404) {
     return <NotFoundState title="Team not found" description={`There's no HungerNet team called ${slug}.`} />;
   }
-  if (error) return <ErrorState page error={error} onRetry={() => void reload()} />;
+  if (error && !team) return <ErrorState page error={error} onRetry={() => void reload()} />;
 
   return (
     <div className="hn-container hn-container--wide hub-page">

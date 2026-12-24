@@ -3,6 +3,7 @@ import { PageHero } from "../components/Showcase";
 import { CircleHelp, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DISCORD_URL } from "../project";
+import { PAGES } from "../sitePages";
 
 const TROUBLESHOOTING = [
   { heading: "The Open in Modrinth App button isn't working", detail: "Make sure the Modrinth App is installed. You can also download the .mrpack file and import it into your launcher." },
@@ -12,7 +13,7 @@ const TROUBLESHOOTING = [
 ];
 
 export function Install() {
-  usePageTitle("Install", "OptiFine for Fabric");
+  usePageTitle(PAGES["/install"].title);
   return (
     <>
       <PageHero eyebrow="Install" title="Installation guide" description="Install OptiFine for Fabric with the Modrinth App." />

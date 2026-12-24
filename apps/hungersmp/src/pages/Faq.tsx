@@ -2,6 +2,7 @@ import { Button, DiscordIcon, FaqAccordion, usePageTitle } from "@hungernet/ui";
 import { PageHero } from "../components/PageHero";
 import { BookOpen } from "lucide-react";
 import { DISCORD_URL, SERVER_ADDRESS } from "../server";
+import { PAGES } from "../sitePages";
 
 const FAQS = [
   { question: "How do I join?", answer: `Add ${SERVER_ADDRESS} to your server list and connect.` },
@@ -14,7 +15,7 @@ const FAQS = [
 ];
 
 export function Faq() {
-  usePageTitle("FAQ", "Hunger SMP");
+  usePageTitle(PAGES["/faq"].title);
   return (
     <>
       <PageHero eyebrow="FAQ" title="Questions, answered." description="Answers to the most common questions about the Hunger SMP." />

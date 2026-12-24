@@ -1,11 +1,12 @@
 import {
+  DEFAULT_THEME,
   getThemePreference,
   setThemePreference,
   watchSystemTheme,
   type ThemePreference,
 } from "@hungernet/api-client";
 import { Monitor, Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { IconButton } from "./Button";
 import { Menu, MenuLabel, MenuRadio } from "./Overlay";
 import { SegmentedControl } from "./Navigation";
@@ -16,18 +17,19 @@ const OPTIONS = [
   { value: "system" as const, label: "System", icon: <Monitor size={16} /> },
 ];
 
+function subscribe(onChange: () => void): () => void {
+  window.addEventListener("hn:theme", onChange);
+  const unwatch = watchSystemTheme();
+  return () => {
+    window.removeEventListener("hn:theme", onChange);
+    unwatch();
+  };
+}
+
 /** Current preference, kept in sync across components and with the OS while "system". */
 export function useThemePreference(): [ThemePreference, (value: ThemePreference) => void] {
-  const [preference, setPreference] = useState<ThemePreference>(() => getThemePreference());
-  useEffect(() => {
-    const onChange = (event: Event) => setPreference((event as CustomEvent<ThemePreference>).detail);
-    window.addEventListener("hn:theme", onChange);
-    const unwatch = watchSystemTheme();
-    return () => {
-      window.removeEventListener("hn:theme", onChange);
-      unwatch();
-    };
-  }, []);
+  // Prerendered pages are the same for everyone, so they start from the default.
+  const preference = useSyncExternalStore(subscribe, getThemePreference, () => DEFAULT_THEME);
   return [preference, setThemePreference];
 }
 

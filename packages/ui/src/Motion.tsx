@@ -112,7 +112,11 @@ export function useMotion({ entrance = "blur", hover = "lift" }: MotionOptions =
 
   useEffect(() => {
     const root = document.documentElement;
-    const onScroll = () => root.toggleAttribute("data-scrolled", window.scrollY > 8);
+    const onScroll = () => {
+      // Not `toggleAttribute`: some crawlers run this without it, and an error here takes the whole page down.
+      if (window.scrollY > 8) root.setAttribute("data-scrolled", "");
+      else root.removeAttribute("data-scrolled");
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
@@ -122,6 +126,13 @@ export function useMotion({ entrance = "blur", hover = "lift" }: MotionOptions =
   useIsomorphicLayoutEffect(() => {
     if (prefersReducedMotion() || !("IntersectionObserver" in window)) return;
     const root = document.documentElement;
+    // The page came with its content (startApp): what can be seen already stays where it is.
+    if (root.dataset.served) {
+      document.querySelectorAll(REVEAL_SELECTOR).forEach((element) => {
+        const box = element.getBoundingClientRect();
+        if (box.top < window.innerHeight && box.bottom > 0) element.setAttribute("data-revealed", "served");
+      });
+    }
     root.classList.add("hn-motion");
 
     const observer = new IntersectionObserver(

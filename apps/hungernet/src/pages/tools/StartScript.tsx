@@ -1,18 +1,20 @@
 import { Card, Field, Input, RadioCards, SegmentedControl, Select, ToggleRow } from "@hungernet/ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { startScript, validJar, type Flags, type System } from "./lib/startScript";
 import { Output, ToolPage } from "./parts";
-
-const systemHere = (): System => (/Win/i.test(navigator.userAgent) ? "windows" : "linux");
 
 export function StartScript() {
   const [jar, setJar] = useState("server.jar");
   const [memory, setMemory] = useState("4");
   const [flags, setFlags] = useState<Flags>("aikar");
   const [java, setJava] = useState<"21" | "25">("25");
-  const [system, setSystem] = useState<System>(systemHere);
+  const [system, setSystem] = useState<System>("linux");
   const [restart, setRestart] = useState(true);
   const [nogui, setNogui] = useState(true);
+  // Not at first: the page's HTML is the same for everyone.
+  useEffect(() => {
+    if (/Win/i.test(navigator.userAgent)) setSystem("windows");
+  }, []);
 
   const memoryGb = Number(memory);
   const jarError = validJar(jar) ? undefined : "The file's name, e.g. paper.jar, without spaces";
@@ -20,7 +22,7 @@ export function StartScript() {
   const script = jarError || memoryError ? null : startScript({ jar, memoryGb, flags, java: java === "21" ? 21 : 25, system, restart, nogui });
 
   return (
-    <ToolPage title="Start script" description="A script that starts your server with enough memory and garbage collection that doesn't stutter.">
+    <ToolPage path="/tools/start-script" title="Start script" description="A script that starts your server with enough memory and garbage collection that doesn't stutter.">
       <Card>
         <div className="hn-stack" style={{ gap: "var(--space-5)" }}>
           <div className="hn-grid" style={{ ["--grid-min" as string]: "13rem" } as React.CSSProperties}>

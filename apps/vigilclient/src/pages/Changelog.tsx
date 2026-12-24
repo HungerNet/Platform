@@ -2,9 +2,10 @@ import { Badge, Button, ErrorState, LoadingState, Markdown, PageHeader, usePageT
 import { ExternalLink } from "lucide-react";
 import { useReleases } from "../releases";
 import { formatDate, RELEASES_URL } from "../vigil";
+import { PAGES } from "../sitePages";
 
 export function Changelog() {
-  usePageTitle("Changelog", "Vigil");
+  usePageTitle(PAGES["/changelog"].title);
   const releases = useReleases();
   return (
     <div className="hn-container hn-container--narrow vg-page">
@@ -17,10 +18,13 @@ export function Changelog() {
           </Button>
         }
       />
-      {releases.error ? (
+      {releases.error && !releases.data ? (
         <ErrorState bordered title="Couldn't reach GitHub" error={releases.error} onRetry={releases.retry} />
       ) : !releases.data ? (
-        <LoadingState label="Loading releases…" />
+        // The Worker puts the releases here for readers without JavaScript (worker.ts).
+        <div data-slot="releases">
+          <LoadingState label="Loading releases…" />
+        </div>
       ) : (
         <ol className="vg-changelog">
           {releases.data.map((release, index) => (

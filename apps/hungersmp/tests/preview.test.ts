@@ -2,6 +2,7 @@ import { deflateSync, inflateSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { HEAD_SIZE, headPng } from "../src/head";
 import { metaFor, previewApiPath, previewRoute } from "../src/preview";
+import { PAGES } from "../src/sitePages";
 import worker from "../worker";
 
 const ORIGIN = "https://hungersmp.com";
@@ -24,15 +25,14 @@ const player = {
 };
 
 describe("which pages get a preview", () => {
-  it("knows the site's pages", () => {
-    expect(at("/rules/")).toEqual({ kind: "page", path: "/rules" });
+  it("knows players and leaderboards", () => {
     expect(at("/player/.Gamer_1")).toEqual({ kind: "player", name: ".Gamer_1" });
     expect(at("/leaderboards")).toEqual({ kind: "leaderboard", board: "playtime", period: null, date: null });
     expect(at("/leaderboards?board=deaths&period=week&date=2026-12-14&page=2")).toEqual({ kind: "leaderboard", board: "deaths", period: "week", date: "2026-12-14" });
   });
 
   it("leaves the rest alone, and doesn't pass on nonsense", () => {
-    for (const path of ["/", "/nope", "/player/a/b", "/player/%E0%A4%A", "/player/two%20words", "/player/%3Cb%3E", "/constructor"]) expect(at(path), path).toBeNull();
+    for (const path of ["/", "/rules", "/nope", "/player/a/b", "/player/%E0%A4%A", "/player/two%20words", "/player/%3Cb%3E", "/constructor"]) expect(at(path), path).toBeNull();
     expect(at("/leaderboards?board=../x&period=year&date=1")).toEqual({ kind: "leaderboard", board: "playtime", period: null, date: null });
   });
 
@@ -41,7 +41,6 @@ describe("which pages get a preview", () => {
     expect(path("/player/Alex")).toBe("/api/v1/minecraft/servers/hungersmp/players/Alex");
     expect(path("/leaderboards?period=month&date=2026-11-01")).toBe("/api/v1/minecraft/servers/hungersmp/leaderboards/playtime?limit=3&period=month&date=2026-11-01");
     expect(path("/leaderboards?date=2026-11-01")).toBe("/api/v1/minecraft/servers/hungersmp/leaderboards/playtime?limit=3");
-    expect(path("/faq")).toBeNull();
   });
 });
 
@@ -172,13 +171,20 @@ describe("the worker", () => {
     <meta name="description" content="Generic." />
     <title>Hunger SMP</title>
     <meta property="og:title" content="Hunger SMP" />
-  </head><body></body></html>`;
-  const env = { ASSETS: { fetch: async () => new Response(INDEX, { headers: { "Content-Type": "text/html", "X-Robots-Tag": "noindex" } }) } };
+  </head><body><main>Not found</main></body></html>`;
+  const env = {
+    ASSETS: {
+      fetch: async (request: Request) => {
+        const { pathname } = new URL(request.url);
+        return new Response(INDEX, { status: pathname === "/_app" || pathname in PAGES ? 200 : 404, headers: { "Content-Type": "text/html" } });
+      },
+    },
+  };
   const context = { waitUntil: (promise: Promise<unknown>) => void promise };
   const get = (path: string) => worker.fetch(new Request(ORIGIN + path), env, context);
   afterEach(() => vi.unstubAllGlobals());
 
-  it("fills in a player's page and keeps its headers", async () => {
+  it("fills in a player's page and keeps it out of search engines", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ ...player, name: "A$&lex" }));
     const response = await get("/player/Alex");
     const html = await response.text();
@@ -189,12 +195,22 @@ describe("the worker", () => {
     expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
   });
 
-  it("serves the page as it is without an answer from the API", async () => {
+  it("titles the leaderboards, and only a chosen board after itself", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ board, entries, period: null }));
+    expect(await (await get("/leaderboards")).text()).toContain(`<title>${PAGES["/leaderboards"].title}</title>`);
+    const chosen = await get("/leaderboards?board=mob-kills");
+    expect(await chosen.text()).toContain("<title>Mob kills · Hunger SMP</title>");
+    expect(chosen.headers.get("X-Robots-Tag")).toBeNull();
+  });
+
+  it("tells an outage from a player who doesn't exist", async () => {
     vi.stubGlobal("fetch", async () => {
       throw new Error("down");
     });
-    expect(await (await get("/player/Alex")).text()).toBe(INDEX);
-    expect(await (await get("/rules")).text()).toContain("<title>Rules · Hunger SMP</title>");
+    for (const path of ["/player/Alex", "/user/alex"]) expect((await get(path)).status, path).toBe(503);
+    for (const path of ["/rules", "/leaderboards"]) expect((await get(path)).status, path).toBe(200);
+    vi.stubGlobal("fetch", async () => new Response("{}", { status: 404 }));
+    expect((await get("/player/Nobody")).status).toBe(404);
   });
 
   it("sends old and HungerNet addresses on to the player's page", async () => {
@@ -210,9 +226,9 @@ describe("the worker", () => {
     expect(await at("/user/sam?x=1")).toEqual([302, `${ORIGIN}/player/SamPlays?x=1`]);
     expect(String(api.mock.calls[0]![0])).toBe("https://api.hungernet.dev/api/v1/minecraft/servers/hungersmp/users/sam");
 
-    // Nobody by that name, or no answer: the app says which.
     api.mockImplementation(async () => new Response("{}", { status: 404 }));
-    for (const path of ["/user/nobody", "/user/a/b", "/players", "/players/a/b"]) expect((await at(path))[0], path).toBe(200);
+    for (const path of ["/user/nobody", "/user/a/b", "/players/a/b"]) expect((await at(path))[0], path).toBe(404);
+    expect((await at("/players"))[0]).toBe(200);
   });
 
   it("draws heads once, from Mojang's textures only", async () => {

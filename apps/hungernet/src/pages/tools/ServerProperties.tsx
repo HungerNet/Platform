@@ -30,6 +30,7 @@ export function ServerProperties() {
 
   return (
     <ToolPage
+      path="/tools/server-properties"
       wide
       title="server.properties generator"
       crumb="server.properties"

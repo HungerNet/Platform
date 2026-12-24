@@ -5,9 +5,10 @@ import { ChevronRight, SearchX } from "lucide-react";
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { channelLabel, channelTone, formatDate, getPackVersion, packVersionsOf, useVersions } from "../project";
+import { PAGES } from "../sitePages";
 
 export function Download() {
-  usePageTitle("Download", "OptiFine for Fabric");
+  usePageTitle(PAGES["/download"].title);
   const versions = useVersions();
   const [params, setParams] = useSearchParams();
   const type = params.get("type") ?? "all";
@@ -93,17 +94,20 @@ export function Download() {
         />
       </div>
 
-      {versions.error ? (
+      {versions.error && !versions.data ? (
         <ErrorState bordered title="Couldn't reach Modrinth" error={versions.error} onRetry={versions.retry} />
       ) : !versions.data ? (
-        <ul className="off-version-list" aria-busy="true">
-          {Array.from({ length: 6 }, (_, index) => (
-            <li key={index} className="off-version">
-              <Skeleton width={72} height={22} />
-              <Skeleton width="40%" />
-            </li>
-          ))}
-        </ul>
+        // The Worker puts the versions here for readers without JavaScript (worker.ts).
+        <div data-slot="versions">
+          <ul className="off-version-list" aria-busy="true">
+            {Array.from({ length: 6 }, (_, index) => (
+              <li key={index} className="off-version">
+                <Skeleton width={72} height={22} />
+                <Skeleton width="40%" />
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : filtered.length === 0 ? (
         <EmptyState
           bordered

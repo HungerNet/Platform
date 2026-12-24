@@ -14,9 +14,11 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // The Worker proxies /api/v1 same-origin to api.hungernet.dev (fixed in worker.ts).
-    "run_worker_first": ["/api/v1", "/api/v1/*"],
-    "not_found_handling": "single-page-application"
+    // Fixed pages are files (docs/seo.md). The Worker proxies /api/v1 same-origin to
+    // api.hungernet.dev (fixed in the shared worker) and writes the versions into the pages.
+    "run_worker_first": ["/api/v1", "/api/v1/*", "/_app", "/download", "/download/*"],
+    // Everything that isn't a file goes to the Worker, which knows what is a page and what is a 404.
+    "not_found_handling": "none"
   },
   "compatibility_flags": [
     "nodejs_compat"

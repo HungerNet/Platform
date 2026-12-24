@@ -13,7 +13,12 @@ import {
   resolveApiBaseUrl,
   settingsUrl,
 } from "@hungernet/api-client";
+import { SITE as HUNGERNET } from "../../hungernet/src/sitePages";
 import { SITE_PAGES } from "../../hungernet/src/sitemap";
+import { SITE as HUNGERSMP } from "../../hungersmp/src/sitePages";
+import { SITE as IFAMISHED } from "../../ifamished/src/sitePages";
+import { SITE as OPTIFINE } from "../../optifineforfabric/src/sitePages";
+import { SITE as VIGIL } from "../../vigilclient/src/sitePages";
 
 describe("deployment-mode URL resolution", () => {
   it("detects normal and local modes only", () => {
@@ -72,6 +77,20 @@ describe("search engines", () => {
       const listed = app.id === "hungernet" ? SITE_PAGES : [...read(`${app.id}/public/sitemap.xml`).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname);
       expect([...listed].sort(), app.id).toEqual(pages(app.id).filter((path) => !hidden.some((prefix) => path.startsWith(prefix))).sort());
     }
+  });
+});
+
+describe("pages made at build time", () => {
+  const SITES = { hungernet: HUNGERNET, hungersmp: HUNGERSMP, ifamished: IFAMISHED, optifineforfabric: OPTIFINE, vigilclient: VIGIL };
+  it.each(Object.entries(SITES))("%s has them all, each with its own words", (id, site) => {
+    const app = readFileSync(resolve(__dirname, `../../${id}/src/App.tsx`), "utf8");
+    const routes = [...app.matchAll(/<Route path="(\/[^":*]*)" element=\{<(?!Navigate)/g)].map((match) => match[1]);
+    const hidden = [...readFileSync(resolve(__dirname, `../../${id}/public/robots.txt`), "utf8").matchAll(/^Disallow: (\S+)$/gm)].map((match) => match[1]);
+    // Pages of one's own aren't made at build time.
+    const pages = routes.filter((path) => !hidden.some((prefix) => path.startsWith(prefix)));
+    expect(Object.keys(site.pages).sort()).toEqual(pages.sort());
+    expect(site.origin).toBe(APPS.find((entry) => entry.id === id)?.origin);
+    for (const key of ["title", "description"] as const) expect(new Set(Object.values(site.pages).map((page) => page[key])).size).toBe(pages.length);
   });
 });
 

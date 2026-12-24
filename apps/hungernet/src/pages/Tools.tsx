@@ -2,6 +2,7 @@ import { Card, PageHeader, usePageTitle } from "@hungernet/ui";
 import { Activity, ArrowRight, FileSliders, Image, Mail, Network, Palette, Server, Shell, Terminal } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { PAGES } from "../sitePages";
 
 interface Tool {
   to: string;
@@ -88,7 +89,7 @@ const GROUPS: ReadonlyArray<{ title: string; tools: ReadonlyArray<Tool> }> = [
 ];
 
 export function Tools() {
-  usePageTitle("Tools", "HungerNet");
+  usePageTitle(PAGES["/tools"].title);
   return (
     <div className="hn-container hub-page">
       <PageHeader title="Tools" description="Small utilities for running Minecraft servers and domains. They work in your browser, without an account." />

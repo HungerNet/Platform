@@ -1,6 +1,7 @@
 import { Button, DiscordIcon, FaqAccordion, GithubIcon, usePageTitle } from "@hungernet/ui";
 import { PageHero } from "../components/Showcase";
 import { DISCORD_URL, GITHUB_URL } from "../project";
+import { PAGES } from "../sitePages";
 
 const FAQS = [
   {
@@ -32,7 +33,7 @@ const FAQS = [
 ];
 
 export function Help() {
-  usePageTitle("Help", "OptiFine for Fabric");
+  usePageTitle(PAGES["/help"].title);
   return (
     <>
       <PageHero eyebrow="Help" title="FAQ" description="Answers to the most common questions about OptiFine for Fabric." />

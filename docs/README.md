@@ -8,6 +8,7 @@ Start here. Each topic has exactly one page; other files link to these instead o
 | Run everything on my machine | [development.md](development.md) |
 | Look up an environment variable | [environment.md](environment.md) |
 | Know which URL an app calls (normal / local) | [routing.md](routing.md) |
+| Make a page easy to find for search engines and AI crawlers | [seo.md](seo.md) |
 | Understand sign-in, sign-up, passkeys, app authorization, MFA, the superuser | [authentication.md](authentication.md) |
 | Protect a sensitive action with re-authentication | [sudo-mode.md](sudo-mode.md) |
 | Configure Google / Microsoft / GitHub / Discord sign-in | [sso.md](sso.md) |

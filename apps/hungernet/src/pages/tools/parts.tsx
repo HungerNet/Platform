@@ -2,10 +2,11 @@
 import { Breadcrumbs, Button, Card, PageHeader, cx, useCopy, usePageTitle } from "@hungernet/ui";
 import { Check, Copy, Download } from "lucide-react";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { PAGES } from "../../sitePages";
 import { cssColor, parseText, type Run } from "./lib/text";
 
-export function ToolPage({ title, crumb, description, wide, children }: { title: string; crumb?: string; description: ReactNode; wide?: boolean; children: ReactNode }) {
-  usePageTitle(title, "HungerNet");
+export function ToolPage({ path, title, crumb, description, wide, children }: { path: keyof typeof PAGES; title: string; crumb?: string; description: ReactNode; wide?: boolean; children: ReactNode }) {
+  usePageTitle(PAGES[path].title);
   return (
     <div className={`hn-container ${wide ? "" : "hn-container--narrow "}hub-page hub-tool`}>
       <Breadcrumbs items={[{ label: "Tools", to: "/tools" }, { label: crumb ?? title }]} />

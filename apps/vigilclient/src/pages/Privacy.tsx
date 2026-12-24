@@ -2,6 +2,7 @@ import { Callout, PageHeader, usePageTitle } from "@hungernet/ui";
 import { hubUrl } from "@hungernet/api-client";
 import { Check } from "lucide-react";
 import { EDITIONS, REPO_URL } from "../vigil";
+import { PAGES } from "../sitePages";
 
 const POLICY_URL = `${REPO_URL}/blob/master/docs/PRIVACY.md`;
 
@@ -33,7 +34,7 @@ const BEHAVIORS = [
 ];
 
 export function Privacy() {
-  usePageTitle("Privacy & trust", "Vigil");
+  usePageTitle(PAGES["/privacy"].title);
   return (
     <div className="hn-container vg-page">
       <PageHeader title="Privacy & trust" description="What Vigil does on your computer, what it never does, and how to check for yourself." />

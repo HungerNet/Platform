@@ -7,6 +7,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./document": "./src/document.ts",
     "./minecraft": "./src/minecraft.ts",
     "./components": "./src/index.ts"
   },

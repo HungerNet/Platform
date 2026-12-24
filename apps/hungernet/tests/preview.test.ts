@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { escapeHtml, injectMeta, metaFor, plain, previewApiPath, previewRoute, releaseApiPath } from "../src/preview";
+import { escapeHtml, injectMeta, metaFor, plain, previewApiPath, previewRoute } from "../src/preview";
 import worker from "../worker";
 
 const INDEX = `<!doctype html><html><head>
@@ -37,8 +37,7 @@ describe("previewRoute", () => {
     expect(previewApiPath({ kind: "profile", username: "a" })).toBe("/api/v1/public/users/a");
     expect(previewApiPath({ kind: "project", slug: "b" })).toBe("/api/v1/projects/b");
     expect(previewApiPath({ kind: "team", slug: "c" })).toBe("/api/v1/teams/c");
-    expect(releaseApiPath({ kind: "release", slug: "b", version: "1.0+1" })).toBe("/api/v1/projects/b/releases/1.0%2B1");
-    expect(releaseApiPath({ kind: "releases", slug: "b" })).toBeNull();
+    expect(previewApiPath({ kind: "release", slug: "b", version: "1.0+1" })).toBe("/api/v1/projects/b");
   });
 });
 
@@ -115,53 +114,131 @@ describe("metaFor and injectMeta", () => {
 });
 
 describe("hub worker", () => {
-  afterEach(() => vi.unstubAllGlobals());
-  const html = () => new Response(INDEX, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", ETag: '"x"' } });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const page = (title: string, main: string) => `<!doctype html><html><head>
+    <title>${title}</title>
+  </head><body><div id="root" data-prerendered="/x"><main id="main">${main}</main></div></body></html>`;
+  const FILES: Record<string, string> = {
+    "/": page("Home", '<div data-slot="featured"><div></div></div><div data-slot="projects"></div>'),
+    "/projects": page("Projects", '<div data-slot="projects"><div>Loading</div></div>'),
+    "/terms": page("Terms", "The terms"),
+    "/_app": page("HungerNet", "Page not found"),
+  };
+  const env = {
+    ASSETS: {
+      fetch: async (request: Request) => {
+        const file = FILES[new URL(request.url).pathname];
+        return new Response(file, { status: file ? 200 : 404, headers: { "Content-Type": "text/html; charset=utf-8", ETag: '"x"' } });
+      },
+    },
+  };
+  const get = async (path: string, method = "GET") => {
+    const response = await worker.fetch(new Request(`https://hungernet.dev${path}`, { method }), env);
+    const html = await response.text();
+    return { status: response.status, headers: response.headers, html, title: /<title>(.*?)<\/title>/.exec(html)?.[1], noindex: response.headers.get("X-Robots-Tag") === "noindex" };
+  };
+  /** An API that knows these answers. */
+  const api = (answers: Record<string, unknown>) => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", async (input: URL | Request) => {
+      const { pathname, search } = new URL(input instanceof Request ? input.url : input);
+      asked.push(pathname + search);
+      const answer = answers[pathname + search];
+      return answer === undefined ? new Response("{}", { status: 404 }) : Response.json(answer);
+    });
+    return asked;
+  };
+  const project = (fields: object = {}) => ({
+    id: "1", slug: "vigil", title: "Vigil", summary: "Sees cheaters.", body: "Reads **every** move. <script>alert(1)</script>", listing: "official", state: "published",
+    category: "mod", tags: [], links: {}, bullets: [], extra_links: [], owners: [], gallery: [], tag_ids: [], collections: [], ...fields,
+  });
+  const release = { id: "r", version: "1.2.0", title: "Winter", changelog: "- Faster", channel: "release", published_at: "2026-12-20T10:00:00Z", files: [], links: [], game_versions: [], loaders: [] };
+  const profile = { username: "someone", display_name: "Someone", bio: "Makes mods.", stats: { projects: 1 }, badges: [], links: [], teams: [] };
 
-  it("adds tags to a profile page", async () => {
-    const api = vi.fn(async () => Response.json({ username: "someone", display_name: "Someone", stats: { projects: 0 } }));
-    vi.stubGlobal("fetch", api);
-    const response = await worker.fetch(new Request("https://hungernet.dev/user/someone?tab=teams"), { ASSETS: { fetch: async () => html() } });
-    const body = await response.text();
-    expect(String((api.mock.calls[0] as unknown[])[0])).toBe("https://api.hungernet.dev/api/v1/public/users/someone");
-    expect(body).toContain("<title>Someone (@someone) · HungerNet</title>");
-    expect(body).toContain('<meta property="og:url" content="https://hungernet.dev/user/someone" />');
-    expect(response.headers.get("ETag")).toBeNull();
+  it("writes a profile and its projects into the page", async () => {
+    api({ "/api/v1/public/users/someone": profile, "/api/v1/projects?owner=someone": [project()] });
+    const { status, headers, html, title, noindex } = await get("/user/someone?tab=teams");
+    expect([status, title, noindex]).toEqual([200, "Someone (@someone) · HungerNet", false]);
+    expect(html).toContain('<link rel="canonical" href="https://hungernet.dev/user/someone" />');
+    expect(html).toMatch(/<main id="main">[\s\S]*Makes mods\.[\s\S]*Vigil[\s\S]*<\/main>/);
+    expect(headers.get("ETag")).toBeNull();
   });
 
-  it("asks for the project and the release for a release's page", async () => {
-    const api = vi.fn(async (url: URL) => Response.json(url.pathname.endsWith("/1.2.0") ? { version: "1.2.0", title: "Winter" } : { title: "Vigil" }));
-    vi.stubGlobal("fetch", api);
-    const response = await worker.fetch(new Request("https://hungernet.dev/project/vigil/releases/1.2.0"), { ASSETS: { fetch: async () => html() } });
-    expect(await response.text()).toContain("<title>Vigil 1.2.0 · HungerNet</title>");
-    expect(api.mock.calls.map(([url]) => url.pathname)).toEqual(["/api/v1/projects/vigil", "/api/v1/projects/vigil/releases/1.2.0"]);
+  it("keeps people without projects, and unlisted projects, out of search engines", async () => {
+    api({ "/api/v1/public/users/someone": profile, "/api/v1/projects?owner=someone": [], "/api/v1/projects/vigil": project({ state: "unlisted" }), "/api/v1/projects/vigil/releases": [] });
+    for (const path of ["/user/someone", "/project/vigil"]) expect(await get(path), path).toMatchObject({ status: 200, noindex: true });
   });
 
-  it("serves the plain page when the lookup fails", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 404 })));
-    const response = await worker.fetch(new Request("https://hungernet.dev/user/ghost"), { ASSETS: { fetch: async () => html() } });
-    expect(await response.text()).toBe(INDEX);
+  it("writes a project and its release into the page, without running what people wrote", async () => {
+    const asked = api({ "/api/v1/projects/vigil": project(), "/api/v1/projects/vigil/releases": [release] });
+    const overview = await get("/project/vigil");
+    expect(overview).toMatchObject({ status: 200, title: "Vigil · HungerNet", noindex: false });
+    expect(overview.html).toContain("<strong>every</strong>");
+    expect(overview.html).not.toContain("<script>alert");
+    asked.length = 0;
+    const page = await get("/project/vigil/releases/1.2.0");
+    expect(page).toMatchObject({ status: 200, title: "Vigil 1.2.0 · HungerNet" });
+    expect(page.html).toContain("Faster");
+    expect(asked).toEqual(["/api/v1/projects/vigil", "/api/v1/projects/vigil/releases"]);
+  });
+
+  it("says 404 for what doesn't exist and 503 while nobody knows", async () => {
+    api({ "/api/v1/projects/vigil": project(), "/api/v1/projects/vigil/releases": [release] });
+    for (const path of ["/user/ghost", "/project/ghost", "/team/ghost", "/project/vigil/releases/9.9", "/nope", "/project/vigil/nope", "/_app"]) {
+      expect(await get(path), path).toMatchObject({ status: 404, noindex: true, title: "Page not found · HungerNet" });
+    }
+    vi.stubGlobal("fetch", async () => Promise.reject(new Error("down")));
+    // Without `noindex`: an outage must not take a page out of the results.
+    const down = await get("/project/vigil");
+    expect(down).toMatchObject({ status: 503, noindex: false });
+    expect(down.headers.get("Retry-After")).toBeTruthy();
+    expect((await get("/projects")).status).toBe(200);
+  });
+
+  it("answers 503 for data it can't draw, and leaves it to the app", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    api({ "/api/v1/projects/vigil": project({ tags: null }), "/api/v1/projects/vigil/releases": {} });
+    expect((await get("/project/vigil")).status).toBe(503);
+    expect(log).toHaveBeenCalled();
+    api({ "/api/v1/projects?sort=updated": [{}] });
+    expect(await get("/projects")).toMatchObject({ status: 200, html: FILES["/projects"] });
+  });
+
+  it("puts the projects on / and /projects", async () => {
+    api({ "/api/v1/projects?collection=hungernet": [project()], "/api/v1/projects?sort=updated": [project({ title: "Newer" })] });
+    const home = await get("/");
+    expect(home.html).toMatch(/Vigil[\s\S]*Newer/);
+    expect(home.html).not.toContain("data-slot");
+    expect(home.html).not.toContain("data-prerendered");
+    expect((await get("/projects")).html).not.toContain("Loading");
+    // A filtered list is the app's work.
+    expect((await get("/projects?q=x")).html).toBe(FILES["/projects"]);
+  });
+
+  it("serves the app's own pages, but not to search engines", async () => {
+    for (const path of ["/new", "/project/vigil/edit", "/team/crew/settings", "/auth/callback?code=1"]) expect(await get(path), path).toMatchObject({ status: 200, noindex: true });
   });
 
   it("sends the short project address on to the full one", async () => {
-    const at = async (path: string, method = "GET") => {
-      const response = await worker.fetch(new Request(`https://hungernet.dev${path}`, { method }), { ASSETS: { fetch: async () => html() } });
-      return [response.status, response.headers.get("Location")];
+    api({});
+    const at = async (path: string, method?: string) => {
+      const { status, headers } = await get(path, method);
+      return [status, headers.get("Location")];
     };
     expect(await at("/p/vigil?tab=gallery")).toEqual([301, "https://hungernet.dev/project/vigil?tab=gallery"]);
     expect(await at("/p/vigil/edit", "HEAD")).toEqual([301, "https://hungernet.dev/project/vigil/edit"]);
     // Never to another site.
     expect(await at("/p//evil.example")).toEqual([301, "https://hungernet.dev/project//evil.example"]);
-    expect((await at("/projects"))[0]).toBe(200);
   });
 
-  it("still proxies the API and serves other pages untouched", async () => {
-    const api = vi.fn(async () => new Response("proxied"));
-    vi.stubGlobal("fetch", api);
-    const assets = vi.fn(async () => html());
-    expect(await (await worker.fetch(new Request("https://hungernet.dev/api/v1/health/live"), { ASSETS: { fetch: assets } })).text()).toBe("proxied");
-    expect(await (await worker.fetch(new Request("https://hungernet.dev/projects"), { ASSETS: { fetch: assets } })).text()).toBe(INDEX);
-    expect(api).toHaveBeenCalledTimes(1);
+  it("still proxies the API and serves fixed pages untouched", async () => {
+    const asked = api({ "/api/v1/health/live": { ok: true } });
+    expect((await get("/api/v1/health/live")).html).toBe('{"ok":true}');
+    expect((await get("/terms")).html).toBe(FILES["/terms"]);
+    expect(asked).toEqual(["/api/v1/health/live"]);
   });
 });
 

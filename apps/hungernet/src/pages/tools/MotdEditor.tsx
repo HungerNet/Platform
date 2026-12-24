@@ -69,7 +69,7 @@ export function MotdEditor() {
   const tooWide = lines.map((line) => textWidth(line) > MOTD_WIDTH);
 
   return (
-    <ToolPage title="MOTD editor" description="Write the two lines players see in the server list, with colours, gradients and formatting.">
+    <ToolPage path="/tools/motd" title="MOTD editor" description="Write the two lines players see in the server list, with colours, gradients and formatting.">
       <Card title="Preview">
         <ServerListEntry name="Minecraft Server" lines={lines} players={{ online: 12, max: 100 }} />
       </Card>

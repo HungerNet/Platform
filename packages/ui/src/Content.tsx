@@ -30,8 +30,11 @@ export function FaqAccordion({ items, className }: FaqAccordionProps) {
               </Accordion.Trigger>
             </h3>
           </Accordion.Header>
-          <Accordion.Content className="hn-accordion-content">
-            <div className="hn-accordion-content-inner">{item.answer}</div>
+          {/* Closed answers are in the page too, hidden by the stylesheet: search engines read them there. */}
+          <Accordion.Content forceMount className="hn-accordion-content">
+            <div>
+              <div className="hn-accordion-content-inner">{item.answer}</div>
+            </div>
           </Accordion.Content>
         </Accordion.Item>
       ))}

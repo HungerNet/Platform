@@ -26,6 +26,7 @@ import {
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { canCreateProjects, useDirectoryMeta } from "../lib";
+import { PAGES } from "../sitePages";
 
 export const CATEGORY_ICONS: Record<ProjectCategory, ReactNode> = {
   mod: <Blocks />,
@@ -38,9 +39,10 @@ export const CATEGORY_ICONS: Record<ProjectCategory, ReactNode> = {
   other: <Package />,
 };
 
-export function CardGridSkeleton({ count = 6 }: { count?: number }) {
+/** `slot`: where the Worker puts the projects for readers without JavaScript (worker.ts). */
+export function CardGridSkeleton({ count = 6, slot }: { count?: number; slot?: string }) {
   return (
-    <div className="hub-grid">
+    <div className="hub-grid" data-slot={slot}>
       {Array.from({ length: count }, (_, index) => (
         <div key={index} className="hn-project-card" aria-hidden="true">
           <div className="hn-project-card-head">
@@ -69,7 +71,7 @@ export function ProjectGrid({ projects }: { projects: ProjectSummary[] }) {
 }
 
 export function Home() {
-  usePageTitle("HungerNet — projects, mods and tools");
+  usePageTitle(PAGES["/"].title);
   const navigate = useNavigate();
   const { user } = useAuth();
   const [query, setQuery] = useState("");
@@ -132,10 +134,10 @@ export function Home() {
             <Link to="/projects">All projects</Link>
           </Button>
         </div>
-        {featured.error ? (
+        {featured.error && !featured.data ? (
           <ErrorState bordered error={featured.error} onRetry={() => void featured.reload()} title="Couldn't load featured projects" />
         ) : !featured.data ? (
-          <CardGridSkeleton />
+          <CardGridSkeleton slot="featured" />
         ) : featured.data.length === 0 ? (
           <EmptyState bordered title="Nothing featured yet" description="Browse every project in the directory instead." />
         ) : (

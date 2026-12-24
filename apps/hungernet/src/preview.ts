@@ -4,7 +4,9 @@
  * functions, so they are unit tested without a Worker.
  */
 import { clip, text, type PageMeta } from "@hungernet/api-client/preview";
-import { ADDRESS_VERSION } from "./releases";
+import { projectPath, type ProjectLocation } from "@hungernet/api-client";
+import type { ProjectRelease } from "@hungernet/types";
+import { ADDRESS_VERSION, releaseKey } from "./releases";
 
 export { escapeHtml, injectMeta } from "@hungernet/api-client/preview";
 
@@ -82,9 +84,23 @@ export function previewApiPath(route: PreviewRoute): string {
   }
 }
 
-/** The API path of the release itself, for the page of one. */
-export function releaseApiPath(route: PreviewRoute): string | null {
-  return route.kind === "release" ? `${previewApiPath(route)}/releases/${encodeURIComponent(route.version)}` : null;
+/** Pages of the app itself, for people who are signed in. Not for search engines. */
+export function isAppPath(path: string): boolean {
+  return /^\/(?:new|feed|notifications|me\/projects|me\/teams|auth\/callback|project\/[^/]+\/edit|team\/[^/]+\/settings)$/.test(path);
+}
+
+/** Where the page really is, whichever of its addresses was asked for. */
+export function canonicalPath(
+  route: PreviewRoute,
+  data: ProjectLocation & { username?: string },
+  release?: ProjectRelease,
+  releases: readonly ProjectRelease[] = [],
+): string {
+  if (route.kind === "profile") return `/user/${encodeURIComponent(data.username ?? route.username)}`;
+  if (route.kind === "team") return `/team/${encodeURIComponent(data.slug)}`;
+  const project = projectPath(data);
+  if (route.kind === "project") return project;
+  return `${project}/releases${release ? `/${encodeURIComponent(releaseKey(release, releases))}` : ""}`;
 }
 
 /** The words of some Markdown, on one line. */

@@ -26,6 +26,7 @@ import {
 import { StatusTag } from "../compatibility/Status";
 import { GridView, ListView } from "../compatibility/Views";
 import { useReleases } from "../releases";
+import { PAGES } from "../sitePages";
 
 const LATEST = "latest";
 const SEARCH_DELAY_MS = 250;
@@ -75,7 +76,7 @@ function useSearchText(address: string, write: (text: string) => void) {
 }
 
 export function Compatibility() {
-  usePageTitle("Compatibility", "Vigil");
+  usePageTitle(PAGES["/compatibility"].title);
   const { data, error, loading, reload } = useCompatibility({ live: true });
   return (
     <div className="hn-container hn-container--wide vg-page">
@@ -98,7 +99,10 @@ export function Compatibility() {
           }
         />
       ) : (
-        <LoadingState label="Loading what Vigil works with…" />
+        // The Worker puts a summary here for readers without JavaScript (worker.ts).
+        <div data-slot="compatibility">
+          <LoadingState label="Loading what Vigil works with…" />
+        </div>
       )}
     </div>
   );

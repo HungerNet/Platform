@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { PROBLEM_URL } from "../report";
 import { EDITIONS, REPO_URL } from "../vigil";
+import { PAGES } from "../sitePages";
 
 interface Question {
   /** The part after # in a link to it, so it must not change. */
@@ -217,7 +218,7 @@ function useLinkedQuestion() {
 }
 
 export function Help() {
-  usePageTitle("Help", "Vigil");
+  usePageTitle(PAGES["/help"].title);
   useLinkedQuestion();
   return (
     <div className="hn-container hn-container--narrow vg-page">

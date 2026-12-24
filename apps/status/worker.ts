@@ -86,9 +86,23 @@ async function statusJson(request: Request, env: Environment, ctx: ExecutionCont
   }
 }
 
+/** What isn't a file. For a page, the app says that there is none here. */
+async function notFound(request: Request, env: Environment): Promise<Response> {
+  const isPage = (request.method === "GET" || request.method === "HEAD") && !/\.\w+$/.test(new URL(request.url).pathname);
+  if (!isPage) return new Response("Not found", { status: 404 });
+  const app = await env.ASSETS.fetch(new URL("/", request.url));
+  return new Response(request.method === "HEAD" ? null : app.body, {
+    status: 404,
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
-    if (new URL(request.url).pathname !== "/status.json") return env.ASSETS.fetch(request);
+    if (new URL(request.url).pathname !== "/status.json") {
+      const file = await env.ASSETS.fetch(request);
+      return file.status === 404 ? notFound(request, env) : file;
+    }
     if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
     return statusJson(request, env, ctx);
   },

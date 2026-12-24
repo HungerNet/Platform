@@ -336,6 +336,13 @@
       animation-delay: 500ms;
     }
 
+    /* ── Content that was in the HTML already doesn't arrive a second time (startApp) ── */
+    .hn-motion [data-revealed="served"][data-revealed],
+    [data-served="replaced"] .hn-hero-enter > *,
+    [data-served="replaced"] .hn-site-main > * {
+      animation: none;
+    }
+
     /* ── Page change: new route content fades in ─────────────────────────────── */
     .hn-site-main > *,
     .hn-shell-content > * {

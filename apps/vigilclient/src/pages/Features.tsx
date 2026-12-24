@@ -6,6 +6,7 @@ import confirm from "../images/confirm.webp";
 import envelope from "../images/envelope.webp";
 import overview from "../images/overview.webp";
 import playersGlacier from "../images/players-glacier.webp";
+import { PAGES } from "../sitePages";
 
 const FEATURES = [
   {
@@ -60,7 +61,7 @@ const SHORTCUTS = [
 ];
 
 export function Features() {
-  usePageTitle("Features", "Vigil");
+  usePageTitle(PAGES["/features"].title);
   return (
     <div className="hn-container hn-container--wide vg-page">
       <PageHeader title="Features" description="What's inside Vigil, as documented in the project's README. Vigil Inject and Vigil Mod do the same in the game." />

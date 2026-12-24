@@ -5,12 +5,13 @@ import { EditionCard } from "../components";
 import { useReleases } from "../releases";
 import { useSuggestion } from "../suggestion";
 import { checksumsOf, downloadPath, EDITION_IDS, EDITIONS, fileOf, findFile, formatDate, formatSize, RELEASES_URL, type Edition } from "../vigil";
+import { PAGES, SITE } from "../sitePages";
 
 export function Download() {
-  usePageTitle("Download", "Vigil");
   const releases = useReleases();
   const { suggestion } = useSuggestion();
   const latest = releases.data?.[0];
+  usePageTitle(latest ? `Download Vigil ${latest.tag_name}` : PAGES["/download"].title);
   const sums = latest && checksumsOf(latest);
 
   return (
@@ -79,12 +80,12 @@ export function Download() {
         </div>
         <div className="vg-verify">
           {EDITION_IDS.map((edition) => (
-            <CopyField key={edition} label={`the link to ${EDITIONS[edition].name}`} value={`${window.location.origin}${downloadPath(edition)}`} />
+            <CopyField key={edition} label={`the link to ${EDITIONS[edition].name}`} value={`${SITE.origin}${downloadPath(edition)}`} />
           ))}
         </div>
       </section>
 
-      {releases.error ? (
+      {releases.error && !releases.data ? (
         <ErrorState
           bordered
           title="Couldn't load the list of versions"

@@ -25,7 +25,7 @@ export type { SsoProvider } from "./providers";
 export { startPresenceHeartbeat } from "./presence";
 export { isSudoRequired, SudoCancelledError, SudoProvider, useSudo } from "./Sudo";
 export { AppProviders, PageBoundary, startApp } from "./startApp";
-export type { StartAppOptions } from "./startApp";
+export type { PageData, StartAppOptions } from "./startApp";
 export { createQueryClient, QueryClientProvider, useApiQuery, useLoader, useRefresh } from "./query";
 export type { Loaded, LoaderOptions } from "./query";
 export { RecoveryCodes } from "./RecoveryCodes";

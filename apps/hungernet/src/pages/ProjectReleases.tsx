@@ -205,7 +205,7 @@ function OtherReleases({ path, others, all }: { path: string; others: ProjectRel
 }
 
 export function ReleasesPage({ path, editPath, releases }: ReleasesProps) {
-  if (releases.error) return <ErrorState bordered error={releases.error} onRetry={() => void releases.reload()} title="Couldn't load the releases" />;
+  if (releases.error && !releases.data) return <ErrorState bordered error={releases.error} onRetry={() => void releases.reload()} title="Couldn't load the releases" />;
   const all = releases.data;
   if (!all) return <ReleasesSkeleton />;
   const latest = latestRelease(all);
@@ -269,7 +269,7 @@ export function ReleasesPage({ path, editPath, releases }: ReleasesProps) {
 
 export function ReleasePage({ path, editPath, releases }: ReleasesProps) {
   const { version = "" } = useParams();
-  if (releases.error) return <ErrorState bordered error={releases.error} onRetry={() => void releases.reload()} title="Couldn't load this release" />;
+  if (releases.error && !releases.data) return <ErrorState bordered error={releases.error} onRetry={() => void releases.reload()} title="Couldn't load this release" />;
   const all = releases.data;
   if (!all) return <ReleasesSkeleton />;
   const release = findRelease(all, version);

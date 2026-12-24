@@ -1,0 +1,42 @@
+/**
+ * vigilclient.com's fixed pages, with the title and description each has in search results and link previews.
+ * scripts/vite-prerender.ts makes an HTML file for every one (docs/seo.md).
+ */
+import type { SitePage } from "@hungernet/api-client/pages";
+
+export const PAGES = {
+  "/": {
+    title: "Vigil: cheat detection and player analysis for Hypixel",
+    description: "Vigil: free, open-source cheat detection and player analysis for Hypixel, as a program (Vigil Inject) or a mod (Vigil Mod). Every detection is backed by evidence.",
+  },
+  "/features": {
+    title: "Features · Vigil",
+    description: "Eleven checks backed by evidence, player profiles, records, utilities, themes and shortcuts: what's inside Vigil.",
+  },
+  "/compatibility": {
+    title: "Compatibility · Vigil",
+    description: "Every version of Minecraft, client, mod loader and system that Vigil Inject and Vigil Mod work with, and how well each was tested.",
+  },
+  "/privacy": {
+    title: "Privacy & trust · Vigil",
+    description: "What Vigil does on your computer, what it never does, and how to check for yourself. No analytics, no telemetry, no accounts in the app.",
+  },
+  "/download": {
+    title: "Download Vigil",
+    description: "Vigil Inject, a program for Windows, or Vigil Mod for your mod loader. Free and open source.",
+  },
+  "/install": {
+    title: "Install Vigil",
+    description: "How to install, verify, update and remove Vigil Inject and Vigil Mod.",
+  },
+  "/help": {
+    title: "Help · Vigil",
+    description: "Answers about choosing, installing and using Vigil, antivirus warnings, privacy, and how to report a problem.",
+  },
+  "/changelog": {
+    title: "Changelog · Vigil",
+    description: "What changed in each version of Vigil.",
+  },
+} satisfies Record<string, SitePage>;
+
+export const SITE = { name: "Vigil", origin: "https://vigilclient.com", image: "/images/evidence.png", pages: PAGES };

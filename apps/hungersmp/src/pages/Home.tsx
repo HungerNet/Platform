@@ -9,6 +9,7 @@ import { TopPlayers } from "../components/TopPlayers";
 import { COMPARISON } from "../content";
 import { DISCORD_URL, SERVER_ADDRESS, useServerStatus } from "../server";
 import { useServer } from "../stats";
+import { PAGES } from "../sitePages";
 
 const HIGHLIGHTS = [
   {
@@ -50,7 +51,7 @@ const COMPARE_PREVIEW = [
 ];
 
 export function Home() {
-  usePageTitle("Hunger SMP");
+  usePageTitle(PAGES["/"].title);
   const status = useServerStatus();
   // Only once the server reports its players.
   const ranked = (useServer().data?.known_players ?? 0) > 0;

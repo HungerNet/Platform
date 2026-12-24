@@ -52,7 +52,7 @@ export const isNotFound = (error: unknown) => error instanceof ApiClientError &&
 
 export const playerPath = (name: string) => `/player/${encodeURIComponent(name)}`;
 
-/** Asks search engines to leave this page out (the site's `_headers` file does too). */
+/** Asks search engines to leave this page out (the Worker does too). */
 export function useNoIndex() {
   useEffect(() => {
     const meta = document.createElement("meta");

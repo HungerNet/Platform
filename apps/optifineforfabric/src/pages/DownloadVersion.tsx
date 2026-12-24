@@ -2,7 +2,7 @@ import { Badge, Breadcrumbs, Button, Callout, ErrorState, LoadingState, Markdown
 import { Download, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
-import { channelLabel, channelTone, formatDate, getPackVersion, MODRINTH_URL, useVersion } from "../project";
+import { channelLabel, channelTone, formatDate, getPackVersion, MODRINTH_URL, packFile, useVersion } from "../project";
 
 export function DownloadVersion() {
   const { version: id = "" } = useParams();
@@ -11,7 +11,7 @@ export function DownloadVersion() {
   const data = version.data;
   usePageTitle(data ? `Download ${getPackVersion(data.version_number)} for ${data.game_versions?.[0] ?? ""}` : "Download", "OptiFine for Fabric");
 
-  if (version.error) {
+  if (version.error && !data) {
     const missing = String(version.error).includes("404");
     return (
       <ErrorState
@@ -24,7 +24,7 @@ export function DownloadVersion() {
   }
   if (!data) return <LoadingState page label="Loading version…" />;
 
-  const file = data.files?.find((entry) => (entry as { primary?: boolean }).primary) ?? data.files?.[0];
+  const file = packFile(data);
   const openInApp = () => {
     let opened = false;
     const onHide = () => {

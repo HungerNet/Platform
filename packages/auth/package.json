@@ -6,7 +6,8 @@
   "main": "./src/index.tsx",
   "types": "./src/index.tsx",
   "exports": {
-    ".": "./src/index.tsx"
+    ".": "./src/index.tsx",
+    "./prerender": "./src/prerender.tsx"
   },
   "dependencies": {
     "@hungernet/api-client": "workspace:*",

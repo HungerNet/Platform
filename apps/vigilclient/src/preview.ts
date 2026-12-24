@@ -17,46 +17,31 @@ import {
   type Compatibility,
   type Facet,
 } from "./compatibility/model";
+import { PAGES, SITE } from "./sitePages";
 import { EDITION_IDS, EDITIONS, formatDate } from "./vigil";
 
 export interface PreviewData {
   file: Compatibility | null;
+  /** Which copy of the file it is, and when GitHub last confirmed it. */
+  commit?: string | null;
+  checkedAt?: string | null;
   releases: GithubRelease[] | null;
 }
 
-const PAGES: Record<string, Pick<PageMeta, "title" | "description">> = {
-  "/features": {
-    title: "Features · Vigil",
-    description: "Eleven checks backed by evidence, player profiles, records, utilities, themes and shortcuts: what's inside Vigil.",
-  },
-  "/compatibility": {
-    title: "Compatibility · Vigil",
-    description: "Every version of Minecraft, client, mod loader and system that Vigil Inject and Vigil Mod work with, and how well each was tested.",
-  },
-  "/privacy": {
-    title: "Privacy & trust · Vigil",
-    description: "What Vigil does on your computer, what it never does, and how to check for yourself. No analytics, no telemetry, no accounts in the app.",
-  },
-  "/download": {
-    title: "Download Vigil",
-    description: "Vigil Inject, a program for Windows, or Vigil Mod for your mod loader. Free and open source.",
-  },
-  "/install": { title: "Install Vigil", description: "How to install, verify, update and remove Vigil Inject and Vigil Mod." },
-  "/help": { title: "Help · Vigil", description: "Answers about choosing, installing and using Vigil, antivirus warnings, privacy, and how to report a problem." },
-  "/changelog": { title: "Changelog · Vigil", description: "What changed in each version of Vigil." },
-};
+/** Pages whose words depend on the data or the address. The others have theirs from the build (sitePages.ts). */
+const LIVE = ["/compatibility", "/download", "/install", "/changelog"] as const;
 
-/** The page's path if it has a preview of its own. */
-export function previewPath(pathname: string): string | null {
+/** The page's path if it is one of those. */
+export function previewPath(pathname: string): (typeof LIVE)[number] | null {
   const path = pathname.replace(/\/+$/, "");
-  return Object.hasOwn(PAGES, path) ? path : null;
+  return LIVE.find((live) => live === path) ?? null;
 }
 
 export function metaFor(url: URL, { file, releases }: PreviewData): PageMeta | null {
   const path = previewPath(url.pathname);
   if (!path) return null;
   const latest = releases?.[0];
-  const page: PageMeta = { ...PAGES[path], url: `${url.origin}${path}`, image: `${url.origin}/images/evidence.png` };
+  const page: PageMeta = { ...PAGES[path], url: `${SITE.origin}${path}`, image: `${SITE.origin}${SITE.image}` };
 
   if (path === "/install" && url.searchParams.get("edition") === "mod") {
     return { ...page, title: "Install Vigil Mod", description: "Install a mod loader, put one file into your mods folder and start the game.", url: `${page.url}?edition=mod` };

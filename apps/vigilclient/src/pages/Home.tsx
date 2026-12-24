@@ -6,6 +6,7 @@ import evidence from "../images/evidence.webp";
 import hudBriefing from "../images/hud-briefing.webp";
 import records from "../images/records.webp";
 import { EDITION_IDS, EDITIONS } from "../vigil";
+import { PAGES } from "../sitePages";
 
 const PILLARS = [
   {
@@ -31,7 +32,7 @@ const PILLARS = [
 ];
 
 export function Home() {
-  usePageTitle("Vigil: cheat detection and player analysis for Hypixel");
+  usePageTitle(PAGES["/"].title);
   return (
     <>
       <section className="vg-hero">

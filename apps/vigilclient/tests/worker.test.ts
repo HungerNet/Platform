@@ -1,12 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHECKED_HEADER, COMMIT_HEADER } from "../src/vigil";
+import { PAGES } from "../src/sitePages";
 import worker from "../worker";
 
 const INDEX = `<!doctype html><html><head>
     <meta name="description" content="General." />
     <meta property="og:title" content="Vigil" />
     <title>Vigil</title>
-  </head><body></body></html>`;
+  </head><body><main><div data-slot="releases"><div></div></div><div data-slot="compatibility"></div></main></body></html>`;
 
 const FIRST = "a".repeat(40);
 const SECOND = "b".repeat(40);
@@ -42,13 +43,11 @@ const RELEASES = [
 let github: { commit: string | null; api: unknown; raw: unknown; tokenWorks: boolean; files: string[] };
 let asked: string[];
 let waiting: Promise<unknown>[];
-let assetType: string;
 
 beforeEach(() => {
   github = { commit: FIRST, api: RELEASES, raw: FILE, tokenWorks: true, files: [] };
   asked = [];
   waiting = [];
-  assetType = "text/html; charset=utf-8";
   const store = new Map<string, Response>();
   vi.stubGlobal("caches", {
     default: {
@@ -75,10 +74,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The built files: `/x.html` is served at `/x`. */
+function assetAt(path: string) {
+  const isPage = path === "/_app" || path in PAGES;
+  return new Response(INDEX, { status: isPage || path === "/assets/Download-new.js" ? 200 : 404, headers: { "Content-Type": isPage ? "text/html; charset=utf-8" : "text/javascript" } });
+}
+
 async function get(path: string, environment: { GITHUB_TOKEN?: string } = {}) {
   const response = await worker.fetch(
     new Request(`https://vigilclient.com${path}`),
-    { ASSETS: { fetch: () => Promise.resolve(new Response(INDEX, { headers: { "Content-Type": assetType } })) }, ...environment },
+    { ASSETS: { fetch: (request) => Promise.resolve(assetAt(new URL(request.url).pathname)) }, ...environment },
     { waitUntil: (promise) => void waiting.push(promise) },
   );
   await Promise.all(waiting);
@@ -177,7 +182,8 @@ describe("releases and downloads", () => {
   });
 
   it("leaves other addresses below /download to the site", async () => {
-    expect(await (await get("/download/other")).text()).toBe(INDEX);
+    const response = await get("/download/other");
+    expect([response.status, response.headers.get("X-Robots-Tag")]).toEqual([404, "noindex"]);
   });
 });
 
@@ -193,12 +199,12 @@ describe("link previews", () => {
     };
   };
 
-  it("gives every page its own words", async () => {
-    const paths = ["/features", "/compatibility", "/privacy", "/download", "/install", "/install?edition=mod", "/help", "/changelog/"];
+  it("gives every page that depends on data its own words", async () => {
+    const paths = ["/compatibility", "/download", "/install", "/install?edition=mod", "/changelog/"];
     const pages = await Promise.all(paths.map(head));
     expect(new Set(pages.map((page) => page.title)).size).toBe(paths.length);
     expect(new Set(pages.map((page) => page.description)).size).toBe(paths.length);
-    expect(pages[3]).toEqual({
+    expect(pages[1]).toEqual({
       title: "Download Vigil 1.0-dev.45",
       description: expect.stringContaining("Released December 23, 2026."),
       url: "https://vigilclient.com/download",
@@ -228,8 +234,24 @@ describe("link previews", () => {
   });
 });
 
+it("writes the releases and what Vigil works with into the pages", async () => {
+  const changelog = await (await get("/changelog")).text();
+  expect(changelog).toContain('id="1.0-dev.45"');
+  expect(changelog).not.toContain("1.0-dev.46");
+  expect(changelog).not.toContain('data-slot="releases"');
+  expect(await (await get("/compatibility")).text()).toContain("<li>Windows: Minecraft 1.8.9</li>");
+  // Without GitHub the page stays, and the app asks again.
+  github = { ...github, commit: null, api: null, raw: null };
+  later(3_600_000 * 24 * 30);
+  expect((await get("/changelog")).status).toBe(200);
+});
+
+it("answers 404 for pages that don't exist", async () => {
+  expect((await get("/nope")).status).toBe(404);
+  expect((await get("/features")).status).toBe(200);
+});
+
 it("says that a script from an earlier deployment is gone", async () => {
   expect((await get("/assets/Download-old.js")).status).toBe(404);
-  assetType = "text/javascript";
   expect((await get("/assets/Download-new.js")).status).toBe(200);
 });

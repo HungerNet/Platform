@@ -1,6 +1,7 @@
 import { Button, Callout, Card, PageHeader, usePageTitle } from "@hungernet/ui";
 import { ArrowUpRight, Mail, Network } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PAGES } from "../sitePages";
 
 const AFFILIATE_URL = "https://billing.sparkedhost.com/aff.php?aff=3222";
 
@@ -11,7 +12,7 @@ const POINTS = [
 ];
 
 export function Hosting() {
-  usePageTitle("Server hosting", "HungerNet");
+  usePageTitle(PAGES["/hosting"].title);
   return (
     <div className="hn-container hub-page">
       <PageHeader

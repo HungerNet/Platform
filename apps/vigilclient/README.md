@@ -18,7 +18,7 @@ If the Worker has no answer, the page asks GitHub itself. Downloads also work wi
 
 GitHub allows 60 API requests an hour for each address, and Cloudflare's are shared. The optional secret `GITHUB_TOKEN` raises that to 5000; any token without permissions will do: `pnpm --filter @hungernet/admin exec wrangler secret put GITHUB_TOKEN --config <full path>/apps/vigilclient/wrangler.jsonc`.
 
-The rules of compatibility.json are in Vigil's `docs/COMPATIBILITY.md` and implemented in `src/compatibility/model.ts`. Filters, search and the open combination are in the address, so any view can be linked to, e.g. `/compatibility?minecraft=1.8.9&client=lunar`. The Worker also writes each page's link preview (`src/preview.ts`); a new page needs its words there and its path in `wrangler.jsonc`.
+The rules of compatibility.json are in Vigil's `docs/COMPATIBILITY.md` and implemented in `src/compatibility/model.ts`. Filters, search and the open combination are in the address, so any view can be linked to, e.g. `/compatibility?minecraft=1.8.9&client=lunar`. The Worker also writes the link previews of the pages that show this data (`src/preview.ts`) and the data itself as HTML (`src/documents.tsx`); the other pages have their words in `src/sitePages.ts` ([docs/seo.md](../../docs/seo.md)).
 
 ## Content
 

@@ -1,13 +1,14 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { iconVersions } from "../../scripts/vite-icon-versions";
+import { prerenderPages } from "../../scripts/vite-prerender";
 import { releaseMeta } from "../../scripts/vite-release";
 
 export default defineConfig(({ mode }) => {
   const { VITE_API_PROXY_TARGET } = loadEnv(mode, "../../", "VITE_");
   return {
     envDir: "../../",
-    plugins: [react(), iconVersions(), releaseMeta()],
+    plugins: [react(), iconVersions(), releaseMeta(), prerenderPages()],
     server: {
       port: 4183,
       proxy: {

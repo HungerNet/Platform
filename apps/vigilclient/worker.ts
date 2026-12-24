@@ -1,17 +1,21 @@
 /**
- * vigilclient.com Worker: the shared SPA + `/api/v1` proxy, plus
+ * vigilclient.com Worker: the fixed pages (made at build time) and the `/api/v1` proxy, plus
  * - `/data/…`: Vigil's compatibility.json and releases, asked from GitHub once for every visitor
  *   (see src/upstream.ts);
  * - `/download/<edition>` and `/download/<edition>/<version>`: on to the file on GitHub;
- * - link previews: every page its own title and description (see src/preview.ts).
+ * - what depends on that data, written into the pages for link previews (src/preview.ts) and for
+ *   readers without JavaScript (src/documents.tsx, docs/seo.md).
  */
-import { withMeta } from "../../packages/api-client/src/preview";
-import proxy from "../../packages/api-client/src/worker";
+import { cleanPath, isRead, servePage, serveSite, type Served } from "../../packages/api-client/src/pages";
+import type { LiveCompatibility } from "./src/compatibility/load";
 import { parseCompatibility } from "./src/compatibility/model";
+import { changelog, summary } from "./src/documents";
 import { metaFor, previewPath, type PreviewData } from "./src/preview";
+import { SITE } from "./src/sitePages";
 import { compatibility, fileUrl, releases, type Context, type Environment } from "./src/upstream";
-import { CHECKED_HEADER, COMMIT_HEADER, COMPATIBILITY_PATH, RELEASES_PATH, RELEASES_URL, type Edition } from "./src/vigil";
+import { CHECKED_HEADER, COMMIT_HEADER, COMPATIBILITY_PATH, RELEASES_PATH, RELEASES_URL, REPOSITORY, type Edition } from "./src/vigil";
 
+const isAppPath = (path: string) => path === "/auth/callback";
 const DOWNLOAD_PATH = /^\/download\/(inject|mod)(?:\/([\w.+-]{1,40}))?\/?$/;
 /** Don't hold a page up for its preview: without the data it gets the general words. */
 const PREVIEW_WAIT_MS = 1500;
@@ -43,23 +47,34 @@ async function download(edition: Edition, version: string | undefined, env: Envi
 async function previewData(env: Environment, context: Context): Promise<PreviewData> {
   const none = { file: null, releases: null };
   const load = Promise.all([compatibility(context), releases(context, env)])
-    .then(([list, found]) => ({ file: list && parseCompatibility(JSON.parse(list.value.text)), releases: found?.value ?? null }))
+    .then(([list, found]) => ({
+      file: list && parseCompatibility(JSON.parse(list.value.text)),
+      commit: list?.value.commit ?? null,
+      checkedAt: list && new Date(list.checkedAt).toISOString(),
+      releases: found?.value ?? null,
+    }))
     .catch(() => none);
   // Finishes for the next visitor even when this one can't wait.
   context.waitUntil(load);
   return Promise.race([load, new Promise<PreviewData>((resolve) => setTimeout(() => resolve(none), PREVIEW_WAIT_MS))]);
 }
 
-/** A script from before the last deployment is gone. Say so, instead of sending the app's page with the script's name. */
-async function asset(request: Request, env: Environment): Promise<Response> {
-  const response = await env.ASSETS.fetch(request);
-  if (!response.headers.get("Content-Type")?.includes("text/html")) return response;
-  return new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+/** A page whose words depend on the data. */
+async function page(path: string, url: URL, env: Environment, context: Context): Promise<Served> {
+  const data = await previewData(env, context);
+  const served: Served = { from: path, meta: metaFor(url, data) };
+  const seed = data.releases ? [[["releases", REPOSITORY], data.releases] as const] : [];
+  if (path === "/changelog" && data.releases) return { ...served, slots: { releases: changelog(data.releases) }, data: seed };
+  if (path === "/compatibility" && data.file && data.checkedAt) {
+    const live: LiveCompatibility = { file: data.file, commit: data.commit ?? null, checkedAt: data.checkedAt, behind: false };
+    return { ...served, slots: { compatibility: summary(data.file, data.releases) }, data: [...seed, [["compatibility", REPOSITORY], live]] };
+  }
+  return path === "/download" ? { ...served, data: seed } : served;
 }
 
 export default {
   async fetch(request: Request, env: Environment, context: Context): Promise<Response> {
-    if (request.method !== "GET" && request.method !== "HEAD") return proxy.fetch(request, env);
+    if (!isRead(request)) return serveSite(request, env, SITE, isAppPath);
     const url = new URL(request.url);
     if (url.pathname === COMPATIBILITY_PATH) {
       const list = await compatibility(context);
@@ -71,14 +86,8 @@ export default {
     }
     const wanted = DOWNLOAD_PATH.exec(url.pathname);
     if (wanted) return download(wanted[1] as Edition, wanted[2], env, context);
-    if (url.pathname.startsWith("/assets/")) return asset(request, env);
-    if (request.method === "GET" && previewPath(url.pathname)) {
-      return withMeta(
-        env.ASSETS.fetch(request),
-        previewData(env, context).then((data) => metaFor(url, data)),
-        "Vigil",
-      );
-    }
-    return proxy.fetch(request, env);
+    const path = cleanPath(url.pathname);
+    if (previewPath(path)) return servePage(request, env, SITE, await page(path, url, env, context));
+    return serveSite(request, env, SITE, isAppPath);
   },
 };

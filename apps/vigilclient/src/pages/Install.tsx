@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EditionCoverage, LatestDownload } from "../components";
 import { EDITION_IDS, EDITIONS, type Edition } from "../vigil";
+import { PAGES } from "../sitePages";
 
 const GUIDES: Record<Edition, () => ReactNode> = { inject: InjectGuide, mod: ModGuide };
 
 export function Install() {
-  usePageTitle("Install", "Vigil");
   const [params, setParams] = useSearchParams();
   const edition = params.get("edition") === "mod" ? "mod" : "inject";
+  usePageTitle(edition === "mod" ? "Install Vigil Mod" : PAGES["/install"].title);
   return (
     <div className="hn-container hn-container--narrow vg-page">
       <PageHeader
@@ -23,6 +24,7 @@ export function Install() {
       />
       <Tabs
         aria-label="Edition of Vigil"
+        keepMounted
         value={edition}
         onValueChange={(next) => setParams(next === "mod" ? { edition: next } : {}, { replace: true })}
         items={EDITION_IDS.map((id) => {

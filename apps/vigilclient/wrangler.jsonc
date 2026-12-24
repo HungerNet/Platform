@@ -14,14 +14,15 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // The Worker proxies /api/v1 same-origin to api.hungernet.dev (fixed in the shared worker),
-    // serves Vigil's live data and downloads, adds link-preview tags to the pages,
-    // and answers 404 for scripts of an earlier deployment.
+    // Fixed pages are files (docs/seo.md). The Worker proxies /api/v1 same-origin to
+    // api.hungernet.dev (fixed in the shared worker), serves Vigil's live data and downloads,
+    // and writes that data into the pages that show it.
     "run_worker_first": [
-      "/api/v1", "/api/v1/*", "/assets/*", "/data/*", "/download", "/download/*",
-      "/features", "/compatibility", "/privacy", "/install", "/help", "/changelog"
+      "/api/v1", "/api/v1/*", "/_app", "/data/*",
+      "/download", "/download/*", "/compatibility", "/install", "/changelog"
     ],
-    "not_found_handling": "single-page-application"
+    // Everything that isn't a file goes to the Worker, which knows what is a page and what is a 404.
+    "not_found_handling": "none"
   },
   "compatibility_flags": [
     "nodejs_compat"

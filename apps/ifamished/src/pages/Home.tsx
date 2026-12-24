@@ -3,6 +3,7 @@ import { ArrowRight, Boxes, Mail, Puzzle, Users, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 import { formatCount, useModrinthDownloads, usePortfolioProjects } from "../data";
 import { ProjectList, ProjectListSkeleton } from "./Projects";
+import { PAGES } from "../sitePages";
 
 const WORK = [
   { icon: <Wrench />, title: "Development", text: "Multiloader tooling spanning Fabric, Paper, Purpur, Quilt, and NeoForge, built for reliability." },
@@ -14,7 +15,7 @@ const WORK = [
 const TECH = ["Python", "Docker", "Cloudflare", "Linux", "Minecraft"];
 
 export function Home() {
-  usePageTitle("iFamished");
+  usePageTitle(PAGES["/"].title);
   const projects = usePortfolioProjects();
   const downloads = useModrinthDownloads();
   const stats = [
@@ -73,7 +74,7 @@ export function Home() {
               <Link to="/projects">All projects</Link>
             </Button>
           </div>
-          {projects.error ? (
+          {projects.error && !projects.data ? (
             <ErrorState bordered error={projects.error} onRetry={projects.retry} title="Couldn't load projects" />
           ) : !projects.data ? (
             <ProjectListSkeleton count={3} />

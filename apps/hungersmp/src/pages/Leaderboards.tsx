@@ -8,6 +8,7 @@ import { PlayerEntry } from "../components/PlayerRow";
 import { PastWinners } from "../components/Wins";
 import { dayName, spanName, startsOver } from "../periods";
 import { isNotFound, PAGE, useLeaderboard, useServer } from "../stats";
+import { PAGES } from "../sitePages";
 
 /** Shown until the API has said which ones there are. */
 const FIRST = "playtime";
@@ -37,7 +38,7 @@ function query({ board, period, date, page }: View): string {
 }
 
 export function Leaderboards() {
-  usePageTitle("Leaderboards", "Hunger SMP");
+  usePageTitle(PAGES["/leaderboards"].title);
   const [params, setParams] = useSearchParams();
   const boards = useServer().data?.boards ?? [];
   const asked = params.get("period");

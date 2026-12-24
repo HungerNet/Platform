@@ -143,6 +143,9 @@ async def test_responses_carry_security_headers_and_a_request_id(client) -> None
         assert response.headers["strict-transport-security"].startswith("max-age=")
         assert "default-src 'none'" in response.headers["content-security-policy"]
         assert response.headers["x-request-id"]
+        assert response.headers["x-robots-tag"] == "noindex"
+    # Pictures may be found.
+    assert "x-robots-tag" not in (await client.get("/media/nothing.png")).headers
 
 
 class FakeRedis:

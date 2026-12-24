@@ -1,5 +1,0 @@
-# People's own pages stay out of search engines.
-/player/*
-  X-Robots-Tag: noindex
-/user/*
-  X-Robots-Tag: noindex

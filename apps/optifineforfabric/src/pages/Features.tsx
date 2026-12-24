@@ -2,6 +2,7 @@ import { Button, usePageTitle } from "@hungernet/ui";
 import { PageHero } from "../components/Showcase";
 import { BatteryCharging, Check, Download, Lightbulb, Palette, Puzzle, Search, Sparkles, Star, X, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
+import { PAGES } from "../sitePages";
 
 const FEATURES = [
   { icon: <Zap />, title: "Sodium rendering engine", description: "Replaces the vanilla chunk rendering pipeline with a highly optimized modern implementation. Expect 5-8× FPS improvements on most hardware." },
@@ -29,7 +30,7 @@ const COMPARISON = [
 ];
 
 export function Features() {
-  usePageTitle("Features", "OptiFine for Fabric");
+  usePageTitle(PAGES["/features"].title);
   return (
     <>
       <PageHero eyebrow="What's inside" title="Features" description="Everything included in OptiFine for Fabric, and why each piece matters." />
