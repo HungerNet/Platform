@@ -1,5 +1,5 @@
 import { defineConfig } from "@playwright/test";
-import { ACCOUNT, ADMIN, API, HUB, STATE_DIR, SUPERUSER } from "./tests/support";
+import { ACCOUNT, ADMIN, API, HUB, STATE_DIR, SUPERUSER, VIGIL } from "./tests/support";
 
 const app = (name: string, url: string) => ({
   command: `corepack pnpm --filter ${name} run dev`,
@@ -38,5 +38,6 @@ export default defineConfig({
     app("@hungernet/account", ACCOUNT),
     app("@hungernet/admin", ADMIN),
     app("@hungernet/hungernet-site", HUB),
+    app("@hungernet/vigilclient", VIGIL),
   ],
 });

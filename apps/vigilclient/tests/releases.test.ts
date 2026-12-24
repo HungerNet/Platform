@@ -1,6 +1,6 @@
 import type { GithubRelease } from "@hungernet/api-client";
 import { expect, it } from "vitest";
-import { checksumsOf, fileOf } from "../src/releases";
+import { checksumsOf, fileOf } from "../src/vigil";
 
 const release = (...names: string[]) => ({ assets: names.map((name) => ({ name })) }) as GithubRelease;
 

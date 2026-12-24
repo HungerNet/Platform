@@ -2,7 +2,10 @@ import { Button, usePageTitle } from "@hungernet/ui";
 import { ArrowRight, FileSearch, Gauge, Keyboard, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
 import { EditionCard, LatestDownload, Screenshot } from "../components";
-import { EDITION_IDS, EDITIONS } from "../releases";
+import evidence from "../images/evidence.webp";
+import hudBriefing from "../images/hud-briefing.webp";
+import records from "../images/records.webp";
+import { EDITION_IDS, EDITIONS } from "../vigil";
 
 const PILLARS = [
   {
@@ -48,7 +51,7 @@ export function Home() {
             <span>One file, no administrator rights</span>
           </div>
           <div className="vg-hero-shot">
-            <Screenshot src="/images/evidence.png" alt="Vigil's evidence explorer showing a player's observations, expected values and confidence" />
+            <Screenshot eager src={evidence} alt="Vigil's evidence explorer showing a player's observations, expected values and confidence" />
           </div>
         </div>
       </section>
@@ -113,7 +116,7 @@ export function Home() {
               <Link to="/features">All features</Link>
             </Button>
           </div>
-          <Screenshot src="/images/hud-briefing.png" alt="An in-game match briefing and detection notifications" />
+          <Screenshot src={hudBriefing} alt="An in-game match briefing and detection notifications" />
         </div>
       </section>
 
@@ -127,7 +130,7 @@ export function Home() {
               records never change its confidence.
             </p>
           </div>
-          <Screenshot src="/images/records.png" alt="Vigil's Records page with confirmed players, reasons and notes" />
+          <Screenshot src={records} alt="Vigil's Records page with confirmed players, reasons and notes" />
         </div>
         <p className="hn-container hn-container--wide vg-shot-note">Screens from Vigil's preview harness with simulated players.</p>
       </section>

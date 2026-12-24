@@ -1,7 +1,7 @@
 import { Button, Callout, DescriptionList, Dialog, useCopy } from "@hungernet/ui";
-import { Check, Download as DownloadIcon, Link2 } from "lucide-react";
-import { Link } from "react-router-dom";
-import { EDITIONS, fileOf, useReleases, type Edition } from "../releases";
+import { Check, Download as DownloadIcon, Link2, MessageSquarePlus } from "lucide-react";
+import { resultUrl } from "../report";
+import { downloadPath, EDITIONS, type Edition } from "../vigil";
 import { StatusTag } from "./Status";
 import { affects, formatDay, issueState, type Cell, type Compatibility } from "./model";
 
@@ -48,7 +48,16 @@ export function Details({ file, cells, cell, vigil, onOpen, onClose }: DetailsPr
           <Button variant="ghost" leadingIcon={copied ? <Check /> : <Link2 />} onClick={() => void copy(window.location.href)}>
             {copied ? "Copied" : "Copy link"}
           </Button>
-          {status.works && edition in EDITIONS && <DownloadButton edition={edition as Edition} vigil={vigil} />}
+          {status.works && (
+            <Button asChild leadingIcon={<MessageSquarePlus />}>
+              <a href={resultUrl(file, cell, vigil)}>Report a result</a>
+            </Button>
+          )}
+          {status.works && edition in EDITIONS && (
+            <Button asChild variant="primary" leadingIcon={<DownloadIcon />}>
+              <a href={downloadPath(edition as Edition, vigil)}>Download {EDITIONS[edition as Edition].name}</a>
+            </Button>
+          )}
         </>
       }
     >
@@ -82,17 +91,5 @@ export function Details({ file, cells, cell, vigil, onOpen, onClose }: DetailsPr
         )}
       </div>
     </Dialog>
-  );
-}
-
-function DownloadButton({ edition, vigil }: { edition: Edition; vigil: string | null }) {
-  const releases = useReleases().data;
-  const release = vigil ? releases?.find((entry) => entry.tag_name === vigil) : releases?.[0];
-  const file = release && fileOf(release, edition);
-  const label = `Download ${EDITIONS[edition].name}`;
-  return (
-    <Button asChild variant="primary" leadingIcon={<DownloadIcon />}>
-      {file ? <a href={file.browser_download_url}>{label}</a> : <Link to="/download">{label}</Link>}
-    </Button>
   );
 }

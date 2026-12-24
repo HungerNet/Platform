@@ -1,6 +1,11 @@
 import { PageHeader, usePageTitle } from "@hungernet/ui";
 import { Activity, CircleGauge, Crosshair, FileSearch, ListChecks, Palette, UserSearch, Wrench } from "lucide-react";
 import { Screenshot } from "../components";
+import checksVesper from "../images/checks-vesper.webp";
+import confirm from "../images/confirm.webp";
+import envelope from "../images/envelope.webp";
+import overview from "../images/overview.webp";
+import playersGlacier from "../images/players-glacier.webp";
 
 const FEATURES = [
   {
@@ -77,11 +82,11 @@ export function Features() {
           <p>Screens from Vigil's preview harness with simulated players.</p>
         </div>
         <div className="vg-gallery">
-          <Screenshot src="/images/overview.png" alt="Overview page" caption="Overview: what is happening right now" />
-          <Screenshot src="/images/players-glacier.png" alt="Players page in the Glacier theme" caption="Players, in the Glacier theme" />
-          <Screenshot src="/images/checks-vesper.png" alt="Checks page in the Vesper theme" caption="Checks, in the Vesper theme" />
-          <Screenshot src="/images/envelope.png" alt="A player profile timeline with observations and expected-versus-observed reasoning" caption="Evidence: expected vs observed" />
-          <Screenshot src="/images/confirm.png" alt="Confirming a player with reasons" caption="Confirming a player" />
+          <Screenshot src={overview} alt="Overview page" caption="Overview: what is happening right now" />
+          <Screenshot src={playersGlacier} alt="Players page in the Glacier theme" caption="Players, in the Glacier theme" />
+          <Screenshot src={checksVesper} alt="Checks page in the Vesper theme" caption="Checks, in the Vesper theme" />
+          <Screenshot src={envelope} alt="A player profile timeline with observations and expected-versus-observed reasoning" caption="Evidence: expected vs observed" />
+          <Screenshot src={confirm} alt="Confirming a player with reasons" caption="Confirming a player" />
         </div>
       </section>
 

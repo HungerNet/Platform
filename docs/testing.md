@@ -56,7 +56,7 @@ pnpm e2e                                   # everything
 pnpm --filter @hungernet/e2e exec playwright test account --ui
 ```
 
-Starts a real API on port 8100 with an empty database and the Account, Admin and hub dev servers, then goes through whole journeys: sign-up and confirming an address, resetting a password, two-factor and recovery codes, downloading your data, passkeys (with Chrome's virtual authenticator), setting up email in Admin, errors, backups, connecting a Minecraft server and linking a player, publishing a project, and hearing about a watched project's release. Emails are read from the folder the API writes them to.
+Starts a real API on port 8100 with an empty database and the Account, Admin and hub dev servers, then goes through whole journeys: sign-up and confirming an address, resetting a password, two-factor and recovery codes, downloading your data, passkeys (with Chrome's virtual authenticator), setting up email in Admin, errors, backups, connecting a Minecraft server and linking a player, publishing a project, and hearing about a watched project's release. Vigil's download and compatibility pages are tested with made-up data. Emails are read from the folder the API writes them to.
 
 - Uses the Chrome on your computer (`E2E_BROWSER=msedge` for Edge); CI installs Chromium.
 - The database is SQLite, or the empty PostgreSQL database in `E2E_DATABASE_URL`, as in CI.

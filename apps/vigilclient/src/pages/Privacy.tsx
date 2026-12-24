@@ -1,7 +1,7 @@
 import { Callout, PageHeader, usePageTitle } from "@hungernet/ui";
 import { hubUrl } from "@hungernet/api-client";
 import { Check } from "lucide-react";
-import { EDITIONS, REPO_URL } from "../releases";
+import { EDITIONS, REPO_URL } from "../vigil";
 
 const POLICY_URL = `${REPO_URL}/blob/master/docs/PRIVACY.md`;
 

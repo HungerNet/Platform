@@ -1,6 +1,7 @@
 import { Badge, Button, ErrorState, LoadingState, Markdown, PageHeader, usePageTitle } from "@hungernet/ui";
 import { ExternalLink } from "lucide-react";
-import { formatDate, RELEASES_URL, useReleases } from "../releases";
+import { useReleases } from "../releases";
+import { formatDate, RELEASES_URL } from "../vigil";
 
 export function Changelog() {
   usePageTitle("Changelog", "Vigil");

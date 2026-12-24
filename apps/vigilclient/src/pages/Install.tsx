@@ -2,7 +2,7 @@ import { Callout, CopyField, PageHeader, Tabs, usePageTitle } from "@hungernet/u
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EditionCoverage, LatestDownload } from "../components";
-import { EDITION_IDS, EDITIONS, type Edition } from "../releases";
+import { EDITION_IDS, EDITIONS, type Edition } from "../vigil";
 
 const GUIDES: Record<Edition, () => ReactNode> = { inject: InjectGuide, mod: ModGuide };
 

@@ -3,10 +3,11 @@ import { ChevronDown, LayoutGrid, List, RefreshCw, SearchX } from "lucide-react"
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Details } from "../compatibility/Details";
-import { COMPATIBILITY_PAGE, useCompatibility } from "../compatibility/load";
+import { compatibilityPage, useCompatibility, type LiveCompatibility } from "../compatibility/load";
 import {
   cellsOf,
   FACETS,
+  filtersFrom,
   formatDay,
   isVigilVersion,
   issueState,
@@ -81,7 +82,7 @@ export function Compatibility() {
       <PageHeader title="Compatibility" description="Every version of Minecraft, client, mod loader and system that Vigil Inject and Vigil Mod work with, and how well each was tested." />
       {data ? (
         <>
-          <Freshness updated={data.file.updated} checkedAt={data.checkedAt} failed={Boolean(error)} loading={loading} onReload={() => void reload()} />
+          <Freshness data={data} failed={Boolean(error) || data.behind} loading={loading} onReload={() => void reload()} />
           <Explorer file={data.file} />
         </>
       ) : error ? (
@@ -92,7 +93,7 @@ export function Compatibility() {
           onRetry={() => void reload()}
           actions={
             <Button asChild>
-              <a href={COMPATIBILITY_PAGE}>Open it on GitHub</a>
+              <a href={compatibilityPage(null)}>Open it on GitHub</a>
             </Button>
           }
         />
@@ -103,7 +104,9 @@ export function Compatibility() {
   );
 }
 
-function Freshness({ updated, checkedAt, failed, loading, onReload }: { updated?: string; checkedAt: string; failed: boolean; loading: boolean; onReload: () => void }) {
+function Freshness({ data, failed, loading, onReload }: { data: LiveCompatibility; failed: boolean; loading: boolean; onReload: () => void }) {
+  const { commit, checkedAt } = data;
+  const { updated } = data.file;
   const [, tick] = useState(0);
   useEffect(() => {
     const timer = window.setInterval(() => tick((count) => count + 1), 15_000);
@@ -114,7 +117,8 @@ function Freshness({ updated, checkedAt, failed, loading, onReload }: { updated?
       <span className="vg-live-dot" aria-hidden="true" />
       <span>
         {failed ? "Can't reach GitHub, showing the last copy of " : "Live from "}
-        <a href={COMPATIBILITY_PAGE}>compatibility.json</a>
+        <a href={compatibilityPage(commit)}>compatibility.json</a>
+        {commit && ` at ${commit.slice(0, 7)}`}
         {updated && ` · edited ${formatDay(updated)}`} · checked {relativeTime(checkedAt)}
       </span>
       <IconButton size="sm" variant="ghost" label="Check again" icon={<RefreshCw />} loading={loading} onClick={onReload} />
@@ -139,7 +143,7 @@ function Explorer({ file }: { file: CompatibilityFile }) {
   const words = useMemo(() => new Map(cells.map((cell) => [cell, searchWords(file, cell)])), [file, cells]);
   const found = useMemo(() => cells.filter((cell) => matchesSearch(words.get(cell) ?? [], query)), [cells, words, query]);
 
-  const filters = Object.fromEntries(FACETS.map((facet) => [facet, params.get(facet)?.split(",").filter(Boolean) ?? []])) as Filters;
+  const filters = filtersFrom(params);
   const facets: Array<{ id: Facet; label: string; options: Array<{ value: string; label: string }> }> = [
     { id: "minecraft", label: "Minecraft", options: file.minecraft.map(({ version }) => ({ value: version, label: version })) },
     { id: "client", label: "Client", options: named(file.clients) },

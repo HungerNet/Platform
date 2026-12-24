@@ -1,16 +1,12 @@
 import { AccountMenu, HungerNetAuthCallback, PageBoundary } from "@hungernet/auth";
-import { Button, EcosystemFooter, GithubIcon, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
+import { Button, EcosystemFooter, GithubIcon, LoadingState, NotFoundState, ScrollToTop, SiteHeader } from "@hungernet/ui";
 import { Download as DownloadIcon } from "lucide-react";
+import { Suspense, useEffect } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { VigilLockup } from "./Brand";
-import { Changelog } from "./pages/Changelog";
-import { Compatibility } from "./pages/Compatibility";
-import { Download } from "./pages/Download";
-import { Features } from "./pages/Features";
 import { Home } from "./pages/Home";
-import { Install } from "./pages/Install";
-import { Privacy } from "./pages/Privacy";
-import { REPO_URL } from "./releases";
+import { Changelog, Compatibility, Download, Features, Help, Install, preloadPages, Privacy } from "./pages";
+import { REPO_URL } from "./vigil";
 
 const NAV = [
   { to: "/features", label: "Features" },
@@ -18,10 +14,12 @@ const NAV = [
   { to: "/install", label: "Install" },
   { to: "/privacy", label: "Privacy" },
   { to: "/changelog", label: "Changelog" },
+  { to: "/help", label: "Help" },
 ];
 
 export function App() {
   const location = useLocation();
+  useEffect(preloadPages, []);
   if (location.pathname === "/auth/callback") return <HungerNetAuthCallback clientId="vigilclient" />;
 
   return (
@@ -59,16 +57,19 @@ export function App() {
       <ScrollToTop />
       <main id="main" className="hn-site-main">
         <PageBoundary>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/features" element={<Features />} />
-            <Route path="/compatibility" element={<Compatibility />} />
-            <Route path="/privacy" element={<Privacy />} />
-            <Route path="/download" element={<Download />} />
-            <Route path="/install" element={<Install />} />
-            <Route path="/changelog" element={<Changelog />} />
-            <Route path="*" element={<NotFoundState homeLabel="Back to Vigil" />} />
-          </Routes>
+          <Suspense fallback={<LoadingState page />}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/features" element={<Features />} />
+              <Route path="/compatibility" element={<Compatibility />} />
+              <Route path="/privacy" element={<Privacy />} />
+              <Route path="/download" element={<Download />} />
+              <Route path="/install" element={<Install />} />
+              <Route path="/help" element={<Help />} />
+              <Route path="/changelog" element={<Changelog />} />
+              <Route path="*" element={<NotFoundState homeLabel="Back to Vigil" />} />
+            </Routes>
+          </Suspense>
         </PageBoundary>
       </main>
       <EcosystemFooter

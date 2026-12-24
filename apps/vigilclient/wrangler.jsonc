@@ -14,8 +14,13 @@
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
-    // The Worker proxies /api/v1 same-origin to api.hungernet.dev (fixed in worker.ts).
-    "run_worker_first": ["/api/v1", "/api/v1/*"],
+    // The Worker proxies /api/v1 same-origin to api.hungernet.dev (fixed in the shared worker),
+    // serves Vigil's live data and downloads, adds link-preview tags to the pages,
+    // and answers 404 for scripts of an earlier deployment.
+    "run_worker_first": [
+      "/api/v1", "/api/v1/*", "/assets/*", "/data/*", "/download", "/download/*",
+      "/features", "/compatibility", "/privacy", "/install", "/help", "/changelog"
+    ],
     "not_found_handling": "single-page-application"
   },
   "compatibility_flags": [

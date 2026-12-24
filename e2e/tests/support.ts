@@ -8,6 +8,7 @@ export const API = "http://localhost:8100";
 export const ACCOUNT = "http://localhost:4174";
 export const ADMIN = "http://localhost:4173";
 export const HUB = "http://localhost:4181";
+export const VIGIL = "http://localhost:4184";
 export const STATE_DIR = fileURLToPath(new URL("../.state", import.meta.url));
 export const SUPERUSER = { username: "boss", password: "granite otter parade! 57" };
 

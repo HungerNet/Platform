@@ -210,6 +210,11 @@ export const FACETS = ["minecraft", "client", "loader", "edition", "system", "st
 export type Facet = (typeof FACETS)[number];
 export type Filters = Record<Facet, string[]>;
 
+/** The filters in an address: `?minecraft=1.8.9,26.4&edition=mod`. */
+export function filtersFrom(params: URLSearchParams): Filters {
+  return Object.fromEntries(FACETS.map((facet) => [facet, params.get(facet)?.split(",").filter(Boolean) ?? []])) as Filters;
+}
+
 const ALIASES: Record<string, string> = { macos: "mac osx apple", windows: "win pc", linux: "ubuntu", neoforge: "neo", inject: "injection injector exe", mod: "jar" };
 
 function wordsIn(text: string): string[] {
