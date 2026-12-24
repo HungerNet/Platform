@@ -1,16 +1,35 @@
 import { Callout, PageHeader, usePageTitle } from "@hungernet/ui";
 import { hubUrl } from "@hungernet/api-client";
 import { Check } from "lucide-react";
-import { REPO_URL } from "../releases";
+import { EDITIONS, REPO_URL } from "../releases";
+
+const POLICY_URL = `${REPO_URL}/blob/master/docs/PRIVACY.md`;
+
+const REQUESTS = [
+  ["Skin denicker", "A nicked player is in your game. Off until you turn it on", "The account number that the player's skin names", "Mojang"],
+  ["Number denicker", "A nicked player's number is announced. Off until you turn it on and enter your own key", "That number, and your key", "Bordic"],
+  ["Look for a new version", "Every few hours or when you ask for it. Only with an installed Vigil Inject, and only if you agreed when installing", "Nothing about you", "GitHub"],
+];
+
+const INJECT = EDITIONS.inject.name;
+const MOD = EDITIONS.mod.name;
+const BOTH = "Both";
 
 const BEHAVIORS = [
-  ["Opens the Lunar Client process with create-thread and memory-write rights", "To load Vigil into the game. It's how the product is delivered."],
-  ["Loads its DLL with CreateRemoteThread(LoadLibraryW)", "The documented, least exotic way to load a DLL into another process."],
-  ["Writes one DLL to disk from the executable", "Single-file distribution. Always %LOCALAPPDATA%\\Vigil\\runtime\\Vigil-<version>.dll, never a temporary or random path."],
-  ["Patches SwapBuffers import-table slots in the game", "To draw its interface inside the game's frame."],
-  ["Subclasses the game window", "To route keyboard and mouse to the menu."],
-  ["Defines small Java classes in the game", "To host the menu screen and schedule work on the game thread."],
-  ["HTTPS requests (identity tools only)", "Denickers. Off unless you enable them, and only for nicked players."],
+  ["Opens the game's process with create-thread and memory-write rights", INJECT, "To load Vigil into the game. It's how the product is delivered."],
+  ["Loads its DLL with CreateRemoteThread(LoadLibraryW)", INJECT, "The documented, least exotic way to load a DLL into another process."],
+  ["Writes one DLL to disk from the executable", INJECT, "Single-file distribution. Always %LOCALAPPDATA%\\Vigil\\runtime\\Vigil-<version>.dll, never a temporary or random path."],
+  ["Copies its program to %LOCALAPPDATA%\\Programs\\Vigil", INJECT, "Only if you install it, for the Start menu and Windows' list of apps."],
+  ["Starts with Windows", INJECT, "To connect when the game starts, if that box is ticked when you install it. A switch in its menu and in Task Manager turns it off."],
+  [
+    "Asks Windows how a Java program was started, if a mod renamed the game's window",
+    INJECT,
+    "To learn the version of the game. That line also holds the launcher's sign-in: only the version is kept, the rest is erased at once, and nothing is logged or sent.",
+  ],
+  ["Writes its library to Vigil's data folder and has Java load it", MOD, "The game's own mod loader starts Vigil. Nothing is injected and no other program is touched."],
+  ["Patches SwapBuffers import-table slots in the game", BOTH, "To draw its interface inside the game's frame on Windows."],
+  ["Subclasses the game window", BOTH, "To route keyboard and mouse to the menu on Windows."],
+  ["Defines small Java classes in the game", BOTH, "To host the menu screen and schedule work on the game thread."],
 ];
 
 export function Privacy() {
@@ -23,45 +42,83 @@ export function Privacy() {
         <h2>Privacy</h2>
         <ul className="hn-checklist">
           <li>
-            <Check aria-hidden="true" /> No analytics, telemetry, usage tracking or automatic reports.
+            <Check aria-hidden="true" />
+            <span>
+              No analytics, telemetry, usage tracking or automatic reports.
+            </span>
           </li>
           <li>
-            <Check aria-hidden="true" /> The network is used only by the denickers you enable, only for nicked players, and only with Mojang's
-            public profile service and (with your key) Bordic.
+            <Check aria-hidden="true" />
+            <span>
+              Vigil asks the internet for three things only, listed below, and each only if you agreed to it.
+            </span>
           </li>
           <li>
-            <Check aria-hidden="true" /> Everything else stays on your computer, in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code>.
+            <Check aria-hidden="true" />
+            <span>
+              Everything else stays on your computer, in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code> or, on
+              Linux, <code className="hn-kbd">~/.local/share/Vigil</code>.
+            </span>
           </li>
           <li>
-            <Check aria-hidden="true" /> No HungerNet account or sign-in in the app, ever. Signing in on this website is optional and is never
-            needed to download or use Vigil.
+            <Check aria-hidden="true" />
+            <span>
+              No HungerNet account or sign-in in the app, ever. Signing in on this website is optional and is never
+              needed to download or use Vigil.
+            </span>
           </li>
         </ul>
+        <div className="hn-table-wrap">
+          <table className="hn-table">
+            <thead>
+              <tr>
+                <th>Request</th>
+                <th>When</th>
+                <th>What is sent</th>
+                <th>To</th>
+              </tr>
+            </thead>
+            <tbody>
+              {REQUESTS.map(([what, ...cells]) => (
+                <tr key={what}>
+                  <td>{what}</td>
+                  {cells.map((cell) => (
+                    <td key={cell} className="hn-muted">
+                      {cell}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         <p className="hn-muted">
-          This page is about the Vigil app. The <a href={hubUrl("/privacy")}>HungerNet privacy policy</a> covers this website and HungerNet
-          accounts.
+          This page is about the Vigil app; <a href={POLICY_URL}>its full privacy policy</a> also says what is stored where and how to delete it. The{" "}
+          <a href={hubUrl("/privacy")}>HungerNet privacy policy</a> covers this website and HungerNet accounts.
         </p>
       </section>
 
       <section className="vg-prose-section">
         <h2>Antivirus warnings</h2>
         <p className="hn-muted">
-          Vigil loads itself into the game process, the same technique every in-game mod loader uses, so some antivirus products may warn
-          about it. Vigil does not hide or obfuscate anything: it writes one file, never asks for administrator rights, and each release
-          publishes <code className="hn-kbd">SHA256SUMS</code> so you can verify your download.
+          Vigil Inject loads itself into the game process, so some antivirus products may warn about it. Vigil Mod is loaded by the game's own
+          mod loader. Neither hides or obfuscates anything or asks for administrator rights, and each release publishes{" "}
+          <code className="hn-kbd">SHA256SUMS</code> so you can verify your download.
         </p>
         <div className="hn-table-wrap">
           <table className="hn-table">
             <thead>
               <tr>
                 <th>What Vigil does</th>
+                <th>Edition</th>
                 <th>Why</th>
               </tr>
             </thead>
             <tbody>
-              {BEHAVIORS.map(([what, why]) => (
+              {BEHAVIORS.map(([what, edition, why]) => (
                 <tr key={what}>
                   <td>{what}</td>
+                  <td className="vg-nowrap">{edition}</td>
                   <td className="hn-muted">{why}</td>
                 </tr>
               ))}
@@ -74,7 +131,8 @@ export function Privacy() {
         <h2>What Vigil never adds</h2>
         <p className="hn-muted">
           Packers, string encryption, anti-debugging, sandbox checks, self-deletion, randomized file names, temporary-folder drops or
-          process hollowing. The runtime is embedded uncompressed so security tools can scan it byte for byte.
+          process hollowing. The runtime is embedded uncompressed so security tools can scan it byte for byte. Removing an installed Vigil moves
+          its program to the Temp folder, because Windows can't delete a running one; it is never started there.
         </p>
       </section>
 

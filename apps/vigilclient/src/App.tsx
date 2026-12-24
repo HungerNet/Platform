@@ -4,6 +4,7 @@ import { Download as DownloadIcon } from "lucide-react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { VigilLockup } from "./Brand";
 import { Changelog } from "./pages/Changelog";
+import { Compatibility } from "./pages/Compatibility";
 import { Download } from "./pages/Download";
 import { Features } from "./pages/Features";
 import { Home } from "./pages/Home";
@@ -13,8 +14,9 @@ import { REPO_URL } from "./releases";
 
 const NAV = [
   { to: "/features", label: "Features" },
-  { to: "/privacy", label: "Privacy & trust" },
+  { to: "/compatibility", label: "Compatibility" },
   { to: "/install", label: "Install" },
+  { to: "/privacy", label: "Privacy" },
   { to: "/changelog", label: "Changelog" },
 ];
 
@@ -60,6 +62,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/features" element={<Features />} />
+            <Route path="/compatibility" element={<Compatibility />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/download" element={<Download />} />
             <Route path="/install" element={<Install />} />
@@ -72,8 +75,8 @@ export function App() {
         current="vigilclient"
         note={
           <>
-            Vigil is free and open source · <a href={REPO_URL}>Source on GitHub</a> · Not affiliated with Hypixel, Lunar Client or
-            Mojang.
+            Vigil is free and open source · <a href={REPO_URL}>Source on GitHub</a> · Not affiliated with Hypixel, Mojang,
+            Lunar Client or any mod loader.
           </>
         }
       />

@@ -1,7 +1,8 @@
 import { Button, usePageTitle } from "@hungernet/ui";
 import { ArrowRight, FileSearch, Gauge, Keyboard, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
-import { LatestDownload, Screenshot } from "../components";
+import { EditionCard, LatestDownload, Screenshot } from "../components";
+import { EDITION_IDS, EDITIONS } from "../releases";
 
 const PILLARS = [
   {
@@ -17,7 +18,7 @@ const PILLARS = [
   {
     icon: <ShieldCheck />,
     title: "Private by design",
-    text: "No analytics, telemetry, usage tracking or automatic reports. The network is only used by the optional denickers you turn on.",
+    text: "No analytics, telemetry, usage tracking or automatic reports. The network is only used by the denickers and the look for a new version, and only if you agree to them.",
   },
   {
     icon: <Keyboard />,
@@ -32,7 +33,7 @@ export function Home() {
     <>
       <section className="vg-hero">
         <div className="hn-container hn-container--wide hn-hero hn-hero--center hn-hero-enter">
-          <span className="hn-hero-eyebrow">For Hypixel on Lunar Client 1.8.9 · Windows</span>
+          <span className="hn-hero-eyebrow">For Hypixel, as a program or a mod</span>
           <h1 className="hn-hero-title vg-title">Cheat detection that shows its work.</h1>
           <p className="hn-hero-lede">
             Vigil observes the players around you, measures their behavior against what vanilla Minecraft allows, and reports only what
@@ -65,6 +66,34 @@ export function Home() {
               </article>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="hn-band" aria-labelledby="editions-title">
+        <div className="hn-container hn-container--wide">
+          <div className="hn-band-head">
+            <h2 id="editions-title">Inject it or add it as a mod.</h2>
+            <p>Vigil comes in two versions that do the same in the game. Take the one that fits how you play.</p>
+          </div>
+          <div className="vg-editions">
+            {EDITION_IDS.map((edition) => (
+              <EditionCard key={edition} edition={edition}>
+                <footer className="hn-cluster">
+                  <LatestDownload size="sm" editions={[edition]} showMeta={false} />
+                  <Button asChild size="sm" variant="ghost">
+                    <Link to={`/install?edition=${edition}`} aria-label={`How to install ${EDITIONS[edition].name}`}>
+                      How to install
+                    </Link>
+                  </Button>
+                </footer>
+              </EditionCard>
+            ))}
+          </div>
+          <p className="vg-editions-note">
+            <Button asChild variant="ghost" trailingIcon={<ArrowRight />}>
+              <Link to="/compatibility">Look up your version, client and loader</Link>
+            </Button>
+          </p>
         </div>
       </section>
 
@@ -108,7 +137,7 @@ export function Home() {
           <div className="hn-cta">
             <div>
               <h2>Ready when you are.</h2>
-              <p>Download one file, start Lunar Client, and run it. The install guide covers the rest.</p>
+              <p>One file, as a program or a mod. The install guide covers the rest.</p>
             </div>
             <div className="hn-cluster">
               <LatestDownload showMeta={false} />

@@ -1,20 +1,21 @@
+import type { GithubRelease } from "@hungernet/api-client";
 import { Badge, Button, CopyField, ErrorState, PageHeader, Skeleton, usePageTitle } from "@hungernet/ui";
 import { Download as DownloadIcon, ExternalLink, FileCheck } from "lucide-react";
 import { Link } from "react-router-dom";
-import { checksumsOf, formatDate, formatSize, installerOf, RELEASES_URL, useReleases } from "../releases";
+import { EditionCard } from "../components";
+import { checksumsOf, EDITION_IDS, EDITIONS, fileOf, formatDate, formatSize, RELEASES_URL, useReleases, type Edition } from "../releases";
 
 export function Download() {
   usePageTitle("Download", "Vigil");
   const releases = useReleases();
   const latest = releases.data?.[0];
-  const asset = latest && installerOf(latest);
   const sums = latest && checksumsOf(latest);
 
   return (
     <div className="hn-container vg-page">
       <PageHeader
         title="Download Vigil"
-        description="Windows · Lunar Client 1.8.9 · Free and open source. Builds come straight from the project's GitHub releases."
+        description="Vigil comes in two versions that do the same in the game. Take one of them. Both are free and open source, straight from the project's GitHub releases."
       />
       {releases.error ? (
         <ErrorState
@@ -28,73 +29,89 @@ export function Download() {
             </Button>
           }
         />
-      ) : !releases.data ? (
-        <div className="vg-release-card">
-          <Skeleton width="30%" height={28} />
-          <Skeleton width="50%" />
-          <Skeleton width={220} height={44} radius={10} />
-        </div>
-      ) : !latest ? (
-        <ErrorState bordered title="No releases yet" actions={<a href={RELEASES_URL}>GitHub releases</a>} />
+      ) : releases.data && !latest ? (
+        <ErrorState bordered title="No releases yet" description="Nothing has been published so far." actions={<a href={RELEASES_URL}>GitHub releases</a>} />
       ) : (
         <>
-          <section className="vg-release-card" aria-labelledby="latest-title">
-            <div className="hn-cluster">
-              <h2 id="latest-title">{latest.name || latest.tag_name}</h2>
-              <Badge tone="accent">Latest</Badge>
-              {latest.prerelease && <Badge tone="warning">Pre-release</Badge>}
+          <section aria-labelledby="latest-title">
+            <div className="vg-release-head">
+              {latest ? (
+                <>
+                  <h2 id="latest-title">{latest.name || latest.tag_name}</h2>
+                  <Badge tone="accent">Latest</Badge>
+                  {latest.prerelease && <Badge tone="warning">Pre-release</Badge>}
+                  {latest.published_at && <span className="hn-muted">{formatDate(latest.published_at)}</span>}
+                  <span className="vg-release-actions">
+                    <a href={latest.html_url}>Release notes</a>
+                  </span>
+                </>
+              ) : (
+                <h2 id="latest-title">
+                  <Skeleton width={180} height={28} />
+                </h2>
+              )}
             </div>
-            <p className="hn-muted">
-              {latest.tag_name}
-              {latest.published_at && ` · published ${formatDate(latest.published_at)}`}
+            <div className="vg-editions">
+              {EDITION_IDS.map((edition) => (
+                <EditionCard key={edition} edition={edition}>
+                  <EditionDownload edition={edition} release={latest} />
+                </EditionCard>
+              ))}
+            </div>
+            <p className="hn-hint vg-editions-note">
+              Not sure whether it fits? Look up your setup under <Link to="/compatibility">Compatibility</Link>. Having both does no harm: Vigil
+              Inject leaves a game alone that already has the mod.
             </p>
-            <div className="hn-cluster">
-              {asset && (
-                <Button asChild size="lg" variant="primary" leadingIcon={<DownloadIcon />}>
-                  <a href={asset.browser_download_url}>
-                    {asset.name} · {formatSize(asset.size)}
-                  </a>
-                </Button>
-              )}
-              {sums && (
-                <Button asChild size="lg" leadingIcon={<FileCheck />}>
-                  <a href={sums.browser_download_url}>SHA256SUMS</a>
-                </Button>
-              )}
-              <Button asChild size="lg" variant="ghost" trailingIcon={<ExternalLink />}>
-                <a href={latest.html_url}>Release notes</a>
-              </Button>
-            </div>
-            {asset && (
-              <div className="vg-verify">
-                <CopyField label="Verify in PowerShell" value={`Get-FileHash .\\${asset.name}`} />
-                <p className="hn-hint">
-                  Compare the output with the line for {asset.name} in SHA256SUMS. New here? Read the <Link to="/install">install guide</Link>.
-                </p>
-              </div>
-            )}
           </section>
 
-          {releases.data.length > 1 && (
+          {latest && sums && (
+            <section className="hn-band" aria-labelledby="verify-title">
+              <div className="hn-band-head">
+                <h2 id="verify-title">Verify your download</h2>
+                <p>Compare the output with the line for your file in SHA256SUMS.</p>
+              </div>
+              <div className="vg-verify">
+                {EDITION_IDS.map((edition) => {
+                  const file = fileOf(latest, edition);
+                  return file && <CopyField key={edition} label={`the PowerShell command for ${EDITIONS[edition].name}`} value={`Get-FileHash .\\${file.name}`} />;
+                })}
+                {fileOf(latest, "mod") && <CopyField label="the Linux command for Vigil Mod" value={`sha256sum ${fileOf(latest, "mod")?.name}`} />}
+                <Button asChild leadingIcon={<FileCheck />}>
+                  <a href={sums.browser_download_url}>SHA256SUMS</a>
+                </Button>
+              </div>
+            </section>
+          )}
+
+          {releases.data && releases.data.length > 1 && (
             <section className="hn-band" aria-labelledby="older-title">
               <div className="hn-band-head">
                 <h2 id="older-title">Earlier versions</h2>
-                <p>Published versions are never replaced. See the <Link to="/changelog">changelog</Link> for what changed.</p>
+                <p>
+                  Published versions are never replaced. See the <Link to="/changelog">changelog</Link> for what changed. Older ones have no Vigil Mod
+                  yet.
+                </p>
               </div>
               <ul className="vg-release-list">
-                {releases.data.slice(1, 16).map((release) => {
-                  const file = installerOf(release);
-                  return (
-                    <li key={release.id}>
-                      <span className="vg-release-tag">{release.tag_name}</span>
-                      <span className="hn-muted">{formatDate(release.published_at)}</span>
-                      <span className="vg-release-actions">
-                        {file && <a href={file.browser_download_url}>{file.name}</a>}
-                        <a href={release.html_url}>Notes</a>
-                      </span>
-                    </li>
-                  );
-                })}
+                {releases.data.slice(1, 16).map((release) => (
+                  <li key={release.id}>
+                    <span className="vg-release-tag">{release.tag_name}</span>
+                    <span className="hn-muted">{formatDate(release.published_at)}</span>
+                    <span className="vg-release-actions">
+                      {EDITION_IDS.map((edition) => {
+                        const file = fileOf(release, edition);
+                        return (
+                          file && (
+                            <a key={edition} href={file.browser_download_url} title={file.name}>
+                              {EDITIONS[edition].name}
+                            </a>
+                          )
+                        );
+                      })}
+                      <a href={release.html_url}>Notes</a>
+                    </span>
+                  </li>
+                ))}
               </ul>
               <p className="hn-hint" style={{ marginTop: "var(--space-3)" }}>
                 <a href={RELEASES_URL}>All releases on GitHub</a>
@@ -104,5 +121,27 @@ export function Download() {
         </>
       )}
     </div>
+  );
+}
+
+function EditionDownload({ edition, release }: { edition: Edition; release: GithubRelease | undefined }) {
+  if (!release) return <Skeleton height={44} radius={10} />;
+  const { name } = EDITIONS[edition];
+  const file = fileOf(release, edition);
+  return (
+    <footer>
+      <Button asChild block size="lg" variant="primary" leadingIcon={<DownloadIcon />}>
+        <a href={file?.browser_download_url ?? release.html_url}>{file ? `Download ${name}` : "See the release on GitHub"}</a>
+      </Button>
+      <p className="hn-hint">
+        {file ? (
+          <>
+            {file.name} · {formatSize(file.size)} · <Link to={`/install?edition=${edition}`}>How to install it</Link>
+          </>
+        ) : (
+          `This release has no ${name}.`
+        )}
+      </p>
+    </footer>
   );
 }

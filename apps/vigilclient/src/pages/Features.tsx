@@ -6,7 +6,7 @@ const FEATURES = [
   {
     icon: <Crosshair />,
     title: "Eleven checks on one framework",
-    text: "KillAura, Reach, AutoClicker, Velocity, AutoBlock, Speed, BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat) and LegitScaff, each with independent indicators, a confidence model with decay and an evidence gate. Movement limits follow each player's real movement modifiers; measurements account for latency, lag catch-ups and server stalls.",
+    text: "KillAura, Reach, AutoClicker, Velocity, AutoBlock, Speed, BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat) and LegitScaff, each with independent indicators, a confidence model with decay and an evidence gate. Movement limits follow each player's real movement modifiers; measurements account for latency, lag catch-ups and server stalls. In Minecraft 1.21.11 and later the checks are on trial: they collect evidence, but alert only if you switch that on.",
   },
   {
     icon: <ListChecks />,
@@ -58,7 +58,7 @@ export function Features() {
   usePageTitle("Features", "Vigil");
   return (
     <div className="hn-container hn-container--wide vg-page">
-      <PageHeader title="Features" description="What's inside Vigil, as documented in the project's README." />
+      <PageHeader title="Features" description="What's inside Vigil, as documented in the project's README. Vigil Inject and Vigil Mod do the same in the game." />
       <div className="hn-features" style={{ ["--feature-min" as string]: "19rem" } as React.CSSProperties}>
         {FEATURES.map((feature) => (
           <article key={feature.title} className="hn-feature">

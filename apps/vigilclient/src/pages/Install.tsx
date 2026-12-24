@@ -1,65 +1,164 @@
-import { Callout, CopyField, PageHeader, usePageTitle } from "@hungernet/ui";
-import { Link } from "react-router-dom";
-import { LatestDownload } from "../components";
+import { Callout, CopyField, PageHeader, Tabs, usePageTitle } from "@hungernet/ui";
+import type { ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { EditionCoverage, LatestDownload } from "../components";
+import { EDITION_IDS, EDITIONS, type Edition } from "../releases";
+
+const GUIDES: Record<Edition, () => ReactNode> = { inject: InjectGuide, mod: ModGuide };
 
 export function Install() {
   usePageTitle("Install", "Vigil");
+  const [params, setParams] = useSearchParams();
+  const edition = params.get("edition") === "mod" ? "mod" : "inject";
   return (
     <div className="hn-container hn-container--narrow vg-page">
-      <PageHeader title="Install Vigil" description="Vigil runs on Windows with Lunar Client for Minecraft 1.8.9. There's nothing else to install." />
+      <PageHeader
+        title="Install Vigil"
+        description={
+          <>
+            Vigil Inject connects to the game from outside, Vigil Mod is loaded by your mod loader. In the game they do the same, so follow one of the two
+            guides. <Link to="/compatibility">Check your setup</Link>
+          </>
+        }
+      />
+      <Tabs
+        aria-label="Edition of Vigil"
+        value={edition}
+        onValueChange={(next) => setParams(next === "mod" ? { edition: next } : {}, { replace: true })}
+        items={EDITION_IDS.map((id) => {
+          const Guide = GUIDES[id];
+          return { value: id, label: EDITIONS[id].name, content: <Guide /> };
+        })}
+      />
+    </div>
+  );
+}
+
+function VerifyStep({ edition }: { edition: Edition }) {
+  return (
+    <li>
+      <h3>Verify it (optional)</h3>
+      <p>
+        Compare the file's hash with the <code className="hn-kbd">SHA256SUMS</code> published next to it on the{" "}
+        <Link to="/download">download page</Link>. In PowerShell:
+      </p>
+      <CopyField label="the PowerShell command" value={`Get-FileHash .\\${EDITIONS[edition].file}`} />
+    </li>
+  );
+}
+
+function OpenStep() {
+  return (
+    <li>
+      <h3>Open it in game</h3>
+      <p>
+        Press <kbd className="hn-kbd">Right Shift</kbd> (rebindable) or type <code className="hn-kbd">/vigil</code>.
+      </p>
+    </li>
+  );
+}
+
+function InjectGuide() {
+  return (
+    <>
+      <EditionCoverage edition="inject" />
       <ol className="hn-steps">
         <li>
-          <h3>Download Vigil</h3>
+          <h3>Download Vigil Inject</h3>
           <p>
-            Download <code className="hn-kbd">Vigil-&lt;version&gt;.exe</code> from the latest release. It's the only file you need.
+            Download <code className="hn-kbd">{EDITIONS.inject.file}</code> from the latest release. It's the only file you need.
           </p>
           <div style={{ marginTop: "var(--space-3)" }}>
-            <LatestDownload size="sm" />
+            <LatestDownload size="sm" editions={["inject"]} showMeta={false} />
           </div>
         </li>
+        <VerifyStep edition="inject" />
         <li>
-          <h3>Verify it (optional)</h3>
+          <h3>Run it</h3>
           <p>
-            Compare the file's hash with the <code className="hn-kbd">SHA256SUMS</code> published next to it on the{" "}
-            <Link to="/download">download page</Link>. In PowerShell:
+            Vigil asks whether to install itself. Installed, it waits beside the clock and connects by itself whenever a supported Minecraft starts. Or
+            choose <strong>Only this time</strong>: Vigil waits in its window for the game and leaves nothing installed.
           </p>
-          <CopyField label="PowerShell" value="Get-FileHash .\Vigil-<version>.exe" />
+          <p>If an older Vigil is already running in the game, it asks you to restart the game instead of loading a second one.</p>
         </li>
-        <li>
-          <h3>Start Lunar Client, then run Vigil</h3>
-          <p>
-            Start Minecraft 1.8.9 in Lunar Client first, or Vigil will wait for it. Vigil finds the game, starts itself inside it and
-            confirms when it's active. If an older Vigil is already running in the game, it asks you to restart Lunar Client instead of
-            loading a second one.
-          </p>
-        </li>
-        <li>
-          <h3>Open it in game</h3>
-          <p>
-            Press <kbd className="hn-kbd">Right Shift</kbd> (rebindable) or type <code className="hn-kbd">/vigil</code>.
-          </p>
-        </li>
+        <OpenStep />
       </ol>
+      <Notes>
+        <Callout title="Where Vigil keeps things">
+          Installing copies the one file to <code className="hn-kbd">%LOCALAPPDATA%\Programs\Vigil</code> and needs no administrator rights. Settings
+          and data live in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code> (Settings → Data opens it).
+        </Callout>
+        <Callout title="Updating and removing">
+          An installed Vigil can look for a new version every few hours, if you agree. It tells you about it and opens the download page; it doesn't
+          replace itself. To remove Vigil, use Windows' list of apps or the icon beside the clock.
+        </Callout>
+        <Callout tone="warning" title="If your antivirus warns">
+          Vigil Inject loads itself into the game process, which some antivirus products flag. Read <Link to="/privacy">Privacy &amp; trust</Link> for
+          exactly what it does, and verify your download with SHA256SUMS.
+        </Callout>
+        <Callout title="Self-check">
+          <code className="hn-kbd">{EDITIONS.inject.file} --self-check report.json</code> checks that the file and the runtime inside it belong
+          together, without starting anything.
+        </Callout>
+      </Notes>
+    </>
+  );
+}
 
-      <section className="hn-band" aria-labelledby="notes-title">
-        <div className="hn-band-head">
-          <h2 id="notes-title">Good to know</h2>
-        </div>
-        <div className="hn-stack" style={{ gap: "var(--space-4)" }}>
-          <Callout title="Where Vigil keeps things">
-            Settings and data live in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code> (Settings → Data opens it). The runtime is
-            written once per version to <code className="hn-kbd">%LOCALAPPDATA%\Vigil\runtime</code>.
-          </Callout>
-          <Callout tone="warning" title="If your antivirus warns">
-            Vigil loads itself into the game process, which some antivirus products flag. Read <Link to="/privacy">Privacy &amp; trust</Link>{" "}
-            for exactly what it does, and verify your download with SHA256SUMS.
-          </Callout>
-          <Callout title="Self-check">
-            <code className="hn-kbd">Vigil-&lt;version&gt;.exe --self-check report.json</code> checks that the file and the runtime inside it
-            belong together, without starting anything.
-          </Callout>
-        </div>
-      </section>
-    </div>
+function ModGuide() {
+  return (
+    <>
+      <EditionCoverage edition="mod" />
+      <ol className="hn-steps">
+        <li>
+          <h3>Install a mod loader</h3>
+          <p>
+            Install <a href="https://fabricmc.net/use/">Fabric</a>, <a href="https://neoforged.net/">NeoForge</a> or{" "}
+            <a href="https://files.minecraftforge.net/">Forge</a> for your version of Minecraft. Vigil needs no other mod.
+          </p>
+        </li>
+        <li>
+          <h3>Download Vigil Mod</h3>
+          <p>
+            Download <code className="hn-kbd">{EDITIONS.mod.file}</code> from the latest release. One file serves every loader and version.
+          </p>
+          <div style={{ marginTop: "var(--space-3)" }}>
+            <LatestDownload size="sm" editions={["mod"]} showMeta={false} />
+          </div>
+        </li>
+        <VerifyStep edition="mod" />
+        <li>
+          <h3>Put it into your mods folder</h3>
+          <p>
+            Move the file into the folder <code className="hn-kbd">mods</code> of your game, then start the game. Vigil starts with it.
+          </p>
+        </li>
+        <OpenStep />
+      </ol>
+      <Notes>
+        <Callout title="Where Vigil keeps things">
+          Settings and data live in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code>, on Linux in{" "}
+          <code className="hn-kbd">~/.local/share/Vigil</code>. Vigil Inject uses the same folder.
+        </Callout>
+        <Callout title="Updating and removing">To update, replace the file in your mods folder. To remove Vigil, delete it.</Callout>
+        <Callout title="If Vigil doesn't appear">
+          The game starts without Vigil if something is wrong, and its log says why in a line that begins with{" "}
+          <code className="hn-kbd">[Vigil]</code>. Check first that your setup is under <Link to="/compatibility?edition=mod">Compatibility</Link>.
+        </Callout>
+      </Notes>
+    </>
+  );
+}
+
+function Notes({ children }: { children: ReactNode }) {
+  return (
+    <section className="hn-band" aria-label="Good to know">
+      <div className="hn-band-head">
+        <h2>Good to know</h2>
+      </div>
+      <div className="hn-stack" style={{ gap: "var(--space-4)" }}>
+        {children}
+      </div>
+    </section>
   );
 }
