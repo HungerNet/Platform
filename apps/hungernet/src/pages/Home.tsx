@@ -1,10 +1,9 @@
 import { fetchCollectionProjects, fetchProjects, projectPath } from "@hungernet/api-client";
 import { useAuth, useLoader } from "@hungernet/auth";
-import type { ProjectCategory, ProjectSummary } from "@hungernet/types";
+import type { ProjectSummary } from "@hungernet/types";
 import {
   Aurora,
   Button,
-  CATEGORY_LABELS,
   EmptyState,
   ErrorState,
   ProjectCard,
@@ -12,32 +11,12 @@ import {
   Skeleton,
   usePageTitle,
 } from "@hungernet/ui";
-import {
-  ArrowRight,
-  Blocks,
-  Boxes,
-  Globe,
-  Library,
-  MonitorSmartphone,
-  Package,
-  Server,
-  Wrench,
-} from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { ArrowRight } from "lucide-react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { categoryChips, categoryPath } from "../categories";
 import { canCreateProjects, useDirectoryMeta } from "../lib";
 import { PAGES } from "../sitePages";
-
-export const CATEGORY_ICONS: Record<ProjectCategory, ReactNode> = {
-  mod: <Blocks />,
-  client: <MonitorSmartphone />,
-  server: <Server />,
-  library: <Library />,
-  tool: <Wrench />,
-  infrastructure: <Boxes />,
-  website: <Globe />,
-  other: <Package />,
-};
 
 /** `slot`: where the Worker puts the projects for readers without JavaScript (worker.ts). */
 export function CardGridSkeleton({ count = 6, slot }: { count?: number; slot?: string }) {
@@ -86,7 +65,6 @@ export function Home() {
 
   const featuredIds = new Set(featured.data?.map((project) => project.id));
   const recentOthers = recent.data?.filter((project) => !featuredIds.has(project.id)).slice(0, 6);
-  const categories = meta.data?.categories.filter((category) => category.count > 0) ?? [];
 
   return (
     <>
@@ -110,13 +88,13 @@ export function Home() {
               Search
             </Button>
           </form>
-          {categories.length > 0 && (
+          {!meta.data ? (
+            <div data-slot="categories" hidden />
+          ) : (
             <nav className="hub-category-row" aria-label="Browse by category">
-              {categories.map((category) => (
-                <Link key={category.key} to={`/projects?category=${category.key}`} className="hub-category-chip">
-                  {CATEGORY_ICONS[category.key]}
-                  <span>{CATEGORY_LABELS[category.key]}</span>
-                  <span className="hn-subtle hn-tabular">{category.count}</span>
+              {categoryChips(meta.data, (key, category, content) => (
+                <Link key={key} to={categoryPath(category!)} className="hub-category-chip">
+                  {content}
                 </Link>
               ))}
             </nav>

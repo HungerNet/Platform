@@ -31,6 +31,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Every page has its text without JavaScript
+        run: pnpm check:pages
 
   backend:
     name: Backend checks

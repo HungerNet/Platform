@@ -5,6 +5,9 @@ export { Button, IconButton } from "./Button";
 export type { ButtonProps, ButtonSize, ButtonVariant, IconButtonProps } from "./Button";
 export {
   CopyField,
+  FAQ_ANSWER,
+  FAQ_PAGE,
+  FAQ_QUESTION,
   FaqAccordion,
   FileUpload,
   Moved,

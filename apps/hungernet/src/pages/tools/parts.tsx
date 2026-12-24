@@ -1,7 +1,7 @@
 /** What the tools share: the page around them, the finished file, and Minecraft text. */
-import { Breadcrumbs, Button, Card, PageHeader, cx, useCopy, usePageTitle } from "@hungernet/ui";
+import { Breadcrumbs, Button, Card, FaqAccordion, PageHeader, cx, useCopy, usePageTitle } from "@hungernet/ui";
 import { Check, Copy, Download } from "lucide-react";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useState, type CSSProperties, type ReactNode } from "react";
 import { PAGES } from "../../sitePages";
 import { cssColor, parseText, type Run } from "./lib/text";
 
@@ -13,6 +13,25 @@ export function ToolPage({ path, title, crumb, description, wide, children }: { 
       <PageHeader title={title} description={description} />
       {children}
     </div>
+  );
+}
+
+/** Below a tool: how to do it, and what people ask about it. For search engines it's what the page is about. */
+export function Guide({ title, children, questions }: { title: string; children: ReactNode; questions: ReadonlyArray<{ question: string; answer: ReactNode }> }) {
+  const id = useId();
+  return (
+    <>
+      <section className="hub-section hn-prose" aria-labelledby={`${id}-how`}>
+        <h2 id={`${id}-how`}>{title}</h2>
+        {children}
+      </section>
+      <section className="hub-section" aria-labelledby={`${id}-questions`}>
+        <div className="hub-section-head">
+          <h2 id={`${id}-questions`}>Questions</h2>
+        </div>
+        <FaqAccordion items={questions} />
+      </section>
+    </>
   );
 }
 

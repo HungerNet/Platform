@@ -6,10 +6,12 @@ taken down. Privacy switches are respected (``show_starred``, ``show_teams``).
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
+from urllib.parse import quote
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import Row, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -154,8 +156,12 @@ async def minecraft_accounts(db: AsyncSession, user: User) -> list[ProfilePlayer
 SITEMAP_LIMIT = 10_000
 
 
+# As in apps/hungernet/src/releases.ts: other versions go by the release's id.
+ADDRESS_VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.+~-]{0,63}")
+
+
 async def sitemap(db: AsyncSession) -> list[SitemapEntry]:
-    """Published projects, and the people and teams behind them.
+    """Published projects with their releases, and the people and teams behind them.
 
     A profile without a published project isn't listed: having an account doesn't mean wanting
     to be found in a search engine.
@@ -172,6 +178,20 @@ async def sitemap(db: AsyncSession) -> list[SitemapEntry]:
         .unique()
         .all()
     )
+    releases: dict[str, list[Row[str, str, str, datetime]]] = {}
+    for row in await db.execute(
+        select(
+            ProjectRelease.project_id,
+            ProjectRelease.id,
+            ProjectRelease.version,
+            ProjectRelease.updated_at,
+        )
+        .join(Project, Project.id == ProjectRelease.project_id)
+        .where(_public_project())
+        .order_by(ProjectRelease.published_at.desc(), ProjectRelease.created_at.desc())
+        .limit(SITEMAP_LIMIT)
+    ):
+        releases.setdefault(row.project_id, []).append(row)
     entries: dict[str, SitemapEntry] = {}
 
     def add(path: str, updated_at: datetime) -> None:
@@ -181,12 +201,24 @@ async def sitemap(db: AsyncSession) -> list[SitemapEntry]:
     for project in projects:
         owner = next((m.user for m in project.members if m.role == "owner" and m.user), None)
         shown = owner is not None and owner.is_active and owner.profile_visibility == "public"
+        page = None
         if project.listing == "official":
-            add(f"/project/{project.slug}", project.updated_at)
+            page = f"/project/{project.slug}"
         elif project.team is not None:
-            add(f"/team/{project.team.slug}/{project.slug}", project.updated_at)
+            page = f"/team/{project.team.slug}/{project.slug}"
         elif owner is not None and shown:
-            add(f"/user/{owner.username}/{project.slug}", project.updated_at)
+            page = f"/user/{owner.username}/{project.slug}"
+        if page:
+            add(page, project.updated_at)
+            versions: set[str] = set()
+            for release in releases.get(project.id, []):
+                # Several with one version: it leads to the newest.
+                named = release.version not in versions and ADDRESS_VERSION.fullmatch(
+                    release.version
+                )
+                versions.add(release.version)
+                key = quote(release.version, safe="") if named else release.id
+                add(f"{page}/releases/{key}", release.updated_at)
         if owner is not None and shown:
             add(f"/user/{owner.username}", project.updated_at)
         if project.team is not None:

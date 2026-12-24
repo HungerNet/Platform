@@ -3,8 +3,10 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build, type Plugin, type ResolvedConfig } from "vite";
+import { llmsText } from "../packages/api-client/src/llms";
 import type { SiteInfo } from "../packages/api-client/src/pages";
 import { injectMeta } from "../packages/api-client/src/preview";
+import { pageSchema } from "../packages/api-client/src/schema";
 
 /** What an app's src/prerender.tsx exports. */
 export interface PrerenderEntry {
@@ -18,7 +20,7 @@ const NOWHERE = "/_app";
 /**
  * Writes the site's fixed pages as HTML files (`/tools/motd` → `tools/motd.html`), drawn by the
  * app itself, with each page's own title, description and address. Also `_app.html`, the app's
- * "not found" page, which the Worker fills in for all other pages. See docs/seo.md.
+ * "not found" page, which the Worker fills in for all other pages, and llms.txt. See docs/seo.md.
  */
 export function prerenderPages(): Plugin {
   let config: ResolvedConfig;
@@ -57,9 +59,10 @@ export function prerenderPages(): Plugin {
       };
       for (const [path, page] of Object.entries(site.pages)) {
         const html = fill(await render(path), ` data-prerendered="${path}"`);
-        write(path, injectMeta(html, { ...page, url: site.origin + path, image: site.origin + site.image }, site.name));
+        write(path, injectMeta(html, { ...page, url: site.origin + path, image: site.origin + site.image, schema: pageSchema(site, path) }, site.name));
       }
       write(NOWHERE, fill(await render(NOWHERE)));
+      writeFileSync(join(out, "llms.txt"), llmsText(site));
       rmSync(work, { recursive: true, force: true });
       config.logger.info(`${Object.keys(site.pages).length} pages prerendered`);
     },

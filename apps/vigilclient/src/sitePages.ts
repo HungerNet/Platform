@@ -3,11 +3,27 @@
  * scripts/vite-prerender.ts makes an HTML file for every one (docs/seo.md).
  */
 import type { SitePage } from "@hungernet/api-client/pages";
+import { REPO_URL } from "./vigil";
 
 export const PAGES = {
   "/": {
     title: "Vigil: cheat detection and player analysis for Hypixel",
     description: "Vigil: free, open-source cheat detection and player analysis for Hypixel, as a program (Vigil Inject) or a mod (Vigil Mod). Every detection is backed by evidence.",
+    schema: [
+      {
+        "@type": "SoftwareApplication",
+        name: "Vigil",
+        url: "https://vigilclient.com/",
+        image: "https://vigilclient.com/images/evidence.png",
+        description: "Free, open-source cheat detection and player analysis for Hypixel.",
+        applicationCategory: "GameApplication",
+        operatingSystem: "Windows, Linux",
+        downloadUrl: "https://vigilclient.com/download",
+        isAccessibleForFree: true,
+        offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+        sameAs: [REPO_URL, "https://hungernet.dev/project/vigil"],
+      },
+    ],
   },
   "/features": {
     title: "Features · Vigil",

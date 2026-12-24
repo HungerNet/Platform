@@ -1,11 +1,12 @@
 /**
  * optifineforfabric.com Worker: the fixed pages (made at build time), the `/api/v1` proxy, and
  * the versions from Modrinth written into /download and /download/<version> for readers without
- * JavaScript. See docs/seo.md.
+ * JavaScript. They are in /sitemap.xml too. See docs/seo.md.
  */
 import type { ModrinthVersion } from "../../packages/api-client/src/index";
 import { askShared, cleanPath, isRead, servePage, serveSite, type PageEnvironment } from "../../packages/api-client/src/pages";
-import { versionDocument, versionList, versionMeta } from "./src/documents";
+import { sitemapResponse } from "../../packages/api-client/src/sitemap";
+import { sitemap, versionDocument, versionList, versionMeta } from "./src/documents";
 import { brief, newestFirst, PROJECT_SLUG } from "./src/versions";
 import { SITE } from "./src/sitePages";
 
@@ -17,10 +18,11 @@ export default {
   async fetch(request: Request, env: PageEnvironment): Promise<Response> {
     const path = cleanPath(new URL(request.url).pathname);
     const id = /^\/download\/([\w.+-]{1,64})$/.exec(path)?.[1];
-    if (!isRead(request) || (path !== "/download" && !id)) return serveSite(request, env, SITE, isAppPath);
+    if (!isRead(request) || (path !== "/download" && path !== "/sitemap.xml" && !id)) return serveSite(request, env, SITE, isAppPath);
     // Modrinth wants to know who asks.
     const found = await askShared<ModrinthVersion[]>(VERSIONS_URL, VERSIONS_SECONDS, { "User-Agent": "optifineforfabric.com" });
     const versions = found && newestFirst(found);
+    if (path === "/sitemap.xml") return sitemapResponse(request, sitemap(versions ?? []), versions ? 3600 : 60);
 
     if (!id) {
       const page = { from: "/download" };

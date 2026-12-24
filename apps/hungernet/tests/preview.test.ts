@@ -123,8 +123,9 @@ describe("hub worker", () => {
   </head><body><div id="root" data-prerendered="/x"><main id="main">${main}</main></div></body></html>`;
   const FILES: Record<string, string> = {
     "/": page("Home", '<div data-slot="featured"><div></div></div><div data-slot="projects"></div>'),
-    "/projects": page("Projects", '<div data-slot="projects"><div>Loading</div></div>'),
+    "/projects": page("Projects", '<div data-slot="heading">Projects</div><nav><div data-slot="categories"></div></nav><div data-slot="projects"><div>Loading</div></div>'),
     "/terms": page("Terms", "The terms"),
+    "/llms.txt": "# HungerNet\n",
     "/_app": page("HungerNet", "Page not found"),
   };
   const env = {
@@ -140,6 +141,7 @@ describe("hub worker", () => {
     const html = await response.text();
     return { status: response.status, headers: response.headers, html, title: /<title>(.*?)<\/title>/.exec(html)?.[1], noindex: response.headers.get("X-Robots-Tag") === "noindex" };
   };
+  const schema = (html: string) => JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(html)![1])["@graph"] as object[];
   /** An API that knows these answers. */
   const api = (answers: Record<string, unknown>) => {
     const asked: string[] = [];
@@ -152,7 +154,7 @@ describe("hub worker", () => {
     return asked;
   };
   const project = (fields: object = {}) => ({
-    id: "1", slug: "vigil", title: "Vigil", summary: "Sees cheaters.", body: "Reads **every** move. <script>alert(1)</script>", listing: "official", state: "published",
+    id: "1", slug: "vigil", title: "Vigil", summary: "Sees cheaters.", description: "Sees cheaters.", body: "Reads **every** move. <script>alert(1)</script>", listing: "official", state: "published",
     category: "mod", tags: [], links: {}, bullets: [], extra_links: [], owners: [], gallery: [], tag_ids: [], collections: [], ...fields,
   });
   const release = { id: "r", version: "1.2.0", title: "Winter", changelog: "- Faster", channel: "release", published_at: "2026-12-20T10:00:00Z", files: [], links: [], game_versions: [], loaders: [] };
@@ -178,6 +180,11 @@ describe("hub worker", () => {
     expect(overview).toMatchObject({ status: 200, title: "Vigil · HungerNet", noindex: false });
     expect(overview.html).toContain("<strong>every</strong>");
     expect(overview.html).not.toContain("<script>alert");
+    const [path, thing] = schema(overview.html);
+    expect(path).toMatchObject({ "@type": "BreadcrumbList", itemListElement: [{ name: "HungerNet" }, { name: "Projects" }, { name: "Vigil", position: 3, item: "https://hungernet.dev/project/vigil" }] });
+    expect(thing).toMatchObject({ "@type": "SoftwareApplication", name: "Vigil", softwareVersion: "1.2.0" });
+    // It has no icon, so it's shared with the site's.
+    expect(overview.html).toContain('<meta property="og:image" content="https://hungernet.dev/favicons/android-chrome-512x512.png" />');
     asked.length = 0;
     const page = await get("/project/vigil/releases/1.2.0");
     expect(page).toMatchObject({ status: 200, title: "Vigil 1.2.0 · HungerNet" });
@@ -216,6 +223,27 @@ describe("hub worker", () => {
     expect((await get("/projects")).html).not.toContain("Loading");
     // A filtered list is the app's work.
     expect((await get("/projects?q=x")).html).toBe(FILES["/projects"]);
+  });
+
+  it("gives a category with several projects a page of its own", async () => {
+    const meta = { categories: [{ key: "mod", count: 2 }, { key: "tool", count: 1 }], tags: [], credits: [], statuses: [], collections: [], total: 3 };
+    api({ "/api/v1/projects/meta": meta, "/api/v1/projects?category=mod&sort=updated": [project()], "/api/v1/projects?category=tool&sort=updated": [project()] });
+    const mods = await get("/projects?category=mod");
+    expect(mods).toMatchObject({ status: 200, title: "Minecraft mods · HungerNet", noindex: false });
+    expect(mods.html).toContain('<link rel="canonical" href="https://hungernet.dev/projects?category=mod" />');
+    expect(mods.html).toMatch(/<a href="\/projects\?category=mod" aria-current="page">[\s\S]*<a href="\/projects\?category=tool">/);
+    expect(mods.html).toContain('href="/project/vigil"');
+    expect(await get("/projects?category=tool")).toMatchObject({ status: 200, noindex: true });
+    // What isn't a category, or is filtered further, is the app's work.
+    for (const query of ["category=constructor", "category=mod&q=x"]) expect((await get(`/projects?${query}`)).html).toBe(FILES["/projects"]);
+    // While nobody knows, it isn't taken out of the results.
+    vi.stubGlobal("fetch", async () => Promise.reject(new Error("down")));
+    expect(await get("/projects?category=tool")).toMatchObject({ status: 200, noindex: false });
+  });
+
+  it("lists the projects in llms.txt", async () => {
+    api({ "/api/v1/projects?sort=updated": [project({ description: "Sees\n[cheaters]." })] });
+    expect(await get("/llms.txt")).toMatchObject({ status: 200, html: "# HungerNet\n\n## Projects\n\n- [Vigil](https://hungernet.dev/project/vigil): Sees cheaters.\n" });
   });
 
   it("serves the app's own pages, but not to search engines", async () => {

@@ -15,25 +15,34 @@ export interface FaqItem {
 export interface FaqAccordionProps {
   items: ReadonlyArray<FaqItem>;
   className?: string;
+  /** The items aren't questions and answers (rules, say), so search engines aren't told that they are. */
+  sections?: boolean;
 }
 
-export function FaqAccordion({ items, className }: FaqAccordionProps) {
+/* schema.org, as attributes: the marked-up text is then always the one on the page. */
+export const FAQ_PAGE = { itemScope: true, itemType: "https://schema.org/FAQPage" } as const;
+export const FAQ_QUESTION = { itemScope: true, itemProp: "mainEntity", itemType: "https://schema.org/Question" } as const;
+export const FAQ_ANSWER = { itemScope: true, itemProp: "acceptedAnswer", itemType: "https://schema.org/Answer" } as const;
+
+export function FaqAccordion({ items, className, sections }: FaqAccordionProps) {
   return (
-    <Accordion.Root type="multiple" className={cx("hn-accordion", className)}>
+    <Accordion.Root type="multiple" className={cx("hn-accordion", className)} {...(!sections && FAQ_PAGE)}>
       {items.map((item, index) => (
-        <Accordion.Item key={index} value={`q${index}`} className="hn-accordion-item">
+        <Accordion.Item key={index} value={`q${index}`} className="hn-accordion-item" {...(!sections && FAQ_QUESTION)}>
           <Accordion.Header asChild>
             <h3>
               <Accordion.Trigger className="hn-accordion-trigger">
-                {item.question}
+                <span itemProp={sections ? undefined : "name"}>{item.question}</span>
                 <Plus aria-hidden="true" />
               </Accordion.Trigger>
             </h3>
           </Accordion.Header>
           {/* Closed answers are in the page too, hidden by the stylesheet: search engines read them there. */}
           <Accordion.Content forceMount className="hn-accordion-content">
-            <div>
-              <div className="hn-accordion-content-inner">{item.answer}</div>
+            <div {...(!sections && FAQ_ANSWER)}>
+              <div className="hn-accordion-content-inner" itemProp={sections ? undefined : "text"}>
+                {item.answer}
+              </div>
             </div>
           </Accordion.Content>
         </Accordion.Item>

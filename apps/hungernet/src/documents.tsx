@@ -4,10 +4,11 @@
  * the parts and classes are those of ProjectPage, ProjectReleases, UserProfile and Teams.
  */
 import { projectPath } from "@hungernet/api-client";
-import type { ProjectRelease, ProjectSummary, PublicProfile, Team } from "@hungernet/types";
+import type { DirectoryMeta, ProjectCategory, ProjectRelease, ProjectSummary, PublicProfile, Team } from "@hungernet/types";
 import { Badge, CATEGORY_LABELS, Markdown, ProjectCard, ProjectIcon } from "@hungernet/ui/document";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { CATEGORY_PAGES, categoryChips, categoryLinks, categoryPath } from "./categories";
 import { CHANNEL_LABELS, downloadLabel, latestRelease, releaseKey } from "./releases";
 
 /** Notes of a long history add up: the newest releases have theirs in full, the others a link. */
@@ -38,6 +39,39 @@ function Projects({ projects }: { projects: readonly ProjectSummary[] }) {
 }
 
 export const projectGrid = (projects: readonly ProjectSummary[]): string => renderToStaticMarkup(<Projects projects={projects} />);
+
+/** The parts of / and /projects that depend on the categories: Home's chips and Directory's sidebar and heading. */
+export const homeCategories = (meta: DirectoryMeta): string =>
+  renderToStaticMarkup(
+    <nav className="hub-category-row" aria-label="Browse by category">
+      {categoryChips(meta, (key, category, content) => (
+        <a key={key} href={categoryPath(category!)} className="hub-category-chip">
+          {content}
+        </a>
+      ))}
+    </nav>,
+  );
+
+export const directoryCategories = (meta: DirectoryMeta, current: ProjectCategory | null): string =>
+  renderToStaticMarkup(
+    <div className="hub-filter-list">
+      {categoryLinks(meta, current, (key, category, content) => (
+        <a key={key} href={category ? categoryPath(category) : "/projects"} aria-current={category === current ? "page" : undefined}>
+          {content}
+        </a>
+      ))}
+    </div>,
+  );
+
+export const categoryHeading = (category: ProjectCategory): string =>
+  renderToStaticMarkup(
+    <div className="hn-page-header">
+      <div style={{ minWidth: 0 }}>
+        <h1 className="hn-page-title">{CATEGORY_PAGES[category].heading}</h1>
+        <p className="hn-page-description">{CATEGORY_PAGES[category].description}</p>
+      </div>
+    </div>,
+  );
 
 /* ── Projects and releases ─────────────────────────────────────────────────────────── */
 

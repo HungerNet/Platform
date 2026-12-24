@@ -3,13 +3,14 @@ import { Download, ExternalLink } from "lucide-react";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { channelLabel, channelTone, formatDate, getPackVersion, MODRINTH_URL, packFile, useVersion } from "../project";
+import { versionTitle } from "../versions";
 
 export function DownloadVersion() {
   const { version: id = "" } = useParams();
   const version = useVersion(id);
   const [appError, setAppError] = useState("");
   const data = version.data;
-  usePageTitle(data ? `Download ${getPackVersion(data.version_number)} for ${data.game_versions?.[0] ?? ""}` : "Download", "OptiFine for Fabric");
+  usePageTitle(data ? versionTitle(data) : "Download · OptiFine for Fabric");
 
   if (version.error && !data) {
     const missing = String(version.error).includes("404");

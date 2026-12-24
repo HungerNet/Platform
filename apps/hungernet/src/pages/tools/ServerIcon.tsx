@@ -1,7 +1,8 @@
 import { Button, Card, EmptyState, SegmentedControl, ToggleRow, useToast } from "@hungernet/ui";
 import { Download, ImageUp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { ServerListEntry, ToolPage } from "./parts";
+import { Link } from "react-router-dom";
+import { Guide, ServerListEntry, ToolPage } from "./parts";
 
 const SIZE = 64;
 type Fit = "cover" | "contain";
@@ -135,6 +136,43 @@ export function ServerIcon() {
           </div>
         )}
       </Card>
+      <Guide
+        title="How to add an icon to a Minecraft server"
+        questions={[
+          {
+            question: "What size does a Minecraft server icon have to be?",
+            answer: "Exactly 64×64 pixels, saved as a PNG file with the name server-icon.png. The game doesn't use anything else, so this page makes both right.",
+          },
+          {
+            question: "Why doesn't my server icon show up?",
+            answer:
+              "Check the name first: Windows can hide the ending, so the file may really be called server-icon.png.png. It has to be in the server's main folder, not in the world or plugins folder, and the server only reads it when it starts. Then refresh the server list.",
+          },
+          {
+            question: "Where does the icon go with Velocity or BungeeCord?",
+            answer: "In the proxy's own folder, because players see the proxy in their list and not the servers behind it. Restart the proxy afterwards.",
+          },
+          {
+            question: "Can a Bedrock server have an icon?",
+            answer: "No. Bedrock Edition shows no icon for servers that players add themselves.",
+          },
+          { question: "Is my picture uploaded?", answer: "No. Your browser does all of the work, and the picture never leaves your device." },
+        ]}
+      >
+        <p>The server icon is the small picture next to your server&apos;s name in the multiplayer list of Java Edition.</p>
+        <ol>
+          <li>Choose a picture above. Simple shapes and big letters work best, because the result is tiny.</li>
+          <li>Fill the square, or show the whole picture with empty space around it.</li>
+          <li>
+            Download <code>server-icon.png</code> and put it in the server&apos;s main folder, next to <code>server.properties</code>. With a host, use its file
+            manager or SFTP.
+          </li>
+          <li>Restart the server.</li>
+        </ol>
+        <p>
+          The text beside the icon is the MOTD. The <Link to="/tools/motd">MOTD editor</Link> writes it with colors and gradients.
+        </p>
+      </Guide>
     </ToolPage>
   );
 }

@@ -4,14 +4,24 @@
  */
 import { getPackVersion, type ModrinthVersion } from "@hungernet/api-client";
 import { clip, type PageMeta } from "@hungernet/api-client/preview";
+import { breadcrumbs } from "@hungernet/api-client/schema";
+import { sitemapXml } from "@hungernet/api-client/sitemap";
 import { Badge, Markdown } from "@hungernet/ui/document";
 import { renderToStaticMarkup } from "react-dom/server";
-import { SITE } from "./sitePages";
-import { MODRINTH_URL, packFile } from "./versions";
+import { PACK, SITE } from "./sitePages";
+import { MODRINTH_URL, packFile, versionTitle } from "./versions";
 
 const dateOnly = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" });
 const dateOf = (version: ModrinthVersion) => (version.date_published ? dateOnly.format(new Date(version.date_published)) : "");
 const pathOf = (version: ModrinthVersion) => `/download/${encodeURIComponent(version.id)}`;
+
+/** The fixed pages and one for every version. */
+export function sitemap(versions: readonly ModrinthVersion[]): string {
+  return sitemapXml(SITE.origin, [
+    ...Object.keys(SITE.pages).map((path) => ({ path })),
+    ...versions.map((version) => ({ path: pathOf(version), updated_at: version.date_published })),
+  ]);
+}
 
 export function versionList(versions: readonly ModrinthVersion[]): string {
   return renderToStaticMarkup(
@@ -32,13 +42,23 @@ export function versionList(versions: readonly ModrinthVersion[]): string {
 }
 
 export function versionMeta(version: ModrinthVersion): PageMeta {
-  const pack = getPackVersion(version.version_number);
   const games = version.game_versions?.join(", ") ?? "";
   return {
-    title: `Download ${pack} for ${version.game_versions?.[0] ?? ""} · ${SITE.name}`,
-    description: clip(`OptiFine for Fabric ${pack} for Minecraft ${games}${version.date_published ? `, released ${dateOf(version)}` : ""}: download, changelog and the Modrinth App.`),
+    title: versionTitle(version),
+    description: clip(`OptiFine for Fabric ${version.version_number} for Minecraft ${games}${version.date_published ? `, released ${dateOf(version)}` : ""}: download, changelog and the Modrinth App.`),
     url: SITE.origin + pathOf(version),
     image: SITE.origin + SITE.image,
+    schema: [
+      breadcrumbs(SITE, [["Download", "/download"], [version.version_number, pathOf(version)]]),
+      {
+        ...PACK,
+        url: SITE.origin + pathOf(version),
+        softwareVersion: version.version_number,
+        softwareRequirements: games ? `Minecraft ${games}, Fabric` : undefined,
+        datePublished: version.date_published,
+        downloadUrl: packFile(version)?.url,
+      },
+    ],
   };
 }
 

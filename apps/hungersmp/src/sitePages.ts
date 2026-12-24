@@ -8,6 +8,17 @@ export const PAGES = {
   "/": {
     title: "Hunger SMP: anarchy Minecraft server for Java and Bedrock",
     description: "A long-term, community-driven anarchy Minecraft server for Java and Bedrock. Join at mc.hungersmp.com.",
+    schema: [
+      {
+        "@type": "GameServer",
+        name: "Hunger SMP",
+        url: "https://hungersmp.com/",
+        description: "Anarchy Minecraft server for Java and Bedrock at mc.hungersmp.com.",
+        image: "https://hungersmp.com/favicons/android-chrome-512x512.png",
+        game: { "@type": "VideoGame", name: "Minecraft" },
+        sameAs: ["https://discord.gg/KQHZcWMFtf", "https://modrinth.com/server/the-hunger-smp"],
+      },
+    ],
   },
   "/players": {
     title: "Players · Hunger SMP",

@@ -1,4 +1,4 @@
-import { Button, Callout, PageHeader, usePageTitle } from "@hungernet/ui";
+import { Button, Callout, FAQ_ANSWER, FAQ_PAGE, FAQ_QUESTION, PageHeader, usePageTitle } from "@hungernet/ui";
 import { Bug, Link2, Plus } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -221,7 +221,7 @@ export function Help() {
   usePageTitle(PAGES["/help"].title);
   useLinkedQuestion();
   return (
-    <div className="hn-container hn-container--narrow vg-page">
+    <div className="hn-container hn-container--narrow vg-page" {...FAQ_PAGE}>
       <PageHeader
         title="Help"
         description={
@@ -234,13 +234,13 @@ export function Help() {
         <section key={topic.title} className="vg-faq" aria-label={topic.title}>
           <h2>{topic.title}</h2>
           {topic.questions.map(({ id, question, answer }) => (
-            <details key={id} id={id}>
+            <details key={id} id={id} {...FAQ_QUESTION}>
               <summary>
-                <h3>{question}</h3>
+                <h3 itemProp="name">{question}</h3>
                 <Plus aria-hidden="true" />
               </summary>
-              <div>
-                {answer}
+              <div {...FAQ_ANSWER}>
+                <div itemProp="text">{answer}</div>
                 <Link className="vg-faq-link" to={`#${id}`} replace>
                   <Link2 aria-hidden="true" /> Link to this answer
                 </Link>

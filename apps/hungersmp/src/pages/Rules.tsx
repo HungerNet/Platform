@@ -122,7 +122,7 @@ export function Rules() {
     <>
       <PageHero eyebrow="Rules" title="Few rules, all enforced." description="Open each section to see what's allowed. These rules apply only to the Minecraft server." />
     <div className="hn-container hn-container--narrow smp-page">
-      <FaqAccordion items={SECTIONS} />
+      <FaqAccordion items={SECTIONS} sections />
       <div className="hn-cta" style={{ marginTop: "var(--space-12)" }}>
         <div>
           <h2>Need more detail?</h2>

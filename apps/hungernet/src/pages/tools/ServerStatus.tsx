@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { checkServer, cleanAddress, type Edition, type ServerReport } from "./lib/serverStatus";
 import { splitLines } from "./lib/text";
-import { ServerListEntry, ToolPage } from "./parts";
+import { Guide, ServerListEntry, ToolPage } from "./parts";
 
 export function ServerStatus() {
   const [params, setParams] = useSearchParams();
@@ -64,6 +64,42 @@ export function ServerStatus() {
           <Report address={address} edition={edition} report={report.data} onAgain={() => void report.reload()} />
         )}
       </div>
+      <Guide
+        title="How to check a Minecraft server"
+        questions={[
+          {
+            question: "Why does my server look offline when I can join it?",
+            answer: (
+              <>
+                You may be joining over your own network, which works without an open port. From outside, the server&apos;s port has to be open in the firewall and
+                forwarded in the router. Setting <code>enable-status=false</code> in server.properties also hides a running server.
+              </>
+            ),
+          },
+          {
+            question: "Which port does a Minecraft server use?",
+            answer: "Java Edition uses TCP port 25565 and Bedrock Edition UDP port 19132, unless the server is set to another one. Add another port to the address after a colon, such as play.example.com:25570.",
+          },
+          {
+            question: "Why aren't all players listed?",
+            answer: "A server sends only some of the names when many people are on, and it can hide them completely. The number of players is still right.",
+          },
+          {
+            question: "Why is the result a little old?",
+            answer: "The checking service keeps an answer for a short time, so that servers aren't asked too often. The result says when it was made.",
+          },
+        ]}
+      >
+        <p>Enter the address that players type and choose Java or Bedrock. The check comes from the internet and not from your computer, so it shows what everybody else sees:</p>
+        <ul>
+          <li>whether the server answers, its version and its message in the server list</li>
+          <li>how many people are playing, and who, if the server says so</li>
+          <li>which IP address and port the name leads to, and whether it has an SRV record</li>
+        </ul>
+        <p>
+          To let players join without typing a port, use the <Link to="/tools/srv-generator">SRV record generator</Link>.
+        </p>
+      </Guide>
     </ToolPage>
   );
 }

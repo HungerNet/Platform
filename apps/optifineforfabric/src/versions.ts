@@ -13,6 +13,11 @@ export function brief({ id, project_id, version_number, version_type, date_publi
   return { id, project_id, version_number, version_type, date_published, name, game_versions };
 }
 
+/** The title of a version's page. The number tells the alphas and betas of one version apart. */
+export function versionTitle(version: ModrinthVersion): string {
+  return `Download ${version.version_number} for Minecraft ${version.game_versions?.[0] ?? ""} · OptiFine for Fabric`;
+}
+
 /** The .mrpack file. */
 export function packFile(version: ModrinthVersion): ModrinthVersionFile | undefined {
   return version.files?.find((entry) => (entry as { primary?: boolean }).primary) ?? version.files?.[0];

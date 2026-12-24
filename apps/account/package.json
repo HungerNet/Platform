@@ -8,7 +8,8 @@
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "lint": "eslint .",
     "typecheck": "tsc -b --pretty && tsc -p tests/tsconfig.json --pretty",
-    "test": "vitest run"
+    "test": "vitest run",
+    "check:pages": "vitest run --config vitest.built.config.ts"
   },
   "dependencies": {
     "@hungernet/api-client": "workspace:*",

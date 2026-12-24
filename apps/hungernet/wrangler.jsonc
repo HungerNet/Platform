@@ -17,7 +17,7 @@
     // Fixed pages are files (docs/seo.md). The Worker proxies /api/v1 same-origin to
     // api.hungernet.dev (fixed in the shared worker), fills in the pages that show projects,
     // people and teams, and writes the sitemap.
-    "run_worker_first": ["/api/v1", "/api/v1/*", "/_app", "/", "/projects", "/user/*", "/project/*", "/p/*", "/team/*", "/sitemap.xml"],
+    "run_worker_first": ["/api/v1", "/api/v1/*", "/_app", "/", "/projects", "/user/*", "/project/*", "/p/*", "/team/*", "/sitemap.xml", "/llms.txt"],
     // Everything that isn't a file goes to the Worker, which knows what is a page and what is a 404.
     "not_found_handling": "none"
   },

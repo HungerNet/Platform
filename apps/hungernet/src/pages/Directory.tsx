@@ -13,10 +13,11 @@ import {
 } from "@hungernet/ui";
 import { SearchX } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { CATEGORY_PAGES, categoryLinks, isCategory } from "../categories";
 import { useDirectoryMeta } from "../lib";
 import { PAGES } from "../sitePages";
-import { CardGridSkeleton, CATEGORY_ICONS, ProjectGrid } from "./Home";
+import { CardGridSkeleton, ProjectGrid } from "./Home";
 
 const SORTS = [
   { value: "updated", label: "Recently updated" },
@@ -41,17 +42,18 @@ export function Directory() {
   const listing = useLoader(["projects", filters], (signal) => fetchProjects(filters, signal), { keepPrevious: true });
   const projects = listing.data;
   const meta = useDirectoryMeta().data;
-  const label = CATEGORY_LABELS[category as ProjectCategory];
-  usePageTitle(label ? `${label} · HungerNet` : PAGES["/projects"].title);
+  const known = isCategory(category) ? category : null;
+  usePageTitle((known ? CATEGORY_PAGES[known] : PAGES["/projects"]).title);
 
-  const update = (patch: Record<string, string>) => {
+  const changed = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(patch)) {
       if (!value || value === "all" || (key === "sort" && value === "updated")) next.delete(key);
       else next.set(key, value);
     }
-    setParams(next, { replace: true });
+    return next;
   };
+  const update = (patch: Record<string, string>) => setParams(changed(patch), { replace: true });
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -61,34 +63,31 @@ export function Directory() {
   }, [query]);
 
   const filtered = Boolean(q) || category !== "all" || tag !== "all";
-  const categoryCounts = new Map(meta?.categories.map((entry) => [entry.key, entry.count]));
 
   return (
     <div className="hn-container hn-container--wide hub-page">
-      <PageHeader
-        title={category !== "all" ? CATEGORY_LABELS[category as ProjectCategory] : "Projects"}
-        description={
-          projects
-            ? `${projects.length} ${projects.length === 1 ? "project" : "projects"}${filtered ? " match" : " in the directory"}`
-            : "Everything published on HungerNet."
-        }
-      />
+      <div data-slot="heading">
+        <PageHeader
+          title={known ? CATEGORY_PAGES[known].heading : "Projects"}
+          description={
+            known && !q && tag === "all"
+              ? CATEGORY_PAGES[known].description
+              : projects
+              ? `${projects.length} ${projects.length === 1 ? "project" : "projects"}${filtered ? " match" : " in the directory"}`
+              : "Everything published on HungerNet."
+          }
+        />
+      </div>
       <div className="hub-directory">
         <aside className="hub-filters" aria-label="Filters">
-          <nav className="hub-filter-list" aria-label="Categories">
-            <button type="button" aria-pressed={category === "all"} onClick={() => update({ category: "all" })}>
-              <span>All categories</span>
-              {meta && <span className="hn-subtle hn-tabular">{meta.total}</span>}
-            </button>
-            {(Object.keys(CATEGORY_LABELS) as ProjectCategory[])
-              .filter((key) => (categoryCounts.get(key) ?? 0) > 0 || key === category)
-              .map((key) => (
-                <button key={key} type="button" aria-pressed={category === key} onClick={() => update({ category: key })}>
-                  {CATEGORY_ICONS[key]}
-                  <span>{CATEGORY_LABELS[key]}</span>
-                  <span className="hn-subtle hn-tabular">{categoryCounts.get(key) ?? 0}</span>
-                </button>
+          <nav aria-label="Categories">
+            <div className="hub-filter-list" data-slot="categories">
+              {categoryLinks(meta, known, (key, target, content) => (
+                <Link key={key} to={{ search: changed({ category: target ?? "all" }).toString() }} aria-current={target === known ? "page" : undefined}>
+                  {content}
+                </Link>
               ))}
+            </div>
           </nav>
         </aside>
         <div className="hn-stack" style={{ gap: "var(--space-5)", minWidth: 0 }}>

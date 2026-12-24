@@ -3,6 +3,7 @@
  * description; chat apps and social sites don't run JavaScript, so a Worker fills in per-page
  * tags (title, description, Open Graph, Twitter card) before serving the page.
  */
+import { schemaScript, type Schema } from "./schema";
 import { API_ORIGIN } from "./worker";
 
 export interface PageMeta {
@@ -12,6 +13,8 @@ export interface PageMeta {
   image?: string | null;
   /** Open Graph type: "profile" for people, "website" otherwise. */
   type?: "profile" | "website";
+  /** What the page is about, for search engines. Without it, the page keeps what it has. */
+  schema?: readonly Schema[];
 }
 
 /** Never hold a page up for long: without data the generic tags are served. */
@@ -71,9 +74,10 @@ export function injectMeta(html: string, meta: PageMeta, siteName = "HungerNet")
     `<meta name="twitter:title" content="${title}" />`,
     `<meta name="twitter:description" content="${description}" />`,
     `<link rel="canonical" href="${escapeHtml(meta.url)}" />`,
+    ...(meta.schema ? [schemaScript(meta.schema)] : []),
   ].join("\n    ");
   // Replacements as functions: in a string, "$&" in somebody's text would mean something.
-  return html
+  return (meta.schema ? html.replace(/\s*<script type="application\/ld\+json">[\s\S]*?<\/script>/g, "") : html)
     .replace(/\s*<(?:meta (?:property="og:|name="twitter:)|link rel="canonical")[^>]*>/g, "")
     .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)
     .replace(/<meta name="description" content="[^"]*"\s*\/?>/, () => `<meta name="description" content="${description}" />`)

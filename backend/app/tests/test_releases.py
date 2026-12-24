@@ -575,19 +575,38 @@ async def test_the_sitemap_lists_public_work_only(client, db) -> None:
     owner = await make_user(db, "owner")
     private = await make_user(db, "private", profile_visibility="private")
     await make_user(db, "nobody")  # an account without anything published
-    await _project(db, owner, "shown")
-    await _project(db, owner, "official", listing="official")
-    await _project(db, owner, "draft", state="draft")
+    shown = await _project(db, owner, "shown")
+    official = await _project(db, owner, "official", listing="official")
+    draft = await _project(db, owner, "draft", state="draft")
     await _project(db, owner, "unlisted", state="unlisted")
     await _project(db, owner, "removed", taken_down_at=NOW)
-    await _project(db, private, "hidden")
+    hidden = await _project(db, private, "hidden")
+    for number, (project, version) in enumerate(
+        [
+            (shown, "1.0+1.21"),
+            (shown, "1.0 / Forge"),
+            (official, "2.0"),
+            (official, "2.0"),
+            (draft, "3.0"),
+            (hidden, "4.0"),
+        ]
+    ):
+        at = NOW - timedelta(days=number)
+        db.add(
+            ProjectRelease(id=f"r{number}", project_id=project.id, version=version, published_at=at)
+        )
+    await db.commit()
     client.headers.pop("X-CSRF-Token", None)
     response = await client.get(f"{API}/public/sitemap")
     assert response.status_code == 200 and "max-age" in response.headers["cache-control"]
     assert {entry["path"] for entry in response.json()} == {
         "/user/owner",
         "/user/owner/shown",
+        "/user/owner/shown/releases/1.0%2B1.21",
+        "/user/owner/shown/releases/r1",
         "/project/official",
+        "/project/official/releases/2.0",
+        "/project/official/releases/r3",
     }
 
 

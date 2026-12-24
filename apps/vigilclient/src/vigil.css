@@ -792,6 +792,10 @@ code,
 .vg-faq details[open] > summary svg {
   rotate: 45deg;
 }
+.vg-faq details [itemprop="text"] {
+  display: grid;
+  gap: var(--space-3);
+}
 .vg-faq details > div {
   display: grid;
   gap: var(--space-3);

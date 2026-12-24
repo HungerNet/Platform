@@ -4,10 +4,19 @@
  */
 import type { SitePage } from "@hungernet/api-client/pages";
 
+const PERSON = {
+  "@type": "Person",
+  name: "iFamished",
+  url: "https://ifamished.com/",
+  image: "https://ifamished.com/images/profile.png",
+  sameAs: ["https://github.com/iFamished", "https://modrinth.com/user/iFamished", "https://hungernet.dev/user/ifamished"],
+};
+
 export const PAGES = {
   "/": {
     title: "iFamished: Minecraft tools, mods and server infrastructure",
     description: "iFamished: developer and creator building Minecraft tools, performance mods, and server infrastructure.",
+    schema: [PERSON],
   },
   "/projects": {
     title: "Minecraft mods, plugins and tools · iFamished",
@@ -16,6 +25,7 @@ export const PAGES = {
   "/about": {
     title: "About · iFamished",
     description: "Who iFamished is: a developer working on Minecraft mods, server plugins, HungerBridge, HungerLib and the infrastructure behind them.",
+    schema: [{ "@type": "AboutPage", mainEntity: PERSON }],
   },
   "/contact": {
     title: "Contact · iFamished",

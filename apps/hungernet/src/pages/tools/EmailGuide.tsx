@@ -5,6 +5,7 @@ import { RotateCcw } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { PAGES } from "../../sitePages";
+import { Guide } from "./parts";
 
 /** Cloudflare API tokens: made for a user, or for a whole account. */
 const TOKEN = /^cf[ua]t_./;
@@ -147,6 +148,37 @@ export function EmailGuide() {
             </Button>
           </div>
         </div>
+      )}
+      {!generated && (
+        <Guide
+          title="How to send from your own domain in Gmail"
+          questions={[
+            {
+              question: "Which SMTP server and port do I enter?",
+              answer: (
+                <>
+                  The server is <code>smtp.mx.cloudflare.net</code>, the port 465 with SSL. The username is <code>api_token</code>, and the password is the token itself.
+                </>
+              ),
+            },
+            {
+              question: "Where do mails to my address arrive?",
+              answer: "In the inbox that Cloudflare Email Routing forwards them to. Forwarding only covers receiving; the SMTP relay is what lets you answer from the same address.",
+            },
+            {
+              question: "What happens to the token I enter?",
+              answer: "It stays in this tab. It isn't saved, sent anywhere or added to the link, and it's gone when you close or reload the page.",
+            },
+          ]}
+        >
+          <p>Gmail can send as another address if it knows a mail server for it. For a domain on Cloudflare, that is Cloudflare&apos;s SMTP relay.</p>
+          <ol>
+            <li>Turn on Email Routing for the domain in the Cloudflare dashboard, and confirm the address that mail is forwarded to.</li>
+            <li>Enter your address, name and token above to get every value that Gmail asks for.</li>
+            <li>In Gmail, open Settings → See all settings → Accounts and import → Send mail as → Add another email address, and copy the values there.</li>
+            <li>Open the confirmation email from Google and confirm.</li>
+          </ol>
+        </Guide>
       )}
     </div>
   );

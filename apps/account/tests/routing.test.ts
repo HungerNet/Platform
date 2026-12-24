@@ -73,8 +73,9 @@ describe("search engines", () => {
       const robots = read(`${app.id}/public/robots.txt`);
       expect(robots).toContain(`Sitemap: ${app.origin}/sitemap.xml`);
       const hidden = [...robots.matchAll(/^Disallow: (\S+)$/gm)].map((match) => match[1]);
-      // hungernet.dev writes its own, with the projects in it (apps/hungernet/src/sitemap.ts).
-      const listed = app.id === "hungernet" ? SITE_PAGES : [...read(`${app.id}/public/sitemap.xml`).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname);
+      // Two Workers write their own, with the projects or versions in it. They start with the pages.
+      const written: Record<string, string[]> = { hungernet: SITE_PAGES, optifineforfabric: Object.keys(OPTIFINE.pages) };
+      const listed = written[app.id] ?? [...read(`${app.id}/public/sitemap.xml`).matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => new URL(match[1]).pathname);
       expect([...listed].sort(), app.id).toEqual(pages(app.id).filter((path) => !hidden.some((prefix) => path.startsWith(prefix))).sort());
     }
   });

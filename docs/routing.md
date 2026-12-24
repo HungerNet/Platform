@@ -66,8 +66,9 @@ The Workers redirect links from elsewhere, so chat apps get the right preview. T
 
 Every site has a `public/robots.txt`; Account's and Admin's keep search engines out. How the pages themselves are made for crawlers: [seo.md](seo.md).
 
-- **hungernet.dev/sitemap.xml** is made by its Worker (`apps/hungernet/src/sitemap.ts`): the site's own pages, plus published projects and the people and teams behind them from `GET /public/sitemap`. Private profiles are left out. Its own pages are those in `src/sitePages.ts`. A test compares them with the app's routes, so a new page can't be forgotten.
-- The product sites have a plain `public/sitemap.xml`. Add new pages there by hand. Hunger SMP's player pages are left out on purpose ([minecraft.md](minecraft.md#privacy)).
+- **hungernet.dev/sitemap.xml** is made by its Worker (`apps/hungernet/src/sitemap.ts`): the site's own pages, categories with several projects, plus published projects with their releases and the people and teams behind them from `GET /public/sitemap`. Private profiles are left out. Its own pages are those in `src/sitePages.ts`. A test compares them with the app's routes, so a new page can't be forgotten.
+- **optifineforfabric.com/sitemap.xml** is made by its Worker too: the pages and one address for every version on Modrinth.
+- The other product sites have a plain `public/sitemap.xml`. Add new pages there by hand. Hunger SMP's player pages are left out on purpose ([minecraft.md](minecraft.md#privacy)).
 
 ## Cookies
 

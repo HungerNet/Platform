@@ -3,11 +3,27 @@
  * scripts/vite-prerender.ts makes an HTML file for every one (docs/seo.md).
  */
 import type { SitePage } from "@hungernet/api-client/pages";
+import { MODRINTH_URL } from "./versions";
+
+/** The modpack. The page of a version adds which one it is (documents.tsx). */
+export const PACK = {
+  "@type": "SoftwareApplication",
+  name: "OptiFine for Fabric",
+  url: "https://optifineforfabric.com/",
+  image: "https://optifineforfabric.com/brand/optifineforfabric.png",
+  description: "A Fabric-native Minecraft modpack with Sodium, Iris and more: faster rendering, OptiFine shader support and connected textures.",
+  applicationCategory: "GameApplication",
+  operatingSystem: "Windows, macOS, Linux",
+  isAccessibleForFree: true,
+  offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+  sameAs: [MODRINTH_URL],
+};
 
 export const PAGES = {
   "/": {
     title: "OptiFine for Fabric: shaders, zoom and more FPS on Fabric",
     description: "OptiFine for Fabric: a Fabric-native modpack with Sodium, Iris and more. Faster rendering, OptiFine shader support and connected textures.",
+    schema: [PACK],
   },
   "/features": {
     title: "Features · OptiFine for Fabric",

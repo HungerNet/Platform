@@ -7,6 +7,7 @@
  * footer around an empty page, for everything else.
  */
 import { escapeHtml, injectMeta, type PageMeta } from "./preview";
+import type { Schema } from "./schema";
 import proxy, { API_ORIGIN } from "./worker";
 
 export interface PageEnvironment {
@@ -18,6 +19,10 @@ export interface PageEnvironment {
 export interface SitePage {
   title: string;
   description: string;
+  /** What it goes by in breadcrumbs and llms.txt; otherwise the title without the site's name. */
+  name?: string;
+  /** What it is about besides its breadcrumbs, for search engines (schema.ts). */
+  schema?: readonly Schema[];
 }
 
 /** A site and its fixed pages, by path. `image` is the picture for link previews. */
@@ -83,7 +88,8 @@ export function fillPage(html: string, site: SiteInfo, { status, meta, main, slo
   if (page !== html) page = page.replace(/ data-prerendered="[^"]*"/, "");
   const script = dataScript(data);
   if (script) page = page.replace("</body>", () => `${script}\n  </body>`);
-  if (meta) return injectMeta(page, meta, site.name);
+  // Things without a picture of their own are shared with the site's.
+  if (meta) return injectMeta(page, { ...meta, image: meta.image ?? site.origin + site.image }, site.name);
   return status === 404 ? page.replace(/<title>[\s\S]*?<\/title>/, () => `<title>Page not found · ${escapeHtml(site.name)}</title>`) : page;
 }
 

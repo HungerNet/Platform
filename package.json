@@ -15,6 +15,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "check:pages": "pnpm --filter @hungernet/account run check:pages",
     "e2e": "pnpm --filter @hungernet/e2e run e2e",
     "backend:test": "cd backend && . .venv/bin/activate && pytest -q",
     "docker:up": "docker compose -f infra/docker-compose.yml up --build",

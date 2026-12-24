@@ -1,8 +1,9 @@
 import { Breadcrumbs, Button, Callout, Card, CopyField, Field, Input, PageHeader, usePageTitle } from "@hungernet/ui";
 import { RotateCcw } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { PAGES } from "../../sitePages";
+import { Guide } from "./parts";
 
 const DOMAIN = /^(?!-)[A-Za-z0-9-]{1,63}(?<!-)(\.(?!-)[A-Za-z0-9-]{1,63}(?<!-))+$/;
 const HOST = /^[a-zA-Z0-9.-]+$/;
@@ -98,6 +99,46 @@ export function SrvGenerator() {
           </div>
         </div>
       )}
+      <Guide
+        title="How a Minecraft SRV record works"
+        questions={[
+          {
+            question: "Do I need an SRV record?",
+            answer: "Only if your server isn't on port 25565. On that port, an A record (or a CNAME record) for the subdomain is enough, because the game tries 25565 by itself.",
+          },
+          {
+            question: "Does it work on Bedrock Edition?",
+            answer: "No. Bedrock Edition ignores SRV records, so those players enter the address and the port separately.",
+          },
+          {
+            question: "Can the target be an IP address?",
+            answer: "No, DNS wants a name there. If you only have an IP address, first add an A record such as node.example.com that points to it, and use that name as the server host.",
+          },
+          {
+            question: "Which proxy setting do I need in Cloudflare?",
+            answer: "The name the record points to has to be set to DNS only (the grey cloud). Cloudflare's normal proxy passes on websites, not Minecraft.",
+          },
+          {
+            question: "Why doesn't my SRV record work?",
+            answer: (
+              <>
+                Check that the name starts with <code>_minecraft._tcp</code> and that your provider didn&apos;t add the domain twice. A new record can also take a while to
+                show up. The <Link to="/tools/server-status">server status checker</Link> says whether it finds one.
+              </>
+            ),
+          },
+        ]}
+      >
+        <p>
+          An SRV record tells Minecraft: Java Edition which host and port belong to a name. Players type <strong>play.example.com</strong>, the game looks up{" "}
+          <code>_minecraft._tcp.play.example.com</code>, and it connects to the host and port in the record.
+        </p>
+        <ol>
+          <li>Enter the address that players should type, and the host and port that your server has now.</li>
+          <li>Add the record in the DNS settings of the company that manages your domain.</li>
+          <li>Wait a few minutes, then join with the new address.</li>
+        </ol>
+      </Guide>
     </div>
   );
 }
