@@ -1,5 +1,5 @@
 import { projectPath } from "@hungernet/api-client";
-import { useAuth } from "@hungernet/auth";
+import { useAuth, useSudo } from "@hungernet/auth";
 import type { ProjectDetail, ProjectState } from "@hungernet/types";
 import { Badge, Button, Callout, Card, useConfirm, useToast } from "@hungernet/ui";
 import { BadgeCheck, Trash2 } from "lucide-react";
@@ -10,6 +10,7 @@ import { LISTING_LABELS, LISTING_TONES, STATE_LABELS, STATE_TONES } from "./labe
 
 export function VisibilityTab({ project, onChange }: { project: ProjectDetail; onChange: (p: ProjectDetail) => void }) {
   const { client } = useAuth();
+  const { withSudo } = useSudo();
   const confirm = useConfirm();
   const toast = useToast();
   const navigate = useNavigate();
@@ -37,7 +38,7 @@ export function VisibilityTab({ project, onChange }: { project: ProjectDetail; o
       confirmLabel: "Delete project",
       tone: "danger",
       confirmText: project.slug,
-      onConfirm: () => client.delete(`/projects/${project.id}`),
+      onConfirm: () => withSudo(() => client.delete(`/projects/${project.id}`), "Deleting a project can't be undone."),
     });
     if (ok) {
       toast.success(`${project.title} deleted`);
@@ -85,7 +86,7 @@ export function VisibilityTab({ project, onChange }: { project: ProjectDetail; o
         </ul>
       </Card>
       <DirectoryCard project={project} onChange={onChange} canManage={isOwner} />
-      {isOwner && (
+      {(project.can_delete ?? isOwner) && (
         <Card title="Delete project" description="Permanent. Moderators can't undo it.">
           <div>
             <Button variant="danger-soft" leadingIcon={<Trash2 />} onClick={() => void remove()}>

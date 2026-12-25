@@ -266,6 +266,8 @@ export interface ProjectDetail extends ProjectSummary {
   taken_down_at: string | null;
   takedown_reason: string | null;
   viewer_role: "owner" | "maintainer" | "moderator" | null;
+  /** Its own owner, or a moderator. A team's admins manage the project like its owner, but can't. */
+  can_delete?: boolean;
   created_at: string | null;
   /** The owner's open offer to hand the project to someone (owner and moderators only). */
   pending_transfer?: ProjectTransfer | null;
@@ -450,7 +452,8 @@ export interface Team {
   invitations?: PendingInvitation[];
 }
 
-export type ReportReason = "spam" | "malware" | "copyright" | "inappropriate" | "impersonation" | "other";
+/** `changed` isn't one people pick: the API reports it when an official project changes in ways a moderator should see. */
+export type ReportReason = "spam" | "malware" | "copyright" | "inappropriate" | "impersonation" | "other" | "changed";
 export type ReportStatus = "open" | "resolved" | "dismissed";
 
 /** `GET /admin/project-reports`. */

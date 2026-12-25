@@ -51,6 +51,15 @@ describe("serving pages", () => {
     expect(await seen("/assets/old.js")).toEqual([404, null, false]);
   });
 
+  it("gives pages the security headers of the file they're made from", async () => {
+    const policy = "script-src 'self' 'sha256-x'";
+    const file = async () => new Response(HTML, { headers: { "Content-Type": "text/html", "Content-Security-Policy": policy } });
+    const response = await servePage(new Request("https://site.test/"), { ASSETS: { fetch: file } }, SITE, { status: 404 });
+    expect(response.headers.get("Content-Security-Policy")).toBe(policy);
+    expect(response.headers.get("X-Frame-Options")).toBe("DENY");
+    expect(response.headers.get("Strict-Transport-Security")).toMatch(/^max-age=/);
+  });
+
   it("asks for the file without the visitor's conditions, and gives HEAD no body", async () => {
     const response = await servePage(new Request("https://site.test/", { method: "HEAD", headers: { "If-None-Match": '"x"' } }), env, SITE, { from: "/" });
     expect(files.mock.lastCall![0].headers.get("If-None-Match")).toBeNull();

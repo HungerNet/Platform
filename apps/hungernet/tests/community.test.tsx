@@ -463,3 +463,24 @@ describe("invitations", () => {
     expect(api.sent("POST /projects/p1/members")).toEqual([{ username: "alex", role: "maintainer" }]);
   });
 });
+
+describe("the directory", () => {
+  it("loads the next page when asked, and says there is more", async () => {
+    const page = (from: number, count: number) => Array.from({ length: count }, (_, index) => ({ ...project, id: `x${from + index}`, slug: `x${from + index}`, title: `Tool ${from + index}` }));
+    const asked: string[] = [];
+    open("/projects", {
+      "GET /projects/meta": { categories: [], tags: [], credits: [], statuses: [], collections: [], total: 1 },
+      "GET /projects": (request: FakeRequest) => {
+        const offset = request.query.get("offset");
+        asked.push(offset ?? "0");
+        // The last one of the first page moved to the second.
+        return offset ? page(99, 3) : page(0, 100);
+      },
+    }, false);
+    expect(await screen.findByText("100+ projects in the directory")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByText("102 projects in the directory")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+    expect(asked.at(-1)).toBe("100");
+  });
+});

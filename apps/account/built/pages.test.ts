@@ -3,8 +3,10 @@
  * sitemap, answered by the site's Worker from the files in its `dist`. The API, Modrinth and
  * GitHub are made up here. Run `pnpm build` first. See docs/seo.md.
  */
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { inlineScripts } from "../../../packages/api-client/src/headers";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { APPS } from "@hungernet/api-client";
 import hungernet from "../../hungernet/worker";
@@ -148,5 +150,20 @@ describe.each(PUBLIC)("$origin without JavaScript", ({ id, origin }) => {
     expect(text).toMatch(/^# .+\n\n> .+\n\n## Pages\n\n- \[/);
     if (id === "hungernet") expect(text).toContain("- [Bridge](https://hungernet.dev/project/bridge): Connects a Minecraft server");
     expect((await get("/nope")).status).toBe(404);
+  });
+});
+
+describe.each(["account", "admin", "status", ...PUBLIC.map((site) => site.id)])("%s's policy", (id) => {
+  const dist = resolve(import.meta.dirname, "../..", id, "dist");
+  it("allows the scripts in every built page, and no others", () => {
+    const headers = readFileSync(join(dist, "_headers"), "utf8");
+    for (const name of ["Strict-Transport-Security", "X-Frame-Options: DENY", "X-Content-Type-Options: nosniff", "frame-ancestors 'none'"]) expect(headers).toContain(name);
+    const scripts = /script-src ([^;]*)/.exec(headers)![1];
+    expect(scripts).not.toContain("unsafe");
+    const pages = readdirSync(dist, { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".html"));
+    expect(pages.length).toBeGreaterThan(0);
+    for (const page of pages) {
+      for (const code of inlineScripts(readFileSync(join(dist, page), "utf8"))) expect(scripts, page).toContain(createHash("sha256").update(code).digest("base64"));
+    }
   });
 });

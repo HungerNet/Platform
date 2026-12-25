@@ -6,6 +6,7 @@
  * scripts/vite-prerender.ts makes a file for every fixed page, and `_app.html`: the header and
  * footer around an empty page, for everything else.
  */
+import { securityHeadersOf } from "./headers";
 import { escapeHtml, injectMeta, type PageMeta } from "./preview";
 import type { Schema } from "./schema";
 import proxy, { API_ORIGIN } from "./worker";
@@ -100,6 +101,7 @@ export async function servePage(request: Request, env: PageEnvironment, site: Si
   const file = await env.ASSETS.fetch(new Request(new URL(from, request.url)));
   if (!file.ok || !file.headers.get("Content-Type")?.includes("text/html")) return file;
   const headers = new Headers({
+    ...securityHeadersOf(file),
     "Content-Type": "text/html; charset=utf-8",
     "Cache-Control": status === 503 ? "no-store" : "public, max-age=0, must-revalidate",
   });

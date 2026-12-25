@@ -82,3 +82,20 @@ describe("sign-in form", () => {
     expect(await screen.findByText("Too many attempts. Try again in 5 minutes.")).toBeInTheDocument();
   });
 });
+
+describe("coming back from a provider", () => {
+  it.each([
+    ["signin_error=cancelled&signin_provider=github", "Signing in with GitHub was cancelled."],
+    ["signin_error=identity_link_required&signin_provider=google", "There is already an account with that email address. Sign in the way you usually do."],
+    ["signin_error=%3Cb%3E&signin_provider=nobody", "Signing in with that provider didn't work. Try again, or use another way."],
+  ])("says what went wrong: %s", async (query, message) => {
+    window.history.replaceState(null, "", `/profile?tab=1&${query}`);
+    fakeApi({ "GET /auth/providers": { providers: ["github"], password_reset: false } });
+    show(`/profile?tab=1&${query}`);
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    // The next try starts without it.
+    const next = new URL((await screen.findByRole("link", { name: "GitHub" })).getAttribute("href")!, window.location.origin);
+    expect(next.searchParams.get("redirect_to")).toBe(`${window.location.origin}/profile?tab=1`);
+    window.history.replaceState(null, "", "/");
+  });
+});

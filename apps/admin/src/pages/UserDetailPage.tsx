@@ -83,6 +83,8 @@ function UserDetail({
   const navigate = useNavigate();
   const can = useHasPermission();
   const canUpdate = can("admin.users.update");
+  /** What would let someone into the account: its email, password and second factor. */
+  const canSecure = canUpdate && can("admin.users.security");
   const self = viewer?.id === user.id;
   const path = `/admin/users/${encodeURIComponent(user.id)}`;
 
@@ -229,7 +231,7 @@ function UserDetail({
               <MenuItem icon={<LogOut />} onSelect={() => void revokeSessions()}>
                 Sign out everywhere
               </MenuItem>
-              {user.email && (
+              {user.email && canSecure && (
                 <MenuItem icon={<RectangleEllipsis />} onSelect={() => void sendPasswordReset()}>
                   Send password reset
                 </MenuItem>
@@ -239,7 +241,7 @@ function UserDetail({
                   Write an email
                 </MenuItem>
               )}
-              {user.totp_enabled && (
+              {user.totp_enabled && canSecure && (
                 <MenuItem icon={<KeyRound />} onSelect={() => void resetMfa()}>
                   Reset 2FA
                 </MenuItem>
@@ -261,7 +263,7 @@ function UserDetail({
       <Tabs
         aria-label="User sections"
         items={[
-          { value: "profile", label: "Profile", content: <ProfileTab user={user} onChange={onChange} readOnly={!canUpdate} /> },
+          { value: "profile", label: "Profile", content: <ProfileTab user={user} onChange={onChange} readOnly={!canUpdate} canSecure={canSecure} /> },
           { value: "access", label: "Roles", count: user.roles.length, content: <AccessTab user={user} reload={reload} /> },
           {
             value: "sessions",
@@ -282,10 +284,12 @@ function ProfileTab({
   user,
   onChange,
   readOnly,
+  canSecure,
 }: {
   user: AdminUserDetail;
   onChange: (user: AdminUserDetail) => void;
   readOnly: boolean;
+  canSecure: boolean;
 }) {
   const { client } = useAuth();
   const { withSudo } = useSudo();
@@ -368,8 +372,8 @@ function ProfileTab({
                   onChange={(e) => setDraft({ ...draft, username: e.target.value.toLowerCase().replace("#", "") })}
                 />
               </Field>
-              <Field label="Email" hint="Changing it asks you to confirm your identity.">
-                <Input type="email" value={draft.email} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
+              <Field label="Email" hint={canSecure ? "Changing it asks you to confirm your identity." : "Changing it needs the permission for account security."}>
+                <Input type="email" value={draft.email} disabled={!canSecure} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
               </Field>
               <Field label="Profile visibility">
                 <Select

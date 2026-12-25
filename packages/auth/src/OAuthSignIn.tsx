@@ -76,11 +76,35 @@ export function SsoProviderButtons({ returnTo }: { returnTo: string }) {
   );
 }
 
+/** How the API says that a sign-in with a provider came to nothing. */
+const FAILURE_PARAMS = ["signin_error", "signin_provider"] as const;
+
+/** Why a sign-in with a provider didn't work, from the address it came back to. */
+function providerFailure(search: string): string {
+  const params = new URLSearchParams(search);
+  const reason = params.get("signin_error");
+  if (!reason) return "";
+  const id = params.get("signin_provider");
+  const provider = isSsoProvider(id) ? PROVIDER_LABELS[id] : "that provider";
+  switch (reason) {
+    case "cancelled":
+      return `Signing in with ${provider} was cancelled.`;
+    case "identity_link_required":
+    case "account_exists":
+      return `There is already an account with that email address. Sign in the way you usually do.`;
+    case "user_unavailable":
+      return "This account can't be used. Contact support if you think that's a mistake.";
+    default:
+      return `Signing in with ${provider} didn't work. Try again, or use another way.`;
+  }
+}
+
 /** `path` on this site. Anything that would lead to another one ("//example.com") is the home page. */
 function onThisSite(path: string): string {
   const { origin } = window.location;
   try {
     const url = new URL(path, origin);
+    for (const name of FAILURE_PARAMS) url.searchParams.delete(name);
     if (url.origin === origin) return url.href;
   } catch {
     // Not an address at all.
@@ -119,7 +143,7 @@ export function OAuthSignIn({ returnPath = "/", initialMode = "signin", context 
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const { passwordReset } = useSignInOptions();
   const [pendingIdentifier, setPendingIdentifier] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() => providerFailure(window.location.search));
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {

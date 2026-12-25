@@ -56,6 +56,16 @@ describe("production same-origin API proxy", () => {
     expect(await down.json()).toMatchObject({ code: "api_unreachable" });
   });
 
+  it("tells the API which site asked, also when that isn't this one", async () => {
+    const upstreamFetch = vi.fn<(request: Request) => Promise<Response>>(async () => new Response("ok"));
+    vi.stubGlobal("fetch", upstreamFetch);
+    const headers = { Origin: "https://elsewhere.example", "X-Forwarded-For": "10.0.0.1", "X-Real-IP": "10.0.0.1", "True-Client-IP": "10.0.0.1" };
+    await accountWorker.fetch(new Request("https://hungernet.dev/api/v1/teams", { method: "POST", headers }), { ASSETS: { fetch: vi.fn() } });
+    const sent = upstreamFetch.mock.calls[0][0].headers;
+    expect(sent.get("Origin")).toBe("https://elsewhere.example");
+    for (const name of ["X-Forwarded-For", "X-Real-IP", "True-Client-IP"]) expect(sent.get(name), name).toBeNull();
+  });
+
   describe("the visitor's address", () => {
     const forwarded = async (headers: Record<string, string>, secret?: string) => {
       const upstreamFetch = vi.fn<(request: Request) => Promise<Response>>(async () => new Response("ok"));

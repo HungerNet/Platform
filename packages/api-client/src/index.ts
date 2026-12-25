@@ -422,11 +422,15 @@ export interface ProjectQuery {
   /** Projects a person pinned to their profile, in their order. */
   pinned_by?: string;
   sort?: "updated" | "title" | "new" | "stars";
+  /** The API gives at most `PROJECT_PAGE` at once; the next ones start at this. */
+  offset?: number;
 }
 
-function queryString(params: Record<string, string | undefined>): string {
+export const PROJECT_PAGE = 100;
+
+function queryString(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) if (value) search.set(key, value);
+  for (const [key, value] of Object.entries(params)) if (value) search.set(key, String(value));
   const text = search.toString();
   return text ? `?${text}` : "";
 }

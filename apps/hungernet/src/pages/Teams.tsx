@@ -1,5 +1,5 @@
 import { ApiClientError, fetchProjects, fetchTeam } from "@hungernet/api-client";
-import { beginAuthorization, resolveAccountBaseUrl, useApiQuery, useAuth, useLoader } from "@hungernet/auth";
+import { beginAuthorization, resolveAccountBaseUrl, useApiQuery, useAuth, useLoader, useSudo } from "@hungernet/auth";
 import type { Team, TeamRole } from "@hungernet/types";
 import {
   Avatar,
@@ -264,6 +264,7 @@ function TeamEditor({ slug, team, onChange }: { slug: string; team: Team; onChan
   const [role, setRole] = useState<"member" | "admin">("member");
   const [busy, setBusy] = useState(false);
 
+  const { withSudo } = useSudo();
   const load = (next: Team) => {
     onChange(next);
     setName(next.name);
@@ -319,7 +320,7 @@ function TeamEditor({ slug, team, onChange }: { slug: string; team: Team; onChan
       confirmLabel: "Delete team",
       tone: "danger",
       confirmText: team.slug,
-      onConfirm: () => client.delete(base),
+      onConfirm: () => withSudo(() => client.delete(base), "Deleting a team can't be undone."),
     });
     if (ok) {
       toast.success(`${team.name} deleted`);
@@ -390,7 +391,7 @@ function TeamEditor({ slug, team, onChange }: { slug: string; team: Team; onChan
                               title: `Make @${person.username} the owner?`,
                               description: "You'll become an admin. Only the new owner can undo this.",
                               confirmLabel: "Hand over ownership",
-                            }).then((ok) => void (ok && act(() => client.post<Team>(`${base}/owner`, { username: person.username }), `@${person.username} owns the team now`)))
+                            }).then((ok) => void (ok && act(() => withSudo(() => client.post<Team>(`${base}/owner`, { username: person.username }), "Only the new owner can undo this."), `@${person.username} owns the team now`)))
                           }
                         >
                           Hand over ownership

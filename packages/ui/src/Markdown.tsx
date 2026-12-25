@@ -13,13 +13,25 @@ import { cx } from "./cx";
  * quotes, horizontal rules, and pipe tables.
  */
 
+/** Stands for the page's own address, to see where a link would lead. */
+const HERE = "https://here.invalid";
+
+/** The browser's own reading decides: it skips tabs inside "java\tscript:" and takes "/\\" for "//". */
 export function safeUrl(raw: string): string | null {
   const url = raw.trim();
-  if (/^(https?:|mailto:)/i.test(url)) return url;
-  if (/^(\/(?!\/)|#|\.\.?\/)/.test(url)) return url;
-  if (!/^[a-z][a-z0-9+.-]*:/i.test(url) && !url.startsWith("//")) return url;
-  return null;
+  let target: URL;
+  try {
+    target = new URL(url, HERE);
+  } catch {
+    return null;
+  }
+  if (target.origin === HERE || target.protocol === "mailto:") return url;
+  // To another site only when it says so.
+  return /^https?:/.test(target.protocol) && /^https?:/i.test(url) ? url : null;
 }
+
+/** Quotes inside quotes past this many are shown at the last level: each takes a call of its own. */
+const MAX_QUOTES = 8;
 
 const INLINE = /(`[^`]+`)|(!\[[^\]]*\]\([^)\s]+\))|(\[[^\]]+\]\([^)\s]+\))|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*)|(\b_[^_]+_\b)/;
 
@@ -79,7 +91,7 @@ function splitRow(line: string) {
     .map((cell) => cell.trim());
 }
 
-export function parseMarkdown(text: string): ReactNode[] {
+export function parseMarkdown(text: string, quotes = 0): ReactNode[] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
@@ -126,10 +138,10 @@ export function parseMarkdown(text: string): ReactNode[] {
     if (trimmed.startsWith(">")) {
       const quote: string[] = [];
       while (i < lines.length && lines[i].trim().startsWith(">")) {
-        quote.push(lines[i].trim().replace(/^>\s?/, ""));
+        quote.push(lines[i].trim().replace(quotes + 1 < MAX_QUOTES ? /^>\s?/ : /^[>\s]+/, ""));
         i++;
       }
-      blocks.push(<blockquote key={key()}>{parseMarkdown(quote.join("\n"))}</blockquote>);
+      blocks.push(<blockquote key={key()}>{parseMarkdown(quote.join("\n"), quotes + 1)}</blockquote>);
       continue;
     }
 

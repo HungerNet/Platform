@@ -25,9 +25,10 @@ const REASON_LABELS: Record<ProjectReport["reason"], string> = {
   inappropriate: "Inappropriate",
   impersonation: "Impersonation",
   other: "Other",
+  changed: "Changed since review",
 };
 
-/** Projects people reported to moderators. */
+/** Projects people reported to moderators, and official ones that changed after their review. */
 export function ReportsTab() {
   const { client } = useAuth();
   const toast = useToast();
@@ -65,7 +66,7 @@ export function ReportsTab() {
       hideBelow: 760,
       cell: (report) => <span className="admin-report-details">{report.details ?? <span className="hn-subtle">None</span>}</span>,
     },
-    { key: "reporter", header: "Reporter", hideBelow: 900, cell: (report) => (report.reporter ? `@${report.reporter}` : <span className="hn-subtle">Deleted account</span>) },
+    { key: "reporter", header: "Reporter", hideBelow: 900, cell: (report) => (report.reporter ? `@${report.reporter}` : <span className="hn-subtle">{report.reason === "changed" ? "Automatic" : "Deleted account"}</span>) },
     { key: "date", header: "Reported", hideBelow: 1100, cell: (report) => <span className="hn-muted">{formatDate(report.created_at)}</span> },
     {
       key: "actions",

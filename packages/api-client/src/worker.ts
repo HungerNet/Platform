@@ -44,12 +44,13 @@ export default {
 
     const upstreamUrl = new URL(`${incomingUrl.pathname}${incomingUrl.search}`, API_ORIGIN);
     const headers = new Headers(request.headers);
-    headers.set("Origin", incomingUrl.origin);
+    // Browsers leave it out when a page reads from its own site. When they say it's another site
+    // that asks, that stays: the API decides by it who may do what.
+    if (!headers.has("Origin")) headers.set("Origin", incomingUrl.origin);
     headers.delete("Host");
     headers.delete("Content-Length");
     // Only this Worker may speak for the visitor's address.
-    headers.delete(CLIENT_IP_HEADER);
-    headers.delete(PROXY_SECRET_HEADER);
+    for (const name of [CLIENT_IP_HEADER, PROXY_SECRET_HEADER, "X-Forwarded-For", "X-Real-IP", "True-Client-IP", "Forwarded"]) headers.delete(name);
     const clientIp = request.headers.get("CF-Connecting-IP");
     if (env.API_PROXY_SECRET && clientIp) {
       headers.set(CLIENT_IP_HEADER, clientIp);

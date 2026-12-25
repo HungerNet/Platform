@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import { iconVersions } from "../../scripts/vite-icon-versions";
 import { prerenderPages } from "../../scripts/vite-prerender";
 import { releaseMeta } from "../../scripts/vite-release";
+import { siteHeaders } from "../../scripts/vite-security-headers";
 
 /**
  * A direct visit to /download would only learn that it needs the download page's file after the
@@ -63,7 +64,7 @@ export default defineConfig(({ mode }) => {
   const { VITE_API_PROXY_TARGET } = loadEnv(mode, "../../", "VITE_");
   return {
     envDir: "../../",
-    plugins: [react(), iconVersions(), releaseMeta(), pagePreload(), workerPaths(), prerenderPages()],
+    plugins: [react(), iconVersions(), releaseMeta(), pagePreload(), workerPaths(), prerenderPages(), siteHeaders({ connect: ["https://raw.githubusercontent.com", "https://api.github.com"] })],
     server: {
       port: 4184,
       proxy: {

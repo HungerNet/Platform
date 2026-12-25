@@ -211,6 +211,9 @@ function RoleEditor({
   const [error, setError] = useState("");
   const keyError = !role && draft.key && !/^[a-z0-9]+$/.test(draft.key) ? "Lowercase letters and numbers only." : "";
 
+  /** The API insists on it for whoever can reach the admin app. */
+  const mfaForced = draft.permissions.some((node) => node === "*" || node.startsWith("admin."));
+
   const togglePermission = (node: string, on: boolean) =>
     setDraft((current) => ({
       ...current,
@@ -225,7 +228,7 @@ function RoleEditor({
         name: draft.name.trim(),
         description: draft.description.trim() || null,
         color: draft.color,
-        requires_mfa: draft.requires_mfa,
+        requires_mfa: draft.requires_mfa || mfaForced,
         ...(superuserRole ? {} : { permission_keys: draft.permissions }),
       };
       await withSudo(
@@ -321,8 +324,11 @@ function RoleEditor({
       <ToggleRow
         control="switch"
         label="Require two-factor authentication"
-        description="Members must set up an authenticator before they can sign in."
-        checked={draft.requires_mfa}
+        description={
+          mfaForced ? "Always on for roles with admin permissions." : "Members must set up an authenticator before they can sign in."
+        }
+        checked={draft.requires_mfa || mfaForced}
+        disabled={mfaForced}
         onCheckedChange={(requires_mfa) => setDraft({ ...draft, requires_mfa })}
       />
       <div className="hn-stack" style={{ gap: "var(--space-3)" }}>

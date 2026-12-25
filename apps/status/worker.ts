@@ -91,10 +91,12 @@ async function notFound(request: Request, env: Environment): Promise<Response> {
   const isPage = (request.method === "GET" || request.method === "HEAD") && !/\.\w+$/.test(new URL(request.url).pathname);
   if (!isPage) return new Response("Not found", { status: 404 });
   const app = await env.ASSETS.fetch(new URL("/", request.url));
-  return new Response(request.method === "HEAD" ? null : app.body, {
-    status: 404,
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" },
-  });
+  // The file's own headers have the security policy, which knows its scripts.
+  const headers = new Headers(app.headers);
+  headers.delete("ETag");
+  headers.set("Cache-Control", "no-store");
+  headers.set("X-Robots-Tag", "noindex");
+  return new Response(request.method === "HEAD" ? null : app.body, { status: 404, headers });
 }
 
 export default {

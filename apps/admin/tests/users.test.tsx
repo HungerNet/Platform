@@ -94,3 +94,26 @@ describe("deleting someone's account", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });
+
+it("shows what opens an account only to those who may use it", async () => {
+  for (const node of [null, "admin.users.security"]) {
+    fakeApi({
+      "GET /auth/session": signedInSession({ permissions: ["admin.access", "admin.users.read", "admin.users.update", ...(node ? [node] : [])] }),
+      "GET /users/me/legal": { terms_version: "1", privacy_version: "1", accepted_terms_version: "1", needs_terms: false, needs_privacy: false },
+      "GET /notifications/unread": { unread: 0 },
+      "GET /admin/users/u2": { ...alex, totp_enabled: true },
+    });
+    window.history.replaceState(null, "", "/users/u2");
+    const { unmount } = render(
+      <AppProviders app="admin" platform>
+        <App />
+      </AppProviders>,
+    );
+    const more = await screen.findByRole("button", { name: "More actions" });
+    expect((screen.getByLabelText("Email") as HTMLInputElement).disabled).toBe(!node);
+    await userEvent.click(more);
+    await screen.findByRole("menuitem", { name: "Suspend user" });
+    for (const name of ["Send password reset", "Reset 2FA"]) expect(Boolean(screen.queryByRole("menuitem", { name })), name).toBe(Boolean(node));
+    unmount();
+  }
+});

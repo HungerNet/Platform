@@ -1,6 +1,6 @@
-import { fetchProjects, type ProjectQuery } from "@hungernet/api-client";
+import { fetchProjects, PROJECT_PAGE, type ProjectQuery } from "@hungernet/api-client";
 import { useLoader } from "@hungernet/auth";
-import type { ProjectCategory } from "@hungernet/types";
+import type { ProjectCategory, ProjectSummary } from "@hungernet/types";
 import {
   Button,
   CATEGORY_LABELS,
@@ -10,6 +10,7 @@ import {
   SearchInput,
   Select,
   usePageTitle,
+  useToast,
 } from "@hungernet/ui";
 import { SearchX } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -40,7 +41,15 @@ export function Directory() {
     sort,
   };
   const listing = useLoader(["projects", filters], (signal) => fetchProjects(filters, signal), { keepPrevious: true });
-  const projects = listing.data;
+  const search = JSON.stringify(filters);
+  /** What "Show more" brought, for one set of filters. */
+  const [more, setMore] = useState<{ search: string; projects: ProjectSummary[]; complete: boolean }>({ search, projects: [], complete: false });
+  const [loadingMore, setLoadingMore] = useState(false);
+  const toast = useToast();
+  const extra = more.search === search ? more : { search, projects: [], complete: false };
+  // Something may have moved between two requests.
+  const projects = listing.data && [...new Map([...listing.data, ...extra.projects].map((project) => [project.id, project])).values()];
+  const hasMore = !extra.complete && listing.data?.length === PROJECT_PAGE;
   const meta = useDirectoryMeta().data;
   const known = isCategory(category) ? category : null;
   usePageTitle((known ? CATEGORY_PAGES[known] : PAGES["/projects"]).title);
@@ -62,6 +71,19 @@ export function Directory() {
     return () => window.clearTimeout(timer);
   }, [query]);
 
+  const showMore = async () => {
+    const offset = (listing.data?.length ?? 0) + extra.projects.length;
+    setLoadingMore(true);
+    try {
+      const next = await fetchProjects({ ...filters, offset });
+      setMore({ search, projects: [...extra.projects, ...next], complete: next.length !== PROJECT_PAGE });
+    } catch {
+      toast.error("Couldn't load more projects", "Please try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  };
+
   const filtered = Boolean(q) || category !== "all" || tag !== "all";
 
   return (
@@ -73,7 +95,7 @@ export function Directory() {
             known && !q && tag === "all"
               ? CATEGORY_PAGES[known].description
               : projects
-              ? `${projects.length} ${projects.length === 1 ? "project" : "projects"}${filtered ? " match" : " in the directory"}`
+              ? `${projects.length}${hasMore ? "+" : ""} ${projects.length === 1 ? "project" : "projects"}${filtered ? " match" : " in the directory"}`
               : "Everything published on HungerNet."
           }
         />
@@ -151,7 +173,14 @@ export function Directory() {
               }
             />
           ) : (
-            <ProjectGrid projects={projects} />
+            <>
+              <ProjectGrid projects={projects} />
+              {hasMore && (
+                <Button loading={loadingMore} onClick={() => void showMore()} style={{ alignSelf: "center" }}>
+                  Show more
+                </Button>
+              )}
+            </>
           )}
         </div>
       </div>
