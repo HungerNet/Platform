@@ -1,12 +1,13 @@
-import { Badge, Button, Skeleton } from "@hungernet/ui";
-import { Download as DownloadIcon, Plug, Puzzle } from "lucide-react";
-import type { ReactNode } from "react";
+import { Badge, Button, IconButton, relativeTime, Skeleton } from "@hungernet/ui";
+import { Download as DownloadIcon, Plug, Puzzle, RefreshCw } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useCoverage } from "./compatibility/load";
 import { joinWords } from "./compatibility/model";
+import { sourcePage, type Live } from "./live";
 import { useReleases } from "./releases";
 import { useSuggestion } from "./suggestion";
-import { downloadPath, EDITION_IDS, EDITIONS, formatDate, type Edition } from "./vigil";
+import { downloadPath, EDITION_IDS, EDITIONS, formatDate, type Edition, type LiveSource } from "./vigil";
 
 export const EDITION_ICONS: Record<Edition, ReactNode> = { inject: <Plug />, mod: <Puzzle /> };
 
@@ -85,6 +86,37 @@ export function EditionCard({ edition, headingLevel: Heading = "h3", children }:
       <EditionCoverage edition={edition} />
       {children}
     </article>
+  );
+}
+
+interface FreshnessProps {
+  source: LiveSource;
+  data: Live<unknown>;
+  /** What the file says about itself, such as when it was edited. */
+  detail?: string;
+  failed: boolean;
+  loading: boolean;
+  onReload: () => void;
+}
+
+/** Where a page's data is from, and how old it is. */
+export function Freshness({ source, data: { commit, checkedAt }, detail, failed, loading, onReload }: FreshnessProps) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => tick((count) => count + 1), 15_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <div className="vg-live" data-failed={failed || undefined}>
+      <span className="vg-live-dot" aria-hidden="true" />
+      <span>
+        {failed ? "Can't reach GitHub, showing the last copy of " : "Live from "}
+        <a href={sourcePage(source, commit)}>{source.file.split("/").pop()}</a>
+        {commit && ` at ${commit.slice(0, 7)}`}
+        {detail && ` · ${detail}`} · checked {relativeTime(checkedAt)}
+      </span>
+      <IconButton size="sm" variant="ghost" label="Check again" icon={<RefreshCw />} loading={loading} onClick={onReload} />
+    </div>
   );
 }
 

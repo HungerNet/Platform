@@ -9,6 +9,7 @@ const LOADERS = {
   Help: () => import("./Help").then((module) => module.Help),
   Install: () => import("./Install").then((module) => module.Install),
   Privacy: () => import("./Privacy").then((module) => module.Privacy),
+  TriedAgainst: () => import("./TriedAgainst").then((module) => module.TriedAgainst),
 };
 
 const RELOADED_KEY = "vg:reloaded";
@@ -36,6 +37,7 @@ export const Features = page(LOADERS.Features);
 export const Help = page(LOADERS.Help);
 export const Install = page(LOADERS.Install);
 export const Privacy = page(LOADERS.Privacy);
+export const TriedAgainst = page(LOADERS.TriedAgainst);
 
 /** Once the first page is up, get the others, so that going to one is instant. */
 export function preloadPages(): void {

@@ -1,5 +1,6 @@
 import { PageHeader, usePageTitle } from "@hungernet/ui";
-import { Activity, CircleGauge, Crosshair, FileSearch, ListChecks, Palette, UserSearch, Wrench } from "lucide-react";
+import { Activity, CircleGauge, Crosshair, FileSearch, ListChecks, Palette, Server, Swords, UserSearch, Video, Wrench } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Screenshot } from "../components";
 import checksVesper from "../images/checks-vesper.webp";
 import confirm from "../images/confirm.webp";
@@ -11,13 +12,28 @@ import { PAGES } from "../sitePages";
 const FEATURES = [
   {
     icon: <Crosshair />,
-    title: "Eleven checks on one framework",
-    text: "KillAura, Reach, AutoClicker, Velocity, AutoBlock, Speed, BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat) and LegitScaff, each with independent indicators, a confidence model with decay and an evidence gate. Movement limits follow each player's real movement modifiers; measurements account for latency, lag catch-ups and server stalls. Where a version of Minecraft has them on trial, they collect evidence, but alert only if you switch that on.",
+    title: "Fourteen checks on one framework",
+    text: "KillAura, Reach, AutoClicker, Velocity, AutoBlock, FakeLag, Speed, BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat), LegitScaff, SafeWalk and Nuker, each with independent indicators, a confidence model with decay and an evidence gate. Movement limits follow each player's real movement modifiers; measurements account for latency, lag catch-ups and server stalls. In Minecraft 1.21.11 and later they are on trial: they collect evidence, but alert only if you switch that on.",
+  },
+  {
+    icon: <Swords />,
+    title: "Six more for newer versions",
+    text: "Fly, AutoTotem, AutoMace, ShieldBreaker, CrystalAura and Criticals, from Minecraft 1.21.11 on and on trial as well. Which checks fit a server's combat, 1.8's or modern, Vigil finds out itself, or you choose.",
   },
   {
     icon: <ListChecks />,
     title: "Focused on your game",
     text: "Vigil knows lobbies, queues, matches and post-game. The roster shows the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short match briefing names the players worth knowing about.",
+  },
+  {
+    icon: <Server />,
+    title: "Other servers, if you want",
+    text: "With “Run outside Hypixel” on, the checks run elsewhere too. In Minecraft 1.21.11 and later they begin there with the first hit between two players, because nobody can fight in a lobby.",
+  },
+  {
+    icon: <Video />,
+    title: "Your matches, recorded if you want",
+    text: "In Minecraft 1.21.11 and later, “Record my matches” writes down what Vigil saw of each match. The files stay on your computer, and the oldest go first when they take too much room. Recordings of honest play are what takes a check off trial.",
   },
   {
     icon: <CircleGauge />,
@@ -76,6 +92,9 @@ export function Features() {
           </article>
         ))}
       </div>
+      <p className="vg-editions-note hn-muted">
+        What the checks find and what they miss: see what they were <Link to="/tried-against">tried against</Link>.
+      </p>
 
       <section className="hn-band" aria-labelledby="gallery-title">
         <div className="hn-band-head">

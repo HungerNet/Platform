@@ -1,9 +1,9 @@
-import { Button, Callout, cx, EmptyState, ErrorState, IconButton, LoadingState, PageHeader, relativeTime, SearchInput, SegmentedControl, Select, usePageTitle } from "@hungernet/ui";
-import { ChevronDown, LayoutGrid, List, RefreshCw, SearchX } from "lucide-react";
+import { Button, Callout, cx, EmptyState, ErrorState, LoadingState, PageHeader, SearchInput, SegmentedControl, Select, usePageTitle } from "@hungernet/ui";
+import { ChevronDown, LayoutGrid, List, SearchX } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Details } from "../compatibility/Details";
-import { compatibilityPage, useCompatibility, type LiveCompatibility } from "../compatibility/load";
+import { useCompatibility } from "../compatibility/load";
 import {
   cellsOf,
   FACETS,
@@ -25,8 +25,11 @@ import {
 } from "../compatibility/model";
 import { StatusTag } from "../compatibility/Status";
 import { GridView, ListView } from "../compatibility/Views";
+import { Freshness } from "../components";
+import { sourcePage } from "../live";
 import { useReleases } from "../releases";
 import { PAGES } from "../sitePages";
+import { COMPATIBILITY } from "../vigil";
 
 const LATEST = "latest";
 const SEARCH_DELAY_MS = 250;
@@ -83,7 +86,7 @@ export function Compatibility() {
       <PageHeader title="Compatibility" description="Every version of Minecraft, client, mod loader and system that Vigil Inject and Vigil Mod work with, and how well each was tested." />
       {data ? (
         <>
-          <Freshness data={data} failed={Boolean(error) || data.behind} loading={loading} onReload={() => void reload()} />
+          <Freshness source={COMPATIBILITY} data={data} detail={data.file.updated && `edited ${formatDay(data.file.updated)}`} failed={Boolean(error) || data.behind} loading={loading} onReload={() => void reload()} />
           <Explorer file={data.file} />
         </>
       ) : error ? (
@@ -94,7 +97,7 @@ export function Compatibility() {
           onRetry={() => void reload()}
           actions={
             <Button asChild>
-              <a href={compatibilityPage(null)}>Open it on GitHub</a>
+              <a href={sourcePage(COMPATIBILITY, null)}>Open it on GitHub</a>
             </Button>
           }
         />
@@ -104,28 +107,6 @@ export function Compatibility() {
           <LoadingState label="Loading what Vigil works with…" />
         </div>
       )}
-    </div>
-  );
-}
-
-function Freshness({ data, failed, loading, onReload }: { data: LiveCompatibility; failed: boolean; loading: boolean; onReload: () => void }) {
-  const { commit, checkedAt } = data;
-  const { updated } = data.file;
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const timer = window.setInterval(() => tick((count) => count + 1), 15_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return (
-    <div className="vg-live" data-failed={failed || undefined}>
-      <span className="vg-live-dot" aria-hidden="true" />
-      <span>
-        {failed ? "Can't reach GitHub, showing the last copy of " : "Live from "}
-        <a href={compatibilityPage(commit)}>compatibility.json</a>
-        {commit && ` at ${commit.slice(0, 7)}`}
-        {updated && ` · edited ${formatDay(updated)}`} · checked {relativeTime(checkedAt)}
-      </span>
-      <IconButton size="sm" variant="ghost" label="Check again" icon={<RefreshCw />} loading={loading} onClick={onReload} />
     </div>
   );
 }

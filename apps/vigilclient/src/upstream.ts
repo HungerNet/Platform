@@ -4,7 +4,8 @@
  */
 import type { GithubRelease } from "@hungernet/api-client";
 import { compareVigil, isVigilVersion } from "./compatibility/model";
-import { EDITIONS, findFile, RELEASES_URL, REPO_URL, REPOSITORY, type Edition } from "./vigil";
+import { parseTriedAgainst } from "./tried/model";
+import { COMPATIBILITY, EDITIONS, findFile, RELEASES_URL, REPO_URL, REPOSITORY, TRIED_AGAINST, type Edition, type LiveSource } from "./vigil";
 
 export interface Environment {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -22,13 +23,13 @@ export interface Kept<T> {
   checkedAt: number;
 }
 
-export interface CompatibilityCopy {
+export interface FileCopy {
   /** `null` when only GitHub's own delayed copy could be had. */
   commit: string | null;
   text: string;
 }
 
-const COMPATIBILITY_FRESH_MS = 15_000;
+const FILE_FRESH_MS = 15_000;
 const RELEASES_FRESH_MS = 5 * 60_000;
 /** After a failure, leave GitHub alone for a moment. */
 const RETRY_MS = 30_000;
@@ -73,25 +74,33 @@ async function refs(): Promise<string> {
   return (await github(`${REPO_URL}.git/info/refs?service=git-upload-pack`)).text();
 }
 
-async function newestCommit(): Promise<string> {
-  const commit = /^[0-9a-f]{4}([0-9a-f]{40}) refs\/heads\/master$/m.exec(await refs())?.[1];
-  if (!commit) throw new Error("GitHub didn't name a commit for master");
+async function newestCommit(branch: string): Promise<string> {
+  const commit = new RegExp(`^[0-9a-f]{4}([0-9a-f]{40}) refs/heads/${branch}$`, "m").exec(await refs())?.[1];
+  if (!commit) throw new Error(`GitHub didn't name a commit for ${branch}`);
   return commit;
 }
 
 /**
- * compatibility.json as it is on master now. By the branch's name GitHub hands out a copy that can
- * be five minutes old; by its commit it's always the right one.
+ * A file as it is on its branch now. By the branch's name GitHub hands out a copy that can be five
+ * minutes old; by its commit it's always the right one. `check` throws if the file isn't whole:
+ * half a file must not replace a good one.
  */
-export function compatibility(context: Context): Promise<Kept<CompatibilityCopy> | null> {
-  return kept<CompatibilityCopy>("compatibility", COMPATIBILITY_FRESH_MS, context, async (previous) => {
-    const commit = await newestCommit().catch(() => null);
+function liveFile({ key, branch, file }: LiveSource, context: Context, check: (text: string) => unknown): Promise<Kept<FileCopy> | null> {
+  return kept<FileCopy>(key, FILE_FRESH_MS, context, async (previous) => {
+    const commit = await newestCommit(branch).catch(() => null);
     if (commit && commit === previous?.commit) return previous;
-    const file = await github(`https://raw.githubusercontent.com/${REPOSITORY}/${commit ?? "master"}/compatibility.json`);
-    const text = await file.text();
-    JSON.parse(text); // Half a file must not replace a good one.
+    const text = await (await github(`https://raw.githubusercontent.com/${REPOSITORY}/${commit ?? branch}/${file}`)).text();
+    check(text);
     return { commit, text };
   });
+}
+
+export function compatibility(context: Context): Promise<Kept<FileCopy> | null> {
+  return liveFile(COMPATIBILITY, context, JSON.parse);
+}
+
+export function triedAgainst(context: Context): Promise<Kept<FileCopy> | null> {
+  return liveFile(TRIED_AGAINST, context, parseTriedAgainst);
 }
 
 /** The releases with only what the site shows: a tenth of what GitHub sends. */

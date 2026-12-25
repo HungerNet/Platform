@@ -82,6 +82,10 @@ function InjectGuide() {
             choose <strong>Only this time</strong>: Vigil waits in its window for the game and leaves nothing installed.
           </p>
           <p>If an older Vigil is already running in the game, it asks you to restart the game instead of loading a second one.</p>
+          <p>
+            If other programs have to be in the game first, switch on <strong>Ask before connecting</strong> in the menu of Vigil's icon: then Vigil asks each
+            time.
+          </p>
         </li>
         <OpenStep />
       </ol>
@@ -116,7 +120,8 @@ function ModGuide() {
           <h3>Install a mod loader</h3>
           <p>
             Install <a href="https://fabricmc.net/use/">Fabric</a>, <a href="https://neoforged.net/">NeoForge</a> or{" "}
-            <a href="https://files.minecraftforge.net/">Forge</a> for your version of Minecraft. Vigil needs no other mod.
+            <a href="https://files.minecraftforge.net/">Forge</a> for your version of Minecraft. For 1.8.9,
+            Fabric comes from <a href="https://legacyfabric.net/">Legacy Fabric</a>. Vigil needs no other mod.
           </p>
         </li>
         <li>
@@ -140,7 +145,7 @@ function ModGuide() {
       <Notes>
         <Callout title="Where Vigil keeps things">
           Settings and data live in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code>, on Linux in{" "}
-          <code className="hn-kbd">~/.local/share/Vigil</code>. Vigil Inject uses the same folder.
+          <code className="hn-kbd">~/.local/share/Vigil</code> and on macOS in <code className="hn-kbd">~/Library/Application Support/Vigil</code>. Vigil Inject uses the same folder.
         </Callout>
         <Callout title="Updating and removing">To update, replace the file in your mods folder. To remove Vigil, delete it.</Callout>
         <Callout title="If Vigil doesn't appear">

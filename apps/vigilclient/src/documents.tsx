@@ -1,11 +1,13 @@
 /**
- * Vigil's releases and what it works with as HTML, which the Worker puts into the page for
+ * Vigil's releases, what it works with and what it was tried against as HTML, which the Worker puts into the page for
  * readers without JavaScript. The changelog's parts and classes are those of pages/Changelog.tsx.
  */
 import type { GithubRelease } from "@hungernet/api-client";
 import { Badge, Markdown } from "@hungernet/ui/document";
 import { renderToStaticMarkup } from "react-dom/server";
 import { cellsOf, coverageOf, isVigilVersion, joinWords, type Compatibility } from "./compatibility/model";
+import type { TriedAgainst } from "./tried/model";
+import { VersionResults } from "./tried/Results";
 import { EDITION_IDS, EDITIONS, formatDate } from "./vigil";
 
 export function changelog(releases: readonly GithubRelease[]): string {
@@ -56,5 +58,19 @@ export function summary(file: Compatibility, releases: readonly GithubRelease[] 
         );
       })}
     </div>,
+  );
+}
+
+/** Every version of Minecraft below the other, where the app has tabs. */
+export function tries(file: TriedAgainst): string {
+  return renderToStaticMarkup(
+    <>
+      {file.versions.map((version) => (
+        <section key={version.minecraft} className="vg-prose-section">
+          <h2>Minecraft {version.minecraft}</h2>
+          <VersionResults version={version} results={file.results} />
+        </section>
+      ))}
+    </>,
   );
 }

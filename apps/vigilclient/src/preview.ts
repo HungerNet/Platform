@@ -29,7 +29,7 @@ export interface PreviewData {
 }
 
 /** Pages whose words depend on the data or the address. The others have theirs from the build (sitePages.ts). */
-const LIVE = ["/compatibility", "/download", "/install", "/changelog"] as const;
+const LIVE = ["/compatibility", "/tried-against", "/download", "/install", "/changelog"] as const;
 
 /** The page's path if it is one of those. */
 export function previewPath(pathname: string): (typeof LIVE)[number] | null {

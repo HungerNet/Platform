@@ -7,9 +7,34 @@ import { PAGES } from "../sitePages";
 const POLICY_URL = `${REPO_URL}/blob/master/docs/PRIVACY.md`;
 
 const REQUESTS = [
-  ["Skin denicker", "A nicked player is in your game. Off until you turn it on", "The account number that the player's skin names", "Mojang"],
-  ["Number denicker", "A nicked player's number is announced. Off until you turn it on and enter your own key", "That number, and your key", "Bordic"],
-  ["Look for a new version", "Every few hours or when you ask for it. Only with an installed Vigil Inject, and only if you agreed when installing", "Nothing about you", "GitHub"],
+  [
+    "Skin denicker",
+    "A nicked player is in your game. Off until you turn it on",
+    "The account number that the player's skin names",
+    "Mojang",
+    "The first start, or Utilities → Skin denicker",
+  ],
+  [
+    "Number denicker",
+    "A nicked player's number is announced. Off until you turn it on and enter your own key",
+    "That number, and your key",
+    "Bordic",
+    "Utilities → Number denicker",
+  ],
+  [
+    "What Vigil works with",
+    "Once a day while the game runs, from the end of the introduction on. On until you turn it off",
+    "Nothing about you",
+    "GitHub",
+    "The last page of the introduction, or Settings → Data → Look up what Vigil works with",
+  ],
+  [
+    "Look for a new version",
+    "Every few hours or when you ask for it. Only with an installed Vigil Inject, and only if you agreed when installing",
+    "Nothing about you",
+    "GitHub",
+    "The menu of the icon beside the clock",
+  ],
 ];
 
 const INJECT = EDITIONS.inject.name;
@@ -51,14 +76,21 @@ export function Privacy() {
           <li>
             <Check aria-hidden="true" />
             <span>
-              Vigil asks the internet for three things only, listed below, and each only if you agreed to it.
+              Vigil asks the internet for four things only, listed below. Each can be switched off.
             </span>
           </li>
           <li>
             <Check aria-hidden="true" />
             <span>
-              Everything else stays on your computer, in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code> or, on
-              Linux, <code className="hn-kbd">~/.local/share/Vigil</code>.
+              Everything else stays on your computer, in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code>, on Linux in{" "}
+              <code className="hn-kbd">~/.local/share/Vigil</code>, and on macOS in <code className="hn-kbd">~/Library/Application Support/Vigil</code>.
+            </span>
+          </li>
+          <li>
+            <Check aria-hidden="true" />
+            <span>
+              Recordings are made only when you start one or switch on “Record my matches”. They hold player names, chat and the server's address, and stay
+              on your computer too.
             </span>
           </li>
           <li>
@@ -77,6 +109,7 @@ export function Privacy() {
                 <th>When</th>
                 <th>What is sent</th>
                 <th>To</th>
+                <th>How to switch it off</th>
               </tr>
             </thead>
             <tbody>

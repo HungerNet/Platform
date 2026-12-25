@@ -43,6 +43,15 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         ),
       },
       {
+        id: "servers",
+        question: "Does it work on other servers than Hypixel?",
+        answer: (
+          <p>
+            Yes, if you switch on “Run outside Hypixel”. In Minecraft 1.21.11 and later the checks begin there with the first hit between two players.
+          </p>
+        ),
+      },
+      {
         id: "hypixel",
         question: "Is Vigil allowed on Hypixel?",
         answer: (
@@ -154,6 +163,16 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         ),
       },
       {
+        id: "finds",
+        question: "Which cheats does Vigil find?",
+        answer: (
+          <p>
+            <Link to="/tried-against">Tried against</Link> lists the kinds of cheat module that were tried, with what each check found and what stayed
+            unnoticed, and honest play beside them.
+          </p>
+        ),
+      },
+      {
         id: "no-alerts",
         question: "Why do I get no alerts?",
         answer: (
@@ -184,7 +203,8 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         question: "What does Vigil send, and to whom?",
         answer: (
           <p>
-            Nothing to us. It uses the internet only for things you agreed to, and <Link to="/privacy">Privacy &amp; trust</Link> lists each of them.
+            Nothing to us. It asks the internet for four things only. <Link to="/privacy">Privacy &amp; trust</Link> lists what each one sends, to whom, and how to
+            switch it off.
           </p>
         ),
       },
@@ -193,7 +213,8 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         question: "Where are my settings and records?",
         answer: (
           <p>
-            On your computer, in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code> or, on Linux, <code className="hn-kbd">~/.local/share/Vigil</code>. Both
+            On your computer, in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code>, on Linux in{" "}
+            <code className="hn-kbd">~/.local/share/Vigil</code>, and on macOS in <code className="hn-kbd">~/Library/Application Support/Vigil</code>. Both
             editions use the same folder.
           </p>
         ),

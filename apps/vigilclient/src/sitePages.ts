@@ -17,7 +17,7 @@ export const PAGES = {
         image: "https://vigilclient.com/images/evidence.png",
         description: "Free, open-source cheat detection and player analysis for Hypixel.",
         applicationCategory: "GameApplication",
-        operatingSystem: "Windows, Linux",
+        operatingSystem: "Windows, Linux, macOS",
         downloadUrl: "https://vigilclient.com/download",
         isAccessibleForFree: true,
         offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
@@ -27,11 +27,15 @@ export const PAGES = {
   },
   "/features": {
     title: "Features · Vigil",
-    description: "Eleven checks backed by evidence, player profiles, records, utilities, themes and shortcuts: what's inside Vigil.",
+    description: "Fourteen checks backed by evidence and six more for newer versions of Minecraft, player profiles, records, utilities, themes and shortcuts: what's inside Vigil.",
   },
   "/compatibility": {
     title: "Compatibility · Vigil",
     description: "Every version of Minecraft, client, mod loader and system that Vigil Inject and Vigil Mod work with, and how well each was tested.",
+  },
+  "/tried-against": {
+    title: "Tried against · Vigil",
+    description: "Which kinds of cheat module Vigil's checks were tried against, what they found and what they missed, and how honest play did beside them.",
   },
   "/privacy": {
     title: "Privacy & trust · Vigil",

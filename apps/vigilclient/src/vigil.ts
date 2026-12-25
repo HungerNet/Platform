@@ -6,10 +6,21 @@ export const REPOSITORY = "HungerNet/Vigil";
 export const REPO_URL = `https://github.com/${REPOSITORY}`;
 export const RELEASES_URL = `${REPO_URL}/releases`;
 
+/** A file of Vigil's repository that the site shows as it is right now. */
+export interface LiveSource {
+  key: string;
+  /** Where the Worker serves it (worker.ts). */
+  path: string;
+  branch: string;
+  file: string;
+}
+
 /** The live data, served by the Worker (worker.ts). */
-export const COMPATIBILITY_PATH = "/data/compatibility.json";
+export const COMPATIBILITY: LiveSource = { key: "compatibility", path: "/data/compatibility.json", branch: "master", file: "compatibility.json" };
+/** On `dev`, where the checks are worked on and tried. */
+export const TRIED_AGAINST: LiveSource = { key: "tried-against", path: "/data/tried-against.md", branch: "dev", file: "docs/TRIED_AGAINST.md" };
 export const RELEASES_PATH = "/data/releases.json";
-/** The commit a copy of compatibility.json is from, and when GitHub last confirmed the copy. */
+/** The commit a copy of such a file is from, and when GitHub last confirmed the copy. */
 export const COMMIT_HEADER = "X-Vigil-Commit";
 export const CHECKED_HEADER = "X-Vigil-Checked";
 

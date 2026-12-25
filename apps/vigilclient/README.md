@@ -1,6 +1,6 @@
 # Vigil site (@hungernet/vigilclient)
 
-Public site for [Vigil](https://github.com/HungerNet/Vigil) at vigilclient.com: home, features, compatibility, privacy & trust, download, install guide, help and changelog. Signing in with a HungerNet account is optional and only on this website; the Vigil app itself has no accounts and never asks for one.
+Public site for [Vigil](https://github.com/HungerNet/Vigil) at vigilclient.com: home, features, compatibility, tried against, privacy & trust, download, install guide, help and changelog. Signing in with a HungerNet account is optional and only on this website; the Vigil app itself has no accounts and never asks for one.
 
 Vigil comes in two editions with the same version number: **Vigil Inject** (`Vigil-<version>.exe`) and **Vigil Mod** (`Vigil-Mod-<version>.jar`). Use exactly these names.
 
@@ -11,6 +11,7 @@ Nothing about releases or compatibility is hardcoded. The site's Worker (`worker
 | Address | What |
 | --- | --- |
 | `/data/compatibility.json` | [`compatibility.json`](https://github.com/HungerNet/Vigil/blob/master/compatibility.json) from the newest commit on Vigil's `master`, looked up at most every 15 seconds. An open page checks every minute |
+| `/data/tried-against.md` | [`docs/TRIED_AGAINST.md`](https://github.com/HungerNet/Vigil/blob/dev/docs/TRIED_AGAINST.md) from the newest commit on Vigil's `dev`, just as live |
 | `/data/releases.json` | The newest 30 releases, at most five minutes old |
 | `/download/inject`, `/download/mod` | On to the newest file on GitHub. With a version (`/download/mod/1.0-dev.45`) to that one |
 
@@ -18,7 +19,9 @@ If the Worker has no answer, the page asks GitHub itself. Downloads also work wi
 
 GitHub allows 60 API requests an hour for each address, and Cloudflare's are shared. The optional secret `GITHUB_TOKEN` raises that to 5000; any token without permissions will do: `pnpm --filter @hungernet/admin exec wrangler secret put GITHUB_TOKEN --config <full path>/apps/vigilclient/wrangler.jsonc`.
 
-The rules of compatibility.json are in Vigil's `docs/COMPATIBILITY.md` and implemented in `src/compatibility/model.ts`. Filters, search and the open combination are in the address, so any view can be linked to, e.g. `/compatibility?minecraft=1.8.9&client=lunar`. The Worker also writes the link previews of the pages that show this data (`src/preview.ts`) and the data itself as HTML (`src/documents.tsx`); the other pages have their words in `src/sitePages.ts` ([docs/seo.md](../../docs/seo.md)).
+The rules of compatibility.json are in Vigil's `docs/COMPATIBILITY.md` and implemented in `src/compatibility/model.ts`. Filters, search and the open combination are in the address, so any view can be linked to, e.g. `/compatibility?minecraft=1.8.9&client=lunar`. `src/tried/model.ts` reads TRIED_AGAINST.md by its headings (`## Minecraft 1.8.9`, `### Reach`) and the names of its columns; a new version, check, module or result needs no change here. If the file can't be read, the last good copy stays.
+
+The Worker also writes the link previews of the pages that show this data (`src/preview.ts`) and the data itself as HTML (`src/documents.tsx`); the other pages have their words in `src/sitePages.ts` ([docs/seo.md](../../docs/seo.md)).
 
 ## Content
 

@@ -26,7 +26,8 @@ function pagePreload(): Plugin {
             continue;
           }
           const page = /\/src\/pages\/(\w+)\.tsx$/.exec(file.facadeModuleId ?? "")?.[1];
-          if (page) files[`/${page.toLowerCase()}`] = [file.fileName, ...file.imports.filter((name) => !app.includes(name))].map((name) => `/${name}`);
+          // TriedAgainst.tsx is /tried-against.
+          if (page) files[`/${page.replace(/\B[A-Z]/g, "-$&").toLowerCase()}`] = [file.fileName, ...file.imports.filter((name) => !app.includes(name))].map((name) => `/${name}`);
         }
         const script = `for(const f of ${JSON.stringify(files)}[location.pathname.replace(/\\/+$/,"")]||[]){const l=document.createElement("link");f.endsWith(".js")?l.rel="modulepreload":(l.rel="preload",l.as="image");l.href=f;document.head.append(l)}`;
         return [{ tag: "script", injectTo: "head", children: script }];

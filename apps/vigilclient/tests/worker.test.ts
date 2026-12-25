@@ -2,16 +2,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CHECKED_HEADER, COMMIT_HEADER } from "../src/vigil";
 import { PAGES } from "../src/sitePages";
 import worker from "../worker";
+import { TRIED } from "./triedAgainst";
 
 const INDEX = `<!doctype html><html><head>
     <meta name="description" content="General." />
     <meta property="og:title" content="Vigil" />
     <title>Vigil</title>
-  </head><body><main><div data-slot="releases"><div></div></div><div data-slot="compatibility"></div></main></body></html>`;
+  </head><body><main><div data-slot="releases"><div></div></div><div data-slot="compatibility"></div><div data-slot="tried-against"></div></main></body></html>`;
 
 const FIRST = "a".repeat(40);
 const SECOND = "b".repeat(40);
-const refs = (commit: string) => `001e# service=git-upload-pack\n0000015b${"c".repeat(40)} HEAD\0multi_ack agent=git\n003f${commit} refs/heads/master\n0040${"d".repeat(40)} refs/heads/master2\n${["1.0-dev.45", "1.0-dev.9", "1.0-dev.46", "nightly"].map((tag) => `0040${"e".repeat(40)} refs/tags/${tag}\n`).join("")}0000`;
+const DEV = "f".repeat(40);
+const refs = (commit: string) => `001e# service=git-upload-pack\n0000015b${"c".repeat(40)} HEAD\0multi_ack agent=git\n003f${commit} refs/heads/master\n003c${DEV} refs/heads/dev\n0040${"d".repeat(40)} refs/heads/master2\n${["1.0-dev.45", "1.0-dev.9", "1.0-dev.46", "nightly"].map((tag) => `0040${"e".repeat(40)} refs/tags/${tag}\n`).join("")}0000`;
 
 const FILE = {
   schema: 1,
@@ -40,12 +42,12 @@ const RELEASES = [
 ];
 
 /** What GitHub answers; `null` is an outage. */
-let github: { commit: string | null; api: unknown; raw: unknown; tokenWorks: boolean; files: string[] };
+let github: { commit: string | null; api: unknown; raw: unknown; tried: unknown; tokenWorks: boolean; files: string[] };
 let asked: string[];
 let waiting: Promise<unknown>[];
 
 beforeEach(() => {
-  github = { commit: FIRST, api: RELEASES, raw: FILE, tokenWorks: true, files: [] };
+  github = { commit: FIRST, api: RELEASES, raw: FILE, tried: TRIED, tokenWorks: true, files: [] };
   asked = [];
   waiting = [];
   const store = new Map<string, Response>();
@@ -58,7 +60,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", (url: string, init: { headers: Record<string, string> }) => {
     asked.push(url);
     expect(init.headers["User-Agent"]).toBeTruthy();
-    const answer = url.includes("info/refs") ? github.commit && refs(github.commit) : url.startsWith("https://api.github.com/") ? github.api : github.raw;
+    const answer = url.includes("info/refs") ? github.commit && refs(github.commit) : url.startsWith("https://api.github.com/") ? github.api : url.endsWith("/docs/TRIED_AGAINST.md") ? github.tried : github.raw;
     if (url.includes("/releases/download/")) return Promise.resolve(new Response(null, { status: github.files.includes(url) ? 302 : 404 }));
     const refused = "Authorization" in init.headers && !github.tokenWorks;
     if (answer === null || refused) return Promise.resolve(new Response("no", { status: refused ? 401 : 503 }));
@@ -136,6 +138,32 @@ describe("compatibility.json", () => {
   it("says so when there is nothing to serve", async () => {
     github = { ...github, commit: null, raw: null };
     expect((await get("/data/compatibility.json")).status).toBe(502);
+  });
+});
+
+describe("TRIED_AGAINST.md", () => {
+  it("comes from dev, and a broken one doesn't replace it", async () => {
+    const response = await get("/data/tried-against.md");
+    expect(asked[1]).toBe(`https://raw.githubusercontent.com/HungerNet/Vigil/${DEV}/docs/TRIED_AGAINST.md`);
+    expect([response.headers.get(COMMIT_HEADER), response.headers.get("Content-Type")]).toEqual([DEV, "text/markdown; charset=utf-8"]);
+    later(3_600_000);
+    github = { ...github, commit: null, tried: "# Half a fi" };
+    expect(await (await get("/data/tried-against.md")).text()).toBe(TRIED);
+  });
+
+  it("is in the page, with the data for the app", async () => {
+    const html = await (await get("/tried-against")).text();
+    expect(html).toContain("<h2>Minecraft 1.8.9</h2>");
+    expect(html).toContain("7 observations and 1 alert in 72 s");
+    expect(html).toContain('[["tried-against","HungerNet/Vigil"],{"file":');
+    expect(html).toContain("<title>Tried against · Vigil</title>");
+  });
+
+  it("leaves the page as it is without GitHub", async () => {
+    github = { ...github, commit: null, tried: null };
+    const response = await get("/tried-against");
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain('data-slot="tried-against"');
   });
 });
 

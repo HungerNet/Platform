@@ -52,11 +52,33 @@ const compatibility = (extra: object[] = []) => ({
   ],
 });
 
+const TRIED = `Measured on 2026-12-25 with the checks of 1.2 and their delivered settings.
+
+* **Alert**: enough for an alert.
+
+## Minecraft 1.8.9
+
+### Reach
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| BackTrack | Far back | Alert | 3 | 1 | 36 |  |
+
+## Minecraft 1.21.11
+
+### Nuker
+
+| Tried against | How it was set | Result | Observations | Alerts | Seconds | Note |
+|---|---|---|---:|---:|---:|---|
+| BedBreaker | Beds through their cover | Not tried yet | | | | |
+`;
+
 /** Vigil's data as the site's Worker sends it. The Worker itself is tested in apps/vigilclient/tests. */
 async function serve(page: Page, list: object | null = compatibility(), releases: object | null = RELEASES) {
   await page.route("**/data/compatibility.json", (route) =>
     list ? route.fulfill({ json: list, headers: { "X-Vigil-Commit": "abcdef0123", "X-Vigil-Checked": new Date().toISOString() } }) : route.fulfill({ status: 502 }),
   );
+  await page.route("**/data/tried-against.md", (route) => route.fulfill({ body: TRIED, contentType: "text/markdown", headers: { "X-Vigil-Commit": "abcdef0123", "X-Vigil-Checked": new Date().toISOString() } }));
   await page.route("**/data/releases.json", (route) => (releases ? route.fulfill({ json: releases }) : route.fulfill({ status: 502 })));
   // Nothing here may depend on GitHub, or on the API that other tests use.
   await page.route(/^https:\/\/(api\.github|raw\.githubusercontent)\.com\//, (route) => route.abort());
@@ -154,6 +176,18 @@ test("a change to compatibility.json shows up by itself", async ({ page }) => {
   await serve(page, compatibility([{ minecraft: "1.8.9", client: "vanilla", loader: "none", edition: "inject", support: "supported", testing: { windows: verified } }]));
   await page.clock.runFor(61_000);
   await expect(page.getByRole("status").filter({ hasText: "of 15 combinations" })).toBeVisible();
+});
+
+test("see what the checks were tried against", async ({ page }) => {
+  await serve(page);
+  await page.goto(SITE);
+  await page.getByRole("banner").getByRole("link", { name: "Tried against" }).click();
+  await expect(page.getByRole("link", { name: "TRIED_AGAINST.md" })).toHaveAttribute("href", /\/blob\/abcdef0123\/docs\/TRIED_AGAINST\.md$/);
+  await expect(page.getByRole("row", { name: /BackTrack/ })).toContainText("3 observations and 1 alert in 36 s");
+  await page.getByRole("tab", { name: "Minecraft 1.21.11" }).click();
+  await expect(page.getByRole("row", { name: /BedBreaker/ })).toContainText("Not tried yet");
+  await page.reload();
+  await expect(page.getByRole("row", { name: /BedBreaker/ })).toBeVisible();
 });
 
 test("a link to an answer opens it", async ({ page }) => {

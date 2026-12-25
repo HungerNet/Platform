@@ -16,13 +16,13 @@ const PILLARS = [
   },
   {
     icon: <Gauge />,
-    title: "Eleven checks, one framework",
-    text: "KillAura, Reach, AutoClicker, Velocity, AutoBlock, Speed, BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat) and LegitScaff, each with a confidence model and an evidence gate.",
+    title: "Twenty checks, one framework",
+    text: "Fourteen for every version, from KillAura, Reach and Velocity to FakeLag and Scaffold, and six more from Minecraft 1.21.11 on. Each has a confidence model and an evidence gate.",
   },
   {
     icon: <ShieldCheck />,
     title: "Private by design",
-    text: "No analytics, telemetry, usage tracking or automatic reports. The network is only used by the denickers and the look for a new version, and only if you agree to them.",
+    text: "No analytics, telemetry, usage tracking or automatic reports. Vigil asks the internet for four things only. Each is listed under Privacy, and each can be switched off.",
   },
   {
     icon: <Keyboard />,

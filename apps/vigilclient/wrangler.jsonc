@@ -19,7 +19,7 @@
     // and writes that data into the pages that show it.
     "run_worker_first": [
       "/api/v1", "/api/v1/*", "/_app", "/data/*",
-      "/download", "/download/*", "/compatibility", "/install", "/changelog"
+      "/download", "/download/*", "/compatibility", "/tried-against", "/install", "/changelog"
     ],
     // Everything that isn't a file goes to the Worker, which knows what is a page and what is a 404.
     "not_found_handling": "none"
