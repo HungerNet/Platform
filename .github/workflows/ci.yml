@@ -20,9 +20,9 @@ jobs:
     name: Frontend checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -41,9 +41,10 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
+          version: "0.11.32"
           python-version: "3.12"
       - run: uv sync --locked --all-groups
       - run: uv run ruff check .
@@ -59,7 +60,7 @@ jobs:
         working-directory: backend
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
         env:
           POSTGRES_USER: hungernet
           POSTGRES_PASSWORD: ci-only
@@ -72,9 +73,10 @@ jobs:
       DATABASE_URL: postgresql+asyncpg://hungernet:ci-only@localhost:5432/hungernet
       TEST_DATABASE_URL: postgresql+asyncpg://hungernet:ci-only@localhost:5432/hungernet
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
+          version: "0.11.32"
           python-version: "3.12"
       - run: uv sync --locked --all-groups
       - run: uv run alembic upgrade head
@@ -87,7 +89,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
         env:
           POSTGRES_USER: hungernet
           POSTGRES_PASSWORD: ci-only
@@ -99,22 +101,39 @@ jobs:
     env:
       E2E_DATABASE_URL: postgresql+asyncpg://hungernet:ci-only@localhost:5432/hungernet
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
         with:
+          version: "0.11.32"
           python-version: "3.12"
       - run: pnpm install --frozen-lockfile
       - run: uv sync --project backend --locked --all-groups
       - run: pnpm --filter @hungernet/e2e exec playwright install --with-deps chromium
       - run: pnpm e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: failure()
         with:
           name: playwright-report
           path: e2e/playwright-report
           retention-days: 7
+
+  # Production servers follow the branch `production` (docs/deployment/calagopus.md), so what
+  # didn't pass everything above never reaches them.
+  release:
+    name: Release to production
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: [frontend, backend, postgres, e2e]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      # Never forced: the branch only ever moves on to a newer commit.
+      - run: git push origin "$GITHUB_SHA:refs/heads/production"

@@ -1,9 +1,14 @@
 x-api-environment: &api-environment
   DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the VPS environment file}
   JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in the VPS environment file}
+  JWT_SECRET_PREVIOUS: ${JWT_SECRET_PREVIOUS:-}
+  ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
+  ENCRYPTION_KEY_PREVIOUS: ${ENCRYPTION_KEY_PREVIOUS:-}
   JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
   ACCESS_TOKEN_EXPIRY_MINUTES: ${ACCESS_TOKEN_EXPIRY_MINUTES:-15}
   SESSION_EXPIRY_DAYS: ${SESSION_EXPIRY_DAYS:-90}
+  SESSION_IDLE_DAYS: ${SESSION_IDLE_DAYS:-30}
+  PRIVILEGED_SESSION_DAYS: ${PRIVILEGED_SESSION_DAYS:-7}
   SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-hungernet_session}
   CSRF_COOKIE_NAME: ${CSRF_COOKIE_NAME:-hungernet_csrf}
   REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
@@ -12,6 +17,7 @@ x-api-environment: &api-environment
   RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
   AVATAR_STORAGE_DIR: ${AVATAR_STORAGE_DIR:-/srv/app/media}
   AVATAR_PUBLIC_BASE_URL: ${AVATAR_PUBLIC_BASE_URL:-https://api.hungernet.dev}
+  MEDIA_QUOTA_MB: ${MEDIA_QUOTA_MB:-500}
   SUDO_WINDOW_MINUTES: ${SUDO_WINDOW_MINUTES:-5}
   SUPERUSER_USERNAME: ${SUPERUSER_USERNAME:-hungernet}
   SUPERUSER_DISPLAYNAME: ${SUPERUSER_DISPLAYNAME:-HungerNet}
@@ -39,7 +45,7 @@ services:
     ports:
       # This machine only (psql, backups); the API uses the private network.
       - "127.0.0.1:5432:5432"
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-hungernet}
@@ -57,7 +63,7 @@ services:
       - backend
 
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     restart: unless-stopped
     command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
     healthcheck:
@@ -112,7 +118,7 @@ services:
       - backend
 
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
     ports:
       - "8090:80"

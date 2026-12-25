@@ -4,7 +4,7 @@
         "version": "PTDL_v2",
         "update_url": null
     },
-    "exported_at": "2026-12-21T00:00:00+00:00",
+    "exported_at": "2026-12-25T00:00:00+00:00",
     "name": "HungerNet Backend",
     "author": "support@hungernet.dev",
     "description": "FastAPI backend (API) for the HungerNet platform. Installs from Git with uv, applies database migrations and bootstraps the superuser on every start, and optionally auto-updates from the configured branch. Requires PostgreSQL and (unless rate limiting is disabled) Redis. Frontends are deployed separately on Cloudflare.",
@@ -14,7 +14,7 @@
         "Python 3.13": "ghcr.io/ptero-eggs/yolks:python_3.13"
     },
     "file_denylist": [],
-    "startup": "cd /home/container && export PATH=\"/home/container/.local/bin:$PATH\" && if [[ -d /home/container/.git ]]; then APP_DIR=/home/container; elif [[ -d /home/container/platform/.git ]]; then APP_DIR=/home/container/platform; elif [[ -d /home/container/hungernet/.git ]]; then APP_DIR=/home/container/hungernet; else APP_DIR=$(find /home/container -mindepth 2 -maxdepth 2 -type d -name .git -printf '%h\\n' 2>/dev/null | head -n 1); if [[ -z \"$APP_DIR\" ]]; then echo \"[start] No repository checkout found; reinstall the server\" >&2; exit 1; fi; fi && cd \"$APP_DIR\" && if [[ \"${AUTO_UPDATE:-0}\" == \"1\" ]] && [[ -d .git ]]; then git pull --ff-only origin \"${GIT_BRANCH:-master}\" || echo \"[start] git pull failed - starting the current checkout\" >&2; fi && cd backend && uv sync --frozen --no-dev --python \"$(command -v python3)\" && echo \"[start] Applying database migrations\" && uv run --no-sync alembic upgrade head && if [[ \"${SUPERUSER_ROTATE_ON_START:-0}\" == \"1\" ]]; then uv run --no-sync python -m app.cli setup-superuser; fi && exec uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port \"${SERVER_PORT}\" --no-proxy-headers",
+    "startup": "cd /home/container && export PATH=\"/home/container/.local/bin:$PATH\" && if [[ -d /home/container/.git ]]; then APP_DIR=/home/container; elif [[ -d /home/container/platform/.git ]]; then APP_DIR=/home/container/platform; elif [[ -d /home/container/hungernet/.git ]]; then APP_DIR=/home/container/hungernet; else APP_DIR=$(find /home/container -mindepth 2 -maxdepth 2 -type d -name .git -printf '%h\\n' 2>/dev/null | head -n 1); if [[ -z \"$APP_DIR\" ]]; then echo \"[start] No repository checkout found; reinstall the server\" >&2; exit 1; fi; fi && cd \"$APP_DIR\" && if [[ \"${AUTO_UPDATE:-0}\" == \"1\" ]] && [[ -d .git ]]; then git pull --ff-only origin \"${GIT_BRANCH:-production}\" || echo \"[start] git pull failed - starting the current checkout\" >&2; fi && cd backend && uv sync --frozen --no-dev --python \"$(command -v python3)\" && echo \"[start] Applying database migrations\" && uv run --no-sync alembic upgrade head && if [[ \"${SUPERUSER_ROTATE_ON_START:-0}\" == \"1\" ]]; then uv run --no-sync python -m app.cli setup-superuser; fi && exec uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port \"${SERVER_PORT}\" --no-proxy-headers",
     "config": {
         "files": "{}",
         "startup": "{\r\n    \"done\": \"Application startup complete\"\r\n}",
@@ -25,7 +25,7 @@
         "installation": {
             "container": "ghcr.io/ptero-eggs/installers:debian",
             "entrypoint": "bash",
-            "script": "#!/bin/bash\n# HungerNet Backend installer. Server files: /mnt/server (= /home/container at runtime).\nset -euo pipefail\n\napt-get update -qq\napt-get install -y -qq git curl ca-certificates >/dev/null\n\nmkdir -p /mnt/server\ncd /mnt/server\n# The panel later chowns files to the runtime user; let git operate regardless of owner.\ngit config --global --add safe.directory /mnt/server\n\nREPO=\"${GIT_ADDRESS:-https://github.com/HungerNet/Platform.git}\"\n[[ \"${REPO}\" == *.git ]] || REPO=\"${REPO}.git\"\nif [ -n \"${GIT_USERNAME:-}\" ] && [ -n \"${GIT_ACCESS_TOKEN:-}\" ]; then\n  REPO=\"https://${GIT_USERNAME}:${GIT_ACCESS_TOKEN}@$(echo \"${REPO}\" | cut -d/ -f3-)\"\nfi\nBRANCH=\"${GIT_BRANCH:-master}\"\n\nif [ -d /mnt/server/.git ]; then\n  APP_DIR=/mnt/server\nelif [ -d /mnt/server/platform/.git ]; then\n  APP_DIR=/mnt/server/platform\nelif [ -d /mnt/server/hungernet/.git ]; then\n  APP_DIR=/mnt/server/hungernet\nelif [ -z \"$(ls -A /mnt/server)\" ]; then\n  APP_DIR=/mnt/server\nelse\n  APP_DIR=$(find /mnt/server -mindepth 2 -maxdepth 2 -type d -name .git -printf '%h\\n' 2>/dev/null | head -n 1)\nfi\nif [ -z \"${APP_DIR:-}\" ]; then\n  APP_DIR=/mnt/server/platform\nfi\nmkdir -p \"$APP_DIR\"\ncd \"$APP_DIR\"\ngit config --global --add safe.directory \"$APP_DIR\"\n\nif [ -d .git ]; then\n  echo \"[install] Existing checkout found - updating ${BRANCH}\"\n  git remote set-url origin \"${REPO}\"\n  git fetch --depth 1 origin \"${BRANCH}\"\n  git checkout -B \"${BRANCH}\" FETCH_HEAD\n  git reset --hard FETCH_HEAD\nelif [ -z \"$(ls -A \"$APP_DIR\")\" ]; then\n  echo \"[install] Cloning ${BRANCH} into ${APP_DIR}\"\n  git clone --depth 1 --branch \"${BRANCH}\" \"${REPO}\" .\nelse\n  echo \"[install] ${APP_DIR} is not empty and is not a git checkout; refusing to overwrite it.\" >&2\n  exit 10\nfi\n# Never keep credentials in the stored remote URL.\ngit remote set-url origin \"${GIT_ADDRESS:-https://github.com/HungerNet/Platform.git}\"\n# Runtime files live next to the checkout; keep them out of git so updates stay fast-forward.\nprintf '%s\\n' .local/ .cache/ .venv/ .config/ .gitconfig .hungernet/ data/ >> .git/info/exclude\n\n# uv is a static binary, so the copy installed here also runs inside the runtime image.\nexport HOME=/mnt/server\ncurl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/mnt/server/.local/bin INSTALLER_NO_MODIFY_PATH=1 sh\n\nmkdir -p /mnt/server/.hungernet /mnt/server/data/media /mnt/server/data/backups\ncat > /mnt/server/.hungernet/start.sh <<'START'\n#!/bin/bash\n# Generated by the HungerNet egg installer. Reinstall the server to regenerate.\nset -euo pipefail\ncd /home/container\ngit config --global --add safe.directory /home/container 2>/dev/null || true\nexport PATH=\"/home/container/.local/bin:${PATH}\"\nexport UV_CACHE_DIR=/home/container/.cache/uv\nexport UV_PYTHON_DOWNLOADS=never\nexport UV_PROJECT_ENVIRONMENT=/home/container/.venv\n\nif [ -d /home/container/.git ]; then\n  APP_DIR=/home/container\nelif [ -d /home/container/platform/.git ]; then\n  APP_DIR=/home/container/platform\nelse\n  echo \"[start] No repository checkout found; reinstall the server\" >&2\n  exit 1\nfi\ncd \"$APP_DIR\"\nif [ \"${AUTO_UPDATE:-0}\" = \"1\" ] && [ -d .git ]; then\n  echo \"[start] Auto-update: pulling ${GIT_BRANCH:-master}\"\n  if ! git pull --ff-only origin \"${GIT_BRANCH:-master}\"; then\n    echo \"[start] git pull failed - starting the current checkout\" >&2\n  fi\nfi\n\ncd backend\necho \"[start] Syncing Python dependencies with uv\"\nuv sync --frozen --no-dev --python \"$(command -v python3)\"\n\necho \"[start] Applying database migrations\"\nuv run --no-sync alembic upgrade head\n\nif [ \"${SUPERUSER_ROTATE_ON_START:-0}\" = \"1\" ]; then\n  echo \"[start] Rotating superuser password and authenticator seed (set 'Rotate superuser on start' back to 0 afterwards)\"\n  uv run --no-sync python -m app.cli setup-superuser\nfi\n\necho \"[start] Starting API on port ${SERVER_PORT}\"\nexec uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port \"${SERVER_PORT}\" --no-proxy-headers\nSTART\nchmod +x /mnt/server/.hungernet/start.sh\n\necho \"[install] Complete. Configure DATABASE_URL, REDIS_URL, JWT_SECRET and SUPERUSER_PASSWORD, then start the server.\"\n"
+            "script": "#!/bin/bash\n# HungerNet Backend installer. Server files: /mnt/server (= /home/container at runtime).\nset -euo pipefail\n\napt-get update -qq\napt-get install -y -qq git curl ca-certificates >/dev/null\n\nmkdir -p /mnt/server\ncd /mnt/server\n# The panel later chowns files to the runtime user; let git operate regardless of owner.\ngit config --global --add safe.directory /mnt/server\n\nREPO=\"${GIT_ADDRESS:-https://github.com/HungerNet/Platform.git}\"\n[[ \"${REPO}\" == *.git ]] || REPO=\"${REPO}.git\"\nif [ -n \"${GIT_USERNAME:-}\" ] && [ -n \"${GIT_ACCESS_TOKEN:-}\" ]; then\n  REPO=\"https://${GIT_USERNAME}:${GIT_ACCESS_TOKEN}@$(echo \"${REPO}\" | cut -d/ -f3-)\"\nfi\nBRANCH=\"${GIT_BRANCH:-production}\"\n\nif [ -d /mnt/server/.git ]; then\n  APP_DIR=/mnt/server\nelif [ -d /mnt/server/platform/.git ]; then\n  APP_DIR=/mnt/server/platform\nelif [ -d /mnt/server/hungernet/.git ]; then\n  APP_DIR=/mnt/server/hungernet\nelif [ -z \"$(ls -A /mnt/server)\" ]; then\n  APP_DIR=/mnt/server\nelse\n  APP_DIR=$(find /mnt/server -mindepth 2 -maxdepth 2 -type d -name .git -printf '%h\\n' 2>/dev/null | head -n 1)\nfi\nif [ -z \"${APP_DIR:-}\" ]; then\n  APP_DIR=/mnt/server/platform\nfi\nmkdir -p \"$APP_DIR\"\ncd \"$APP_DIR\"\ngit config --global --add safe.directory \"$APP_DIR\"\n\nif [ -d .git ]; then\n  echo \"[install] Existing checkout found - updating ${BRANCH}\"\n  git remote set-url origin \"${REPO}\"\n  git fetch --depth 1 origin \"${BRANCH}\"\n  git checkout -B \"${BRANCH}\" FETCH_HEAD\n  git reset --hard FETCH_HEAD\nelif [ -z \"$(ls -A \"$APP_DIR\")\" ]; then\n  echo \"[install] Cloning ${BRANCH} into ${APP_DIR}\"\n  git clone --depth 1 --branch \"${BRANCH}\" \"${REPO}\" .\nelse\n  echo \"[install] ${APP_DIR} is not empty and is not a git checkout; refusing to overwrite it.\" >&2\n  exit 10\nfi\n# Never keep credentials in the stored remote URL.\ngit remote set-url origin \"${GIT_ADDRESS:-https://github.com/HungerNet/Platform.git}\"\n# Runtime files live next to the checkout; keep them out of git so updates stay fast-forward.\nprintf '%s\\n' .local/ .cache/ .venv/ .config/ .gitconfig .hungernet/ data/ >> .git/info/exclude\n\n# uv is a static binary, so the copy installed here also runs inside the runtime image.\nexport HOME=/mnt/server\n# The version CI uses, and exactly the file we looked at.\nUV_INSTALLER=$(mktemp)\ncurl -LsSf -o \"$UV_INSTALLER\" https://github.com/astral-sh/uv/releases/download/0.11.32/uv-installer.sh\necho \"43aff33a967fe40e8c17949d8c85c65bc43f3b5c94742393c957f56ab5ba80f4  $UV_INSTALLER\" | sha256sum --check --quiet\nUV_INSTALL_DIR=/mnt/server/.local/bin INSTALLER_NO_MODIFY_PATH=1 sh \"$UV_INSTALLER\"\nrm -f \"$UV_INSTALLER\"\n\nmkdir -p /mnt/server/.hungernet /mnt/server/data/media /mnt/server/data/backups\ncat > /mnt/server/.hungernet/start.sh <<'START'\n#!/bin/bash\n# Generated by the HungerNet egg installer. Reinstall the server to regenerate.\nset -euo pipefail\ncd /home/container\ngit config --global --add safe.directory /home/container 2>/dev/null || true\nexport PATH=\"/home/container/.local/bin:${PATH}\"\nexport UV_CACHE_DIR=/home/container/.cache/uv\nexport UV_PYTHON_DOWNLOADS=never\nexport UV_PROJECT_ENVIRONMENT=/home/container/.venv\n\nif [ -d /home/container/.git ]; then\n  APP_DIR=/home/container\nelif [ -d /home/container/platform/.git ]; then\n  APP_DIR=/home/container/platform\nelse\n  echo \"[start] No repository checkout found; reinstall the server\" >&2\n  exit 1\nfi\ncd \"$APP_DIR\"\nif [ \"${AUTO_UPDATE:-0}\" = \"1\" ] && [ -d .git ]; then\n  echo \"[start] Auto-update: pulling ${GIT_BRANCH:-production}\"\n  if ! git pull --ff-only origin \"${GIT_BRANCH:-production}\"; then\n    echo \"[start] git pull failed - starting the current checkout\" >&2\n  fi\nfi\n\ncd backend\necho \"[start] Syncing Python dependencies with uv\"\nuv sync --frozen --no-dev --python \"$(command -v python3)\"\n\necho \"[start] Applying database migrations\"\nuv run --no-sync alembic upgrade head\n\nif [ \"${SUPERUSER_ROTATE_ON_START:-0}\" = \"1\" ]; then\n  echo \"[start] Rotating superuser password and authenticator seed (set 'Rotate superuser on start' back to 0 afterwards)\"\n  uv run --no-sync python -m app.cli setup-superuser\nfi\n\necho \"[start] Starting API on port ${SERVER_PORT}\"\nexec uv run --no-sync uvicorn app.main:app --host 0.0.0.0 --port \"${SERVER_PORT}\" --no-proxy-headers\nSTART\nchmod +x /mnt/server/.hungernet/start.sh\n\necho \"[install] Complete. Configure DATABASE_URL, REDIS_URL, JWT_SECRET and SUPERUSER_PASSWORD, then start the server.\"\n"
         }
     },
     "variables": [
@@ -41,9 +41,9 @@
         },
         {
             "name": "Git Branch",
-            "description": "Branch to install and (with auto-update) follow.",
+            "description": "Branch to install and (with auto-update) follow. production = the newest version that passed every check.",
             "env_variable": "GIT_BRANCH",
-            "default_value": "master",
+            "default_value": "production",
             "user_viewable": true,
             "user_editable": true,
             "rules": "required|string|max:120",
@@ -111,12 +111,42 @@
         },
         {
             "name": "JWT Secret",
-            "description": "At least 32 random characters. Also encrypts stored SSO secrets and authenticator seeds - keep it stable.",
+            "description": "At least 32 random characters. Signs sessions, and encrypts stored secrets unless Encryption Key is set. How to replace it: docs/security.md.",
             "env_variable": "JWT_SECRET",
             "default_value": "",
             "user_viewable": false,
             "user_editable": true,
             "rules": "required|string|min:32",
+            "field_type": "text"
+        },
+        {
+            "name": "JWT Secret, Previous",
+            "description": "Only while replacing JWT Secret: the former one, so what was stored with it can still be read.",
+            "env_variable": "JWT_SECRET_PREVIOUS",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": true,
+            "rules": "nullable|string|min:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Encryption Key",
+            "description": "Optional, 32+ random characters. Encrypts authenticator seeds and provider and email credentials instead of JWT Secret.",
+            "env_variable": "ENCRYPTION_KEY",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": true,
+            "rules": "nullable|string|min:32",
+            "field_type": "text"
+        },
+        {
+            "name": "Encryption Key, Previous",
+            "description": "Only while replacing Encryption Key: the former one.",
+            "env_variable": "ENCRYPTION_KEY_PREVIOUS",
+            "default_value": "",
+            "user_viewable": false,
+            "user_editable": true,
+            "rules": "nullable|string|min:32",
             "field_type": "text"
         },
         {
@@ -180,10 +210,40 @@
             "field_type": "text"
         },
         {
+            "name": "Media Quota (MB)",
+            "description": "How much space the pictures of one account and its projects may take up.",
+            "env_variable": "MEDIA_QUOTA_MB",
+            "default_value": "500",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|min:10",
+            "field_type": "text"
+        },
+        {
             "name": "Session Expiry Days",
-            "description": "Lifetime of HungerNet sign-in sessions.",
+            "description": "Longest lifetime of a sign-in.",
             "env_variable": "SESSION_EXPIRY_DAYS",
             "default_value": "90",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:1,365",
+            "field_type": "text"
+        },
+        {
+            "name": "Session Idle Days",
+            "description": "A sign-in that nobody used for this long ends.",
+            "env_variable": "SESSION_IDLE_DAYS",
+            "default_value": "30",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:1,365",
+            "field_type": "text"
+        },
+        {
+            "name": "Admin Session Days",
+            "description": "Longest lifetime of a sign-in for administrators and other roles that need two-factor.",
+            "env_variable": "PRIVILEGED_SESSION_DAYS",
+            "default_value": "7",
             "user_viewable": true,
             "user_editable": true,
             "rules": "required|integer|between:1,365",
@@ -301,7 +361,7 @@
         },
         {
             "name": "Backup Encryption Key",
-            "description": "32+ random characters. Keep a copy somewhere else: without it a backup can't be read.",
+            "description": "32+ random characters. Keep a copy somewhere else: without it a backup can't be read. Needed to upload backups; without it, those on this server are encrypted with JWT Secret.",
             "env_variable": "BACKUP_ENCRYPTION_KEY",
             "default_value": "",
             "user_viewable": false,
