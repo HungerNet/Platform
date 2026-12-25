@@ -17,6 +17,7 @@ import httpx
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.db.models import Project
 
 logger = logging.getLogger("hungernet.api")
@@ -34,12 +35,23 @@ _MODRINTH = re.compile(
 
 def github_repo(url: str | None) -> str | None:
     match = _GITHUB.match(url or "")
-    return f"{match.group(1)}/{match.group(2)}" if match else None
+    # "." and ".." would lead to another part of GitHub's API.
+    if match is None or {match.group(1), match.group(2)} & {".", ".."}:
+        return None
+    return f"{match.group(1)}/{match.group(2)}"
+
+
+def github_headers() -> dict[str, str]:
+    """With ``GITHUB_TOKEN``, 5,000 instead of 60 requests an hour."""
+    headers = {"Accept": "application/vnd.github+json"}
+    if settings.github_token is not None:
+        headers["Authorization"] = f"Bearer {settings.github_token.get_secret_value()}"
+    return headers
 
 
 def modrinth_slug(url: str | None) -> str | None:
     match = _MODRINTH.match(url or "")
-    return match.group(1) if match else None
+    return match.group(1) if match and match.group(1) not in (".", "..") else None
 
 
 def source_key(project: Project) -> dict[str, str | None]:
@@ -50,7 +62,8 @@ def source_key(project: Project) -> dict[str, str | None]:
 
 
 async def fetch_github(client: httpx.AsyncClient, repo: str) -> dict[str, Any]:
-    response = await client.get(f"https://api.github.com/repos/{repo}")
+    headers = github_headers()
+    response = await client.get(f"https://api.github.com/repos/{repo}", headers=headers)
     response.raise_for_status()
     data = response.json()
     stats: dict[str, Any] = {
@@ -58,7 +71,9 @@ async def fetch_github(client: httpx.AsyncClient, repo: str) -> dict[str, Any]:
         "stars": data.get("stargazers_count"),
         "forks": data.get("forks_count"),
     }
-    release = await client.get(f"https://api.github.com/repos/{repo}/releases/latest")
+    release = await client.get(
+        f"https://api.github.com/repos/{repo}/releases/latest", headers=headers
+    )
     if release.status_code == 200:
         latest = release.json()
         stats["latest_version"] = latest.get("tag_name")

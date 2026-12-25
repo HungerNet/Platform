@@ -15,7 +15,7 @@ import json
 import shutil
 import tarfile
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
@@ -28,7 +28,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from app.core.config import settings
 from app.db.base import Base
-from app.services.backup.crypto import decrypt_file, encrypt_file, is_encrypted
+from app.services.backup.crypto import (
+    BackupDecryptionError,
+    decrypt_file,
+    encrypt_file,
+    is_encrypted,
+)
 
 FORMAT = 1
 BATCH = 500
@@ -142,17 +147,25 @@ async def create_archive(engine: AsyncEngine, target: Path, *, key: str | None) 
 # Reading -------------------------------------------------------------------------------------
 
 
+def _decrypt(path: Path, plain: Path, keys: Sequence[str]) -> None:
+    for index, key in enumerate(keys, start=1):
+        try:
+            return decrypt_file(path, plain, key)
+        except BackupDecryptionError:
+            if index == len(keys):
+                raise
+    raise BackupError("This backup is encrypted: set BACKUP_ENCRYPTION_KEY")
+
+
 @contextmanager
-def opened(path: Path, key: str | None) -> Iterator[Path]:
+def opened(path: Path, keys: Sequence[str]) -> Iterator[Path]:
     """The archive unpacked into a temporary folder (decrypted first when it needs to be)."""
     with tempfile.TemporaryDirectory(prefix="hungernet-restore-") as name:
         folder = Path(name)
         plain = path
         if is_encrypted(path):
-            if not key:
-                raise BackupError("This backup is encrypted: set BACKUP_ENCRYPTION_KEY")
             plain = folder / "archive.tar.gz"
-            decrypt_file(path, plain, key)
+            _decrypt(path, plain, keys)
         content = folder / "content"
         content.mkdir()
         try:

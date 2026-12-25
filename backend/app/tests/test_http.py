@@ -7,6 +7,7 @@ import fnmatch
 import httpx
 import pytest
 from sqlalchemy import select
+from starlette.datastructures import State
 
 from app import main
 from app.core.config import settings
@@ -192,7 +193,7 @@ async def test_rate_limits_count_the_visitor_and_can_not_be_dodged(client, monke
 async def test_an_admin_can_send_someone_a_reset_link(client, db) -> None:
     mailbox = await set_up_email(db)
     member = await make_user(db, "member")
-    await sign_in(client, db, await make_user(db, "root", "*"), sudo=True)
+    await sign_in(client, db, await make_user(db, "root", "*"), sudo=True, app="admin")
     url = f"{API}/admin/users/{member.id}/password-reset"
     assert (await client.post(url)).status_code in (200, 202, 204)
     [message] = await mailbox.deliver(db)
@@ -245,3 +246,34 @@ async def test_notification_preferences(client, db) -> None:
     assert (await client.get(url)).json()["email"]["offers"] is False
     split = (await client.put(url, json={"email": {"offers": True}})).json()["email"]
     assert split["offers"] is True and split["teams"] is False
+
+
+@pytest.mark.asyncio
+async def test_everything_else_has_a_limit_too(client, db, monkeypatch) -> None:
+    await sign_in(client, db, await make_user(db, "alex"), app="hungernet")
+    redis = FakeRedis()
+    monkeypatch.setattr(settings, "rate_limit_enabled", True)
+    monkeypatch.setattr(settings, "rate_limit_read_requests", 2)
+    monkeypatch.setattr(settings, "rate_limit_write_requests", 1)
+    monkeypatch.setattr(main.app, "state", State({"redis": redis}))
+    reads = [(await client.get(f"{API}/projects")).status_code for _ in range(3)]
+    assert reads == [200, 200, 429]
+    writes = [(await client.post(f"{API}/teams", json={})).status_code for _ in range(2)]
+    assert writes == [422, 429]
+    assert (await client.get(f"{API}/health/live")).status_code == 200
+    # Reading goes on without Redis; what the limit protects does not.
+    main.app.state.redis = None
+    assert (await client.get(f"{API}/projects")).status_code == 200
+    assert (await client.post(f"{API}/teams", json={})).status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_request_ids_are_names_and_the_schema_stays_inside(client) -> None:
+    async def answered(name: str) -> str:
+        response = await client.get(f"{API}/health/live", headers={"X-Request-ID": name})
+        return response.headers["x-request-id"]
+
+    assert await answered("abc-123") == "abc-123"
+    for name in ("x" * 65, 'a" injected="1', "a b"):
+        assert await answered(name) != name
+    assert (await client.get("/openapi.json")).status_code == 404

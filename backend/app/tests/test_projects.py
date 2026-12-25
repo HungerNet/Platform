@@ -24,7 +24,6 @@ from app.api.v1.endpoints.projects import (
     get_project,
     get_public_collection,
     invite_project_member,
-    list_projects,
     my_projects,
     remove_project_member,
     update_project,
@@ -43,7 +42,7 @@ from app.schemas.project import (
 )
 from app.services.permission_service import PermissionService
 from app.services.project_service import Viewer
-from app.tests.helpers import accept_invitations
+from app.tests.helpers import accept_invitations, listed
 
 
 async def _people(db: AsyncSession) -> tuple[Viewer, Viewer, Viewer, Viewer]:
@@ -102,7 +101,7 @@ async def test_owner_lifecycle_publish_and_directory_filters(db) -> None:
     assert draft.creator == "Trusted"  # attribution falls back to the owner
 
     # Drafts are invisible to the public.
-    assert await list_projects(db=db) == []
+    assert await listed(db) == []
     with pytest.raises(HTTPException):
         await get_project("hungerlib", None, db)
 
@@ -111,20 +110,20 @@ async def test_owner_lifecycle_publish_and_directory_filters(db) -> None:
     )
     assert published.state == "published" and published.published_at is not None
     # Published but personal: on the profile, not in the directory.
-    assert await list_projects(db=db) == []
-    assert [p.slug for p in await list_projects(owner="trusted", db=db)] == ["hungerlib"]
+    assert await listed(db) == []
+    assert [p.slug for p in await listed(db, owner="trusted")] == ["hungerlib"]
     official = await change_project_listing(
         draft.id, ProjectListingRequest(listing="official"), trusted, db
     )
     assert official.listing == "official"
-    listing = await list_projects(db=db)
+    listing = await listed(db)
     assert [item.slug for item in listing] == ["hungerlib"]
     assert listing[0].links == {"github": "https://github.com/x/hungerlib"}
-    assert [p.slug for p in await list_projects(category="library", db=db)] == ["hungerlib"]
-    assert await list_projects(category="mod", db=db) == []
-    assert [p.slug for p in await list_projects(tag="python", db=db)] == ["hungerlib"]
-    assert [p.slug for p in await list_projects(q="hunger", db=db)] == ["hungerlib"]
-    assert [p.slug for p in await list_projects(owner="trusted", db=db)] == ["hungerlib"]
+    assert [p.slug for p in await listed(db, category="library")] == ["hungerlib"]
+    assert await listed(db, category="mod") == []
+    assert [p.slug for p in await listed(db, tag="python")] == ["hungerlib"]
+    assert [p.slug for p in await listed(db, q="hunger")] == ["hungerlib"]
+    assert [p.slug for p in await listed(db, owner="trusted")] == ["hungerlib"]
 
     meta = await directory_meta(db)
     assert meta.total == 1
@@ -137,7 +136,7 @@ async def test_owner_lifecycle_publish_and_directory_filters(db) -> None:
     # Unlisted: reachable by slug, absent from the directory.
     await change_project_state(second.id, ProjectStateRequest(state="unlisted"), trusted, db)
     assert (await get_project("hungerlib-2", None, db)).state == "unlisted"
-    assert [p.slug for p in await list_projects(db=db)] == ["hungerlib"]
+    assert [p.slug for p in await listed(db)] == ["hungerlib"]
 
     updated = await update_project(
         draft.id, _write("HungerLib", tagline="Minecraft server tooling"), trusted, db
@@ -159,15 +158,15 @@ async def test_any_member_publishes_to_their_profile(db) -> None:
     # Unlisted and published need no permission for personal projects.
     await change_project_state(draft.id, ProjectStateRequest(state="unlisted"), member, db)
     assert (await get_project("side-quest", None, db)).listing == "personal"
-    assert await list_projects(owner="member", db=db) == []
+    assert await listed(db, owner="member") == []
 
     published = await change_project_state(
         draft.id, ProjectStateRequest(state="published"), member, db
     )
     assert published.state == "published"
-    assert [p.slug for p in await list_projects(owner="member", db=db)] == ["side-quest"]
-    assert await list_projects(db=db) == []
-    assert await list_projects(q="side", db=db) == []
+    assert [p.slug for p in await listed(db, owner="member")] == ["side-quest"]
+    assert await listed(db) == []
+    assert await listed(db, q="side") == []
     assert (await directory_meta(db)).total == 0
 
     # The directory itself needs a permission.
@@ -187,9 +186,9 @@ async def test_submitters_request_a_listing_and_moderators_decide(db) -> None:
         draft.id, ProjectListingRequest(listing="official"), newcomer, db
     )
     assert requested.listing == "requested" and requested.directory_access == "review"
-    assert await list_projects(db=db) == []
+    assert await listed(db) == []
     # Still on the profile while it waits.
-    assert [p.slug for p in await list_projects(owner="newcomer", db=db)] == ["fresh-mod"]
+    assert [p.slug for p in await listed(db, owner="newcomer")] == ["fresh-mod"]
 
     queue = await list_admin_projects(
         state=None, q=None, listing="requested", actor=moderator, db=db
@@ -199,7 +198,7 @@ async def test_submitters_request_a_listing_and_moderators_decide(db) -> None:
         draft.id, ProjectListingRequest(listing="official"), moderator, db
     )
     assert approved.listing == "official"
-    assert [p.slug for p in await list_projects(db=db)] == ["fresh-mod"]
+    assert [p.slug for p in await listed(db)] == ["fresh-mod"]
 
     # Asking again changes nothing; owners can leave the directory themselves.
     again = await change_project_listing(
@@ -207,14 +206,14 @@ async def test_submitters_request_a_listing_and_moderators_decide(db) -> None:
     )
     assert again.listing == "official"
     await change_project_listing(draft.id, ProjectListingRequest(listing="personal"), newcomer, db)
-    assert await list_projects(db=db) == []
+    assert await listed(db) == []
 
     # Moderators can still hide anything.
     hidden = await moderate_project_state(
         draft.id, ProjectStateRequest(state="archived"), moderator, db
     )
     assert hidden.state == "archived"
-    assert await list_projects(owner="newcomer", db=db) == []
+    assert await listed(db, owner="newcomer") == []
 
 
 @pytest.mark.asyncio
@@ -278,18 +277,18 @@ async def test_collections_keep_order_and_serve_the_site_compatibility_alias(db)
         db,
     )
     # Drafts never appear; unlisted projects do (collections are explicit curation).
-    via_site = await list_projects(site="ifamished", db=db)
+    via_site = await listed(db, site="ifamished")
     assert [p.slug for p in via_site] == ["beta", "alpha"]
     collection = await get_public_collection("ifamished", db)
     assert [p.slug for p in collection.projects] == ["beta", "alpha"]
     assert (await get_project("alpha", "ifamished", db)).slug == "alpha"
     with pytest.raises(HTTPException):
-        await list_projects(site="unknown", db=db)
+        await listed(db, site="unknown")
 
     await set_collection_projects(
         "ifamished", ProjectOrderRequest(project_ids=[first.id]), moderator, db
     )
-    assert [p.slug for p in await list_projects(collection="ifamished", db=db)] == ["alpha"]
+    assert [p.slug for p in await listed(db, collection="ifamished")] == ["alpha"]
 
 
 @pytest.mark.asyncio

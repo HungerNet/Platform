@@ -16,6 +16,10 @@ PERMISSIONS: dict[str, str] = {
     "admin.access": "Open the admin application",
     "admin.users.read": "View user accounts",
     "admin.users.update": "Edit, suspend, and delete user accounts",
+    "admin.users.security": (
+        "Change how people sign in: their email address, two-factor and password reset emails. "
+        "Whoever has it can take over any member's account"
+    ),
     "admin.roles.create": "Create roles",
     "admin.roles.manage": "Edit roles and assign them to users",
     "admin.audit.read": "Read the audit log",
@@ -40,7 +44,7 @@ PERMISSIONS: dict[str, str] = {
 # Display groups for the admin permission matrix (every registered node appears once).
 PERMISSION_GROUPS: dict[str, list[str]] = {
     "Admin application": ["admin.access"],
-    "Users": ["admin.users.read", "admin.users.update"],
+    "Users": ["admin.users.read", "admin.users.update", "admin.users.security"],
     "Roles": ["admin.roles.create", "admin.roles.manage"],
     "Security": ["admin.audit.read", "admin.sso.manage"],
     "Email": ["admin.email.read", "admin.email.manage", "admin.email.send"],
@@ -69,7 +73,12 @@ def is_superuser(user: User) -> bool:
 
 
 async def other_active_superusers(db: AsyncSession, user_id: str) -> int:
-    """Active superusers other than ``user_id``: the last one may not be removed."""
+    """Active superusers other than ``user_id``: the last one may not be removed.
+
+    Holds the superuser role until the transaction ends, so two of them can't remove each other
+    at the same time.
+    """
+    await db.execute(select(Role.id).where(Role.key == SUPERUSER_ROLE_KEY).with_for_update())
     return (
         await db.scalar(
             select(func.count())
@@ -86,6 +95,25 @@ async def other_active_superusers(db: AsyncSession, user_id: str) -> int:
 
 def requires_mfa(user: User) -> bool:
     return is_superuser(user) or any(role.requires_mfa for role in user.roles)
+
+
+async def needs_mfa(db: AsyncSession, user_id: str) -> bool:
+    """``requires_mfa`` for an account whose roles aren't loaded."""
+    return bool(
+        await db.scalar(
+            select(User.id).where(
+                User.id == user_id,
+                User.is_superuser.is_(True)
+                | User.roles.any(
+                    Role.requires_mfa.is_(True) | (Role.key == SUPERUSER_ROLE_KEY),
+                ),
+            )
+        )
+    )
+
+
+def is_admin_node(key: str) -> bool:
+    return key.startswith("admin.")
 
 
 def ungrantable_nodes(actor: User, keys: list[str] | set[str]) -> list[str]:

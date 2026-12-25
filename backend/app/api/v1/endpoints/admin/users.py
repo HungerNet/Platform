@@ -14,6 +14,7 @@ from app.api.v1.endpoints.admin.common import (
     audit,
     describe_user_changes,
     ensure_can_modify_user,
+    forbid,
     load_target,
 )
 from app.core.deps import (
@@ -49,6 +50,8 @@ from app.services.permission_service import (
 from app.services.username_service import ensure_can_rename, unique_username
 
 router = APIRouter()
+# With an account's email address, two-factor and reset links in hand, it can be taken over.
+SECURITY = "admin.users.security"
 
 
 @router.get("/users")
@@ -64,12 +67,12 @@ async def list_users(
     """Server-side search across username, display name, email and id, with filters."""
     conditions: list[ColumnElement[bool]] = []
     if q and q.strip():
-        needle = f"%{q.strip().lower()}%"
+        needle = q.strip().lower()
         conditions.append(
             or_(
-                func.lower(User.username).like(needle),
-                func.lower(User.display_name).like(needle),
-                func.lower(func.coalesce(User.email, "")).like(needle),
+                func.lower(User.username).contains(needle, autoescape=True),
+                func.lower(User.display_name).contains(needle, autoescape=True),
+                func.lower(func.coalesce(User.email, "")).contains(needle, autoescape=True),
                 User.id == q.strip(),
             )
         )
@@ -163,6 +166,11 @@ async def update_user(
     ensure_can_modify_user(actor, user)
 
     updates = payload.model_dump(exclude_unset=True)
+    changes_sign_in = ("email" in updates and updates["email"] != user.email) or updates.get(
+        "totp_enabled", user.totp_enabled
+    ) != user.totp_enabled
+    if changes_sign_in and not PermissionService.has_permission(actor, SECURITY):
+        raise forbid("Changing how someone signs in needs its own permission")
     username = updates.get("username")
     if username is not None and username != user.username:
         ensure_can_rename(user)
@@ -296,7 +304,7 @@ async def update_user_status(
 @router.post(
     "/users/{user_id}/password-reset",
     status_code=202,
-    dependencies=[*SENSITIVE, Depends(require_permission("admin.users.update"))],
+    dependencies=[*SENSITIVE, Depends(require_permission(SECURITY))],
 )
 async def send_user_password_reset(
     user_id: str,

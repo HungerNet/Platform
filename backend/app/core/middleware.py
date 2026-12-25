@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import re
 import time
 import uuid
 from typing import Any
@@ -10,10 +11,12 @@ from redis.exceptions import RedisError
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import JSONResponse, Response
 
-from app.core.client_ip import client_ip, rate_limit_key
+from app.core.client_ip import WORKERS_EGRESS, client_ip, rate_limit_key
 from app.core.config import settings
 
 logger = logging.getLogger("hungernet.api")
+
+_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 _RATE_SCRIPT = """
 local key = KEYS[1]
@@ -33,7 +36,10 @@ return count + 1
 
 class RequestContextMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+        # A caller may name its request, but not write what it likes into our logs.
+        request_id = request.headers.get("x-request-id", "")
+        if not _REQUEST_ID.fullmatch(request_id):
+            request_id = str(uuid.uuid4())
         request.state.request_id = request_id
         started = time.monotonic()
         response = await call_next(request)
@@ -105,6 +111,10 @@ _STRICT_PATHS = {
 }
 
 
+# Only against floods: when Redis is down, public pages go on without it.
+_READS = "reads"
+
+
 class RedisRateLimitMiddleware(BaseHTTPMiddleware):
     def _bucket(self, request: Request) -> tuple[str, int] | None:
         """The bucket a request counts against, and that bucket's limit per window."""
@@ -124,6 +134,13 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
             return "user-mutations", settings.rate_limit_requests
         if path.startswith("/api/v1/admin/"):
             return "admin", settings.rate_limit_requests
+        if not path.startswith("/api/v1/") or path.startswith("/api/v1/health/"):
+            return None  # uploaded pictures and health checks
+        if method in {"POST", "PATCH", "PUT", "DELETE"}:
+            return "writes", settings.rate_limit_write_requests
+        if method == "GET" and client_ip(request) != str(WORKERS_EGRESS):
+            # Workers build pages for every visitor from one address, and cache what they read.
+            return _READS, settings.rate_limit_read_requests
         return None
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
@@ -136,6 +153,8 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
         bucket, limit = match
 
         redis: Any = getattr(request.app.state, "redis", None)
+        if redis is None and bucket == _READS:
+            return await call_next(request)
         if redis is None:
             logger.error("rate_limit_redis_unavailable", extra={"path": request.url.path})
             return JSONResponse(
@@ -161,6 +180,9 @@ class RedisRateLimitMiddleware(BaseHTTPMiddleware):
                 uuid.uuid4().hex,
             )
         except RedisError:
+            if bucket == _READS:
+                logger.warning("rate_limit_skipped", extra={"path": request.url.path})
+                return await call_next(request)
             logger.exception("rate_limit_redis_error", extra={"path": request.url.path})
             return JSONResponse(
                 status_code=503,

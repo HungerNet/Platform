@@ -16,7 +16,8 @@ from sqlalchemy.orm import selectinload
 from app.api.v1.endpoints.auth.common import (
     _auth_cookie_policy,
     _mfa_challenge_return_url,
-    _requires_mfa,
+    _needs_second_step,
+    with_query,
 )
 from app.core.config import (
     API_ROUTE_PREFIX,
@@ -25,8 +26,8 @@ from app.core.config import (
     is_allowed_origin,
     settings,
 )
-from app.core.deps import get_db
-from app.core.security import hash_token
+from app.core.deps import get_db, session_is_live
+from app.core.security import hash_token, same_secret
 from app.db.models import OAuthTransaction, Session, User
 from app.integrations.oauth import (
     OAuthProviderError,
@@ -47,6 +48,41 @@ PROVIDER_NAMES = {
     "discord": "Discord",
     "microsoft": "Microsoft",
 }
+
+
+def _back(transaction: OAuthTransaction | None, provider: str, reason: str) -> RedirectResponse:
+    """Back to the page the person came from, which says what went wrong (``signin_error``).
+    Without a sign-in we know of, that's the account site."""
+    destination = transaction.return_to if transaction else f"{settings.account_url}/profile"
+    response = RedirectResponse(
+        with_query(destination, signin_error=reason, signin_provider=provider), status_code=303
+    )
+    origin = urlsplit(destination)
+    cookie_domain, _ = _auth_cookie_policy(f"{origin.scheme}://{origin.netloc}", same_site="lax")
+    response.delete_cookie(
+        f"{settings.csrf_cookie_name}_oauth",
+        domain=cookie_domain,
+        path=f"{API_ROUTE_PREFIX}/auth/oauth/{provider}/callback",
+        secure=settings.session_cookie_secure,
+        httponly=True,
+        samesite="lax",
+    )
+    return response
+
+
+async def _give_up(
+    db: AsyncSession, provider: str, state: str | None, reason: str
+) -> RedirectResponse:
+    """End the sign-in ``state`` belongs to: the person pressed cancel, or it can't go on."""
+    transaction = None
+    if state is not None:
+        try:
+            transaction = await AuthService.consume_oauth_transaction(
+                db, provider=provider, state=state
+            )
+        except AuthFlowError:
+            pass
+    return _back(transaction, provider, reason)
 
 
 @router.get("/oauth/{provider}/start")
@@ -142,13 +178,7 @@ async def oauth_callback(
         )
     cookie_name = f"{settings.csrf_cookie_name}_oauth"
     cookie_state = request.cookies.get(cookie_name)
-    if (
-        error
-        or not code
-        or not state
-        or not cookie_state
-        or not secrets.compare_digest(state, cookie_state)
-    ):
+    if error or not code or not state or not cookie_state or not same_secret(state, cookie_state):
         logger.warning(
             "oauth_callback_rejected",
             extra={
@@ -159,8 +189,14 @@ async def oauth_callback(
                 "has_state_cookie": bool(cookie_state),
             },
         )
-        raise HTTPException(status_code=400, detail="OAuth callback validation failed")
+        return await _give_up(
+            db,
+            provider,
+            state if state and cookie_state and same_secret(state, cookie_state) else None,
+            "cancelled" if error == "access_denied" else "failed",
+        )
 
+    transaction: OAuthTransaction | None = None
     try:
         transaction = await AuthService.consume_oauth_transaction(
             db, provider=provider, state=state
@@ -174,8 +210,7 @@ async def oauth_callback(
                 select(Session).where(
                     Session.id == transaction.session_id,
                     Session.user_id == transaction.user_id,
-                    Session.revoked_at.is_(None),
-                    Session.expires_at > datetime.now(UTC),
+                    *session_is_live(),
                 )
             )
             if original_session is None:
@@ -210,9 +245,7 @@ async def oauth_callback(
         logger.info(
             "oauth_callback_refused", extra={"provider": provider, "reason": exception.code}
         )
-        raise HTTPException(
-            status_code=exception.status_code, detail=exception.message
-        ) from exception
+        return _back(transaction, provider, exception.code)
     except OAuthProviderError as exception:
         logger.warning(
             "oauth_provider_failed",
@@ -222,16 +255,14 @@ async def oauth_callback(
                 "cause": type(exception.__cause__).__name__ if exception.__cause__ else None,
             },
         )
-        raise HTTPException(
-            status_code=400, detail="Provider identity could not be verified"
-        ) from exception
+        return _back(transaction, provider, "failed")
 
     response = RedirectResponse(transaction.return_to, status_code=303)
     return_origin = (
         f"{urlsplit(transaction.return_to).scheme}://{urlsplit(transaction.return_to).netloc}"
     )
     cookie_domain, _ = _auth_cookie_policy(return_origin, same_site="lax")
-    if transaction.purpose == "login" and _requires_mfa(user):
+    if transaction.purpose == "login" and _needs_second_step(user):
         challenge = secrets.token_urlsafe(32)
         challenge_purpose = (
             "mfa_challenge" if user.totp_enabled and user.totp_secret else "mfa_setup"

@@ -7,6 +7,7 @@ official directory is separate (``listing``): ``projects.official`` lists direct
 Public
   GET  /projects                    published official projects (filters), every published
                                     project of an ?owner= (profiles), or a collection
+  (100 at a time: ?limit= &offset=, X-Total-Count; without body and gallery)
   GET  /projects?site=<id>          compatibility alias for ?collection=<id>
   GET  /projects?team=|starred_by=|pinned_by=   a team's, a person's starred or pinned projects
   (stars, pins, gallery, releases, reports, stats and teams: ``project_community.py``)
@@ -28,18 +29,18 @@ Owners and maintainers (any account creates; membership to edit)
   DELETE /projects/{id}/invitations/{username}  take that back
   (ownership offers between users: ``project_transfers.py``)
   DELETE /projects/{id}/members/{username}
-  DELETE /projects/{id}             delete (owner)
+  DELETE /projects/{id}             delete (its owner, in Sudo Mode)
 """
 
 from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, get_db, require_csrf
+from app.core.deps import get_current_user, get_db, require_csrf, require_sudo
 from app.db.models import (
     PROJECT_CATEGORIES,
     PUBLIC_STATES,
@@ -68,26 +69,35 @@ from app.schemas.project import (
     ProjectWriteRequest,
     TaxonomyResponse,
 )
-from app.services import inbox, invitations
-from app.services.media_service import delete_image, read_upload, write_image
+from app.services import inbox, invitations, project_review
+from app.services.media_service import (
+    delete_image,
+    ensure_can_upload,
+    ensure_room,
+    read_upload,
+    write_image,
+)
+from app.services.project_review import Snapshot
 from app.services.project_service import (
-    MAX_OWNED_PROJECTS,
+    PAGE_SIZE,
     TaxonomyModel,
     Viewer,
     apply_listing,
     apply_state,
     apply_write,
     can_create,
-    can_moderate,
     collection_keys,
     collection_projects,
+    ensure_can_delete,
     ensure_can_edit,
+    ensure_can_own_another,
     ensure_owner,
     get_collection,
     load_project,
     search_projects,
     taxonomy_usage,
     to_detail,
+    to_listed,
     to_public,
 )
 
@@ -111,6 +121,7 @@ def _audit(
 
 @router.get("/projects", response_model=list[ProjectPublicResponse])
 async def list_projects(
+    response: Response,
     site: Annotated[str | None, Query(max_length=48)] = None,
     collection: Annotated[str | None, Query(max_length=48)] = None,
     q: Annotated[str | None, Query(max_length=120)] = None,
@@ -122,11 +133,15 @@ async def list_projects(
     starred_by: Annotated[str | None, Query(max_length=69)] = None,
     pinned_by: Annotated[str | None, Query(max_length=69)] = None,
     sort: Literal["updated", "title", "new", "stars"] = "updated",
+    limit: Annotated[int, Query(ge=1, le=PAGE_SIZE)] = PAGE_SIZE,
+    offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
     db: AsyncSession = Depends(get_db),
 ) -> list[ProjectPublicResponse]:
+    """One page; ``X-Total-Count`` says how many there are. Collections and pins are short and
+    come whole."""
     key = collection or site
     if key:
-        return [to_public(project) for project in await collection_projects(db, key)]
+        return [to_listed(project) for project in await collection_projects(db, key)]
     if pinned_by:
         pinned = await db.scalars(
             select(Project)
@@ -139,8 +154,8 @@ async def list_projects(
             )
             .order_by(ProjectPin.position)
         )
-        return [to_public(project) for project in pinned.unique().all()]
-    projects = await search_projects(
+        return [to_listed(project) for project in pinned.unique().all()]
+    projects, total = await search_projects(
         db,
         q=q,
         category=category,
@@ -150,8 +165,11 @@ async def list_projects(
         team=team,
         starred_by=starred_by,
         sort=sort,
+        limit=limit,
+        offset=offset,
     )
-    return [to_public(project) for project in projects]
+    response.headers["X-Total-Count"] = str(total)
+    return [to_listed(project) for project in projects]
 
 
 @router.get("/projects/meta", response_model=DirectoryMetaResponse)
@@ -231,17 +249,7 @@ async def create_project(
     user = Viewer.of(user)  # type: ignore[assignment]
     if not can_create(user):
         raise HTTPException(status_code=403, detail="Sign in to create projects")
-    if not can_moderate(user):
-        owned = await db.scalar(
-            select(func.count())
-            .select_from(ProjectMember)
-            .where(ProjectMember.user_id == user.id, ProjectMember.role == "owner")
-        )
-        if (owned or 0) >= MAX_OWNED_PROJECTS:
-            raise HTTPException(
-                status_code=409,
-                detail=f"You can own up to {MAX_OWNED_PROJECTS} projects. Delete one first.",
-            )
+    await ensure_can_own_another(db, user)
     project = Project(
         title=payload.title,
         description=payload.description,
@@ -284,7 +292,9 @@ async def update_project(
     user = Viewer.of(user)  # type: ignore[assignment]
     project = await load_project(db, project_id)
     ensure_can_edit(project, user)
+    before = Snapshot.of(project)
     await apply_write(db, project, payload)
+    await project_review.flag(db, project, before.changes_to(Snapshot.of(project)), by=user)
     _audit(db, user, "project.updated", project, f"Updated {project.title}")
     await db.commit()
     return to_detail(
@@ -353,7 +363,10 @@ async def upload_project_media(
     user = Viewer.of(user)  # type: ignore[assignment]
     project = await load_project(db, project_id)
     ensure_can_edit(project, user)
+    await ensure_can_upload(user.id)
     content, extension = await read_upload(request.stream(), "projects")
+    owner = next((member.user_id for member in project.members if member.role == "owner"), None)
+    await ensure_room(db, owner, len(content))
     _, url = write_image(content, extension, "projects")
     attribute = f"{kind}_url"
     previous = getattr(project, attribute)
@@ -482,7 +495,9 @@ async def remove_project_member(
     )
 
 
-@router.delete("/projects/{project_id}", status_code=204, dependencies=mutation)
+@router.delete(
+    "/projects/{project_id}", status_code=204, dependencies=[*mutation, Depends(require_sudo)]
+)
 async def delete_project(
     project_id: str,
     user: User = Depends(get_current_user),
@@ -490,7 +505,7 @@ async def delete_project(
 ) -> None:
     user = Viewer.of(user)  # type: ignore[assignment]
     project = await load_project(db, project_id)
-    ensure_owner(project, user)
+    ensure_can_delete(project, user)
     files = [project.icon_url, project.banner_url, *(image.url for image in project.images)]
     _audit(db, user, "project.deleted", project, f"Deleted {project.title}")
     await db.delete(project)
@@ -528,5 +543,5 @@ async def get_public_collection(
         key=collection.key,
         name=collection.name,
         description=collection.description,
-        projects=[to_public(project) for project in await collection_projects(db, key)],
+        projects=[to_listed(project) for project in await collection_projects(db, key)],
     )

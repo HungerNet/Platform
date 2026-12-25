@@ -40,11 +40,13 @@ from webauthn.helpers.structs import (
 from app.core.config import CORS_ORIGINS, NORMAL_SHARED_COOKIE_DOMAIN
 from app.core.security import hash_token
 from app.db.models import OAuthTransaction, Passkey, User
+from app.db.session import lock_row
 
 Purpose = Literal["register", "login", "sudo"]
 
 PLATFORM_RP_ID = NORMAL_SHARED_COOKIE_DOMAIN.lstrip(".")
 MAX_PASSKEYS = 20
+TOO_MANY = f"An account can have up to {MAX_PASSKEYS} passkeys"
 CHALLENGE_LIFETIME = timedelta(minutes=5)
 INVALID = "That passkey couldn't be verified. Try again."
 
@@ -153,9 +155,7 @@ async def registration_options(
     rp_id = rp_id_for(origin)
     existing = await list_for(db, user.id)
     if len(existing) >= MAX_PASSKEYS:
-        raise HTTPException(
-            status_code=409, detail=f"An account can have up to {MAX_PASSKEYS} passkeys"
-        )
+        raise HTTPException(status_code=409, detail=TOO_MANY)
     options = generate_registration_options(
         rp_id=rp_id,
         rp_name="HungerNet",
@@ -199,6 +199,9 @@ async def register(
     credential_id = bytes_to_base64url(verified.credential_id)
     if await db.scalar(select(Passkey.id).where(Passkey.credential_id == credential_id)):
         raise HTTPException(status_code=409, detail="That passkey is already registered")
+    await lock_row(db, User, user.id)
+    if len(await list_for(db, user.id)) >= MAX_PASSKEYS:
+        raise HTTPException(status_code=409, detail=TOO_MANY)
     transports = credential["response"].get("transports")
     passkey = Passkey(
         user_id=user.id,

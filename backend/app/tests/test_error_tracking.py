@@ -135,9 +135,11 @@ async def test_new_and_returning_errors_alert_the_list(db) -> None:
 async def test_admins_work_through_errors(client, db) -> None:
     await record(db, source="api", kind="ValueError", message="Broken", stack="File x")
     await record(db, source="web:account", kind="TypeError", message="Oops")
-    await sign_in(client, db, await make_user(db, "member"))
+    await sign_in(client, db, await make_user(db, "member"), app="admin")
     assert (await client.get("/api/v1/admin/errors")).status_code == 403
-    await sign_in(client, db, await make_user(db, "ops", "admin.access", "admin.errors.manage"))
+    await sign_in(
+        client, db, await make_user(db, "ops", "admin.access", "admin.errors.manage"), app="admin"
+    )
     page = (await client.get("/api/v1/admin/errors", params={"q": "oops"})).json()
     assert (page["total"], page["open"]) == (1, 2)
     assert page["sources"] == ["api", "web:account"]

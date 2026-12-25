@@ -8,7 +8,6 @@ accepted only once.
 
 from __future__ import annotations
 
-import secrets
 from datetime import UTC, datetime
 from typing import Annotated
 
@@ -28,12 +27,13 @@ from app.api.v1.endpoints.auth.common import (
 from app.core.deps import get_db
 from app.core.security import (
     PASSWORD_ITERATIONS,
-    decrypt_totp_secret,
     encrypt_totp_secret,
+    hash_password_async,
     hash_token,
     hash_totp_secret,
     new_totp_secret,
-    verify_password,
+    password_needs_rehash,
+    verify_password_async,
 )
 from app.db.models import AuditEvent, OAuthTransaction, User
 from app.schemas.auth import (
@@ -70,10 +70,15 @@ async def authenticate(db: AsyncSession, identifier: str, password: str) -> User
     subject = user.id if user is not None else f"name:{identifier.strip().lower()}"
     await throttle.ensure_not_locked("login", subject)
     encoded = user.password_hash if user is not None else None
-    matches = verify_password(password, encoded or DUMMY_PASSWORD_HASH) and bool(encoded)
+    matches = await verify_password_async(password, encoded or DUMMY_PASSWORD_HASH) and bool(
+        encoded
+    )
     if user is None or not matches or not user.is_active:
         await throttle.record_failure("login", subject)
         return None
+    if encoded and password_needs_rehash(encoded):
+        user.password_hash = await hash_password_async(password)
+        await db.commit()
     return user
 
 
@@ -138,14 +143,8 @@ async def register(
 
 
 async def _setup_secret(db: AsyncSession, user: User) -> str:
-    if user.totp_secret:
-        secret = decrypt_totp_secret(user.totp_secret)
-        if user.totp_secret_hash and not secrets.compare_digest(
-            user.totp_secret_hash,
-            hash_totp_secret(secret),
-        ):
-            raise HTTPException(status_code=409, detail="Stored authenticator secret is invalid")
-        return secret
+    """A new secret every time. An unfinished setup's secret is never handed out again:
+    somebody else may have started that setup, and would then know the owner's codes."""
     secret = new_totp_secret()
     user.totp_secret = encrypt_totp_secret(secret)
     user.totp_secret_hash = hash_totp_secret(secret)
@@ -288,7 +287,7 @@ async def verify_mfa_challenge(
     if user is None or not user.totp_secret:
         raise HTTPException(status_code=401, detail="MFA request is invalid or expired")
     enrolling = transaction.purpose == "mfa_setup"
-    if not enrolling and (not user.totp_enabled or not _requires_mfa(user)):
+    if enrolling == user.totp_enabled:
         raise HTTPException(status_code=401, detail="MFA request is invalid or expired")
     factor = await _second_factor(
         db, user, payload.code, None if enrolling else payload.recovery_code

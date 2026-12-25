@@ -13,8 +13,9 @@ Signed in (mutations need CSRF)
   DELETE /teams/{slug}/invitations/{user} take an invitation back (owner, admin)
   PATCH  /teams/{slug}/members/{user}    change a role (owner)
   DELETE /teams/{slug}/members/{user}    remove someone (owner, admin) or leave
-  POST   /teams/{slug}/owner             hand ownership to another member (owner)
-  DELETE /teams/{slug}                   delete (owner); its projects stay with their owners
+  POST   /teams/{slug}/owner             hand ownership to another member (owner, in Sudo Mode)
+  DELETE /teams/{slug}                   delete (owner, in Sudo Mode); its projects stay with
+                                         their owners
 
 Moderators (``admin.projects.manage``) may do everything an owner can.
 """
@@ -27,8 +28,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, get_db, require_csrf
+from app.core.deps import get_current_user, get_db, require_csrf, require_sudo
 from app.db.models import AuditEvent, Project, Team, TeamMember, User
+from app.db.session import lock_row
 from app.schemas.team import (
     TeamInvitation,
     TeamMemberRequest,
@@ -43,6 +45,8 @@ from app.services.project_service import Viewer, can_moderate, slugify
 
 router = APIRouter(tags=["teams"])
 mutation = [Depends(require_csrf)]
+# Giving a team away or deleting it can't be undone, so it takes Sudo Mode.
+sensitive = [*mutation, Depends(require_sudo)]
 
 MAX_OWNED_TEAMS = 10
 MAX_TEAM_MEMBERS = 100
@@ -173,6 +177,7 @@ async def create_team(
     viewer = Viewer.of(user)
     assert viewer is not None
     if not can_moderate(viewer):
+        await lock_row(db, User, viewer.id)
         owned = await db.scalar(
             select(func.count())
             .select_from(TeamMember)
@@ -328,7 +333,7 @@ async def remove_team_member(
     return _response(await _load(db, slug), viewer)
 
 
-@router.post("/teams/{slug}/owner", response_model=TeamResponse, dependencies=mutation)
+@router.post("/teams/{slug}/owner", response_model=TeamResponse, dependencies=sensitive)
 async def transfer_team(
     slug: str,
     payload: TeamOwnerRequest,
@@ -349,7 +354,7 @@ async def transfer_team(
     return _response(await _load(db, slug), viewer)
 
 
-@router.delete("/teams/{slug}", status_code=204, dependencies=mutation)
+@router.delete("/teams/{slug}", status_code=204, dependencies=sensitive)
 async def delete_team(
     slug: str,
     user: User = Depends(get_current_user),

@@ -128,9 +128,10 @@ async def list_admin_projects(
             raise HTTPException(status_code=422, detail="Unknown listing")
         query = query.where(Project.listing == listing)
     if q and q.strip():
-        needle = f"%{q.strip().lower()}%"
+        needle = q.strip().lower()
         query = query.where(
-            func.lower(Project.title).like(needle) | func.lower(Project.slug).like(needle)
+            func.lower(Project.title).contains(needle, autoescape=True)
+            | func.lower(Project.slug).contains(needle, autoescape=True)
         )
     projects = (await db.scalars(query)).unique().all()
     return [

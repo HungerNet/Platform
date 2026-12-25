@@ -40,6 +40,10 @@ async def lifespan(app: FastAPI):
         await redis.ping()
         throttle.configure(redis)
     app.state.redis = redis
+    if settings.proxy_shared_secret is None:
+        logging.getLogger("hungernet.api").warning(
+            "PROXY_SHARED_SECRET isn't set: visitors of the sites share one rate limit"
+        )
     await run_startup_bootstrap(SessionLocal)
     tasks = [
         asyncio.create_task(maintenance.run(engine, SessionLocal), name="maintenance"),
@@ -65,6 +69,7 @@ app = FastAPI(
     description="HungerNet platform API.",
     docs_url=None,
     redoc_url=None,
+    openapi_url=None,
     lifespan=lifespan,
 )
 
@@ -80,6 +85,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Request-ID"],
+    expose_headers=["X-Total-Count", "X-Request-ID", "Retry-After"],
 )
 
 app.add_middleware(RedisRateLimitMiddleware)

@@ -23,7 +23,7 @@ BUG_HUNTER = {
 
 async def _admin(client, db):
     admin = await make_user(db, "admin", "admin.access", "admin.badges.manage")
-    await sign_in(client, db, admin, sudo=True)
+    await sign_in(client, db, admin, sudo=True, app="admin")
     return admin
 
 
@@ -35,7 +35,7 @@ async def _shown(client, username: str) -> list[str]:
 @pytest.mark.asyncio
 async def test_making_a_badge(client, db) -> None:
     helper = await make_user(db, "helper", "admin.access", "admin.users.update")
-    await sign_in(client, db, helper, sudo=True)
+    await sign_in(client, db, helper, sudo=True, app="admin")
     assert (await client.get(ADMIN)).status_code == 403
     assert (await client.post(ADMIN, json=BUG_HUNTER)).status_code == 403
 

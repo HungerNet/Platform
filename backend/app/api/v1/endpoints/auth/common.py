@@ -24,6 +24,7 @@ from app.core.config import (
 from app.db.models import User
 from app.services import notifications
 from app.services.auth_service import AuthService
+from app.services.mfa_service import mfa_enabled
 from app.services.permission_service import requires_mfa
 
 
@@ -67,7 +68,14 @@ async def _local_user(db: AsyncSession, identifier: str) -> User | None:
 
 
 def _requires_mfa(user: User) -> bool:
+    """Whether the account's role demands two-factor, set up or not."""
     return requires_mfa(user)
+
+
+def _needs_second_step(user: User) -> bool:
+    """Whether signing in takes a second step, with a password or a provider alike: two-factor
+    is on (someone's own choice counts too), or the account must set it up."""
+    return mfa_enabled(user) or requires_mfa(user)
 
 
 def _totp_uri(email: str, secret: str) -> str:
@@ -113,22 +121,6 @@ def _auth_cookie_policy(
     return shared_cookie_domain(origin), same_site or settings.session_cookie_same_site
 
 
-def _request_origin(request: Request) -> str | None:
-    """``Origin`` header, falling back to the ``Referer`` origin.
-
-    Browsers omit ``Origin`` on same-origin GET requests. The Workers proxy always sets it,
-    but other same-origin proxies (e.g. the Vite dev server) do not.
-    """
-    origin = request.headers.get("origin")
-    if origin:
-        return origin
-    referer = request.headers.get("referer")
-    if not referer:
-        return None
-    parsed = urlsplit(referer)
-    return f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else None
-
-
 def _refresh_cookie_name(client_id: str) -> str:
     return f"hungernet_refresh_{client_id}"
 
@@ -158,6 +150,17 @@ def _require_app_origin(
                 status_code=403,
                 detail="Application origin does not match redirect URL",
             )
+
+
+def with_query(url: str, **changes: str) -> str:
+    """``url`` with these query parameters set (replacing ones of the same name)."""
+    parts = urlsplit(url)
+    query = [
+        (key, value)
+        for key, value in parse_qsl(parts.query, keep_blank_values=True)
+        if key not in changes
+    ]
+    return urlunsplit(parts._replace(query=urlencode([*query, *changes.items()])))
 
 
 def _set_refresh_cookie(

@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.v1.endpoints import public, teams
 from app.api.v1.endpoints.admin_user_reports import list_user_reports, resolve_user_report
 from app.api.v1.endpoints.project_community import add_star, create_release
-from app.api.v1.endpoints.projects import change_project_listing, list_projects
+from app.api.v1.endpoints.projects import change_project_listing
 from app.db.models import Project, User
 from app.schemas.project import (
     ProjectListingRequest,
@@ -20,7 +20,7 @@ from app.schemas.public import UserReportRequest
 from app.schemas.team import TeamMemberRequest, TeamWriteRequest
 from app.schemas.user import UserUpdateRequest
 from app.services import badges
-from app.tests.helpers import accept_invitations
+from app.tests.helpers import accept_invitations, listed
 from app.tests.test_project_community import _published
 from app.tests.test_projects import _people
 
@@ -94,13 +94,13 @@ async def test_profile_badges_stats_and_privacy(db) -> None:
 
     # Hiding presence, stars and teams.
     await teams.create_team(TeamWriteRequest(name="Crew"), member, db)
-    assert [p.slug for p in await list_projects(starred_by="member", db=db)] == ["official-thing"]
+    assert [p.slug for p in await listed(db, starred_by="member")] == ["official-thing"]
     assert [t.slug for t in await teams.list_teams(member="member", db=db)] == ["crew"]
     await _set(db, "member", show_starred=False, show_teams=False, show_presence=False)
     hidden = await public.public_profile("member", db)
     assert hidden.presence is None and hidden.custom_status is None
     assert not hidden.show_starred and not hidden.show_teams
-    assert await list_projects(starred_by="member", db=db) == []
+    assert await listed(db, starred_by="member") == []
     assert await teams.list_teams(member="member", db=db) == []
     kinds = {item.kind for item in await public.profile_activity("member", 20, db)}
     assert "starred" not in kinds and "joined_team" not in kinds

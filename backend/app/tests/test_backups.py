@@ -119,7 +119,7 @@ async def test_a_backup_restores_everything(db, engine, tmp_path: Path, key: str
 
     other = await _empty_database(tmp_path / "other.db")
     image.unlink()
-    with archive.opened(target, key) as content:
+    with archive.opened(target, [key] if key else []) as content:
         await archive.restore_content(other, content, replace=False)
         assert archive.restore_media(content) == 1
         # Twice would double everything, so that has to be asked for.
@@ -149,7 +149,7 @@ async def test_damaged_or_foreign_backups_are_refused(db, engine, tmp_path: Path
     await _fill(db)
     target = tmp_path / "backup.tar.gz"
     await archive.create_archive(engine, target, key=None)
-    with archive.opened(target, None) as content:
+    with archive.opened(target, []) as content:
         manifest = json.loads((content / "manifest.json").read_text())
         for change, message in (
             ({"format": 99}, "format 99"),
@@ -164,7 +164,7 @@ async def test_damaged_or_foreign_backups_are_refused(db, engine, tmp_path: Path
     crypto.encrypt_file(target, tmp_path / "sealed", KEY)
     with (
         pytest.raises(archive.BackupError, match="encrypted"),
-        archive.opened(tmp_path / "sealed", None),
+        archive.opened(tmp_path / "sealed", []),
     ):
         pass
     escaping = tmp_path / "escape.tar.gz"
@@ -172,7 +172,7 @@ async def test_damaged_or_foreign_backups_are_refused(db, engine, tmp_path: Path
         entry = tarfile.TarInfo("../../escaped.txt")
         entry.size = 1
         bad.addfile(entry, io.BytesIO(b"x"))
-    with pytest.raises(archive.BackupError), archive.opened(escaping, None):
+    with pytest.raises(archive.BackupError), archive.opened(escaping, []):
         pass
 
 
@@ -290,7 +290,7 @@ async def test_backups_are_uploaded_and_old_ones_removed(
     }
     copy = tmp_path / "copy"
     await service.bucket().download(done.remote_key, copy)
-    with archive.opened(copy, KEY) as content:
+    with archive.opened(copy, [KEY]) as content:
         assert archive.verify_content(content).tables == done.tables
 
 
@@ -335,12 +335,10 @@ async def test_a_run_whose_process_died_does_not_block_the_next(db) -> None:
 
 
 @pytest.mark.asyncio
-async def test_unencrypted_backups_never_leave_the_machine(
-    client, db, bucket: Bucket, monkeypatch
-) -> None:
+async def test_uploads_need_a_key_of_their_own(client, db, bucket: Bucket, monkeypatch) -> None:
     monkeypatch.setattr(settings, "backup_encryption_key", None)
     ops = await make_user(db, "ops", "admin.access", "admin.backups.manage")
-    await sign_in(client, db, ops, sudo=True)
+    await sign_in(client, db, ops, sudo=True, app="admin")
     overview = (await client.get("/api/v1/admin/backups")).json()
     assert "BACKUP_ENCRYPTION_KEY" in overview["problem"]
     assert (await client.post("/api/v1/admin/backups")).status_code == 409
@@ -354,14 +352,19 @@ async def test_admins_can_start_a_backup(client, db, engine, sessions, monkeypat
     monkeypatch.setattr(operations, "engine", engine)
     monkeypatch.setattr(operations, "SessionLocal", sessions)
     ops = await make_user(db, "ops", "admin.access", "admin.backups.manage")
-    await sign_in(client, db, ops)
+    await sign_in(client, db, ops, app="admin")
     assert (await client.post("/api/v1/admin/backups")).json()["code"] == "sudo_required"
-    await sign_in(client, db, ops, sudo=True)
+    await sign_in(client, db, ops, sudo=True, app="admin")
     assert (await client.post("/api/v1/admin/backups")).status_code == 202
     overview = (await client.get("/api/v1/admin/backups")).json()
     [run] = overview["runs"]
+    [path] = service.local_files()
+    # Without BACKUP_ENCRYPTION_KEY too: then with a key made from JWT_SECRET.
+    assert crypto.is_encrypted(path)
+    with archive.opened(path, service.decryption_keys()) as content:
+        assert archive.verify_content(content).tables
     assert (run["status"], run["trigger"], run["uploaded"]) == ("succeeded", "manual", False)
-    assert run["rows"] > 0 and overview["last_success_at"] and not overview["encrypted"]
+    assert run["rows"] > 0 and overview["last_success_at"] and overview["encrypted"]
 
 
 @pytest.mark.asyncio

@@ -1,6 +1,7 @@
 """Sudo Mode: confirm who you are again before sensitive changes.
 
-A grant lasts ``SUDO_WINDOW_MINUTES`` on the current session. Factor one is the password, or a
+A grant lasts ``SUDO_WINDOW_MINUTES`` on the current session, for the app that asked. Factor
+one is the password, or a
 six-digit code emailed to the verified address (accounts without a password, or a forgotten
 one). Accounts with two-factor on also give an authenticator code or a recovery code; accounts
 with an authenticator and no password give that alone. A passkey is enough by itself
@@ -10,15 +11,21 @@ the account's Sudo Mode (``throttle``), separate from sign-in.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints.auth.local import recovery_code_used
 from app.core.config import settings
-from app.core.deps import get_current_session, get_db, require_csrf, sudo_active
-from app.core.security import verify_password
+from app.core.deps import (
+    get_current_session,
+    get_db,
+    grant_sudo,
+    require_csrf,
+    sudo_active,
+)
+from app.core.security import verify_password_async
 from app.db.models import AuditEvent, Session, User
 from app.schemas.auth import SudoEmailCodeResponse, SudoRequest, SudoStatusResponse
 from app.services import account_tokens, mfa_service, notifications, passkeys, throttle
@@ -103,7 +110,7 @@ async def enter_sudo_mode(
     email_code_used = False
     if user.password_hash or not mfa:
         if payload.password and user.password_hash:
-            if not verify_password(payload.password, user.password_hash):
+            if not await verify_password_async(payload.password, user.password_hash):
                 raise await _refuse(user.id, "Password is incorrect")
         elif payload.email_code and by_email:
             # Checked now, spent once every factor has passed (step 1 of 2 mustn't spend it).
@@ -136,7 +143,7 @@ async def enter_sudo_mode(
         await account_tokens.check_code(db, user, payload.email_code)
     if factor == "recovery_code":
         await recovery_code_used(db, user)
-    session.sudo_expires_at = datetime.now(UTC) + timedelta(minutes=settings.sudo_window_minutes)
+    grant_sudo(session)
     how = ", ".join(
         part
         for part in (
@@ -203,6 +210,7 @@ async def exit_sudo_mode(
     db: AsyncSession = Depends(get_db),
 ) -> SudoStatusResponse:
     session.sudo_expires_at = None
+    session.sudo_app = None
     await db.commit()
     user = await db.get(User, session.user_id)
     if user is None:

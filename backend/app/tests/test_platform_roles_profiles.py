@@ -17,6 +17,7 @@ from app.db.base import Base
 from app.db.models import Role, Session, User
 from app.schemas.admin import RoleCreateRequest
 from app.services.permission_service import PERMISSION_REGISTRY, PermissionService, role_identifier
+from app.tests.helpers import png
 
 
 def _request(content: bytes) -> Request:
@@ -107,13 +108,13 @@ async def test_avatar_upload_is_validated_and_saved(
         await db.flush()
 
         result = await upload_current_user_avatar(
-            _request(b"\x89PNG\r\n\x1a\navatar-bytes"),
+            _request(png(b"Comment\0Taken at home")),
             user,
             db,
         )
         assert result["avatar_url"].startswith("https://api.example.test/media/avatars/")
         stored_file = tmp_path / "avatars" / result["avatar_url"].rsplit("/", 1)[-1]
-        assert stored_file.read_bytes() == b"\x89PNG\r\n\x1a\navatar-bytes"
+        assert stored_file.read_bytes() == png()
         assert user.avatar_url == result["avatar_url"]
 
         with pytest.raises(HTTPException) as invalid:

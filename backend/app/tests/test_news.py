@@ -74,7 +74,7 @@ async def test_owners_hear_what_a_moderator_decided(client, db) -> None:
     owner = await make_user(db, "owner", notification_preferences={"site": {"listing": False}})
     staff = await make_user(db, "staff", "*")
     project = await _project(db, owner, state="published", listing="requested")
-    await sign_in(client, db, staff, sudo=True)
+    await sign_in(client, db, staff, sudo=True, app="admin")
     url = f"{API}/admin/projects/{project.id}"
     subjects = []
     for listing, note in (("personal", "Add a description."), ("official", None)):
@@ -105,7 +105,7 @@ async def test_a_badge_can_come_by_email(client, db) -> None:
     calm = await make_user(db, "calm", notification_preferences={"site": {"badges": False}})
     db.add(Badge(key="tester", label="Tester", description="Tries things first.", icon="star"))
     await db.commit()
-    await sign_in(client, db, staff, sudo=True)
+    await sign_in(client, db, staff, sudo=True, app="admin")
     people = {"user_ids": [keen.id, calm.id]}
     given = await client.post(f"{API}/admin/badges/tester/holders", json=people)
     assert given.status_code == 200, given.text

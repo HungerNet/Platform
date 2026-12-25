@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints.auth.common import _require_trusted_auth_origin
 from app.core.deps import get_db
-from app.core.security import hash_password
+from app.core.security import hash_password_async
 from app.db.models import AccountToken, AuditEvent, Identity, Passkey, User
 from app.schemas.auth import (
     EmailConfirmedResponse,
@@ -99,7 +99,8 @@ async def reset_password(
     now = datetime.now(UTC)
     method = "reset" if user.password_hash else "set"
     row.used_at = now
-    user.password_hash = hash_password(payload.password)
+    user.password_hash = await hash_password_async(payload.password)
+    mfa_service.forget_pending_setup(user)
     if user.email_verified_at is None:
         user.email_verified_at = now
         await mfa_service.disable_mfa(db, user)

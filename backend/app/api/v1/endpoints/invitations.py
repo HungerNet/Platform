@@ -11,13 +11,14 @@ they lapse after ``INVITATION_DAYS``.
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.api.v1.endpoints.teams import MAX_TEAM_MEMBERS
 from app.core.deps import get_current_user, get_db, require_csrf
-from app.db.models import AuditEvent, Invitation, ProjectMember, TeamMember, User
+from app.db.models import AuditEvent, Invitation, ProjectMember, Team, TeamMember, User
+from app.db.session import lock_row
 from app.schemas.invitation import InvitationResponse
 from app.schemas.project import ProjectPerson, ProjectRef, TeamRef
 from app.services import inbox, notifications
@@ -135,7 +136,11 @@ async def accept_invitation(
     members: list[TeamMember] | list[ProjectMember] = []
     if team is not None:
         members = team.members
-        if len(members) >= MAX_TEAM_MEMBERS:
+        await lock_row(db, Team, team.id)
+        count = await db.scalar(
+            select(func.count()).select_from(TeamMember).where(TeamMember.team_id == team.id)
+        )
+        if (count or 0) >= MAX_TEAM_MEMBERS:
             raise HTTPException(status_code=409, detail="This team is full")
     elif project is not None:
         members = project.members

@@ -171,6 +171,8 @@ class ProjectDetailResponse(ProjectPublicResponse):
     # How the viewer may get a project into the official directory: direct | review | none.
     directory_access: str = "none"
     viewer_role: str | None = None
+    # Owners and moderators; not a team's admins.
+    can_delete: bool = False
     created_at: datetime | None = None
     # Moderator feedback, shown to the project's editors only.
     listing_note: str | None = None

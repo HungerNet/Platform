@@ -169,13 +169,13 @@ async def resolve_sender(
 # Unsubscribe tokens --------------------------------------------------------------------------
 
 
-def _unsubscribe_signature(user_id: str, topic: str) -> str:
-    key = hashlib.sha256(b"HungerNet unsubscribe v1\0" + settings.jwt_secret.encode()).digest()
+def _unsubscribe_signature(user_id: str, topic: str, secret: str) -> str:
+    key = hashlib.sha256(b"HungerNet unsubscribe v1\0" + secret.encode()).digest()
     return hmac.new(key, f"{user_id}:{topic}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def unsubscribe_token(user_id: str, topic: str) -> str:
-    raw = f"{user_id}:{topic}:{_unsubscribe_signature(user_id, topic)}"
+    raw = f"{user_id}:{topic}:{_unsubscribe_signature(user_id, topic, settings.jwt_secret)}"
     return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
 
 
@@ -187,8 +187,14 @@ def read_unsubscribe_token(token: str) -> tuple[str, str] | None:
         return None
     if topic not in topics.EMAIL_TOPICS and topic not in topics.RETIRED:
         return None
-    expected = _unsubscribe_signature(user_id, topic)
-    if not hmac.compare_digest(signature.encode(), expected.encode()):
+    # Emails stay in mailboxes for years, so links signed with a former secret still work.
+    secrets = [settings.jwt_secret, *settings.previous_jwt_secrets]
+    if not any(
+        hmac.compare_digest(
+            signature.encode(), _unsubscribe_signature(user_id, topic, secret).encode()
+        )
+        for secret in secrets
+    ):
         return None
     return user_id, topic
 

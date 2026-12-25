@@ -25,13 +25,14 @@ from app.core.deps import (
     get_current_user,
     get_current_user_id,
     get_db,
+    require_app,
     require_csrf,
     require_sudo,
 )
 from app.core.legal import PRIVACY_VERSION, TERMS_VERSION
 from app.core.security import (
-    hash_password,
-    verify_password,
+    hash_password_async,
+    verify_password_async,
     verify_session_token,
 )
 from app.db.models import AuditEvent, Identity, Session, User
@@ -57,7 +58,14 @@ from app.services import account_tokens, mfa_service, notifications, passkeys, t
 from app.services.account_deletion import delete_account, deletion_plan, plan_response
 from app.services.auth_service import AuthFlowError, AuthService
 from app.services.email import email_available
-from app.services.media_service import MediaKind, delete_image, read_upload, write_image
+from app.services.media_service import (
+    MediaKind,
+    delete_image,
+    ensure_can_upload,
+    ensure_room,
+    read_upload,
+    write_image,
+)
 from app.services.permission_service import requires_mfa
 from app.services.presence_service import (
     HEARTBEAT_INTERVAL,
@@ -69,6 +77,9 @@ from app.services.username_service import ensure_can_rename, unique_username
 router = APIRouter(prefix="/users", tags=["users"])
 logger = logging.getLogger("hungernet.api")
 EMAIL_CHANGES_PER_HOUR = 5
+# Settings and sign-in details belong to the Account app. What every site shows or does (who is
+# signed in, presence, the terms) is open to all of them.
+account_app = Depends(require_app("account"))
 
 
 def _gradient(user: User) -> ProfileGradient | None:
@@ -112,7 +123,9 @@ async def read_current_user(
     return await _me(db, user)
 
 
-@router.patch("/me", response_model=UserMeResponse, dependencies=[Depends(require_csrf)])
+@router.patch(
+    "/me", response_model=UserMeResponse, dependencies=[account_app, Depends(require_csrf)]
+)
 async def update_current_user(
     payload: UserUpdateRequest,
     session: Session = Depends(get_current_session),
@@ -209,14 +222,16 @@ async def update_current_user(
 async def _check_password(user: User, password: str | None) -> None:
     """The account's password, with the same lockout as Sudo Mode (it's asked while signed in)."""
     await throttle.ensure_not_locked("sudo", user.id)
-    if not password or not verify_password(password, user.password_hash):
+    if not password or not await verify_password_async(password, user.password_hash):
         await throttle.record_failure("sudo", user.id)
         raise HTTPException(status_code=401, detail="Current password is incorrect")
     await throttle.record_success("sudo", user.id)
 
 
 @router.post(
-    "/me/password", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)]
+    "/me/password",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[account_app, Depends(require_csrf)],
 )
 async def change_current_user_password(
     payload: PasswordChangeRequest,
@@ -225,7 +240,8 @@ async def change_current_user_password(
     db: AsyncSession = Depends(get_db),
 ) -> Response:
     await _check_password(user, payload.current_password)
-    user.password_hash = hash_password(payload.new_password)
+    user.password_hash = await hash_password_async(payload.new_password)
+    mfa_service.forget_pending_setup(user)
     await AuthService.revoke_sessions(db, [user.id], keep_session_id=session.id)
     db.add(
         AuditEvent(
@@ -244,7 +260,7 @@ async def change_current_user_password(
 @router.post(
     "/me/mfa/disable",
     status_code=status.HTTP_204_NO_CONTENT,
-    dependencies=[Depends(require_csrf)],
+    dependencies=[account_app, Depends(require_csrf)],
 )
 async def disable_current_user_mfa(
     payload: MfaDisableRequest,
@@ -291,7 +307,10 @@ async def _replace_image(
     attribute: str,
     clear_gradient: bool = False,
 ) -> str:
+    user_id = user.id
+    await ensure_can_upload(user_id)
     content, extension = await read_upload(request.stream(), kind)
+    await ensure_room(db, user_id, len(content))
     path, url = write_image(content, extension, kind)
     previous_url = getattr(user, attribute)
     setattr(user, attribute, url)
@@ -308,7 +327,7 @@ async def _replace_image(
     return url
 
 
-@router.post("/me/avatar", dependencies=[Depends(require_csrf)])
+@router.post("/me/avatar", dependencies=[account_app, Depends(require_csrf)])
 async def upload_current_user_avatar(
     request: Request,
     user: User = Depends(get_current_user),
@@ -321,7 +340,7 @@ async def upload_current_user_avatar(
     }
 
 
-@router.post("/me/profile-background", dependencies=[Depends(require_csrf)])
+@router.post("/me/profile-background", dependencies=[account_app, Depends(require_csrf)])
 async def upload_profile_background(
     request: Request,
     user: User = Depends(get_current_user),
@@ -339,7 +358,9 @@ async def upload_profile_background(
     return {"profile_background_url": url}
 
 
-@router.delete("/me/profile-background", status_code=204, dependencies=[Depends(require_csrf)])
+@router.delete(
+    "/me/profile-background", status_code=204, dependencies=[account_app, Depends(require_csrf)]
+)
 async def remove_profile_background(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -424,7 +445,9 @@ async def presence_heartbeat(
     return await _presence(db, user)
 
 
-@router.get("/me/identities", response_model=list[LinkedIdentityResponse])
+@router.get(
+    "/me/identities", response_model=list[LinkedIdentityResponse], dependencies=[account_app]
+)
 async def list_linked_identities(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
@@ -444,7 +467,7 @@ async def list_linked_identities(
 
 @router.post(
     "/me/identities/{provider}/start",
-    dependencies=[Depends(require_csrf), Depends(require_sudo)],
+    dependencies=[account_app, Depends(require_csrf), Depends(require_sudo)],
 )
 async def start_identity_link(
     provider: str,
@@ -501,7 +524,7 @@ async def start_identity_link(
 @router.delete(
     "/me/identities/{provider}",
     status_code=204,
-    dependencies=[Depends(require_csrf), Depends(require_sudo)],
+    dependencies=[account_app, Depends(require_csrf), Depends(require_sudo)],
 )
 async def unlink_identity(
     provider: str,
@@ -542,7 +565,7 @@ async def unlink_identity(
     return Response(status_code=204)
 
 
-@router.get("/me/sessions", response_model=list[SessionDeviceResponse])
+@router.get("/me/sessions", response_model=list[SessionDeviceResponse], dependencies=[account_app])
 async def list_sessions(
     current: Session = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),
@@ -565,7 +588,9 @@ async def list_sessions(
     ]
 
 
-@router.delete("/me/sessions/{session_id}", status_code=204, dependencies=[Depends(require_csrf)])
+@router.delete(
+    "/me/sessions/{session_id}", status_code=204, dependencies=[account_app, Depends(require_csrf)]
+)
 async def revoke_session(
     session_id: str,
     request: Request,
@@ -590,7 +615,7 @@ async def revoke_session(
     return response
 
 
-@router.delete("/me/sessions", status_code=204, dependencies=[Depends(require_csrf)])
+@router.delete("/me/sessions", status_code=204, dependencies=[account_app, Depends(require_csrf)])
 async def revoke_other_sessions(
     current: Session = Depends(get_current_session),
     db: AsyncSession = Depends(get_db),
@@ -612,7 +637,7 @@ async def _account(db: AsyncSession, user_id: str) -> User:
     return account
 
 
-@router.get("/me/deletion", response_model=AccountDeletionPlanResponse)
+@router.get("/me/deletion", response_model=AccountDeletionPlanResponse, dependencies=[account_app])
 async def account_deletion_plan(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -624,7 +649,7 @@ async def account_deletion_plan(
 @router.post(
     "/me/delete",
     status_code=204,
-    dependencies=[Depends(require_csrf), Depends(require_sudo)],
+    dependencies=[account_app, Depends(require_csrf), Depends(require_sudo)],
 )
 async def delete_own_account(
     payload: AccountDeleteRequest,

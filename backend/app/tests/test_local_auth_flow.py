@@ -114,8 +114,10 @@ async def test_optional_mfa_enrollment_and_sequential_login(
         credentials = CredentialsRequest(identifier="member@example.test", password=PASSWORD)
         setup = await setup_mfa(credentials, _request(origin), db)
         secret = setup["setupSecret"]
-        repeated_setup = await setup_mfa(credentials, _request(origin), db)
-        assert repeated_setup["setupSecret"] == secret
+        # Starting again gives another secret: the first may have been seen by someone else.
+        restarted = await setup_mfa(credentials, _request(origin), db)
+        assert restarted["setupSecret"] != secret
+        setup, secret = restarted, restarted["setupSecret"]
         assert setup["provisioningUri"].startswith("otpauth://totp/")
         assert user.totp_secret is not None and user.totp_secret != secret
         assert decrypt_totp_secret(user.totp_secret) == secret

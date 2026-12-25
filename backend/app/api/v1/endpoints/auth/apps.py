@@ -29,7 +29,14 @@ from app.api.v1.endpoints.auth.common import (
     _set_refresh_cookie,
 )
 from app.core.config import APP_CALLBACKS, APP_NAMES, APP_ORIGINS, settings
-from app.core.deps import bearer_scheme, get_current_user_id, get_db, require_csrf
+from app.core.deps import (
+    bearer_scheme,
+    get_current_user_id,
+    get_db,
+    require_app,
+    require_csrf,
+    session_is_live,
+)
 from app.core.security import generate_session_token, hash_token, verify_session_token
 from app.db.models import (
     AppGrant,
@@ -84,7 +91,7 @@ async def authorization_details(
     }
 
 
-@router.post("/authorize", dependencies=[Depends(require_csrf)])
+@router.post("/authorize", dependencies=[Depends(require_app("account")), Depends(require_csrf)])
 async def authorize_application(
     payload: AppAuthorizationRequest,
     request: Request,
@@ -114,8 +121,7 @@ async def authorize_application(
         select(Session).where(
             Session.id == claims["sid"],
             Session.user_id == user_id,
-            Session.revoked_at.is_(None),
-            Session.expires_at > datetime.now(UTC),
+            *session_is_live(),
         )
     )
     if session is None:
@@ -183,8 +189,7 @@ async def exchange_authorization_code(
         select(Session).where(
             Session.id == transaction.session_id,
             Session.user_id == transaction.user_id,
-            Session.revoked_at.is_(None),
-            Session.expires_at > datetime.now(UTC),
+            *session_is_live(),
         )
     )
     user = await db.scalar(
@@ -281,8 +286,7 @@ async def refresh_application_token(
         select(Session).where(
             Session.id == refresh_record.session_id,
             Session.user_id == refresh_record.user_id,
-            Session.revoked_at.is_(None),
-            Session.expires_at > now,
+            *session_is_live(now),
         )
     )
     user = await db.scalar(
@@ -291,6 +295,7 @@ async def refresh_application_token(
     if session is None or user is None:
         raise HTTPException(status_code=401, detail="HungerNet session is no longer active")
 
+    session.last_seen_at = now
     replacements = (
         await db.scalars(
             select(AppRefreshToken).where(AppRefreshToken.parent_id == refresh_record.id)
@@ -364,8 +369,7 @@ async def authorized_user_info(
         select(Session).where(
             Session.id == claims["sid"],
             Session.user_id == claims["sub"],
-            Session.revoked_at.is_(None),
-            Session.expires_at > datetime.now(UTC),
+            *session_is_live(),
         )
     )
     user = await db.scalar(
@@ -389,7 +393,7 @@ async def authorized_user_info(
     }
 
 
-@router.get("/grants")
+@router.get("/grants", dependencies=[Depends(require_app("account"))])
 async def list_app_grants(
     user_id: str = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
@@ -427,7 +431,11 @@ async def list_app_grants(
     ]
 
 
-@router.delete("/grants/{client_id}", status_code=204, dependencies=[Depends(require_csrf)])
+@router.delete(
+    "/grants/{client_id}",
+    status_code=204,
+    dependencies=[Depends(require_app("account")), Depends(require_csrf)],
+)
 async def revoke_app_grant(
     client_id: str,
     user_id: str = Depends(get_current_user_id),

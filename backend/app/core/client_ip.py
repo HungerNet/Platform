@@ -13,10 +13,11 @@ From a trusted peer, in order:
    (hungersmp.com, ...) call the API from another Cloudflare zone, where Cloudflare reports the
    Workers egress address instead of the visitor's.
 2. ``CF-Connecting-IP``, which Cloudflare sets itself, unless it is the Workers egress address
-   (a cross-zone Worker request). With a shared secret configured, an unauthenticated Workers
-   request is then counted as that egress address; without one, step 3 decides.
+   (a cross-zone Worker request). A Workers request that didn't prove it is ours is counted as
+   that egress address: anyone can run a Worker, and write what they like in the other headers.
 3. ``X-Forwarded-For``, read right to left, skipping trusted proxies: the first address that
    isn't one of ours is the visitor. Proxies append, so a forged entry can only sit to the left.
+   It ends at the Workers egress address, for the same reason.
 
 The resolved address replaces ``scope["client"]``, so ``request.client.host`` is correct
 everywhere, and is also kept in ``scope["state"]["client_ip"]``.
@@ -154,11 +155,7 @@ def resolve_client_ip(
 
     cf_ip = parse_ip(_header(headers, b"cf-connecting-ip"))
     if cf_ip is not None and trusted.is_cloudflare(peer_ip):
-        if cf_ip != WORKERS_EGRESS:
-            return str(cf_ip)
-        if shared_secret:
-            # A Worker that couldn't prove it is ours: count it as the shared egress address.
-            return str(cf_ip)
+        return str(cf_ip)
 
     forwarded = _header(headers, b"x-forwarded-for")
     if forwarded:
@@ -166,6 +163,8 @@ def resolve_client_ip(
         for hop in reversed(hops):
             if hop is None:
                 break  # malformed entry: stop trusting what's further left
+            if hop == WORKERS_EGRESS:
+                return str(hop)
             if hop in trusted:
                 continue
             return str(hop)

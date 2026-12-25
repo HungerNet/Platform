@@ -177,7 +177,7 @@ async def test_admin_api_requires_admin_access_node() -> None:
         db.add(member)
         await db.commit()
         with pytest.raises(HTTPException) as error:
-            await require_admin_access(member)
+            await require_admin_access(Session(), member)
         assert error.value.status_code == 403
         superuser = User(
             username="boss",
@@ -187,5 +187,5 @@ async def test_admin_api_requires_admin_access_node() -> None:
             roles=[],
             permissions=[],
         )
-        assert await require_admin_access(superuser) is superuser
+        assert await require_admin_access(Session(), superuser) is superuser
     await engine.dispose()

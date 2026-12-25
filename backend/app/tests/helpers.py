@@ -11,14 +11,16 @@ import time
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from zlib import compress, crc32
 
 import httpx
+from fastapi import Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.requests import Request
 
-from app.api.v1.endpoints import invitations
-from app.core.config import settings
+from app.api.v1.endpoints import invitations, projects
+from app.core.config import APPLICATIONS, settings
 from app.core.security import encrypt_secret
 from app.db.models import EmailMessage, EmailSender, EmailTransport, Role, Session, User
 from app.services.auth_service import AuthService
@@ -146,18 +148,32 @@ async def make_user(db: AsyncSession, username: str, *nodes: str, **values: Any)
 
 
 async def sign_in(
-    client: httpx.AsyncClient, db: AsyncSession, user: User, *, sudo: bool = False
+    client: httpx.AsyncClient,
+    db: AsyncSession,
+    user: User,
+    *,
+    sudo: bool = False,
+    app: str = "account",
 ) -> Session:
-    """Give the browser a session of ``user``, with its CSRF token (and Sudo Mode)."""
+    """Give the browser a session of ``user``, with its CSRF token (and Sudo Mode), on the site
+    of ``app``."""
+    client.headers["Origin"] = APPLICATIONS[app].origin
     token, session = await AuthService.issue_session(db, user=user)
     if sudo:
         session.sudo_expires_at = datetime.now(UTC) + timedelta(minutes=5)
+        session.sudo_app = app
+    session.request_app = app  # for tests that call an endpoint directly
     await db.commit()
     client.cookies.clear()
     client.cookies.set(settings.session_cookie_name, token, domain="api.hungernet.dev")
     client.cookies.set(settings.csrf_cookie_name, "csrf-value", domain="api.hungernet.dev")
     client.headers["X-CSRF-Token"] = "csrf-value"
     return session
+
+
+async def listed(db: AsyncSession, **filters: Any) -> list[Any]:
+    """``GET /projects`` with these filters."""
+    return await projects.list_projects(Response(), db=db, **filters)
 
 
 async def accept_invitations(db: AsyncSession, user: Any) -> None:
@@ -173,3 +189,20 @@ def routes(router: Any) -> Iterator[Any]:
             yield from routes(nested)
         else:
             yield route
+
+
+def png(*metadata: bytes) -> bytes:
+    """A real one-pixel PNG, with ``metadata`` in text chunks."""
+
+    def chunk(kind: bytes, body: bytes) -> bytes:
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", crc32(kind + body))
+
+    return b"".join(
+        (
+            b"\x89PNG\r\n\x1a\n",
+            chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 0, 0, 0, 0)),
+            *(chunk(b"tEXt", text) for text in metadata),
+            chunk(b"IDAT", compress(b"\0\0")),
+            chunk(b"IEND", b""),
+        )
+    )

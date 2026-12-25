@@ -41,6 +41,7 @@ from app.services.permission_service import (
     PERMISSIONS,
     SUPERUSER_ROLE_KEY,
     PermissionService,
+    is_admin_node,
     other_active_superusers,
 )
 
@@ -84,7 +85,8 @@ async def create_role(
         description=payload.description,
         color=payload.color.lower(),
         is_system=False,
-        requires_mfa=payload.requires_mfa,
+        # Roles that open the admin application always need two-factor.
+        requires_mfa=payload.requires_mfa or any(map(is_admin_node, permission_keys)),
     )
     role.permissions = permissions
     db.add(role)
@@ -126,6 +128,9 @@ async def update_role(
 
     updates = payload.model_dump(exclude_unset=True)
     permission_keys = updates.pop("permission_keys", None)
+    wanted_keys = current_keys if permission_keys is None else permission_keys
+    if any(map(is_admin_node, wanted_keys)):
+        updates["requires_mfa"] = True  # always, for roles that open the admin application
     enforce_mfa = updates.get("requires_mfa") is True and not role.requires_mfa
     changes: list[str] = []
     if permission_keys is not None:

@@ -26,7 +26,6 @@ from app.api.v1.endpoints.projects import (
     directory_meta,
     edit_project,
     get_project,
-    list_projects,
     my_projects,
     update_project,
 )
@@ -47,10 +46,10 @@ from app.schemas.project import (
 )
 from app.schemas.team import TeamMemberRequest, TeamOwnerRequest, TeamRoleRequest, TeamWriteRequest
 from app.services import project_stats
-from app.tests.helpers import accept_invitations
+from app.tests.helpers import accept_invitations, listed, png
 from app.tests.test_projects import _people, _write
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+PNG = png()
 
 
 class _Upload:
@@ -84,7 +83,7 @@ async def test_stars_count_and_list_by_person(db) -> None:
     with pytest.raises(HTTPException):
         await community.add_star(draft.id, member, db)  # not public
 
-    starred = await list_projects(starred_by="member", db=db)
+    starred = await listed(db, starred_by="member")
     assert [p.slug for p in starred] == ["starry"]
     assert (await community.remove_star(project.id, member, db)).star_count == 1
 
@@ -106,7 +105,10 @@ async def test_pins_keep_order_and_only_your_projects(db) -> None:
 
     assert await community.set_pins(PinsRequest(project_ids=[second.id, first.id]), trusted, db)
     assert await community.my_pins(trusted, db) == [second.id, first.id]
-    assert [p.slug for p in await list_projects(pinned_by="trusted", db=db)] == ["second", "first"]
+    assert [p.slug for p in await listed(db, pinned_by="trusted")] == [
+        "second",
+        "first",
+    ]
 
     with pytest.raises(HTTPException) as denied:
         await community.set_pins(PinsRequest(project_ids=[theirs.id]), trusted, db)
@@ -249,8 +251,8 @@ async def test_reports_takedown_and_restore(db) -> None:
     # Gone everywhere public, still visible to its owner.
     with pytest.raises(HTTPException):
         await get_project("sketchy", None, db)
-    assert await list_projects(db=db) == []
-    assert await list_projects(owner="trusted", db=db) == []
+    assert await listed(db) == []
+    assert await listed(db, owner="trusted") == []
     assert (await directory_meta(db)).total == 0
     assert (await edit_project(project.id, trusted, db)).takedown_reason == "Contains malware"
     with pytest.raises(HTTPException):
@@ -366,7 +368,7 @@ async def test_teams_share_projects(db) -> None:
     # Team members edit team projects and see them in "My projects".
     await update_project(project.id, _write("Team Thing v2"), newcomer, db)
     assert [p.slug for p in await my_projects(newcomer, db)] == ["team-thing"]
-    assert [p.slug for p in await list_projects(team="hunger-devs", db=db)] == ["team-thing"]
+    assert [p.slug for p in await listed(db, team="hunger-devs")] == ["team-thing"]
     # ... but only admins act as owners.
     with pytest.raises(HTTPException):
         await change_project_listing(

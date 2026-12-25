@@ -88,7 +88,7 @@ def cloudflare(monkeypatch: pytest.MonkeyPatch) -> Cloudflare:
 
 @pytest_asyncio.fixture
 async def admin(client, db) -> httpx.AsyncClient:
-    await sign_in(client, db, await make_user(db, "root", "*"), sudo=True)
+    await sign_in(client, db, await make_user(db, "root", "*"), sudo=True, app="admin")
     return client
 
 
@@ -326,7 +326,7 @@ async def test_templates_can_be_previewed(admin) -> None:
 async def test_each_permission_opens_only_its_part(client, db, cloudflare) -> None:
     await set_up_email(db)
     reader = await make_user(db, "reader", "admin.access", "admin.email.read")
-    await sign_in(client, db, reader, sudo=True)
+    await sign_in(client, db, reader, sudo=True, app="admin")
     assert (await client.get(f"{API}/messages")).status_code == 200
     compose = {"to": ["reader"], "subject": "x", "body": "y"}
     transport = {"name": "Mine", "kind": "cloudflare", "api_token": TOKEN}
@@ -334,12 +334,12 @@ async def test_each_permission_opens_only_its_part(client, db, cloudflare) -> No
     assert (await client.post(f"{API}/transports", json=transport)).status_code == 403
 
     writer = await make_user(db, "writer", "admin.access", "admin.email.send")
-    await sign_in(client, db, writer, sudo=True)
+    await sign_in(client, db, writer, sudo=True, app="admin")
     assert (await client.post(f"{API}/compose", json=compose)).status_code == 202
     assert (await client.get(f"{API}/messages")).status_code == 403
 
     manager = await make_user(db, "manager", "admin.access", "admin.email.manage")
-    await sign_in(client, db, manager)
+    await sign_in(client, db, manager, app="admin")
     refused = await client.post(f"{API}/transports", json=transport)
     assert refused.status_code == 403 and refused.json()["code"] == "sudo_required"
 

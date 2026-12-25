@@ -30,6 +30,14 @@ from app.core.config import settings
 
 logger = logging.getLogger("hungernet.api")
 _PREFIX = "hungernet:throttle"
+# In one step, so a counter can't be left without an end (and lock somebody out for good).
+_INCR_SCRIPT = """
+local count = redis.call('INCR', KEYS[1])
+if count == 1 or redis.call('TTL', KEYS[1]) < 0 then
+  redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+end
+return count
+"""
 
 
 class _MemoryBackend:
@@ -70,10 +78,7 @@ class _RedisBackend:
         self.redis = redis
 
     async def incr(self, key: str, ttl: int) -> int:
-        count = int(await self.redis.incr(key))
-        if count == 1:
-            await self.redis.expire(key, ttl)
-        return count
+        return int(await self.redis.eval(_INCR_SCRIPT, 1, key, ttl))
 
     async def ttl(self, key: str) -> int:
         remaining = int(await self.redis.ttl(key))

@@ -77,11 +77,11 @@ async def list_audit_events(
         )
         conditions.append(AuditEvent.actor_user_id == (actor_id or "-"))
     if q and q.strip():
-        needle = f"%{q.strip().lower()}%"
+        needle = q.strip().lower()
         conditions.append(
             or_(
-                func.lower(func.coalesce(AuditEvent.details, "")).like(needle),
-                func.lower(AuditEvent.action).like(needle),
+                func.lower(func.coalesce(AuditEvent.details, "")).contains(needle, autoescape=True),
+                func.lower(AuditEvent.action).contains(needle, autoescape=True),
                 AuditEvent.target_id == q.strip(),
             )
         )

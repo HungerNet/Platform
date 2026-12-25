@@ -16,10 +16,11 @@ from app.core.deps import (
     get_current_session,
     get_current_user,
     get_db,
+    require_app,
     require_csrf,
     require_sudo,
 )
-from app.core.security import hash_password
+from app.core.security import hash_password_async
 from app.db.models import AuditEvent, Session, User
 from app.schemas.user import (
     NotificationPreferences,
@@ -40,7 +41,9 @@ from app.services import (
 from app.services.auth_service import AuthService
 from app.services.email import email_available
 
-router = APIRouter(prefix="/users/me", tags=["account"])
+router = APIRouter(
+    prefix="/users/me", tags=["account"], dependencies=[Depends(require_app("account"))]
+)
 
 VERIFICATIONS_PER_HOUR = 3
 EXPORTS_PER_DAY = 5
@@ -186,7 +189,8 @@ async def set_first_password(
     """Add a password to an account that signs in with a provider (Sudo Mode)."""
     if user.password_hash:
         raise HTTPException(status_code=409, detail="This account already has a password")
-    user.password_hash = hash_password(payload.new_password)
+    user.password_hash = await hash_password_async(payload.new_password)
+    mfa_service.forget_pending_setup(user)
     await AuthService.revoke_sessions(db, [user.id], keep_session_id=session.id)
     db.add(
         AuditEvent(

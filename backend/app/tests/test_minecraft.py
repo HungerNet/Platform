@@ -1100,11 +1100,11 @@ async def test_the_bot_reads_leaderboards_of_its_server(client, db, server) -> N
 @pytest.mark.asyncio
 async def test_managing_servers(client, db) -> None:
     helper = await make_user(db, "helper", "admin.access")
-    await sign_in(client, db, helper, sudo=True)
+    await sign_in(client, db, helper, sudo=True, app="admin")
     url = f"{API}/admin/minecraft/servers"
     assert (await client.get(url)).status_code == 403
     admin = await make_user(db, "admin", "admin.access", "admin.minecraft.manage")
-    await sign_in(client, db, admin, sudo=True)
+    await sign_in(client, db, admin, sudo=True, app="admin")
     body = {"key": "creative", "name": "Creative", "address": "play.example.com:25570"}
     created = await client.post(url, json=body)
     assert created.status_code == 201, created.text
@@ -1152,5 +1152,5 @@ async def test_managing_servers(client, db) -> None:
     assert (await client.delete(f"{url}/{server_id}")).status_code == 204
     assert (await client.get(url)).json() == []
 
-    await sign_in(client, db, admin)
+    await sign_in(client, db, admin, app="admin")
     assert (await client.post(url, json=body)).json()["code"] == "sudo_required"

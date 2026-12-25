@@ -49,6 +49,7 @@ from app.db.models import (
     MinecraftStats,
     User,
 )
+from app.db.session import lock_row
 from app.schemas.minecraft import (
     BoardInfo,
     BotLeaderboardEntry,
@@ -461,6 +462,7 @@ async def link_player(
 ) -> MinecraftPlayer:
     row, player, server = await _redeemable(db, user, payload.code)
     if player.user_id != user.id:
+        await lock_row(db, User, user.id)
         if len(await players.linked_players(db, user.id)) >= players.MAX_LINKED:
             raise HTTPException(
                 status_code=409,

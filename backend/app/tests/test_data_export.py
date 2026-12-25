@@ -119,6 +119,7 @@ async def test_the_archive(client, db, tmp_path, monkeypatch) -> None:
     refused = await client.post(EXPORT)
     assert refused.status_code == 403 and refused.json()["code"] == "sudo_required"
     session.sudo_expires_at = datetime.now(UTC) + timedelta(minutes=5)
+    session.sudo_app = "account"
     await db.commit()
 
     response = await client.post(EXPORT)

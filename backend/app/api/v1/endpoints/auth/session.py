@@ -13,12 +13,18 @@ from sqlalchemy.orm import selectinload
 
 from app.api.v1.endpoints.auth.common import (
     _refresh_cookie_policy,
-    _request_origin,
     _require_app_origin,
     clear_auth_cookies,
 )
 from app.core.config import APP_CALLBACKS, app_csrf_cookie_name, settings
-from app.core.deps import bearer_scheme, get_current_user_id, get_db, require_csrf
+from app.core.deps import (
+    bearer_scheme,
+    get_current_user_id,
+    get_db,
+    request_origin,
+    require_csrf,
+    session_is_live,
+)
 from app.core.security import hash_token, verify_session_token
 from app.db.models import AppRefreshToken, Role, Session, User
 from app.schemas.auth import SessionStatusResponse, SessionUserResponse
@@ -48,8 +54,7 @@ async def get_session_status(
             Session.id == payload["sid"],
             Session.user_id == payload["sub"],
             Session.token_hash == hash_token(token),
-            Session.revoked_at.is_(None),
-            Session.expires_at > datetime.now(UTC),
+            *session_is_live(),
         )
     )
     if session is None:
@@ -87,9 +92,9 @@ async def issue_csrf_token(
     if client_id:
         if client_id not in APP_CALLBACKS:
             raise HTTPException(status_code=400, detail="Unknown HungerNet application")
-        _require_app_origin(client_id, _request_origin(request))
+        _require_app_origin(client_id, request_origin(request))
     token = secrets.token_urlsafe(32)
-    cookie_domain, cookie_same_site = _refresh_cookie_policy(_request_origin(request))
+    cookie_domain, cookie_same_site = _refresh_cookie_policy(request_origin(request))
     response.set_cookie(
         app_csrf_cookie_name(client_id) if client_id else settings.csrf_cookie_name,
         token,

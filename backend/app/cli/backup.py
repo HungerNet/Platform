@@ -81,7 +81,7 @@ def download(key: str, to: Path = Path(".")) -> None:
 def verify(path: Path) -> None:
     """Decrypt a backup and check that every row can be read back."""
     try:
-        with archive.opened(path, service.encryption_key()) as content:
+        with archive.opened(path, service.decryption_keys()) as content:
             manifest = archive.verify_content(content)
     except (archive.BackupError, BackupDecryptionError, OSError) as error:
         raise _fail(error) from error
@@ -114,7 +114,7 @@ def restore(
             await engine.dispose()
 
     try:
-        with archive.opened(path, service.encryption_key()) as content:
+        with archive.opened(path, service.decryption_keys()) as content:
             manifest = asyncio.run(run(content))
             files = 0 if skip_media else archive.restore_media(content)
     except (archive.BackupError, BackupDecryptionError, OSError) as error:

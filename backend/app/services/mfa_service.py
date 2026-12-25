@@ -19,6 +19,7 @@ from app.core.security import (
     decrypt_totp_secret,
     hash_totp_secret,
     keyed_hash,
+    keyed_hashes,
     new_recovery_code,
     normalize_recovery_code,
     totp_step,
@@ -77,7 +78,9 @@ async def use_recovery_code(db: AsyncSession, user: User, code: str | None) -> b
     row = await db.scalar(
         select(RecoveryCode).where(
             RecoveryCode.user_id == user.id,
-            RecoveryCode.code_hash == _hash(code),
+            RecoveryCode.code_hash.in_(
+                keyed_hashes(normalize_recovery_code(code), _RECOVERY_PURPOSE)
+            ),
             RecoveryCode.used_at.is_(None),
         )
     )
@@ -86,6 +89,15 @@ async def use_recovery_code(db: AsyncSession, user: User, code: str | None) -> b
     row.used_at = datetime.now(UTC)
     await db.flush()
     return True
+
+
+def forget_pending_setup(user: User) -> None:
+    """Drop an authenticator secret whose setup was never finished. Whoever knew the old
+    password may have seen it, so it goes when the password changes."""
+    if not user.totp_enabled:
+        user.totp_secret = None
+        user.totp_secret_hash = None
+        user.totp_last_step = None
 
 
 async def disable_mfa(db: AsyncSession, user: User) -> None:

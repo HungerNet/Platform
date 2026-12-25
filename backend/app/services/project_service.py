@@ -27,6 +27,7 @@ from app.db.models import (
     Team,
     User,
 )
+from app.db.session import lock_row
 from app.schemas.project import (
     ExtraLink,
     ProjectDetailResponse,
@@ -48,6 +49,11 @@ OFFICIAL = "projects.official"
 # Projects one account may own (moderators are exempt): personal publishing is open to every
 # account, so this bounds what a single account can add.
 MAX_OWNED_PROJECTS = 50
+# Projects in one answer of the directory.
+PAGE_SIZE = 100
+# Paths under /projects that a project's address may not take.
+RESERVED_SLUGS = {"mine", "meta", "pins", "new", "edit"}
+_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 TaxonomyModel = type[ProjectTag] | type[ProjectCreator] | type[ProjectStatus]
 TAXONOMY_MODELS: dict[str, tuple[TaxonomyModel, int]] = {
@@ -147,6 +153,34 @@ def ensure_owner(project: Project, user: User | Viewer) -> None:
         raise HTTPException(status_code=403, detail="Only the project owner can do that")
 
 
+def ensure_can_delete(project: Project, user: User | Viewer) -> None:
+    """Whose project it is, or a moderator. A team's admins manage its projects, but those stay
+    with their owners when they leave the team."""
+    if not can_delete(project, user):
+        raise HTTPException(status_code=403, detail="Only the project's owner can delete it")
+
+
+def can_delete(project: Project, user: User | Viewer | None) -> bool:
+    return member_role(project, user) == "owner" or can_moderate(user)
+
+
+async def ensure_can_own_another(db: AsyncSession, user: User | Viewer) -> None:
+    """409 at ``MAX_OWNED_PROJECTS`` (moderators are exempt)."""
+    if can_moderate(user):
+        return
+    await lock_row(db, User, user.id)
+    owned = await db.scalar(
+        select(func.count())
+        .select_from(ProjectMember)
+        .where(ProjectMember.user_id == user.id, ProjectMember.role == "owner")
+    )
+    if (owned or 0) >= MAX_OWNED_PROJECTS:
+        raise HTTPException(
+            status_code=409,
+            detail=f"You can own up to {MAX_OWNED_PROJECTS} projects. Delete one first.",
+        )
+
+
 def is_public(project: Project) -> bool:
     return project.state in PUBLIC_STATES and project.taken_down_at is None
 
@@ -215,6 +249,11 @@ def to_public(project: Project) -> ProjectPublicResponse:
     return ProjectPublicResponse(**_public_fields(project))
 
 
+def to_listed(project: Project) -> ProjectPublicResponse:
+    """For lists: without the page's text and gallery, which only the project's page shows."""
+    return ProjectPublicResponse(**_public_fields(project) | {"body": None, "gallery": []})
+
+
 def _aware(value: datetime) -> datetime:
     return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
 
@@ -265,6 +304,7 @@ def to_detail(
         collections=collections or [],
         directory_access=directory_access(viewer),
         viewer_role=role,
+        can_delete=can_delete(project, viewer),
         created_at=project.created_at,
         listing_note=project.listing_note,
         taken_down_at=project.taken_down_at,
@@ -298,6 +338,8 @@ async def load_project(db: AsyncSession, project_id: str) -> Project:
     project = await db.scalar(
         select(Project)
         .where((Project.id == project_id) | (Project.slug == project_id))
+        .order_by((Project.id == project_id).desc())
+        .limit(1)
         .execution_options(populate_existing=True)
     )
     if project is None:
@@ -357,11 +399,13 @@ async def search_projects(
     team: str | None = None,
     starred_by: str | None = None,
     sort: str = "updated",
-    states: tuple[str, ...] = ("published",),
-) -> list[Project]:
-    """Published projects. The directory lists official projects only; an ``owner`` (a
-    profile), ``team`` or ``starred_by`` filter lists personal projects too."""
-    query = select(Project).where(Project.state.in_(states), Project.taken_down_at.is_(None))
+    limit: int = PAGE_SIZE,
+    offset: int = 0,
+) -> tuple[list[Project], int]:
+    """A page of published projects, and how many there are. The directory lists official
+    projects only; an ``owner`` (a profile), ``team`` or ``starred_by`` filter lists personal
+    projects too."""
+    query = select(Project).where(Project.state == "published", Project.taken_down_at.is_(None))
     if not (owner or team or starred_by):
         query = query.where(Project.listing == "official")
     if team:
@@ -380,14 +424,16 @@ async def search_projects(
             )
         )
     if q and q.strip():
-        needle = f"%{q.strip().lower()}%"
+        needle = q.strip().lower()
         query = query.where(
             or_(
-                func.lower(Project.title).like(needle),
-                func.lower(Project.description).like(needle),
-                func.lower(func.coalesce(Project.tagline, "")).like(needle),
+                func.lower(Project.title).contains(needle, autoescape=True),
+                func.lower(Project.description).contains(needle, autoescape=True),
+                func.lower(func.coalesce(Project.tagline, "")).contains(needle, autoescape=True),
                 Project.tag_links.any(
-                    ProjectTagLink.tag.has(func.lower(ProjectTag.name).like(needle))
+                    ProjectTagLink.tag.has(
+                        func.lower(ProjectTag.name).contains(needle, autoescape=True)
+                    )
                 ),
             )
         )
@@ -405,6 +451,9 @@ async def search_projects(
         )
     if credit:
         query = query.where(Project.creator.has(func.lower(ProjectCreator.name) == credit.lower()))
+    total = await db.scalar(
+        select(func.count()).select_from(query.with_only_columns(Project.id).subquery())
+    )
     if sort == "stars":
         query = query.order_by(Project.star_count.desc(), Project.updated_at.desc())
     elif sort == "title":
@@ -415,7 +464,9 @@ async def search_projects(
         )
     else:
         query = query.order_by(Project.updated_at.desc(), Project.title)
-    return list((await db.scalars(query)).unique().all())
+    # The id last: pages mustn't overlap when projects tie.
+    page = query.order_by(Project.id).limit(limit).offset(offset)
+    return list((await db.scalars(page)).unique().all()), total or 0
 
 
 # Writes -----------------------------------------------------------------------------------
@@ -427,7 +478,9 @@ async def unique_slug(db: AsyncSession, base: str, *, exclude_id: str | None = N
         query = select(Project.id).where(Project.slug == candidate)
         if exclude_id:
             query = query.where(Project.id != exclude_id)
-        if await db.scalar(query) is None:
+        # Projects are found by address or id, so an address can't look like an id.
+        reserved = candidate in RESERVED_SLUGS or _ID.fullmatch(candidate)
+        if not reserved and await db.scalar(query) is None:
             return candidate
         candidate = f"{base[: 120 - len(str(suffix)) - 1]}-{suffix}"
         suffix += 1

@@ -21,10 +21,15 @@ import httpx
 from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.config import settings
 from app.db.models import Project, ProjectRelease
 from app.services import inbox
-from app.services.project_stats import TIMEOUT, USER_AGENT, github_repo, modrinth_slug
+from app.services.project_stats import (
+    TIMEOUT,
+    USER_AGENT,
+    github_headers,
+    github_repo,
+    modrinth_slug,
+)
 
 logger = logging.getLogger("hungernet.api")
 
@@ -97,16 +102,13 @@ async def _get(client: httpx.AsyncClient, url: str, what: str, **options: Any) -
 
 
 async def from_github(client: httpx.AsyncClient, repo: str) -> list[SourceRelease]:
-    headers = {"Accept": "application/vnd.github+json"}
-    if settings.github_token is not None:
-        headers["Authorization"] = f"Bearer {settings.github_token.get_secret_value()}"
     releases: list[SourceRelease] = []
     for item in await _get(
         client,
         f"https://api.github.com/repos/{repo}/releases",
         "GitHub",
         params={"per_page": 100},
-        headers=headers,
+        headers=github_headers(),
     ):
         if item.get("draft") or not item.get("published_at") or not item.get("tag_name"):
             continue

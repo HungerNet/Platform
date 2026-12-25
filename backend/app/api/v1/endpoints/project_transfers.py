@@ -17,7 +17,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.deps import get_current_user, get_db, require_csrf, require_sudo
@@ -34,12 +34,11 @@ from app.schemas.project import (
     ProjectTransferInbox,
     ProjectTransferRequest,
 )
-from app.services import inbox, invitations, notifications
+from app.services import inbox, invitations, notifications, project_review
 from app.services.project_service import (
-    MAX_OWNED_PROJECTS,
     Viewer,
-    can_moderate,
     collection_keys,
+    ensure_can_own_another,
     load_project,
     member_role,
     to_detail,
@@ -247,17 +246,7 @@ async def accept_transfer(
         await db.delete(transfer)
         await db.commit()
         raise HTTPException(status_code=409, detail="This offer is no longer valid")
-    if not can_moderate(viewer):
-        owned = await db.scalar(
-            select(func.count())
-            .select_from(ProjectMember)
-            .where(ProjectMember.user_id == viewer.id, ProjectMember.role == "owner")
-        )
-        if (owned or 0) >= MAX_OWNED_PROJECTS:
-            raise HTTPException(
-                status_code=409,
-                detail=f"You can own up to {MAX_OWNED_PROJECTS} projects. Delete one first.",
-            )
+    await ensure_can_own_another(db, viewer)
     previous = owner.user.username if owner.user else "someone"
     owner.role = "maintainer"
     existing = next((m for m in project.members if m.user_id == viewer.id), None)
@@ -273,6 +262,8 @@ async def accept_transfer(
         project,
         f"Owner: @{previous} -> @{transfer.to_user.username} (accepted offer)",
     )
+    change = f"Owner: @{previous} -> @{transfer.to_user.username}"
+    await project_review.flag(db, project, [change], by=viewer)
     await _tell_owner(db, transfer, project, accepted=True)
     await db.commit()
     return await _detail(db, project.id, viewer)

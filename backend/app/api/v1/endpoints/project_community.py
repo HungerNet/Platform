@@ -50,6 +50,7 @@ from app.db.models import (
     Team,
     User,
 )
+from app.db.session import lock_row
 from app.schemas.project import (
     IdOrderRequest,
     ImageCaptionRequest,
@@ -69,8 +70,14 @@ from app.schemas.project import (
     WatchRequest,
     WatchResponse,
 )
-from app.services import inbox, release_import, throttle, topics
-from app.services.media_service import delete_image, read_upload, write_image
+from app.services import inbox, project_review, release_import, throttle, topics
+from app.services.media_service import (
+    delete_image,
+    ensure_can_upload,
+    ensure_room,
+    read_upload,
+    write_image,
+)
 from app.services.project_service import (
     Viewer,
     can_moderate,
@@ -276,6 +283,7 @@ async def watch(
     project = await _public_project(db, project_id)
     row = await db.get(ProjectWatch, (user_id, project.id))
     if row is None:
+        await lock_row(db, User, user_id)
         count = await db.scalar(
             select(func.count()).select_from(ProjectWatch).where(ProjectWatch.user_id == user_id)
         )
@@ -505,6 +513,7 @@ async def create_release(
     assert viewer is not None
     project = await load_project(db, project_id)
     ensure_can_edit(project, viewer)
+    await lock_row(db, Project, project.id)
     count = await db.scalar(
         select(func.count())
         .select_from(ProjectRelease)
@@ -525,6 +534,8 @@ async def create_release(
     db.add(release)
     _audit(db, viewer, "project.release_created", project, f"Released {payload.version}")
     await db.flush()
+    changes = await project_review.release_changes(db, project, release)
+    await project_review.flag(db, project, changes, by=viewer)
     await inbox.announce_releases(db, project, [release], by=viewer.id)
     await db.commit()
     await db.refresh(release)
@@ -548,6 +559,7 @@ async def update_release(
     project = await load_project(db, project_id)
     ensure_can_edit(project, viewer)
     release = await _release_of(db, project, release_id)
+    previous_url = release.download_url
     release.version = payload.version
     release.title = payload.title
     release.notes = payload.notes
@@ -557,6 +569,8 @@ async def update_release(
         release.published_at = payload.published_at
     if release.external_id:
         release.edited = True  # imports leave it alone from now on
+    changes = await project_review.release_changes(db, project, release, previous_url)
+    await project_review.flag(db, project, changes, by=viewer)
     await db.commit()
     await db.refresh(release)
     return _release(release)
@@ -604,9 +618,16 @@ async def upload_image(
     assert viewer is not None
     project = await load_project(db, project_id)
     ensure_can_edit(project, viewer)
-    if len(project.images) >= MAX_IMAGES:
+    await lock_row(db, Project, project.id)
+    count = await db.scalar(
+        select(func.count()).select_from(ProjectImage).where(ProjectImage.project_id == project.id)
+    )
+    if (count or 0) >= MAX_IMAGES:
         raise HTTPException(status_code=409, detail=f"A gallery holds up to {MAX_IMAGES} images")
+    await ensure_can_upload(viewer.id)
     content, extension = await read_upload(request.stream(), "projects")
+    owner = next((member.user_id for member in project.members if member.role == "owner"), None)
+    await ensure_room(db, owner, len(content))
     _, url = write_image(content, extension, "projects")
     position = max((image.position for image in project.images), default=-1) + 1
     db.add(
@@ -721,6 +742,7 @@ async def report_project(
     )
     if existing is not None:
         raise HTTPException(status_code=409, detail="You've already reported this project")
+    await lock_row(db, User, user.id)
     since = datetime.now(UTC) - timedelta(days=1)
     recent = await db.scalar(
         select(func.count())

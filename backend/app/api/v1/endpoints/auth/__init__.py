@@ -28,7 +28,6 @@ from app.api.v1.endpoints.auth.common import (
     AppRefreshRequest,
     AppTokenRequest,
     _mfa_challenge_return_url,
-    _request_origin,
     clear_auth_cookies,
 )
 from app.api.v1.endpoints.auth.local import (
@@ -68,7 +67,6 @@ __all__ = [
     "AppRefreshRequest",
     "AppTokenRequest",
     "_mfa_challenge_return_url",
-    "_request_origin",
     "authorization_details",
     "authorize_application",
     "authorized_user_info",

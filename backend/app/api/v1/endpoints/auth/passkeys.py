@@ -10,7 +10,6 @@ DELETE /auth/passkeys/{id}                                        remove (Sudo M
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
@@ -25,6 +24,8 @@ from app.core.deps import (
     get_current_session,
     get_current_user,
     get_db,
+    grant_sudo,
+    require_app,
     require_csrf,
     require_sudo,
 )
@@ -39,6 +40,8 @@ from app.schemas.auth import (
 from app.services import notifications, passkeys, throttle
 
 router = APIRouter()
+# Managing passkeys belongs to the Account app; signing in and Sudo Mode are for every site.
+manage = Depends(require_app("account"))
 
 
 def _audit(db: AsyncSession, user: User, action: str, passkey: Passkey, details: str) -> None:
@@ -121,7 +124,7 @@ async def sudo_with_passkey(
         user_id=user.id,
         session_id=session.id,
     )
-    session.sudo_expires_at = datetime.now(UTC) + timedelta(minutes=settings.sudo_window_minutes)
+    grant_sudo(session)
     db.add(
         AuditEvent(
             actor_user_id=user.id,
@@ -149,14 +152,16 @@ async def _own(db: AsyncSession, user: User, passkey_id: str) -> Passkey:
     return passkey
 
 
-@router.get("/passkeys", response_model=list[PasskeyResponse])
+@router.get("/passkeys", response_model=list[PasskeyResponse], dependencies=[manage])
 async def list_passkeys(
     user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
 ) -> list[Passkey]:
     return await passkeys.list_for(db, user.id)
 
 
-@router.post("/passkeys/options", dependencies=[Depends(require_csrf), Depends(require_sudo)])
+@router.post(
+    "/passkeys/options", dependencies=[manage, Depends(require_csrf), Depends(require_sudo)]
+)
 async def registration_options(
     request: Request,
     session: Session = Depends(get_current_session),
@@ -172,7 +177,7 @@ async def registration_options(
     "/passkeys",
     response_model=PasskeyResponse,
     status_code=201,
-    dependencies=[Depends(require_csrf), Depends(require_sudo)],
+    dependencies=[manage, Depends(require_csrf), Depends(require_sudo)],
 )
 async def add_passkey(
     payload: PasskeyRegisterRequest,
@@ -197,7 +202,9 @@ async def add_passkey(
 
 
 @router.patch(
-    "/passkeys/{passkey_id}", response_model=PasskeyResponse, dependencies=[Depends(require_csrf)]
+    "/passkeys/{passkey_id}",
+    response_model=PasskeyResponse,
+    dependencies=[manage, Depends(require_csrf)],
 )
 async def rename_passkey(
     passkey_id: str,
@@ -214,7 +221,7 @@ async def rename_passkey(
 @router.delete(
     "/passkeys/{passkey_id}",
     status_code=204,
-    dependencies=[Depends(require_csrf), Depends(require_sudo)],
+    dependencies=[manage, Depends(require_csrf), Depends(require_sudo)],
 )
 async def remove_passkey(
     passkey_id: str,

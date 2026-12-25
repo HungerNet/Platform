@@ -125,7 +125,7 @@ def test_password_hash_and_totp_validation(production_password_iterations: int) 
 def test_request_origin_falls_back_to_referer_for_same_origin_get() -> None:
     from starlette.requests import Request
 
-    from app.api.v1.endpoints.auth import _request_origin
+    from app.core.deps import request_origin
 
     def request(headers: list[tuple[bytes, bytes]]) -> Request:
         return Request(
@@ -133,14 +133,14 @@ def test_request_origin_falls_back_to_referer_for_same_origin_get() -> None:
         )
 
     assert (
-        _request_origin(request([(b"origin", b"https://admin.hungernet.dev")]))
+        request_origin(request([(b"origin", b"https://admin.hungernet.dev")]))
         == "https://admin.hungernet.dev"
     )
     assert (
-        _request_origin(request([(b"referer", b"http://localhost:4173/projects?x=1")]))
+        request_origin(request([(b"referer", b"http://localhost:4173/projects?x=1")]))
         == "http://localhost:4173"
     )
-    assert _request_origin(request([])) is None
+    assert request_origin(request([])) is None
 
 
 @pytest.mark.asyncio

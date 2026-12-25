@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Iterator
 
 # Before anything imports the settings, so ``uv run pytest`` works without a .env.
 os.environ.setdefault("JWT_SECRET", "test-only-secret-not-for-production-1234567890")
+os.environ.setdefault("ALLOW_LOCAL_ORIGINS", "true")
 
 import httpx
 import pytest

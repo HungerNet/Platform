@@ -7,6 +7,7 @@ Each run is recorded in ``backup_runs``. The newest ``BACKUP_KEEP_LOCAL`` files 
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from collections.abc import Callable
@@ -37,9 +38,21 @@ def _aware(value: datetime) -> datetime:
     return value.replace(tzinfo=UTC) if value.tzinfo is None else value
 
 
-def encryption_key() -> str | None:
+def _from_jwt_secret(secret: str) -> str:
+    return "jwt-secret:" + hashlib.sha256(b"HungerNet backup v1\0" + secret.encode()).hexdigest()
+
+
+def encryption_key() -> str:
+    """What new backups are encrypted with: ``BACKUP_ENCRYPTION_KEY``, or a key made from
+    ``JWT_SECRET``, which reading a backup takes anyway. There are no unencrypted ones."""
     key = settings.backup_encryption_key
-    return key.get_secret_value() if key else None
+    return key.get_secret_value() if key else _from_jwt_secret(settings.jwt_secret)
+
+
+def decryption_keys() -> list[str]:
+    """Every key a backup may have been made with, the likeliest first."""
+    secrets = [settings.jwt_secret, *settings.previous_jwt_secrets]
+    return list(dict.fromkeys([encryption_key(), *map(_from_jwt_secret, secrets)]))
 
 
 def bucket() -> S3Bucket | None:
@@ -62,9 +75,9 @@ def bucket() -> S3Bucket | None:
 
 
 def configuration_problem() -> str | None:
-    """Uploading people's data somewhere else requires encrypting it first."""
-    if bucket() is not None and encryption_key() is None:
-        return "Set BACKUP_ENCRYPTION_KEY: backups are only uploaded encrypted"
+    """A copy elsewhere is for when this server is gone, and ``JWT_SECRET`` with it."""
+    if bucket() is not None and settings.backup_encryption_key is None:
+        return "Set BACKUP_ENCRYPTION_KEY: uploads need a key of their own, kept somewhere else"
     return None
 
 
@@ -130,9 +143,8 @@ async def execute(
     """Do the work of a started run and record how it went. Doesn't raise."""
     key, target = encryption_key(), bucket()
     now = datetime.now(UTC)
-    extension = "hnbackup" if key else "tar.gz"
-    path = Path(settings.backup_dir) / f"hungernet-{now:%Y%m%d-%H%M%S}.{extension}"
-    result: dict[str, Any] = {"status": "failed", "encrypted": key is not None}
+    path = Path(settings.backup_dir) / f"hungernet-{now:%Y%m%d-%H%M%S}.hnbackup"
+    result: dict[str, Any] = {"status": "failed", "encrypted": True}
     try:
         if problem := configuration_problem():
             raise S3Error(problem)

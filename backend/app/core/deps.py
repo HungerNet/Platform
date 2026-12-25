@@ -1,20 +1,23 @@
-from collections.abc import AsyncGenerator
-from datetime import UTC, datetime
+from collections.abc import AsyncGenerator, Callable, Coroutine
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy import select
+from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import (
+    APP_BY_ORIGIN,
     APP_CALLBACKS,
     CORS_ORIGINS,
     app_csrf_cookie_name,
     is_allowed_origin,
     settings,
 )
-from app.core.security import hash_token, verify_session_token
+from app.core.security import hash_token, same_secret, verify_session_token
 from app.db.models import Role, Session, User
 from app.db.session import get_db_session
 
@@ -26,12 +29,47 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+def request_origin(request: Request) -> str | None:
+    """``Origin`` header, falling back to the ``Referer`` origin.
+
+    Browsers omit ``Origin`` on same-origin GET requests. The Workers proxy always sets it,
+    but other same-origin proxies (e.g. the Vite dev server) do not.
+    """
+    origin = request.headers.get("origin")
+    if origin:
+        return origin
+    referer = request.headers.get("referer")
+    if not referer:
+        return None
+    try:
+        parsed = urlsplit(referer)
+    except ValueError:
+        return None
+    return f"{parsed.scheme}://{parsed.netloc}" if parsed.scheme and parsed.netloc else None
+
+
+def session_is_live(now: datetime | None = None) -> tuple[ColumnElement[bool], ...]:
+    """Conditions for a session that still counts: not ended, not expired, used lately."""
+    now = now or datetime.now(UTC)
+    return (
+        Session.revoked_at.is_(None),
+        Session.expires_at > now,
+        Session.last_seen_at > now - timedelta(days=settings.session_idle_days),
+    )
+
+
 async def get_current_session(
     request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ) -> Session:
-    """Resolve the platform session behind a session cookie or an app profile token."""
+    """Resolve the platform session behind a session cookie or an app profile token.
+
+    ``request_app`` on the result says which app is asking (``require_app``). An app token
+    names it. The session cookie is shared by every hungernet.dev site, so there it is the
+    ``Origin``, which a page's scripts can't change. Without an Origin it stays unknown: that's
+    a plain page load, whose answer no script can read.
+    """
     cookie_token = request.cookies.get(settings.session_cookie_name)
     bearer_token = (
         credentials.credentials if credentials and credentials.scheme.lower() == "bearer" else None
@@ -59,13 +97,15 @@ async def get_current_session(
     session_query = select(Session).where(
         Session.id == session_id,
         Session.user_id == user_id,
-        Session.revoked_at.is_(None),
-        Session.expires_at > now,
+        *session_is_live(now),
     )
     token_scope = payload.get("scope", "session")
     if token_scope == "session":
         session_query = session_query.where(Session.token_hash == hash_token(token))
-    elif token_scope != "profile" or payload.get("aud") not in APP_CALLBACKS:
+        request_app = APP_BY_ORIGIN.get(request_origin(request) or "")
+    elif token_scope == "profile" and payload.get("aud") in APP_CALLBACKS:
+        request_app = str(payload["aud"])
+    else:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token"
         )
@@ -88,7 +128,30 @@ async def get_current_session(
     if (now - last_seen_at).total_seconds() >= 60:
         db_session.last_seen_at = now
         await db.commit()
+    db_session.request_app = request_app
     return db_session
+
+
+def require_app(*apps: str) -> Callable[..., Coroutine[Any, Any, Session]]:
+    """Only for requests from ``apps``: ``dependencies=[Depends(require_app("account"))]``.
+
+    Every site can sign people in, but a site has no business in another's settings. Without
+    this, one injected script on any of them could manage accounts or the whole platform.
+    """
+
+    async def app_dependency(session: Session = Depends(get_current_session)) -> Session:
+        ensure_app(session, *apps)
+        return session
+
+    return app_dependency
+
+
+def ensure_app(session: Session, *apps: str) -> None:
+    if session.request_app is not None and session.request_app not in apps:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={"code": "wrong_app", "message": "This can't be done from this site"},
+        )
 
 
 async def get_current_user_id(session: Session = Depends(get_current_session)) -> str:
@@ -167,7 +230,7 @@ async def require_csrf(request: Request) -> None:
         if name != csrf_cookie_name
     ]
     if not csrf_header or not any(
-        cookie and secrets_compare(cookie, csrf_header) for cookie in candidates
+        cookie and same_secret(cookie, csrf_header) for cookie in candidates
     ):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF validation failed")
 
@@ -180,11 +243,17 @@ SUDO_REQUIRED_DETAIL = {
 
 def sudo_active(session: Session, *, now: datetime | None = None) -> bool:
     expires_at = session.sudo_expires_at
-    if expires_at is None:
+    if expires_at is None or session.sudo_app != session.request_app:
         return False
     if expires_at.tzinfo is None:
         expires_at = expires_at.replace(tzinfo=UTC)
     return expires_at > (now or datetime.now(UTC))
+
+
+def grant_sudo(session: Session) -> None:
+    """Start Sudo Mode for the app that asked (the caller commits)."""
+    session.sudo_expires_at = datetime.now(UTC) + timedelta(minutes=settings.sudo_window_minutes)
+    session.sudo_app = session.request_app
 
 
 async def require_sudo(session: Session = Depends(get_current_session)) -> Session:
@@ -203,16 +272,13 @@ def ensure_sudo(session: Session) -> None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=SUDO_REQUIRED_DETAIL)
 
 
-async def require_admin_access(user: User = Depends(get_current_user)) -> User:
+async def require_admin_access(
+    session: Session = Depends(get_current_session), user: User = Depends(get_current_user)
+) -> User:
     """Router-level gate for the admin API (mirrors the admin app's ``admin.access`` check)."""
     from app.services.permission_service import ADMIN_ACCESS_PERMISSION, PermissionService
 
+    ensure_app(session, "admin")
     if not PermissionService.has_permission(user, ADMIN_ACCESS_PERMISSION):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
     return user
-
-
-def secrets_compare(first: str, second: str) -> bool:
-    import hmac
-
-    return hmac.compare_digest(first, second)

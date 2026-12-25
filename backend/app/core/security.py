@@ -1,21 +1,31 @@
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import struct
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 
 from app.core.config import settings
 
 _ENCRYPTED_SECRET_PREFIX = "fernet:v1:"
 # OWASP's recommendation for PBKDF2-SHA256.
 PASSWORD_ITERATIONS = 600_000
+# More than any hash of ours would use: a damaged row mustn't keep a thread busy for minutes.
+_MAX_ITERATIONS = 10_000_000
+# Hashing takes about a tenth of a second of pure work. Threads of its own keep that off the
+# event loop, and their number keeps a flood of sign-ins from taking every core.
+_password_threads = ThreadPoolExecutor(
+    max_workers=min(4, os.cpu_count() or 1), thread_name_prefix="password"
+)
 _COMMON_PASSWORDS = frozenset(
     {
         "123456",
@@ -99,6 +109,8 @@ def generate_session_token(
 
 
 def verify_session_token(token: str) -> dict | None:
+    if not token.isascii():
+        return None
     try:
         header_b64, payload_b64, signature_b64 = token.split(".")
     except ValueError:
@@ -151,7 +163,8 @@ def verify_password(password: str, encoded: str | None) -> bool:
         return False
     try:
         algorithm, iterations, salt, expected = encoded.split("$")
-        if algorithm != "pbkdf2_sha256" or int(iterations) != PASSWORD_ITERATIONS:
+        # Not only today's count: raising it mustn't lock out everyone hashed before.
+        if algorithm != "pbkdf2_sha256" or not 1 <= int(iterations) <= _MAX_ITERATIONS:
             return False
         digest = hashlib.pbkdf2_hmac(
             "sha256", password.encode("utf-8"), _b64url_decode(salt), int(iterations)
@@ -159,6 +172,27 @@ def verify_password(password: str, encoded: str | None) -> bool:
         return hmac.compare_digest(digest, _b64url_decode(expected))
     except (ValueError, TypeError):
         return False
+
+
+def password_needs_rehash(encoded: str) -> bool:
+    """Whether ``encoded`` was made with fewer iterations than a new hash gets."""
+    try:
+        return int(encoded.split("$")[1]) < PASSWORD_ITERATIONS
+    except (IndexError, ValueError):
+        return False
+
+
+async def hash_password_async(password: str) -> str:
+    """``hash_password`` for request handlers: other requests go on meanwhile."""
+    return await asyncio.get_running_loop().run_in_executor(
+        _password_threads, hash_password, password
+    )
+
+
+async def verify_password_async(password: str, encoded: str | None) -> bool:
+    return await asyncio.get_running_loop().run_in_executor(
+        _password_threads, verify_password, password, encoded
+    )
 
 
 def validate_password(password: str) -> str:
@@ -181,23 +215,36 @@ def hash_totp_secret(secret: str) -> str:
 
 
 def encrypt_secret(value: str) -> str:
-    return _ENCRYPTED_SECRET_PREFIX + _totp_fernet().encrypt(value.encode("utf-8")).decode("ascii")
+    return _ENCRYPTED_SECRET_PREFIX + _fernet().encrypt(value.encode("utf-8")).decode("ascii")
 
 
 def decrypt_secret(value: str) -> str:
     if not value.startswith(_ENCRYPTED_SECRET_PREFIX):
         return value
     try:
-        plaintext = _totp_fernet().decrypt(value[len(_ENCRYPTED_SECRET_PREFIX) :].encode("ascii"))
+        plaintext = _fernet().decrypt(value[len(_ENCRYPTED_SECRET_PREFIX) :].encode("ascii"))
     except (InvalidToken, ValueError) as error:
         raise ValueError("Stored secret could not be decrypted") from error
     return plaintext.decode("utf-8")
 
 
-def _totp_fernet() -> Fernet:
-    key_material = settings.jwt_secret.encode("utf-8")
-    derived_key = hashlib.sha256(b"HungerNet TOTP encryption v1\0" + key_material).digest()
+def _derived_fernet(key_material: str) -> Fernet:
+    derived_key = hashlib.sha256(
+        b"HungerNet TOTP encryption v1\0" + key_material.encode("utf-8")
+    ).digest()
     return Fernet(base64.urlsafe_b64encode(derived_key))
+
+
+def _fernet() -> MultiFernet:
+    """Encrypts with the first key and decrypts with any: ``ENCRYPTION_KEY`` and the ones before
+    it, then ``JWT_SECRET`` and its predecessors, which did this before there was a key for it."""
+    keys = [*settings.encryption_keys, settings.jwt_secret, *settings.previous_jwt_secrets]
+    return MultiFernet([_derived_fernet(key) for key in keys])
+
+
+def reencrypt_secret(value: str) -> str:
+    """``value`` encrypted with the current key (``python -m app.cli.secrets reencrypt``)."""
+    return encrypt_secret(decrypt_secret(value))
 
 
 def encrypt_totp_secret(secret: str) -> str:
@@ -241,9 +288,27 @@ def keyed_hash(value: str, purpose: str) -> str:
     Used for emailed tokens, short codes and recovery codes: without the server key a copy of
     the database is not enough to test guesses offline.
     """
+    return _keyed_hash(value, purpose, settings.jwt_secret)
+
+
+def keyed_hashes(value: str, purpose: str) -> list[str]:
+    """``keyed_hash`` under the current ``JWT_SECRET`` and each former one, to find something
+    that was stored before it was replaced."""
+    return [
+        _keyed_hash(value, purpose, key)
+        for key in (settings.jwt_secret, *settings.previous_jwt_secrets)
+    ]
+
+
+def _keyed_hash(value: str, purpose: str, secret: str) -> str:
     context = b"HungerNet keyed hash v1\0" + purpose.encode("utf-8") + b"\0"
-    key = hashlib.sha256(context + settings.jwt_secret.encode()).digest()
+    key = hashlib.sha256(context + secret.encode()).digest()
     return hmac.new(key, value.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def same_secret(first: str, second: str) -> bool:
+    """Constant-time comparison of text that may hold anything (``hmac`` refuses non-ASCII)."""
+    return hmac.compare_digest(first.encode("utf-8"), second.encode("utf-8"))
 
 
 def new_token() -> str:
