@@ -18,6 +18,7 @@ The backend reads settings from the process environment and, for local developme
 | `SESSION_IDLE_DAYS` | `30` | A sign-in nobody used for this long has ended. |
 | `PRIVILEGED_SESSION_DAYS` | `7` | Longest lifetime for accounts that must use two-factor (administrators). |
 | `SUDO_WINDOW_MINUTES` | `5` | Lifetime of a [Sudo Mode](sudo-mode.md) grant (1–60). |
+| `AUDIT_RETENTION_DAYS` | `0` | Days the activity log (Admin → Audit) is kept; older entries are deleted for good. `0` keeps everything. The privacy policy (`apps/hungernet/src/pages/Legal.tsx`) says how long, so change both together. |
 | `SUPERUSER_USERNAME` | `hungernet` | Canonical top-level account. Lowercase `[a-z0-9_]`. |
 | `SUPERUSER_DISPLAYNAME` | `HungerNet` | Applied on every start. |
 | `SUPERUSER_PASSWORD` | empty | Used only to *create* the superuser on first start (or when rotating via the CLI). Empty = do not create. |

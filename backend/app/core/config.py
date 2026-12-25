@@ -110,6 +110,8 @@ class Settings(BaseSettings):
     # Sessions of accounts that must use two-factor (administrators) end sooner.
     privileged_session_days: int = Field(default=7, ge=1, le=365)
     sudo_window_minutes: int = Field(default=5, ge=1, le=60)
+    # Days the activity log is kept; 0 keeps it for good. The privacy policy has to match.
+    audit_retention_days: int = Field(default=0, ge=0, le=3650)
     allowed_oauth_providers: list[str] = Field(
         default_factory=lambda: ["google", "github", "discord", "microsoft"]
     )

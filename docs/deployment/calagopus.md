@@ -41,6 +41,7 @@ The API itself then seeds system roles and creates the superuser if it doesn't e
 | `SUPERUSER_ROTATE_ON_START` | `0` | `1` = reset password + print new TOTP seed on next start |
 | `AVATAR_STORAGE_DIR`, `AVATAR_PUBLIC_BASE_URL` | `/home/container/data/media`, `https://api.hungernet.dev` | Media |
 | `SESSION_EXPIRY_DAYS`, `SESSION_IDLE_DAYS`, `PRIVILEGED_SESSION_DAYS`, `SUDO_WINDOW_MINUTES` | `90`, `30`, `7`, `5` | Session tuning |
+| `AUDIT_RETENTION_DAYS` | `0` | Days the activity log is kept; `0` = for good |
 | `MEDIA_QUOTA_MB` | `500` | Space for one account's pictures |
 | `TRUSTED_PROXIES`, `PROXY_SHARED_SECRET` | `cloudflare`, empty | Finding the visitor's address ([../security.md](../security.md)) |
 | `EMAIL_ENABLED` | `true` | Email ([../email.md](../email.md)) |

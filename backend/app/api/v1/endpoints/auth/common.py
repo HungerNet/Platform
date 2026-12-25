@@ -62,7 +62,7 @@ async def _local_user(db: AsyncSession, identifier: str) -> User | None:
     normalized = identifier.strip().lower()
     return await db.scalar(
         select(User)
-        .where((func.lower(User.email) == normalized) | (func.lower(User.username) == normalized))
+        .where((func.lower(User.email) == normalized) | (User.username == normalized))
         .options(selectinload(User.roles))
     )
 

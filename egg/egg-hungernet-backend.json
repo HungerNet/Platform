@@ -260,6 +260,16 @@
             "field_type": "text"
         },
         {
+            "name": "Activity Log Days",
+            "description": "How long the activity log is kept; older entries are deleted for good. 0 keeps everything. The privacy policy has to say the same.",
+            "env_variable": "AUDIT_RETENTION_DAYS",
+            "default_value": "0",
+            "user_viewable": true,
+            "user_editable": true,
+            "rules": "required|integer|between:0,3650",
+            "field_type": "text"
+        },
+        {
             "name": "Trusted Proxies",
             "description": "Who may report a visitor's address: cloudflare, private, loopback, or CIDRs, separated by commas. cloudflare = api.hungernet.dev is proxied by Cloudflare straight to this server. Add your reverse proxy's address if there is one. Never *.",
             "env_variable": "TRUSTED_PROXIES",

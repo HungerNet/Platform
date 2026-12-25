@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import ColumnElement, func, or_, select
@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.deps import (
     get_db,
     require_permission,
+    session_is_live,
 )
 from app.db.base import Base
 from app.db.models import (
@@ -32,7 +33,6 @@ router = APIRouter()
 @router.get("/overview")
 async def overview(db: AsyncSession = Depends(get_db)) -> dict[str, int]:
     """Small counters for the admin landing page (admin.access is enough)."""
-    now = datetime.now(UTC)
 
     async def count(model: type[Base], *conditions: ColumnElement[bool]) -> int:
         return await db.scalar(select(func.count()).select_from(model).where(*conditions)) or 0
@@ -40,9 +40,7 @@ async def overview(db: AsyncSession = Depends(get_db)) -> dict[str, int]:
     return {
         "users": await count(User),
         "disabled_users": await count(User, User.is_active.is_(False)),
-        "active_sessions": await count(
-            Session, Session.revoked_at.is_(None), Session.expires_at > now
-        ),
+        "active_sessions": await count(Session, *session_is_live()),
         "roles": await count(Role),
         "projects": await count(Project),
     }

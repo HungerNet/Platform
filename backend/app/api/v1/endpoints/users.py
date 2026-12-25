@@ -28,6 +28,7 @@ from app.core.deps import (
     require_app,
     require_csrf,
     require_sudo,
+    session_is_live,
 )
 from app.core.legal import PRIVACY_VERSION, TERMS_VERSION
 from app.core.security import (
@@ -572,7 +573,7 @@ async def list_sessions(
 ) -> list[SessionDeviceResponse]:
     sessions = await db.scalars(
         select(Session)
-        .where(Session.user_id == current.user_id, Session.revoked_at.is_(None))
+        .where(Session.user_id == current.user_id, *session_is_live())
         .order_by(Session.last_seen_at.desc())
     )
     return [

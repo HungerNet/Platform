@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
-from sqlalchemy import JSON, BigInteger, Boolean, DateTime, String, Text
+from sqlalchemy import JSON, BigInteger, Boolean, DateTime, Index, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from app.db.base import Base
@@ -111,3 +111,7 @@ class User(Base):
     permissions: Mapped[list[UserPermission]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
     )
+
+
+# Accounts are looked up by address whatever its case.
+Index("ix_users_email_lower", func.lower(User.email))

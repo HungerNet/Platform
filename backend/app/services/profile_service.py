@@ -46,7 +46,7 @@ ACTIVITY_LIMIT = 50
 async def load_public_user(db: AsyncSession, username: str) -> User:
     user = await db.scalar(
         select(User)
-        .where(func.lower(User.username) == username.lower())
+        .where(User.username == username.lower())
         .options(
             selectinload(User.roles).selectinload(Role.permissions),
             selectinload(User.permissions),
