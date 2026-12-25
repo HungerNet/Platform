@@ -40,7 +40,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response,
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.deps import get_current_user, get_db, require_csrf, require_sudo
+from app.core.deps import (
+    cache_for_visitors,
+    get_current_user,
+    get_db,
+    require_csrf,
+    require_sudo,
+)
 from app.db.models import (
     PROJECT_CATEGORIES,
     PUBLIC_STATES,
@@ -102,6 +108,7 @@ from app.services.project_service import (
 )
 
 router = APIRouter(tags=["projects"])
+visitor_cache = [Depends(cache_for_visitors)]
 mutation = [Depends(require_csrf)]
 
 
@@ -119,7 +126,7 @@ def _audit(
     )
 
 
-@router.get("/projects", response_model=list[ProjectPublicResponse])
+@router.get("/projects", response_model=list[ProjectPublicResponse], dependencies=visitor_cache)
 async def list_projects(
     response: Response,
     site: Annotated[str | None, Query(max_length=48)] = None,
@@ -172,7 +179,7 @@ async def list_projects(
     return [to_listed(project) for project in projects]
 
 
-@router.get("/projects/meta", response_model=DirectoryMetaResponse)
+@router.get("/projects/meta", response_model=DirectoryMetaResponse, dependencies=visitor_cache)
 async def directory_meta(db: AsyncSession = Depends(get_db)) -> DirectoryMetaResponse:
     published = (
         (Project.state == "published")
@@ -514,7 +521,7 @@ async def delete_project(
         delete_image(url, "projects")
 
 
-@router.get("/projects/{slug}", response_model=ProjectPublicResponse)
+@router.get("/projects/{slug}", response_model=ProjectPublicResponse, dependencies=visitor_cache)
 async def get_project(
     slug: str,
     site: Annotated[str | None, Query(max_length=48)] = None,
@@ -534,7 +541,9 @@ async def get_project(
     return to_public(project)
 
 
-@router.get("/collections/{key}", response_model=CollectionPublicResponse)
+@router.get(
+    "/collections/{key}", response_model=CollectionPublicResponse, dependencies=visitor_cache
+)
 async def get_public_collection(
     key: str, db: AsyncSession = Depends(get_db)
 ) -> CollectionPublicResponse:

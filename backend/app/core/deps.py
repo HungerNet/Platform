@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import ColumnElement, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -56,6 +56,19 @@ def session_is_live(now: datetime | None = None) -> tuple[ColumnElement[bool], .
         Session.expires_at > now,
         Session.last_seen_at > now - timedelta(days=settings.session_idle_days),
     )
+
+
+async def cache_for_visitors(request: Request, response: Response) -> None:
+    """For public answers: visitors may reuse one for a minute.
+
+    Somebody signed in always gets the latest, so that people see their own changes at once.
+    """
+    response.headers["Vary"] = "Cookie, Authorization"
+    if (
+        settings.session_cookie_name not in request.cookies
+        and "authorization" not in request.headers
+    ):
+        response.headers["Cache-Control"] = "public, max-age=60"
 
 
 async def get_current_session(

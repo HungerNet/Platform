@@ -115,7 +115,7 @@ Bodies are rendered by the safe `Markdown` component in `@hungernet/ui` (React n
 
 ## API
 
-Public (anonymous, cacheable):
+Public (anonymous). Visitors may reuse an answer for a minute; someone signed in always gets the latest (`cache_for_visitors`):
 
 | Request | Returns |
 | --- | --- |

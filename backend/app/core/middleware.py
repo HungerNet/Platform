@@ -16,6 +16,10 @@ from app.core.config import settings
 
 logger = logging.getLogger("hungernet.api")
 
+# Uploads get a new random name each time (services/media_service.py), so a browser can keep one
+# for good. Caches in between let go after an hour: a removed picture has to disappear.
+MEDIA_CACHE = "public, max-age=31536000, s-maxage=3600, immutable"
+
 _REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
 _RATE_SCRIPT = """
@@ -69,11 +73,13 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers.setdefault(
             "Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'"
         )
-        response.headers.setdefault("Cache-Control", "no-store")
         # Crawlers may read the API (pages are built from it), but its answers aren't search
         # results. Pictures are.
         if not request.url.path.startswith("/media/"):
             response.headers.setdefault("X-Robots-Tag", "noindex")
+        elif response.status_code in (200, 206, 304):
+            response.headers.setdefault("Cache-Control", MEDIA_CACHE)
+        response.headers.setdefault("Cache-Control", "no-store")
         if request.url.scheme == "https":
             response.headers.setdefault(
                 "Strict-Transport-Security", "max-age=31536000; includeSubDomains"
