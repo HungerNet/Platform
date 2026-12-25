@@ -29,8 +29,8 @@
   },
   "devDependencies": {
     "eslint": "^9.22.0",
-    "prettier": "^3.5.3",
-    "turbo": "^2.4.4",
+    "prettier": "^3.10.3",
+    "turbo": "^2.11.17",
     "typescript-eslint": "^8.26.0",
     "typescript": "^5.8.2"
   },
