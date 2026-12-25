@@ -34,6 +34,7 @@ describe("error reports", () => {
     reportError(new ApiClientError("Not found", 404, "not_found"));
     reportError(new DOMException("Aborted", "AbortError"));
     reportError(new TypeError("Failed to fetch"));
+    reportError(new ReferenceError("Can't find variable: __gCrWeb"));
     const extension = new Error("oops");
     extension.stack = "Error: oops\n at chrome-extension://abc/content.js:1:1";
     reportError(extension);

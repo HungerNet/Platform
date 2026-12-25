@@ -19,6 +19,8 @@ const IGNORED_MESSAGES = [
   /^ResizeObserver loop/i,
   /^Script error\.?$/i,
   /^(TypeError: )?(Failed to fetch|Load failed|NetworkError|Network request failed)/i,
+  // Scripts that apps on iPhones (Chrome, Firefox, Instagram) add to every page.
+  /\b(__gCrWeb|__firefox__|_AutofillCallbackHandler)\b/,
 ];
 const EXTENSION_FRAME = /(?:chrome|moz|safari-web)-extension:\/\//;
 

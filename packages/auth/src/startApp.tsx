@@ -5,6 +5,7 @@ import { StrictMode, useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { BrowserRouter, StaticRouter, useLocation } from "react-router-dom";
 import { AuthProvider } from "./AuthProvider";
+import { tolerateMovedNodes } from "./movedNodes";
 import { createQueryClient, QueryClientProvider } from "./query";
 import { SudoProvider } from "./Sudo";
 
@@ -110,6 +111,7 @@ function takePageData(): PageData {
 
 /** Mount an app: its theme, error reporting, and the shared providers around its pages. */
 export function startApp(app: AppId, children: ReactNode, options: StartAppOptions = {}) {
+  tolerateMovedNodes();
   applySiteTheme(app);
   if (options.platform) applyThemeMode();
   startErrorReporting(app, {
