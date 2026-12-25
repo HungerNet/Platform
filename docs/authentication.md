@@ -70,6 +70,10 @@ The superuser is the single canonical top-level account.
 
 Every authenticated request resolves to a row in `sessions` (`get_current_session`), whether it carried the cookie or an app token. `last_seen_at` is bumped at most once a minute and feeds [presence](profiles-and-presence.md).
 
+Sessions and refresh tokens are deleted 30 days after they ended (`services/maintenance.py`). A refresh token that was replaced longer ago than that is refused like an unknown one, without ending the session.
+
+While the API doesn't answer, nobody is signed out: `AuthProvider` keeps what it knew and asks again. A page that opens during an outage says so (`Unreachable`) instead of asking people to sign in.
+
 ## App authorization (PKCE)
 
 1. An app's `AccountMenu` (header) calls `beginAuthorization`: random verifier + S256 challenge + state saved in `sessionStorage`, then navigates to `<account>/authorize?client_id=…&redirect_uri=…&state=…&code_challenge=…`.

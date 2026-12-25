@@ -1,5 +1,5 @@
 import { projectPath } from "@hungernet/api-client";
-import { beginAuthorization, resolveAccountBaseUrl, useApiQuery, useAuth } from "@hungernet/auth";
+import { beginAuthorization, resolveAccountBaseUrl, Unreachable, useApiQuery, useAuth } from "@hungernet/auth";
 import type { ProjectDetail } from "@hungernet/types";
 import {
   Badge,
@@ -25,7 +25,7 @@ import { OwnershipOffers } from "./Transfers";
 type Filter = "all" | "live" | "drafts" | "archived";
 
 export function MyProjects() {
-  const { status, user, client } = useAuth();
+  const { status, unreachable, user, client } = useAuth();
   const navigate = useNavigate();
   const list = useApiQuery<ProjectDetail[]>(user ? "/projects/mine" : null);
   const projects = list.data;
@@ -48,6 +48,7 @@ export function MyProjects() {
     }
   };
 
+  if (unreachable) return <Unreachable page />;
   if (status !== "loading" && !user) {
     return (
       <EmptyState

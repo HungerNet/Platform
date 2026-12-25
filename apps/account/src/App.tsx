@@ -1,5 +1,5 @@
 import { hubUrl, profileUrl } from "@hungernet/api-client";
-import { AccountMenu, NotificationBell, PageBoundary, useAuth } from "@hungernet/auth";
+import { AccountMenu, NotificationBell, PageBoundary, Unreachable, useAuth } from "@hungernet/auth";
 import {
   AppShell,
   HungerNetLogo,
@@ -111,13 +111,14 @@ function AccountShell() {
 }
 
 export function App() {
-  const { status } = useAuth();
+  const { status, unreachable } = useAuth();
   const location = useLocation();
   useState(keepLinkCode); // before a sign-in form can take over the page
 
   const PublicPage = PUBLIC_PAGES[location.pathname];
   if (PublicPage) return <PublicPage />;
   if (location.pathname === "/authorize") return <AuthorizePage />;
+  if (unreachable) return <Unreachable page />;
   if (status === "loading") return <LoadingState page label="Loading your account…" />;
   if (status !== "authenticated") {
     const signInPaths = ["/signin", "/register", "/"];

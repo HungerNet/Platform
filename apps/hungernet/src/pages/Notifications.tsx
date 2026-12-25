@@ -1,5 +1,5 @@
 import { settingsUrl } from "@hungernet/api-client";
-import { InboxEntry, useApiQuery, useAuth, useMarkRead } from "@hungernet/auth";
+import { InboxEntry, Unreachable, useApiQuery, useAuth, useMarkRead } from "@hungernet/auth";
 import type { InboxPage } from "@hungernet/types";
 import { Button, EmptyState, ErrorState, IconButton, LoadingState, usePageTitle, useToast } from "@hungernet/ui";
 import { Bell, CheckCheck, Settings, X } from "lucide-react";
@@ -11,10 +11,11 @@ const PAGE = 30;
 /** `/notifications`: everything in the bell, back to the oldest kept. */
 export function Notifications() {
   usePageTitle("Notifications", "HungerNet");
-  const { user, status } = useAuth();
+  const { user, status, unreachable } = useAuth();
 
   let body: ReactNode;
-  if (status === "loading") body = <LoadingState />;
+  if (unreachable) body = <Unreachable />;
+  else if (status === "loading") body = <LoadingState />;
   else if (!user)
     body = (
       <EmptyState

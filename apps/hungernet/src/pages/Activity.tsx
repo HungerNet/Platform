@@ -1,5 +1,5 @@
 import { activityProjectPath } from "@hungernet/api-client";
-import { useApiQuery, useAuth } from "@hungernet/auth";
+import { Unreachable, useApiQuery, useAuth } from "@hungernet/auth";
 import type { ActivityItem } from "@hungernet/types";
 import { Avatar, Button, EmptyState, ErrorState, LoadingState, usePageTitle } from "@hungernet/ui";
 import { Rocket, Star, Tag, Users } from "lucide-react";
@@ -101,13 +101,14 @@ export function ActivityList({ items, showActor = false }: { items: ActivityItem
 
 /** `/feed`: what the people you follow have been doing. */
 export function FollowingFeed() {
-  const { user, status } = useAuth();
+  const { user, status, unreachable } = useAuth();
   const feed = useApiQuery<ActivityItem[]>(user ? "/public/feed?limit=50" : null);
   const items = feed.data;
   usePageTitle("Following", "HungerNet");
 
   let body: ReactNode;
-  if (status === "loading") body = <LoadingState />;
+  if (unreachable) body = <Unreachable />;
+  else if (status === "loading") body = <LoadingState />;
   else if (!user)
     body = (
       <EmptyState

@@ -1,5 +1,5 @@
 import { resolveApiBaseUrl } from "@hungernet/api-client";
-import { useAuth } from "@hungernet/auth";
+import { Unreachable, useAuth } from "@hungernet/auth";
 import { Button, ErrorState, LoadingState, usePageTitle } from "@hungernet/ui";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -21,7 +21,7 @@ interface AuthorizationDetails {
  * neutral sign-in screen with the requesting app as a chip.
  */
 export function AuthorizePage() {
-  const { status, user, client } = useAuth();
+  const { status, unreachable, user, client } = useAuth();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const clientId = searchParams.get("client_id") ?? "";
@@ -96,6 +96,7 @@ export function AuthorizePage() {
     }
   };
 
+  if (unreachable && !loading) return <Unreachable page />;
   if (loading || status === "loading") return <LoadingState page label="Checking the sign-in request…" />;
 
   if (!details) {

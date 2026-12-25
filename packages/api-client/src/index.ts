@@ -33,6 +33,8 @@ const appAccessTokens = new Map<string, AppAccessToken>();
 const appRefreshRequests = new Map<string, Promise<string | null>>();
 /** Back off after a failed refresh (e.g. signed in via the shared session cookie only). */
 const appRefreshFailures = new Map<string, number>();
+/** Apps whose last refresh got no real answer: the API was down, not the sign-in. */
+const appRefreshUnanswered = new Set<string>();
 const REFRESH_RETRY_AFTER_MS = 60_000;
 const csrfTokens = new Map<string, string>();
 const csrfRequests = new Map<string, Promise<string>>();
@@ -40,6 +42,7 @@ const csrfRequests = new Map<string, Promise<string>>();
 export function clearAppAccessToken(clientId: string) {
   appAccessTokens.delete(clientId);
   appRefreshFailures.delete(clientId);
+  appRefreshUnanswered.delete(clientId);
 }
 
 export function resolveApiBaseUrl(
@@ -84,6 +87,11 @@ export class ApiClientError extends Error {
     this.requestId = requestId;
     this.fields = fields;
   }
+}
+
+/** "Not now" rather than "no": the API is down, or asks for patience. */
+export function isOutage(status: number): boolean {
+  return status >= 500 || status === 408 || status === 429;
 }
 
 function resolveUrl(baseUrl: string, path: string) {
@@ -211,6 +219,11 @@ export function createApiClient({
             body: JSON.stringify({ client_id: clientId }),
           },
         );
+        if (isOutage(response.status)) {
+          appRefreshUnanswered.add(clientId);
+          return null;
+        }
+        appRefreshUnanswered.delete(clientId);
         if (!response.ok) {
           appAccessTokens.delete(clientId);
           appRefreshFailures.set(clientId, Date.now());
@@ -233,8 +246,9 @@ export function createApiClient({
           expiresAt: Date.now() + payload.expires_in * 1000,
         });
         return payload.access_token;
-      } catch {
-        appAccessTokens.delete(clientId);
+      } catch (error) {
+        if (error instanceof ApiClientError && !isOutage(error.status)) appAccessTokens.delete(clientId);
+        else appRefreshUnanswered.add(clientId);
         return null;
       }
     };
@@ -356,6 +370,10 @@ export function createApiClient({
         headers.set("Authorization", `Bearer ${accessToken}`);
         response = await fetchRequest();
       }
+    }
+    if (response.status === 401 && canUseAppToken && clientId && appRefreshUnanswered.has(clientId)) {
+      // Refused only for want of a token that couldn't be fetched: that isn't "signed out".
+      throw new ApiClientError("HungerNet can't be reached right now.", 503, "api_unreachable");
     }
 
     return response;

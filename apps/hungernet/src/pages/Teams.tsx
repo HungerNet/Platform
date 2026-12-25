@@ -1,5 +1,5 @@
 import { ApiClientError, fetchProjects, fetchTeam } from "@hungernet/api-client";
-import { beginAuthorization, resolveAccountBaseUrl, useApiQuery, useAuth, useLoader, useSudo } from "@hungernet/auth";
+import { beginAuthorization, resolveAccountBaseUrl, Unreachable, useApiQuery, useAuth, useLoader, useSudo } from "@hungernet/auth";
 import type { Team, TeamRole } from "@hungernet/types";
 import {
   Avatar,
@@ -128,7 +128,7 @@ export function TeamPage() {
 /* ── Your teams ─────────────────────────────────────────────────────────────────────── */
 
 export function MyTeams() {
-  const { status, user, client } = useAuth();
+  const { status, unreachable, user, client } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const { data: teams, error, reload } = useApiQuery<Team[]>(user ? "/teams/mine" : null);
@@ -138,6 +138,7 @@ export function MyTeams() {
   const [busy, setBusy] = useState(false);
   usePageTitle("Your teams", "HungerNet");
 
+  if (unreachable) return <Unreachable page />;
   if (status !== "loading" && !user) return <SignInPrompt title="Sign in to see your teams" />;
 
   const create = async () => {
@@ -234,7 +235,7 @@ export function MyTeams() {
 
 export function TeamSettings() {
   const { slug = "" } = useParams();
-  const { status, user, client } = useAuth();
+  const { status, unreachable, user, client } = useAuth();
   // Your own teams say what you may do there; moderators get theirs from the public page.
   const { data: team, error, reload, setData } = useLoader(
     ["api", user?.id, "team-settings", slug],
@@ -246,6 +247,7 @@ export function TeamSettings() {
   );
   usePageTitle(team ? `Manage ${team.name}` : "Manage team", "HungerNet");
 
+  if (unreachable) return <Unreachable page />;
   if (status !== "loading" && !user) return <SignInPrompt title="Sign in to manage teams" />;
   if (error instanceof ApiClientError && error.status === 404) return <NotFoundState title="Team not found" />;
   if (error) return <ErrorState page error={error} onRetry={() => void reload()} />;

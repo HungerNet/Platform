@@ -12,6 +12,7 @@ export type {
   AuthState,
   AuthStatus,
 } from "./AuthProvider";
+export { Unreachable } from "./Unreachable";
 export { beginAuthorization, resolveAccountBaseUrl } from "./authorization";
 export { HungerNetAuthButtons, HungerNetAuthCallback } from "./AuthCallback";
 export { OAuthSignIn, SsoProviderButtons, useEnabledProviders, useSignInOptions } from "./OAuthSignIn";

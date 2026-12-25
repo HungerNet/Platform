@@ -1,5 +1,5 @@
 import { hubUrl, settingsUrl } from "@hungernet/api-client";
-import { AccountMenu, beginAuthorization, canAccessAdmin, HungerNetAuthCallback, NotificationBell, PageBoundary, resolveAccountBaseUrl, useAuth } from "@hungernet/auth";
+import { AccountMenu, beginAuthorization, canAccessAdmin, HungerNetAuthCallback, NotificationBell, PageBoundary, resolveAccountBaseUrl, Unreachable, useAuth } from "@hungernet/auth";
 import {
   AppShell,
   Button,
@@ -150,10 +150,11 @@ function Gate({ title, description, action }: { title: string; description: stri
 }
 
 export function App() {
-  const { status, user } = useAuth();
+  const { status, unreachable, user } = useAuth();
   const location = useLocation();
 
   if (location.pathname === "/auth/callback") return <HungerNetAuthCallback clientId="admin" />;
+  if (unreachable) return <Unreachable page />;
   if (status === "loading") return <LoadingState page label="Loading admin session…" />;
 
   if (!user) {

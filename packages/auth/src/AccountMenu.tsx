@@ -10,7 +10,7 @@ import {
   Skeleton,
   useToast,
 } from "@hungernet/ui";
-import { ChevronDown, FolderKanban, LogIn, LogOut, Settings, Shield, User as UserIcon } from "lucide-react";
+import { ChevronDown, FolderKanban, LogIn, LogOut, RefreshCw, Settings, Shield, User as UserIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { canAccessAdmin, useAuth } from "./AuthProvider";
 import { beginAuthorization, resolveAccountBaseUrl } from "./authorization";
@@ -47,8 +47,21 @@ export function AccountMenu({
   children,
   signInLabel = "Sign in",
 }: AccountMenuProps) {
-  const { status, user, signOut } = useAuth();
+  const { status, unreachable, user, refresh, signOut } = useAuth();
   const toast = useToast();
+
+  if (unreachable) {
+    return (
+      <Button
+        variant="secondary"
+        leadingIcon={<RefreshCw />}
+        title="Your account can't be reached right now"
+        onClick={() => void refresh()}
+      >
+        Reconnect
+      </Button>
+    );
+  }
 
   if (status === "loading") {
     return <Skeleton width={compact ? 36 : 120} height={36} radius={999} aria-label="Checking account" />;

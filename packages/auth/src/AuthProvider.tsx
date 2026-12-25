@@ -4,10 +4,11 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
-import { createApiClient } from "@hungernet/api-client";
+import { ApiClientError, createApiClient, isOutage } from "@hungernet/api-client";
 import type { AuthSession, PresenceStatus, User } from "@hungernet/types";
 import { useQueryClient } from "@tanstack/react-query";
 import { LegalBanner } from "./LegalBanner";
@@ -22,6 +23,11 @@ export interface AuthState {
 }
 
 export interface AuthContextValue extends AuthState {
+  /**
+   * Whether someone is signed in can't be found out right now, because the API doesn't answer.
+   * `status` stays "loading" and the provider keeps asking; pages can show `<Unreachable />`.
+   */
+  unreachable: boolean;
   /** API client bound to this app (session cookie for Account, app token elsewhere). */
   client: ApiClient;
   refresh: () => Promise<void>;
@@ -49,6 +55,9 @@ interface UserInfoPayload {
   presence?: PresenceStatus;
   custom_status?: string | null;
 }
+
+/** After an attempt without an answer, the next one follows this many milliseconds later. */
+const RETRY_AFTER_MS = [2_000, 5_000, 15_000, 30_000, 60_000];
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -89,33 +98,52 @@ export function AuthProvider({ children, clientId, presence = false }: AuthProvi
     [apiClientId],
   );
   const [state, setState] = useState<AuthState>({ status: "loading", user: null });
+  const [unanswered, setUnanswered] = useState(0);
+  const latest = useRef(0);
   const cache = useQueryClient();
 
-  const refresh = useCallback(async () => {
-    try {
-      const session = await client.get<AuthSession>("/auth/session").catch(() => null);
-      const sessionUser = fromSession(session);
-      if (sessionUser) {
-        setState({ status: "authenticated", user: sessionUser });
-        return;
-      }
-      if (apiClientId) {
-        const profile = await client.get<UserInfoPayload>("/auth/userinfo").catch(() => null);
-        if (profile) {
-          setState({ status: "authenticated", user: fromUserInfo(profile) });
-          return;
-        }
-      }
-      setState({ status: "unauthenticated", user: null });
-    } catch {
-      setState({ status: "unauthenticated", user: null });
-    }
+  /** Who is signed in; `null` for a visitor. Throws when there's no telling. */
+  const whoIsIt = useCallback(async (): Promise<User | null> => {
+    const visitor = (error: unknown) => {
+      if (error instanceof ApiClientError && !isOutage(error.status)) return null;
+      throw error;
+    };
+    const user = fromSession(await client.get<AuthSession>("/auth/session").catch(visitor));
+    if (user || !apiClientId) return user;
+    const profile = await client.get<UserInfoPayload>("/auth/userinfo").catch(visitor);
+    return profile ? fromUserInfo(profile) : null;
   }, [apiClientId, client]);
+
+  const refresh = useCallback(async () => {
+    const attempt = ++latest.current;
+    try {
+      const user = await whoIsIt();
+      if (attempt !== latest.current) return;
+      setState({ status: user ? "authenticated" : "unauthenticated", user });
+      setUnanswered(0);
+    } catch {
+      // An outage signs nobody out: what was known stays, and the effect below asks again.
+      if (attempt === latest.current) setUnanswered((count) => count + 1);
+    }
+  }, [whoIsIt]);
+
+  useEffect(() => {
+    if (unanswered === 0) return;
+    const again = () => void refresh();
+    const timer = window.setTimeout(again, RETRY_AFTER_MS[Math.min(unanswered, RETRY_AFTER_MS.length) - 1]);
+    window.addEventListener("online", again);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", again);
+    };
+  }, [refresh, unanswered]);
 
   const signOut = useCallback(async () => {
     if (apiClientId) client.clearAccessToken();
     await client.post("/auth/logout", {}).catch(() => undefined);
     if (apiClientId) client.clearAccessToken();
+    latest.current += 1; // an answer still on its way is about the session that just ended
+    setUnanswered(0);
     setState({ status: "unauthenticated", user: null });
     // Nothing the account could see may outlive it (shared computers).
     cache.removeQueries({ queryKey: ["api"] });
@@ -140,8 +168,8 @@ export function AuthProvider({ children, clientId, presence = false }: AuthProvi
   }, [client, presence, signedInUserId, updateUser]);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ ...state, client, refresh, signOut, updateUser }),
-    [state, client, refresh, signOut, updateUser],
+    () => ({ ...state, unreachable: state.status === "loading" && unanswered > 0, client, refresh, signOut, updateUser }),
+    [state, unanswered, client, refresh, signOut, updateUser],
   );
 
   return (

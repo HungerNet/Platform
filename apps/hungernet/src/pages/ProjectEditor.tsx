@@ -1,5 +1,5 @@
 import { ApiClientError, projectPath } from "@hungernet/api-client";
-import { beginAuthorization, resolveAccountBaseUrl, useApiQuery, useAuth } from "@hungernet/auth";
+import { beginAuthorization, resolveAccountBaseUrl, Unreachable, useApiQuery, useAuth } from "@hungernet/auth";
 import type { DirectoryMeta, ProjectDetail } from "@hungernet/types";
 import {
   Badge,
@@ -26,7 +26,7 @@ import { ReleasesTab } from "./EditorExtras";
 
 export function ProjectEditorPage() {
   const { slug } = useParams();
-  const { status, user } = useAuth();
+  const { status, unreachable, user } = useAuth();
   const meta = useDirectoryMeta().data ?? null;
   // Always the latest: the form copies it, and saving puts back what the form holds.
   const { data: project, error, reload, setData } = useApiQuery<ProjectDetail>(
@@ -35,6 +35,7 @@ export function ProjectEditorPage() {
   );
   usePageTitle(slug ? `Edit ${project?.title ?? "project"}` : "New project", "HungerNet");
 
+  if (unreachable) return <Unreachable page />;
   if (status === "loading") return <LoadingState page />;
   if (!user) {
     return (
