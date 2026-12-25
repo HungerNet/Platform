@@ -8,10 +8,15 @@ The backend reads settings from the process environment and, for local developme
 | --- | --- | --- |
 | `DATABASE_URL` | `postgresql+asyncpg://hungernet:local-development-only@localhost:5432/hungernet` | Must use the `asyncpg` driver. |
 | `REDIS_URL` | `redis://redis:6379/0` | Required while rate limiting is enabled (checked at startup). |
-| `JWT_SECRET` | — (required) | ≥ 32 random characters. Signs tokens **and** derives the key encrypting stored SSO secrets and TOTP seeds — rotating it makes those unreadable. |
+| `JWT_SECRET` | — (required) | ≥ 32 random characters. Signs tokens, and encrypts stored provider and email credentials and authenticator seeds unless `ENCRYPTION_KEY` is set. [How to replace it](security.md#replacing-a-secret). |
+| `JWT_SECRET_PREVIOUS` | empty | Only while replacing it: the former ones, separated by commas. They read what was stored with them and never accept a session. |
+| `ENCRYPTION_KEY` / `ENCRYPTION_KEY_PREVIOUS` | empty | ≥ 32 characters. Encrypts the stored secrets in place of `JWT_SECRET`, so either can be replaced on its own; the former ones while replacing it. |
+| `ALLOW_LOCAL_ORIGINS` | `false` | `true` lets the sites on `http://localhost` sign in, for development. **Never in production.** |
 | `JWT_ALGORITHM` | `HS256` | |
 | `ACCESS_TOKEN_EXPIRY_MINUTES` | `15` | App-scoped profile tokens (1–60). |
-| `SESSION_EXPIRY_DAYS` | `90` | Sign-in sessions (1–365). |
+| `SESSION_EXPIRY_DAYS` | `90` | Longest lifetime of a sign-in (1–365). |
+| `SESSION_IDLE_DAYS` | `30` | A sign-in nobody used for this long has ended. |
+| `PRIVILEGED_SESSION_DAYS` | `7` | Longest lifetime for accounts that must use two-factor (administrators). |
 | `SUDO_WINDOW_MINUTES` | `5` | Lifetime of a [Sudo Mode](sudo-mode.md) grant (1–60). |
 | `SUPERUSER_USERNAME` | `hungernet` | Canonical top-level account. Lowercase `[a-z0-9_]`. |
 | `SUPERUSER_DISPLAYNAME` | `HungerNet` | Applied on every start. |
@@ -19,8 +24,10 @@ The backend reads settings from the process environment and, for local developme
 | `SUPERUSER_BOOTSTRAP_ENABLED` | `true` | Set `false` to skip the startup bootstrap entirely. |
 | `AVATAR_STORAGE_DIR` | `media` | Persistent directory for uploads: avatars, profile backgrounds and project media (`avatars/`, `backgrounds/`, `projects/`). |
 | `AVATAR_PUBLIC_BASE_URL` | `https://api.hungernet.dev` | Public API origin; images are served at `<url>/media/...`. |
+| `MEDIA_QUOTA_MB` | `500` | Space for one account's pictures, including those of the projects it owns. |
 | `RATE_LIMIT_ENABLED` | `true` | `false` runs without Redis. |
 | `RATE_LIMIT_REQUESTS` / `RATE_LIMIT_AUTH_REQUESTS` / `RATE_LIMIT_STRICT_REQUESTS` | `60` / `20` / `5` | Requests per address and window: changes and admin / sign-in steps / things that send email or create accounts ([security.md](security.md)). |
+| `RATE_LIMIT_WRITE_REQUESTS` / `RATE_LIMIT_READ_REQUESTS` | `120` / `600` | Requests per address and window to everything without a limit of its own: changes / reading. |
 | `RATE_LIMIT_WINDOW_SECONDS` | `60` | |
 | `AUTH_FAILURE_LIMIT` / `AUTH_FAILURE_WINDOW_SECONDS` | `5` / `900` | Wrong passwords or codes per account before it locks. |
 | `LOCKOUT_BASE_SECONDS` / `LOCKOUT_MAX_SECONDS` | `60` / `900` | First lockout, doubling up to the maximum. |
@@ -36,7 +43,7 @@ The backend reads settings from the process environment and, for local developme
 | `RELEASE` | empty | A version shown next to errors. |
 | `BACKUP_ENABLED` / `BACKUP_INTERVAL_HOURS` | `false` / `24` | Scheduled [backups](backups.md). |
 | `BACKUP_DIR` / `BACKUP_KEEP_LOCAL` / `BACKUP_RETENTION_DAYS` | `backups` / `3` / `30` | Local folder, how many stay in it, days kept in the bucket. |
-| `BACKUP_ENCRYPTION_KEY` | empty | ≥ 32 characters. Keep a copy off the server. |
+| `BACKUP_ENCRYPTION_KEY` | empty | ≥ 32 characters. Keep a copy off the server. Uploading needs it; without it, backups on the server are encrypted with a key made from `JWT_SECRET`. |
 | `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY_ID`, `BACKUP_S3_SECRET_ACCESS_KEY`, `BACKUP_S3_PREFIX` | region `auto`, prefix `hungernet/` | An S3-compatible bucket. |
 | `ALLOWED_OAUTH_PROVIDERS` | `["google","github","discord","microsoft"]` | JSON list. Credentials are **not** env vars — configure them in the admin app ([sso.md](sso.md)). |
 | `SESSION_COOKIE_NAME` / `CSRF_COOKIE_NAME` | `hungernet_session` / `hungernet_csrf` | |

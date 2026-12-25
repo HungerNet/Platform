@@ -16,6 +16,8 @@ Tests run against in-memory SQLite with foreign keys on; `conftest.py` provides 
 | PKCE app authorization, tokens, refresh rotation | `test_app_authorization.py` |
 | OAuth providers incl. Microsoft tenants | `test_oauth_providers.py` |
 | Passkeys: adding, signing in, Sudo Mode, forged and replayed answers (`authenticator.py` is a software passkey) | `test_passkeys.py` |
+| Signing in with a provider, start to finish · which app may do what | `test_provider_sign_in.py`, `test_app_scope.py` |
+| Projects: deleting, review of changes, paging, quotas · picture metadata | `test_project_safety.py`, `test_image_metadata.py` |
 | Sudo Mode | `test_sudo_mode.py`, `test_user_email_update.py` |
 | Presence | `test_presence.py` |
 | Projects (catalog, publication, per-site order, taxonomy) | `test_projects.py` |

@@ -30,6 +30,9 @@ Set both. Without them the sites work, but visitors of those sites may share one
 | Requests per address: sign-in steps, public forms | `RATE_LIMIT_AUTH_REQUESTS` | 20 a minute |
 | Requests per address: sign-up, password reset, emailed codes, data export | `RATE_LIMIT_STRICT_REQUESTS` | 5 a minute |
 | Requests per address: other changes and the admin API | `RATE_LIMIT_REQUESTS` | 60 a minute |
+| Requests per address: every other change | `RATE_LIMIT_WRITE_REQUESTS` | 120 a minute |
+| Requests per address: reading | `RATE_LIMIT_READ_REQUESTS` | 600 a minute |
+| Pictures per **account** | `MEDIA_QUOTA_MB`; 60 uploads an hour | 500 MB, with the projects it owns |
 | Wrong passwords or codes per **account** | `AUTH_FAILURE_LIMIT` in `AUTH_FAILURE_WINDOW_SECONDS` | 5 in 15 minutes |
 | Lockout after that | `LOCKOUT_BASE_SECONDS`, doubling up to `LOCKOUT_MAX_SECONDS` | 1 to 15 minutes |
 
@@ -44,6 +47,34 @@ The account limit (`backend/app/services/throttle.py`) stops guessing spread ove
 - An authenticator code works once. Two-factor comes with 10 single-use recovery codes.
 - App refresh tokens are replaced on every use. If a replaced token comes back after its replacement was used, someone else has a copy, and the whole session ends. If the replacement was never used, the reply was lost (a page closed at the wrong moment) and a new one is issued.
 
+- Signing in with a provider asks for the second factor too, when the account has one.
+- An address counts as someone's only once it is confirmed. Whoever proves an address with a provider gets the account that was made with it and never confirmed; its password, passkeys and sessions go first. An account with permissions is never handed over like that.
+- Changing someone's email address, their password or their two-factor from Admin needs `admin.users.security`, apart from `admin.users.update`.
+
+## Which app may do what
+
+A session is shared by every site, so each request is also tied to the app it came from: the `Origin` for the cookie, the client for an app token (`backend/app/core/deps.py`). The admin API answers only the admin app, and what belongs to Account (password, two-factor, passkeys, sessions, export, deletion) answers only Account: `403 wrong_app` otherwise. [Sudo Mode](sudo-mode.md) counts in the app where it was confirmed. So a hole in one site doesn't open the others.
+
+## Headers of the sites
+
+`packages/api-client/src/headers.ts` has the security headers, and the build writes them to each site's `_headers` (`scripts/vite-security-headers.ts`). The Content Security Policy runs only the site's own files and the inline scripts that are in its built pages, by their hash; `pnpm check:pages` checks that. Pictures may come from anywhere.
+
+A site that asks another one for data has to say so, or the browser refuses: `siteHeaders({ connect: ["https://api.example.com"] })` in its `vite.config.ts`. The dev server doesn't send the policy, so check with `pnpm build` and `wrangler dev`.
+
+## Uploads
+
+Pictures are checked by their content and lose their metadata on the way in, such as where a photo was taken (`backend/app/services/image_metadata.py`). Those uploaded before December 2026 keep theirs.
+
+## Replacing a secret
+
+`JWT_SECRET` (everyone is signed out) or `ENCRYPTION_KEY` (nobody is):
+
+1. Put the old value in `JWT_SECRET_PREVIOUS` or `ENCRYPTION_KEY_PREVIOUS` and the new one in its place. To start using an `ENCRYPTION_KEY`, just set it. Restart.
+2. Run `python -m app.cli.secrets reencrypt` in `backend/`. It encrypts every stored secret with the current key and lists what it can't read.
+3. Remove the old encryption key. Keep the old `JWT_SECRET` as previous for as long as recovery codes, unsubscribe links and backups made with it should work.
+
+If a secret leaked, don't keep it as previous longer than step 2 takes, and replace the provider and email credentials as well.
+
 ## Reporting a problem
 
-Email support@hungernet.dev.
+See [SECURITY.md](../SECURITY.md).

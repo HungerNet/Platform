@@ -16,12 +16,14 @@ The API backs itself up: every table and the uploaded files in one encrypted arc
    BACKUP_S3_SECRET_ACCESS_KEY=…
    ```
 
-3. **Keep `BACKUP_ENCRYPTION_KEY` and `JWT_SECRET` somewhere other than the server.** Without the first a backup can't be opened. Without the second, authenticators and stored credentials in it can't be read.
+3. **Keep `BACKUP_ENCRYPTION_KEY` and `JWT_SECRET` somewhere other than the server.** Without the first a backup can't be opened. Without the second (or `ENCRYPTION_KEY`, if you use one), authenticators and stored credentials in it can't be read.
 4. Press **Back up now**, then check it as below.
+
+Every backup is encrypted. Without `BACKUP_ENCRYPTION_KEY` the key is made from `JWT_SECRET`, and nothing is uploaded: a copy elsewhere needs a key of its own.
 
 Without a bucket, backups stay on the same server as the data and are lost with it.
 
-**Is a bucket needed when the hosting panel already backs up the server?** Not if the panel keeps its backups on another machine. PostgreSQL usually runs as a server of its own, so the panel's backup of the API alone doesn't contain the database. It does contain `BACKUP_DIR`, and with it the last `BACKUP_KEEP_LOCAL` archives with everything in them. Leave the `BACKUP_S3_*` variables empty, and set `BACKUP_ENABLED=true`: a new archive is made every `BACKUP_INTERVAL_HOURS`.
+**Is a bucket needed when the hosting panel already backs up the server?** Not if the panel keeps its backups on another machine. PostgreSQL usually runs as a server of its own, so the panel's backup of the API alone doesn't contain the database. It does contain `BACKUP_DIR`, and with it the last `BACKUP_KEEP_LOCAL` archives with everything in them. Leave the `BACKUP_S3_*` variables empty, and set `BACKUP_ENABLED=true` and `BACKUP_ENCRYPTION_KEY`: a new archive is made every `BACKUP_INTERVAL_HOURS`.
 
 ## Commands
 

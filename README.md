@@ -38,4 +38,4 @@ Everything else — architecture, routing (normal / local), authentication, Sudo
 
 ## Security basics
 
-Never commit `.env` or secrets. Provider credentials are configured in the admin app and stored encrypted; `JWT_SECRET` must stay stable because it also derives that encryption key. In production set `TRUSTED_PROXIES`, `PROXY_SHARED_SECRET` and the backup variables: [docs/security.md](docs/security.md), [docs/backups.md](docs/backups.md).
+Never commit `.env` or secrets. Provider credentials are configured in the admin app and stored encrypted; replacing `JWT_SECRET`, which also derives that encryption key, takes [a few steps](docs/security.md#replacing-a-secret). Found a security problem? [SECURITY.md](SECURITY.md). In production set `TRUSTED_PROXIES`, `PROXY_SHARED_SECRET` and the backup variables: [docs/security.md](docs/security.md), [docs/backups.md](docs/backups.md).

@@ -4,7 +4,7 @@
 
 ## What it does
 
-**Install** (`ghcr.io/ptero-eggs/installers:debian`): clones `GIT_ADDRESS` at `GIT_BRANCH` (shallow), or updates an existing checkout on reinstall; installs the static `uv` binary to `~/.local/bin`; writes `~/.hungernet/start.sh`; excludes runtime files (`.venv/`, `.cache/`, `data/`, …) from git so updates stay fast-forward. If `/home/container` already has files but is not a Git checkout, the repository is placed in `/home/container/platform` to preserve those files. Credentials for private repositories are used for the clone only and never stored in the remote URL.
+**Install** (`ghcr.io/ptero-eggs/installers:debian`): clones `GIT_ADDRESS` at `GIT_BRANCH` (shallow), or updates an existing checkout on reinstall; installs a fixed version of the static `uv` binary to `~/.local/bin`; writes `~/.hungernet/start.sh`; excludes runtime files (`.venv/`, `.cache/`, `data/`, …) from git so updates stay fast-forward. If `/home/container` already has files but is not a Git checkout, the repository is placed in `/home/container/platform` to preserve those files. Credentials for private repositories are used for the clone only and never stored in the remote URL.
 
 The egg's configured startup command finds the checkout at `/home/container` or `/home/container/platform` and runs migrations before Uvicorn, so it does not depend on the generated startup file being present.
 
@@ -31,15 +31,17 @@ The API itself then seeds system roles and creates the superuser if it doesn't e
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `GIT_ADDRESS` | `https://github.com/HungerNet/Platform.git` | Source repository (admin-only) |
-| `GIT_BRANCH` | `master` | Branch to install/follow |
+| `GIT_BRANCH` | `production` | Branch to install/follow: the newest commit of `master` that passed CI |
 | `GIT_USERNAME`, `GIT_ACCESS_TOKEN` | empty | Private repositories (install only) |
 | `AUTO_UPDATE` | `1` | Pull on every start |
 | `DATABASE_URL`, `REDIS_URL`, `RATE_LIMIT_ENABLED` | | Data stores |
 | `JWT_SECRET` | | Required secret |
+| `JWT_SECRET_PREVIOUS`, `ENCRYPTION_KEY`, `ENCRYPTION_KEY_PREVIOUS` | empty | [Replacing a secret](../security.md#replacing-a-secret) |
 | `SUPERUSER_USERNAME`, `SUPERUSER_DISPLAYNAME`, `SUPERUSER_PASSWORD` | `hungernet`, `HungerNet`, empty | Superuser |
 | `SUPERUSER_ROTATE_ON_START` | `0` | `1` = reset password + print new TOTP seed on next start |
 | `AVATAR_STORAGE_DIR`, `AVATAR_PUBLIC_BASE_URL` | `/home/container/data/media`, `https://api.hungernet.dev` | Media |
-| `SESSION_EXPIRY_DAYS`, `SUDO_WINDOW_MINUTES` | `90`, `5` | Session tuning |
+| `SESSION_EXPIRY_DAYS`, `SESSION_IDLE_DAYS`, `PRIVILEGED_SESSION_DAYS`, `SUDO_WINDOW_MINUTES` | `90`, `30`, `7`, `5` | Session tuning |
+| `MEDIA_QUOTA_MB` | `500` | Space for one account's pictures |
 | `TRUSTED_PROXIES`, `PROXY_SHARED_SECRET` | `cloudflare`, empty | Finding the visitor's address ([../security.md](../security.md)) |
 | `EMAIL_ENABLED` | `true` | Email ([../email.md](../email.md)) |
 | `GITHUB_TOKEN` | empty | Optional: more GitHub requests for release imports ([../environment.md](../environment.md)) |
@@ -61,6 +63,13 @@ The API itself then seeds system roles and creates the superuser if it doesn't e
 2. Set `TRUSTED_PROXIES` for how requests reach this server ([../security.md](../security.md#the-visitors-address)), then a `PROXY_SHARED_SECRET`, and the same value as `API_PROXY_SECRET` on every Worker.
 3. Set `BACKUP_ENCRYPTION_KEY` and the bucket ([../backups.md](../backups.md)), restart, and press **Back up now** in Admin.
 4. Connect Cloudflare in Admin → Email ([../email.md](../email.md)).
+
+## After updating to the sign-in protection release (25 December 2026)
+
+1. Import the new egg and apply it to the server, then set `GIT_BRANCH` to `production`. The branch exists once CI has passed on `master`. Servers that stay on `master` get every push, checked or not.
+2. Before restarting, check that `BACKUP_ENCRYPTION_KEY` and `PROXY_SHARED_SECRET` are set (above), and make a backup.
+3. Restart. The migration signs out everyone whose role needs two-factor but who hasn't set it up; they do so at their next sign-in. Other administrators' sign-ins end within 7 days.
+4. In Admin → Roles, look at who has *Account security* (`admin.users.security`): every role that could edit users got it, so that nothing changes by itself.
 
 ## Operations
 

@@ -9,6 +9,7 @@ The admin app (and every `/admin/*` API route, via `require_admin_access`) requi
 | `admin.access` | open the admin app / call the admin API at all |
 | `admin.users.read` | Users list and details |
 | `admin.users.update` | edit, suspend, delete users |
+| `admin.users.security` | with it: change their email address, reset two-factor, send a password reset |
 | `admin.roles.manage` | edit roles, assign/revoke roles |
 | `admin.roles.create` | create roles |
 | `admin.audit.read` | Audit log |
@@ -27,7 +28,7 @@ Registry: `PERMISSIONS` in `backend/app/services/permission_service.py`. Unknown
 
 - `member` (system): assigned at sign-up, no nodes.
 - `superuser` (system, requires MFA): every node. The [superuser account](authentication.md#the-superuser) holds it.
-- Custom roles: lowercase alphanumeric key, colour, optional `requires_mfa`, any registered nodes. Grant admin areas by combining `admin.access` with the section nodes (e.g. a "Curator" role = `admin.access` + `admin.projects.manage`).
+- Custom roles: lowercase alphanumeric key, colour, optional `requires_mfa`, any registered nodes. A role with an `admin.*` node always requires MFA. Grant admin areas by combining `admin.access` with the section nodes (e.g. a "Curator" role = `admin.access` + `admin.projects.manage`).
 
 Safeguards:
 

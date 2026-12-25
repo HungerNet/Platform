@@ -6,7 +6,7 @@
 - **Passwords**: ≥ 12 characters, at least one symbol, not on the built-in common-password list.
 - **Email address**: confirmed through an emailed link (48 hours). A new address takes effect only once its link is used, and the old one is told. Accounts from before December 2026 start unconfirmed.
 - **Forgotten password**: "Forgot your password?" on the sign-in page emails a link that works once, for 60 minutes. The answer is the same whether or not the account exists. Setting a new password ends every session. Accounts made through Google, GitHub, Discord or Microsoft can add a password under Sign-in & security.
-- **MFA**: TOTP authenticator, with 10 single-use recovery codes shown at setup. Optional for members; mandatory for the superuser and any role with `requires_mfa` (enrollment happens during sign-in). Seeds are encrypted at rest.
+- **MFA**: TOTP authenticator, with 10 single-use recovery codes shown at setup. Optional for members; mandatory for the superuser and any role with `requires_mfa` (enrollment happens during sign-in). It is asked for after a password and after a provider alike. Seeds are encrypted at rest.
 - **Passkeys**: a fingerprint, face or device PIN instead of a password. See [below](#passkeys).
 - **Sign-in** accepts e-mail or username. Repeated failures lock the account's sign-in for a while ([security.md](security.md#limits)). A sign-in from a new browser is emailed to the account.
 
@@ -63,7 +63,7 @@ The superuser is the single canonical top-level account.
 
 | Credential | Where | Lifetime |
 | --- | --- | --- |
-| Session token | `hungernet_session` cookie (`HttpOnly`, `Secure`) | `SESSION_EXPIRY_DAYS` |
+| Session token | `hungernet_session` cookie (`HttpOnly`, `Secure`) | `SESSION_EXPIRY_DAYS`, or `PRIVILEGED_SESSION_DAYS` for administrators; ends early after `SESSION_IDLE_DAYS` unused |
 | App profile token | memory of the requesting app, `Authorization: Bearer` | `ACCESS_TOKEN_EXPIRY_MINUTES` |
 | App refresh token | `hungernet_refresh_<client>` cookie, rotated on use; a stolen copy revokes the session ([security.md](security.md#links-codes-and-tokens)) | session lifetime |
 | CSRF token | `hungernet_csrf` / `hungernet_csrf_<client>` cookie + `X-CSRF-Token` header | session lifetime |

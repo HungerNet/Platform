@@ -46,6 +46,7 @@ Slugs stay globally unique, so a project keeps its slug when its listing changes
 | **Releases** | `project_releases` (version, channel release/beta/alpha, Markdown notes, download link, date); editor Releases tab, and the project's own [Releases page](#releases). Public only for public projects. |
 | **Watching** | `project_watches`: signed-in people press Watch on a project to hear about its releases ([Watching and notifications](#watching-and-notifications)). |
 | **Reports** | `project_reports`: signed-in people report public projects (not their own; one open report per project; 10 a day). Admin → Projects → Reports: mark handled or dismiss. |
+| **Changes after the review** | When someone without `projects.official` changes an official project's title or links, adds links to new places to its text, or publishes a download from elsewhere, it goes to Admin → Projects → Reports as "Changed since review" (`services/project_review.py`). Nothing is held back. |
 | **Takedown** | `projects.taken_down_at` / `takedown_reason`: hides a project from every public surface whatever its state, and resolves its open reports. Editors see the reason in the editor. |
 | **Listing notes** | `projects.listing_note`: a moderator's note when declining or removing a directory listing; shown to editors, cleared when they ask again. |
 | **Live stats** | `GET /projects/{slug}/stats` reads `github.com/<owner>/<repo>` and `modrinth.com/<type>/<slug>` links and caches GitHub stars/forks/latest release and Modrinth downloads/followers/latest version on the project for an hour (`project_stats.py`). A failed fetch keeps the previous numbers. |
@@ -118,7 +119,7 @@ Public (anonymous, cacheable):
 
 | Request | Returns |
 | --- | --- |
-| `GET /projects?q&category&tag&credit&sort=updated\|title\|new` | published official projects |
+| `GET /projects?q&category&tag&credit&sort=updated\|title\|new&limit&offset` | published official projects, 100 at most; `X-Total-Count` has how many there are |
 | `GET /projects?owner=<username>` | every published project that person owns or maintains (profiles) |
 | `GET /projects?collection=<key>` (alias `?site=<key>`, kept for compatibility) | a collection in its order (published + unlisted) |
 | `GET /projects/meta` | categories with counts, tags, credits, statuses, collections, total |
@@ -136,7 +137,7 @@ Signed in (mutations need CSRF):
 | `POST /projects/{id}/listing {listing: personal\|official}` | owner, moderator; `official` becomes `requested` without `projects.official`, and is refused without `projects.submit` either |
 | `POST` / `DELETE /projects/{id}/media/{icon\|banner}` | owner, maintainer, moderator |
 | `POST /projects/{id}/members {username}` (invites) · `DELETE /projects/{id}/members/{username}` | owner, moderator (a maintainer may remove themselves) |
-| `DELETE /projects/{id}` | owner, moderator |
+| `DELETE /projects/{id}` ([Sudo Mode](sudo-mode.md)) | the project's own owner, moderator (`can_delete`); not a team's admins |
 
 Admin (`/admin`, `admin.access` + `admin.projects.manage`): `GET /projects?state&listing&q`, `POST /projects/{id}/state`, `POST /projects/{id}/listing` (approve: `official`, decline: `personal`), `POST /projects/{id}/owner` (sudo), `DELETE /projects/{id}` (sudo), collections CRUD and `PUT /collections/{key}/projects` (order), `…/project-taxonomy/{tags|creators|statuses}`.
 

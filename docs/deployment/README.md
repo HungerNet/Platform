@@ -6,6 +6,12 @@
 | Backend API (alternative) | Docker Compose on a VPS (Postgres, Redis, API, Caddy), deployed by running `.github/workflows/deploy-api.yml` by hand | [backend-vps.md](backend-vps.md) |
 | Frontends | Cloudflare (Workers with static assets), one project per app | below |
 
+## Branches
+
+Work goes to `master`. When everything in CI has passed there, CI moves the branch `production` to that commit, and the API's server follows `production`. CI never forces it: to undo a release, push a commit that reverts it.
+
+In the repository's settings on GitHub, protect `master` (no force pushes, CI has to pass) and let only GitHub Actions push to `production`.
+
 ## Release checklist (backend)
 
 1. Back up: Admin → Backups → **Back up now** ([../backups.md](../backups.md)).

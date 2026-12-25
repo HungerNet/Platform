@@ -12,7 +12,7 @@ Sudo Mode is short-lived elevated authorization for sensitive actions. The user 
 
 With a passkey on the account the dialog offers it first: `POST /auth/sudo/passkey/options`, then `POST /auth/sudo/passkey`. No password or code is asked for.
 
-`POST /auth/sudo/email-code` sends the emailed code, which is then posted as `email_code`. `GET /auth/sudo` reports `{active, expires_at, mfa_required, password_required, email_code_available}`; `DELETE /auth/sudo` ends it early. The grant belongs to the **session**, so it covers the Account app (cookie) and other apps using that session's app token.
+`POST /auth/sudo/email-code` sends the emailed code, which is then posted as `email_code`. `GET /auth/sudo` reports `{active, expires_at, mfa_required, password_required, email_code_available}`; `DELETE /auth/sudo` ends it early. The grant belongs to the **session and the app** it was confirmed in (`sessions.sudo_app`): confirming on hungernet.dev doesn't unlock Admin.
 
 ## Protecting a new action
 
@@ -35,7 +35,7 @@ async def update(payload, session: Session = Depends(get_current_session), ...):
         ensure_sudo(session)
 ```
 
-Frontend — wrap the call; nothing else is needed (the app root must be inside `<SudoProvider>`, already true for Account and Admin):
+Frontend — wrap the call; nothing else is needed (the app root must be inside `<SudoProvider>`, already true in every app: `AppProviders`):
 
 ```tsx
 const { withSudo } = useSudo();
@@ -58,6 +58,7 @@ Cancelling rejects with `SudoCancelledError`.
 | Add / remove a passkey | `POST /auth/passkeys/options`, `POST /auth/passkeys`, `DELETE /auth/passkeys/{id}` |
 | Add, change or delete a Minecraft server · make or remove a token for its mod or the Discord bot | `/admin/minecraft/*` (changes) |
 | Make, change or delete a badge · give or take one | `/admin/badges/*` (changes) |
+| Delete your project · hand on or delete your team | `DELETE /projects/{id}`, `POST /teams/{slug}/owner`, `DELETE /teams/{slug}` |
 | Transfer project ownership · delete any project (moderation) | `POST /admin/projects/{id}/owner`, `DELETE /admin/projects/{id}` |
 
 ## Limitations
