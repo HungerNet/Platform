@@ -9,10 +9,10 @@ This folder keeps the code as it was **before the 2026 ecosystem redesign**, so 
 
 | What | Where |
 |---|---|
-| Exact pre-redesign tree (everything, including config, lockfile, CI) | Git tag **`pre-redesign`** and branch **`pre-redesign-backup`** (both at commit `c3a1861`) |
+| Exact pre-redesign tree (everything, including config, lockfile, CI) | Commit **`c3a1861`**, the last one before the redesign (in the history of `master`) |
 | Browsable copy of the source | `legacy/pre-redesign/` (this folder): app `src`, `index.html`, `public`, configs; all `packages/`; `backend/app`; `docs/` |
 
-If the folder and the tag ever disagree, **the tag wins**: the folder is a convenience copy made from it.
+If the folder and the commit ever disagree, **the commit wins**: the folder is a convenience copy made from it.
 
 ## Restoring something
 
@@ -20,21 +20,21 @@ Ask for it by name ("restore the old Account settings page") or do it yourself:
 
 ```bash
 # Look at a file as it was
-git show pre-redesign:apps/account/src/pages/ProfilePage.tsx
+git show c3a1861:apps/account/src/pages/ProfilePage.tsx
 
 # Bring one file back into the working tree (overwrites the current file)
-git checkout pre-redesign -- apps/account/src/pages/ProfilePage.tsx
+git checkout c3a1861 -- apps/account/src/pages/ProfilePage.tsx
 
 # Bring back a whole app (src, index.html, package.json, ...)
-git checkout pre-redesign -- apps/account
+git checkout c3a1861 -- apps/account
 
 # Compare current vs. old
-git diff pre-redesign -- apps/account/src
+git diff c3a1861 -- apps/account/src
 ```
 
 Old pages import the **old** `@hungernet/ui` (`GlassCard`, `GlassButton`, `Icon`, `InputBox`, `Dropdown`, `Navbar`, `Footer`, …) from `@hungernet/ui/components`, and the old stylesheets. The new `@hungernet/ui` does not export those. To run an old page, either:
 
-1. restore the old components it uses next to it (`git checkout pre-redesign -- packages/ui/src/components/GlassCard.tsx` …, then import them by relative path), or
+1. restore the old components it uses next to it (`git checkout c3a1861 -- packages/ui/src/components/GlassCard.tsx` …, then import them by relative path), or
 2. port the page to the new components (`Card`, `Button`, `Input`, `Select`, …); usually the better choice.
 
 **Security note:** two pre-redesign pieces had vulnerabilities that were fixed in the redesign. Do not restore them as-is:

@@ -10,7 +10,7 @@ This release changes every frontend, adds one database migration and tightens se
 | API | Project directory endpoints; admin grant ceiling and superuser protection; Sudo Mode on more admin actions; first-party apps auto-approved; `vigilclient` registered |
 | Frontends | All apps redesigned; new app `vigilclient` (vigilclient.com) |
 | Cloudflare | `workers_dev: false` and `preview_urls: false` on every Worker; the Worker's API upstream is fixed to `https://api.hungernet.dev` |
-| CI | Workflows now trigger on `master` (previously `main`). **A push to `master` now runs `deploy-api.yml` and deploys the API.** |
+| CI | Workflows now trigger on `master` (previously `main`). `deploy-api.yml` ran on every push at the time; since then it is started by hand ([README.md](README.md#branches)). |
 
 ## 1. Back up the database
 
@@ -75,9 +75,9 @@ After deploying, confirm the old preview hosts no longer serve: `https://<app>.m
 
 ## Rollback
 
-Frontends: redeploy the previous Worker version from the Cloudflare dashboard (Deployments → Rollback), or build from the `pre-redesign` tag.
+Frontends: redeploy the previous Worker version from the Cloudflare dashboard (Deployments → Rollback), or build from commit `c3a1861`, the last one before the redesign.
 
-API code: deploy the `pre-redesign` image/tag (`git checkout pre-redesign`). The old code does **not** understand the new schema, so roll the database back first:
+API code: deploy commit `c3a1861` (`git checkout c3a1861`). The old code does **not** understand the new schema, so roll the database back first:
 
 ```bash
 cd backend
