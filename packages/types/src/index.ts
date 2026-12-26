@@ -529,13 +529,17 @@ export interface InboxPage {
 }
 
 export type MinecraftEdition = "java" | "bedrock";
-/** How to show a statistic: seconds, centimetres, or a plain number. */
-export type StatUnit = "duration" | "distance" | "count";
+/** How to show a statistic: seconds, centimetres, hundredths of an experience level, or a plain number. */
+export type StatUnit = "duration" | "distance" | "levels" | "count";
 
 export interface MinecraftBoard {
   key: string;
   label: string;
   unit: StatUnit;
+  /** What players have right now, rather than a total: there are no weeks and months of it. */
+  current?: boolean;
+  /** Nobody is on it with less. */
+  minimum?: number;
 }
 
 /** `GET /minecraft/servers/{key}`. */

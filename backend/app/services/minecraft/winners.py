@@ -18,7 +18,7 @@ from app.db.models import MinecraftPlayer, MinecraftServer, MinecraftWin
 from app.services import inbox
 from app.services.minecraft import rankings
 from app.services.minecraft.players import page_url
-from app.services.minecraft.rankings import BOARDS, Board, Period
+from app.services.minecraft.rankings import TOTALS, Board, Period
 
 Kind = Literal["week", "month"]
 KINDS: tuple[Kind, ...] = ("week", "month")
@@ -55,7 +55,7 @@ async def settle(db: AsyncSession, now: datetime | None = None) -> None:
 
 async def _settle_one(db: AsyncSession, server: MinecraftServer, span: Period) -> None:
     won: dict[str, tuple[MinecraftPlayer, list[Board]]] = {}
-    for board in BOARDS.values():
+    for board in TOTALS.values():
         entries, _ = await rankings.leaderboard(db, server.id, board, span, limit=MOST_WINNERS)
         for entry in entries:
             if entry.rank != 1:
@@ -135,7 +135,7 @@ async def by_board(db: AsyncSession, server_id: str, player_uuid: str) -> list[W
             months=sum(span.kind == "month" for span in found[board.key]),
             latest=max(found[board.key], key=lambda span: (span.end, span.kind == "month")),
         )
-        for board in BOARDS.values()
+        for board in TOTALS.values()
         if board.key in found
     ]
 

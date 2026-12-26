@@ -33,6 +33,8 @@ class BridgeStats(BaseModel):
     blocks_mined: Total = 0
     # Since 1.2.0 of the mod; ``None`` from an older one, which doesn't know.
     villager_trades: Total | None = None
+    # Since 1.3.0: the level and progress to the next one, right now. Level 34 and a half is 3450.
+    xp_centilevels: Total | None = None
     jumps: Total = 0
     damage_dealt: Total = 0
     items_crafted: Total = 0
@@ -197,6 +199,10 @@ class BoardInfo(BaseModel):
     key: str
     label: str
     unit: str
+    # What players have right now, rather than a total: there are no weeks and months of it.
+    current: bool = False
+    # Nobody is on it with less.
+    minimum: int = 1
 
 
 class PlayerSummary(BaseModel):

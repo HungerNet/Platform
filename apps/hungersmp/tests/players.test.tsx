@@ -260,6 +260,26 @@ describe("leaderboards", () => {
     expect(screen.queryByRole("list", { name: "Play time" })).not.toBeInTheDocument();
   });
 
+  it("show the levels players have now, which have no weeks", async () => {
+    const xp = { key: "xp", label: "Current XP", unit: "levels", current: true, minimum: 3000 };
+    open("/leaderboards?board=xp&period=week", {
+      "GET /minecraft/servers/hungersmp": { ...server, boards: [...boards, xp] },
+      "GET /minecraft/servers/hungersmp/leaderboards/xp": { board: xp, period: null, total: 1, entries: [{ rank: 1, value: 3_461, player: person("Alex") }] },
+    });
+    expect(await screen.findByRole("list", { name: "Current XP" })).toHaveTextContent(/Alex34\.6 levels$/);
+    expect(screen.getByText(/from 30\.0 levels up/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("radio", { name: "Week" })).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole("link", { name: "Deaths" }));
+    expect(await screen.findByRole("radio", { name: "All time" })).toBeChecked();
+    expect(window.location.search).toBe("?board=deaths");
+  });
+
+  it("say what it takes when nobody has enough levels", async () => {
+    const xp = { key: "xp", label: "Current XP", unit: "levels", current: true, minimum: 3000 };
+    open("/leaderboards?board=xp", { "GET /minecraft/servers/hungersmp/leaderboards/xp": { board: xp, period: null, total: 0, entries: [] } });
+    expect(await screen.findByText("It takes 30.0 levels.")).toBeInTheDocument();
+  });
+
   it("goes through the pages", async () => {
     const api = open("/leaderboards");
     window.scrollTo = () => undefined;

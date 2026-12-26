@@ -33,7 +33,7 @@ from app.schemas.minecraft import BridgePlayer
 from app.services import inbox
 from app.services.minecraft import milestones
 from app.services.minecraft.milestones import Milestone
-from app.services.minecraft.rankings import BOARDS
+from app.services.minecraft.rankings import BOARDS, TOTALS
 
 CODE_LIFETIME = timedelta(minutes=10)
 MAX_LINKED = 5
@@ -173,13 +173,13 @@ async def record(
         last_seen = min(aware(report.last_seen), now)
         row = stats.get(uuid)
         at = last_seen if _is_dated(report, last_seen, row) else None
-        before = {b.column: getattr(row, b.column) if row else 0 for b in BOARDS.values()}
+        before = {b.column: getattr(row, b.column) if row else 0 for b in TOTALS.values()}
         if row is None:
             first_seen = min(aware(report.first_seen or last_seen), last_seen)
             row = MinecraftStats(server_id=server.id, player=player, first_seen=first_seen)
             db.add(row)
         row.last_seen = max(last_seen, aware(row.last_seen)) if row.last_seen else last_seen
-        # Totals as they are now, not increments: the world was reset if they went down.
+        # As they are now, not increments: the world was reset if a total went down.
         for board in BOARDS.values():
             value = getattr(report.stats, board.column)
             if value is not None:  # an older mod doesn't send all of them
@@ -220,7 +220,7 @@ async def _add_to_days(
         if row is None:
             row = MinecraftDay(server_id=server.id, day=day, player_uuid=uuid)
             db.add(row)
-        for board in BOARDS.values():
+        for board in TOTALS.values():
             total = (getattr(row, board.column) or 0) + gained.get(board.column, 0)
             setattr(row, board.column, total)
 

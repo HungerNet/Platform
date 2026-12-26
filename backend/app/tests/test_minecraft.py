@@ -585,7 +585,7 @@ async def test_odd_dates_are_handled(client, db, server) -> None:
 
 
 def test_milestones_go_up_and_read_well() -> None:
-    assert milestones.MILESTONES.keys() == rankings.BOARDS.keys()
+    assert milestones.MILESTONES.keys() == rankings.TOTALS.keys()
     for steps in milestones.MILESTONES.values():
         assert [m.value for m in steps] == sorted({m.value for m in steps})
     titles = {m.title for steps in milestones.MILESTONES.values() for m in steps}
@@ -679,6 +679,48 @@ async def test_a_total_the_mod_starts_to_send_is_from_the_past(client, db, serve
     joined = {"first_seen": (NOW - timedelta(minutes=20)).isoformat()}
     await _report(client, _player("New", play_seconds=1100, villager_trades=7) | joined)
     assert await trades("week") == {"Steve": 12, "New": 7}
+
+
+@pytest.mark.asyncio
+async def test_current_xp_ranks_the_levels_players_have_now(client, db, server) -> None:
+    base = f"{API}/minecraft/servers/hungersmp"
+
+    async def xp_of(name: str) -> dict | None:
+        stats = (await client.get(f"{base}/players/{name}")).json()["stats"]
+        return next((stat for stat in stats if stat["key"] == "xp"), None)
+
+    # A mod from before 1.3.0 doesn't know.
+    await _report(client, _player("Steve"))
+    assert await xp_of("Steve") is None
+    assert (await _board(client, "xp"))["entries"] == []
+
+    levels = {"Steve": 3461, "Alex": 12_005, "Exactly": 3000, "Almost": 2999, "None": 0}
+    await _report(client, *(_player(name, xp_centilevels=xp) for name, xp in levels.items()))
+    board = await _board(client, "xp")
+    assert board["board"] == {
+        "key": "xp",
+        "label": "Current XP",
+        "unit": "levels",
+        "current": True,
+        "minimum": 3000,
+    }
+    assert _values(board) == {"Alex": 12_005, "Steve": 3461, "Exactly": 3000}
+    assert board["total"] == 3 and [e["rank"] for e in board["entries"]] == [1, 2, 3]
+    steve, almost = await xp_of("Steve"), await xp_of("Almost")
+    assert (steve["value"], steve["rank"], steve["this_week"]) == (3461, 2, 0)
+    assert (almost["value"], almost["rank"]) == (2999, None)
+
+    # Gaining levels counts toward no week, and there is none to ask for.
+    more = await _report(client, _player("Steve", play_seconds=2 * HOUR, xp_centilevels=13_000))
+    assert more["milestones"] == []
+    week = await _board(client, "xp", period="week", date="2026-12-01")
+    assert week["period"] is None and next(iter(_values(week))) == "Steve"
+    await winners.settle(db, NOW + timedelta(days=40))
+    assert set(await db.scalars(select(MinecraftWin.board))) == {"playtime"}
+
+    # They died.
+    await _report(client, _player("Steve", play_seconds=2 * HOUR, xp_centilevels=0))
+    assert _values(await _board(client, "xp")) == {"Alex": 12_005, "Exactly": 3000}
 
 
 @pytest.mark.asyncio

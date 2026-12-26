@@ -3,6 +3,9 @@
 All-time boards sort the totals in ``minecraft_stats``. Weeks and months add up
 ``minecraft_days``, which ``players.record`` fills with what each report adds to a player's
 totals. Days are UTC and weeks start on Monday, for every visitor alike.
+
+A ``current`` board ranks what players have right now instead, which goes down as well as up. It
+has no weeks and months, and so no winners, and no milestones.
 """
 
 from __future__ import annotations
@@ -25,7 +28,11 @@ class Board:
     column: str
     label: str
     unit: str
-    """How to show the value: ``duration`` (seconds), ``distance`` (centimetres), ``count``."""
+    """How to show the value: ``duration`` (seconds), ``distance`` (centimetres), ``levels``
+    (hundredths of one), ``count``."""
+    current: bool = False
+    minimum: int = 1
+    """Nobody is ranked for less."""
 
     def total(self, row: MinecraftStats) -> int:
         """All a player has. Zero too when the mod hasn't reported it yet."""
@@ -42,8 +49,11 @@ BOARDS = {
         Board("distance", "distance_cm", "Distance travelled", "distance"),
         Board("blocks-mined", "blocks_mined", "Blocks mined", "count"),
         Board("villager-trades", "villager_trades", "Villager trades", "count"),
+        Board("xp", "xp_centilevels", "Current XP", "levels", current=True, minimum=30 * 100),
     )
 }
+TOTALS = {key: board for key, board in BOARDS.items() if not board.current}
+"""Those that only go up, so what a player adds in a week can be counted."""
 
 
 # Weeks and months ----------------------------------------------------------------------------
@@ -105,14 +115,16 @@ class Entry:
 
 
 def _values(server_id: str, board: Board, span: Period | None) -> Select[Any]:
-    """Everyone on ``board`` with their value. Nobody is ranked for having none, or hidden."""
+    """Everyone on ``board`` with their value. Nobody is ranked for too little, or hidden.
+
+    ``span`` is only for ``TOTALS``."""
     shown = MinecraftPlayer.hidden.is_(False)
     if span is None:
         column = getattr(MinecraftStats, board.column)
         return (
             select(MinecraftStats.player_uuid, column.label("value"))
             .join(MinecraftPlayer, MinecraftPlayer.uuid == MinecraftStats.player_uuid)
-            .where(MinecraftStats.server_id == server_id, column > 0, shown)
+            .where(MinecraftStats.server_id == server_id, column >= board.minimum, shown)
         )
     total = func.sum(getattr(MinecraftDay, board.column))
     return (
@@ -154,9 +166,9 @@ async def leaderboard(
 
 
 async def rank(db: AsyncSession, row: MinecraftStats, board: Board) -> int | None:
-    """The player's place of all time. ``None`` for a value of zero."""
+    """The player's place, of all time or right now. ``None`` when they aren't on the board."""
     value = board.total(row)
-    if value <= 0:
+    if value < board.minimum:
         return None
     ahead = await db.scalar(
         select(func.count())
@@ -175,7 +187,7 @@ async def gained(db: AsyncSession, row: MinecraftStats, span: Period) -> dict[st
     """What one player added in ``span``, by board."""
     sums = await db.execute(
         select(
-            *(func.sum(getattr(MinecraftDay, b.column)).label(b.column) for b in BOARDS.values())
+            *(func.sum(getattr(MinecraftDay, b.column)).label(b.column) for b in TOTALS.values())
         ).where(
             MinecraftDay.server_id == row.server_id,
             MinecraftDay.player_uuid == row.player_uuid,
@@ -184,4 +196,4 @@ async def gained(db: AsyncSession, row: MinecraftStats, span: Period) -> dict[st
         )
     )
     found = sums.mappings().one()
-    return {board.key: int(found[board.column] or 0) for board in BOARDS.values()}
+    return {board.key: int(found[board.column] or 0) for board in TOTALS.values()}

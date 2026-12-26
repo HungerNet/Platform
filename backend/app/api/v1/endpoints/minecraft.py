@@ -110,7 +110,13 @@ def _board(key: str) -> rankings.Board:
 
 
 def _info(board: rankings.Board) -> BoardInfo:
-    return BoardInfo(key=board.key, label=board.label, unit=board.unit)
+    return BoardInfo(
+        key=board.key,
+        label=board.label,
+        unit=board.unit,
+        current=board.current,
+        minimum=board.minimum,
+    )
 
 
 def _summary(player: MinecraftPlayer) -> PlayerSummary:
@@ -218,10 +224,13 @@ async def server_leaderboard(
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
     db: AsyncSession = Depends(get_db),
 ) -> LeaderboardResponse:
-    """Of all time, or of the week or month that ``date`` (today by default) is in."""
+    """Of all time, or of the week or month that ``date`` (today by default) is in.
+
+    A board of what players have right now has no periods, and answers without one.
+    """
     server = await _server(db, key)
     chosen = _board(board)
-    span, info = await _span(db, server, period, day)
+    span, info = await _span(db, server, "all" if chosen.current else period, day)
     found, total = await rankings.leaderboard(
         db, server.id, chosen, span, limit=limit, offset=offset
     )
@@ -358,12 +367,14 @@ async def player_page(
     reached = milestones.reached(row, stored[row.player_uuid])
     stats = []
     for board in rankings.BOARDS.values():
+        if board.current and getattr(row, board.column) is None:
+            continue  # not reported yet, and "0 levels right now" would be wrong
         stats.append(
             PlayerStat(
                 **_info(board).model_dump(),
                 value=board.total(row),
                 rank=await rankings.rank(db, row, board),
-                this_week=gained[board.key],
+                this_week=gained.get(board.key, 0),
             )
         )
     response.headers["Cache-Control"] = "public, max-age=60"
@@ -679,6 +690,8 @@ async def discord_leaderboard(
     db: AsyncSession = Depends(get_db),
 ) -> BotLeaderboardResponse:
     chosen = _board(board)
+    if chosen.current:
+        period = "all"
     span, info = await _span(db, server, period)
     found, total = await rankings.leaderboard(db, server.id, chosen, span, limit=limit)
     return BotLeaderboardResponse(

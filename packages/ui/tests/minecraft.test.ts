@@ -10,6 +10,10 @@ describe("statistics", () => {
     expect(formatStat(95_000, "distance")).toBe("950 m");
     expect(formatStat(1_234_000, "distance")).toBe("12.3 km");
     expect(formatStat(0, "count")).toBe("0");
+    expect(formatStat(3461, "levels")).toBe("34.6 levels");
+    expect(formatStat(3000, "levels")).toBe("30.0 levels");
+    expect(formatStat(2999, "levels")).toBe("29.9 levels");
+    expect(formatStat(123_456, "levels")).toBe("1,234.5 levels");
   });
 
   it("names blocks and mobs", () => {

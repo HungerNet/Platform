@@ -42,9 +42,12 @@ export function Leaderboards() {
   const [params, setParams] = useSearchParams();
   const boards = useServer().data?.boards ?? [];
   const asked = params.get("period");
+  const key = params.get("board") ?? FIRST;
+  // One of what players have right now has no weeks and months.
+  const current = boards.find((item) => item.key === key)?.current ?? false;
   const view: View = {
-    board: params.get("board") ?? FIRST,
-    period: isPeriod(asked) ? asked : "all",
+    board: key,
+    period: isPeriod(asked) && !current ? asked : "all",
     date: params.get("date"),
     page: Math.max(1, Math.floor(Number(params.get("page")) || 1)),
   };
@@ -70,10 +73,12 @@ export function Leaderboards() {
             ))}
           </nav>
         )}
-        <div className="smp-board-period">
-          <SegmentedControl<LeaderboardPeriod> aria-label="Period" value={period} onValueChange={(next) => go({ period: next, date: null })} options={PERIODS} />
-          {period !== "all" && data?.period && <PeriodNav span={data.period} onOpen={(next) => go({ date: next })} />}
-        </div>
+        {!current && (
+          <div className="smp-board-period">
+            <SegmentedControl<LeaderboardPeriod> aria-label="Period" value={period} onValueChange={(next) => go({ period: next, date: null })} options={PERIODS} />
+            {period !== "all" && data?.period && <PeriodNav span={data.period} onOpen={(next) => go({ date: next })} />}
+          </div>
+        )}
         {error ? (
           isNotFound(error) ? (
             <EmptyState bordered icon={<Trophy />} title="No leaderboards yet" description="They start once the server has reported its players." />
@@ -82,11 +87,11 @@ export function Leaderboards() {
           )
         ) : !data ? (
           <Skeleton height={520} />
-        ) : period !== "all" && !data.period ? (
+        ) : period !== "all" && !data.period && !data.board.current ? (
           // Not an answer to what was asked: the API doesn't count by week and month yet.
           loading ? <Skeleton height={520} /> : <EmptyState bordered icon={<Trophy />} title="Weeks and months start soon" description="Until then there's the leaderboard of all time." />
         ) : data.entries.length === 0 ? (
-          <EmptyState bordered icon={<Trophy />} {...(data.period?.next ? { title: "Nobody made this one" } : { title: "Nobody here yet", description: "Play a while and be the first." })} />
+          <EmptyState bordered icon={<Trophy />} {...(data.board.current ? { title: "Nobody here right now", description: `It takes ${formatStat(data.board.minimum ?? 1, data.board.unit)}.` } : data.period?.next ? { title: "Nobody made this one" } : { title: "Nobody here yet", description: "Play a while and be the first." })} />
         ) : (
           <>
             <ol className="smp-board smp-panel" aria-label={data.board.label} aria-busy={loading || undefined}>
@@ -103,6 +108,7 @@ export function Leaderboards() {
             {data.total > PAGE && <Pagination offset={(page - 1) * PAGE} limit={PAGE} total={data.total} noun="players" onChange={(offset) => openPage(offset / PAGE + 1)} />}
           </>
         )}
+        {data?.board.current && data.entries.length > 0 && <p className="smp-note">What players have right now, from {formatStat(data.board.minimum ?? 1, data.board.unit)} up.</p>}
         {data?.period && <PastWinners board={data.board.key} unit={data.board.unit} kind={data.period.kind} />}
         {data?.period?.counted_from && <p className="smp-note">Counted from {dayName(data.period.counted_from)}, when weeks and months began.</p>}
         <p className="smp-note">

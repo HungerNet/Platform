@@ -2,7 +2,7 @@ import type { StatUnit } from "@hungernet/types";
 
 const number = (value: number, digits = 0) => value.toLocaleString(undefined, { maximumFractionDigits: digits });
 
-/** A statistic as people say it: "3 d 4 h", "12.4 km", "1,204". */
+/** A statistic as people say it: "3 d 4 h", "12.4 km", "34.6 levels", "1,204". */
 export function formatStat(value: number, unit: StatUnit): string {
   if (unit === "distance") {
     const metres = value / 100;
@@ -15,6 +15,11 @@ export function formatStat(value: number, unit: StatUnit): string {
     if (days) return hours % 24 ? `${number(days)} d ${hours % 24} h` : `${number(days)} d`;
     if (hours) return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
     return `${minutes} min`;
+  }
+  if (unit === "levels") {
+    // Not rounded up: 29.96 isn't level 30 yet.
+    const levels = Math.floor(value / 10) / 10;
+    return `${levels.toLocaleString(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} levels`;
   }
   return number(value);
 }
