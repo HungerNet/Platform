@@ -162,6 +162,13 @@ test("search and filter what Vigil works with, and share it", async ({ page }) =
   await expect(system.getByRole("button", { name: "Linux" })).toHaveAttribute("aria-pressed", "true");
 });
 
+test("lists only the issues that the newest version still has", async ({ page }) => {
+  await serve(page, { ...compatibility(), issues: [{ text: "An open issue" }, { text: "A fixed issue", fixedIn: "1.2" }] });
+  await page.goto(`${SITE}/compatibility`);
+  await expect(page.getByText("An open issue")).toBeVisible();
+  await expect(page.getByText("A fixed issue")).toHaveCount(0);
+});
+
 test("a change to compatibility.json shows up by itself", async ({ page }) => {
   await page.clock.install();
   await serve(page);
