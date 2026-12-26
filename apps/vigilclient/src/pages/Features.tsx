@@ -1,5 +1,5 @@
 import { PageHeader, usePageTitle } from "@hungernet/ui";
-import { Activity, CircleGauge, Crosshair, FileSearch, ListChecks, Palette, UserSearch, Wrench } from "lucide-react";
+import { Activity, CircleGauge, Crosshair, FileSearch, FlaskConical, Globe, ListChecks, Palette, UserSearch, Video, Wrench } from "lucide-react";
 import { Screenshot } from "../components";
 import checksVesper from "../images/checks-vesper.webp";
 import confirm from "../images/confirm.webp";
@@ -11,13 +11,28 @@ import { PAGES } from "../sitePages";
 const FEATURES = [
   {
     icon: <Crosshair />,
-    title: "Eleven checks on one framework",
-    text: "KillAura, Reach, AutoClicker, Velocity, AutoBlock, Speed, BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat) and LegitScaff, each with independent indicators, a confidence model with decay and an evidence gate. Movement limits follow each player's real movement modifiers; measurements account for latency, lag catch-ups and server stalls. Where a version of Minecraft has them on trial, they collect evidence, but alert only if you switch that on.",
+    title: "Fifteen checks on one framework",
+    text: "KillAura, Reach, AutoClicker, Velocity, AutoBlock, FakeLag, Speed, BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat), LegitScaff, SafeWalk, Nuker and Throwpot (Minecraft 1.8.9 only), each with independent indicators, a confidence model with decay and an evidence gate. Movement limits follow each player's real movement modifiers; measurements account for latency, lag catch-ups and server stalls.",
+  },
+  {
+    icon: <Crosshair />,
+    title: "Six more for newer versions",
+    text: "Fly, AutoTotem, AutoMace, ShieldBreaker, CrystalAura and Criticals, from Minecraft 1.21.11 on. Vigil finds out itself which checks fit a server's combat, 1.8's or modern, or you choose.",
+  },
+  {
+    icon: <FlaskConical />,
+    title: "Beta checks say so",
+    text: "A check in beta collects evidence, but alerts only while “Beta checks” is on, in the side bar of Vigil's menu. In 1.8.9 these are LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot; in 1.21.11 and later, all of them.",
   },
   {
     icon: <ListChecks />,
     title: "Focused on your game",
     text: "Vigil knows lobbies, queues, matches and post-game. The roster shows the current game first; NPCs, bots and duplicate entities never appear or get analyzed. A short match briefing names the players worth knowing about.",
+  },
+  {
+    icon: <Globe />,
+    title: "Other servers, if you want",
+    text: "Vigil is made for Hypixel. With “Run outside Hypixel” on, the checks run elsewhere too; in 1.21.11 and later they begin there with the first hit between two players.",
   },
   {
     icon: <CircleGauge />,
@@ -43,6 +58,11 @@ const FEATURES = [
     icon: <Activity />,
     title: "Status",
     text: "A live view of every part of Vigil, plus a diagnostics report and trace recording for bug reports.",
+  },
+  {
+    icon: <Video />,
+    title: "Recordings, if you want",
+    text: "Record a session or, in 1.21.11 and later, every match. The files stay on your computer. To help improve the checks, “Make a copy to send” writes one without names and chat; Vigil sends nothing itself.",
   },
   {
     icon: <Palette />,

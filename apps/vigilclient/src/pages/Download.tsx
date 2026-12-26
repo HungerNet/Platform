@@ -1,15 +1,35 @@
-import { Badge, Button, Callout, CopyField, ErrorState, PageHeader, Skeleton, usePageTitle } from "@hungernet/ui";
+import { Badge, Button, Callout, CopyField, ErrorState, PageHeader, Skeleton, Tabs, usePageTitle } from "@hungernet/ui";
 import { Download as DownloadIcon, ExternalLink, FileCheck } from "lucide-react";
 import { Link } from "react-router-dom";
+import { Fragment, useState } from "react";
 import { EditionCard } from "../components";
 import { useReleases } from "../releases";
-import { useSuggestion } from "../suggestion";
-import { checksumsOf, downloadPath, EDITION_IDS, EDITIONS, fileOf, findFile, formatDate, formatSize, RELEASES_URL, type Edition } from "../vigil";
+import { useSuggestion, useSystem } from "../suggestion";
+import {
+  checksumsOf,
+  downloadName,
+  downloadPath,
+  EDITION_IDS,
+  EDITIONS,
+  fileOf,
+  findFile,
+  formatDate,
+  formatSize,
+  hashCommand,
+  RELEASES_URL,
+  SYSTEM_IDS,
+  SYSTEMS,
+  systemsOf,
+  type Edition,
+  type System,
+} from "../vigil";
 import { PAGES, SITE } from "../sitePages";
 
 export function Download() {
   const releases = useReleases();
   const { suggestion } = useSuggestion();
+  const here = useSystem();
+  const [verifyFor, setVerifyFor] = useState<System | null>(null);
   const latest = releases.data?.[0];
   usePageTitle(latest ? `Download Vigil ${latest.tag_name}` : PAGES["/download"].title);
   const sums = latest && checksumsOf(latest);
@@ -49,8 +69,8 @@ export function Download() {
           ))}
         </div>
         <p className="hn-hint vg-editions-note">
-          Not sure whether it fits? Look up your setup under <Link to="/compatibility">Compatibility</Link>. Having both does no harm: Vigil Inject
-          leaves a game alone that already has the mod.
+          Not sure whether it fits? Look up your setup under <Link to="/compatibility">Compatibility</Link>. Having both does no harm: Vigil
+          starts only once in a game.
         </p>
       </section>
 
@@ -61,11 +81,23 @@ export function Download() {
             <p>Compare the output with the line for your file in SHA256SUMS.</p>
           </div>
           <div className="vg-verify">
-            {EDITION_IDS.map((edition) => {
-              const file = fileOf(latest, edition);
-              return file && <CopyField key={edition} label={`the PowerShell command for ${EDITIONS[edition].name}`} value={`Get-FileHash .\\${file.name}`} />;
-            })}
-            {fileOf(latest, "mod") && <CopyField label="the Linux command for Vigil Mod" value={`sha256sum ${fileOf(latest, "mod")?.name}`} />}
+            <Tabs
+              aria-label="Your system"
+              value={verifyFor ?? here}
+              onValueChange={setVerifyFor}
+              items={SYSTEM_IDS.map((system) => ({
+                value: system,
+                label: SYSTEMS[system],
+                content: (
+                  <div className="vg-verify">
+                    {EDITION_IDS.map((edition) => {
+                      const file = fileOf(latest, edition, system);
+                      return file && <CopyField key={edition} label={`the command for ${EDITIONS[edition].name}`} value={hashCommand(system, file.name)} />;
+                    })}
+                  </div>
+                ),
+              }))}
+            />
             <Button asChild leadingIcon={<FileCheck />}>
               <a href={sums.browser_download_url}>SHA256SUMS</a>
             </Button>
@@ -79,9 +111,14 @@ export function Download() {
           <p>These always download the newest version.</p>
         </div>
         <div className="vg-verify">
-          {EDITION_IDS.map((edition) => (
-            <CopyField key={edition} label={`the link to ${EDITIONS[edition].name}`} value={`${SITE.origin}${downloadPath(edition)}`} />
-          ))}
+          {EDITION_IDS.flatMap((edition) =>
+            systemsOf(edition).map((system) => (
+              <div key={`${edition}-${system}`} className="vg-link">
+                <span>{downloadName(edition, system)}</span>
+                <CopyField label={`the link to ${downloadName(edition, system)}`} value={`${SITE.origin}${downloadPath(edition, system)}`} />
+              </div>
+            )),
+          )}
         </div>
       </section>
 
@@ -113,16 +150,18 @@ export function Download() {
                   <span className="vg-release-tag">{release.tag_name}</span>
                   <span className="hn-muted">{formatDate(release.published_at)}</span>
                   <span className="vg-release-actions">
-                    {EDITION_IDS.map((edition) => {
-                      const file = fileOf(release, edition);
-                      return (
-                        file && (
-                          <a key={edition} href={file.browser_download_url} title={file.name}>
-                            {EDITIONS[edition].name}
-                          </a>
-                        )
-                      );
-                    })}
+                    {EDITION_IDS.flatMap((edition) =>
+                      systemsOf(edition).map((system) => {
+                        const file = fileOf(release, edition, system);
+                        return (
+                          file && (
+                            <a key={`${edition}-${system}`} href={file.browser_download_url} title={file.name}>
+                              {downloadName(edition, system)}
+                            </a>
+                          )
+                        );
+                      }),
+                    )}
                     <a href={release.html_url}>Notes</a>
                   </span>
                 </li>
@@ -140,16 +179,35 @@ export function Download() {
 
 function EditionDownload({ edition, fits }: { edition: Edition; fits: boolean }) {
   const releases = useReleases().data;
-  const file = releases && findFile(releases, edition);
+  const here = useSystem();
+  const file = releases && findFile(releases, edition, here);
+  const others = systemsOf(edition).filter((system) => system !== here);
+  const guide = new URLSearchParams({ edition, ...(edition === "inject" && { system: here }) });
   return (
     <footer>
       <Button asChild block size="lg" variant={fits ? "primary" : "secondary"} leadingIcon={<DownloadIcon />}>
-        <a href={downloadPath(edition)}>Download {EDITIONS[edition].name}</a>
+        <a href={downloadPath(edition, here)}>Download {downloadName(edition, here)}</a>
       </Button>
       <p className="hn-hint">
         {file && `${file.name} · ${formatSize(file.size)} · `}
-        <Link to={`/install?edition=${edition}`}>How to install it</Link>
+        <Link to={`/install?${guide}`}>How to install it</Link>
       </p>
+      {edition === "inject" ? (
+        <p className="hn-hint">
+          Also for{" "}
+          {others.map((system, index) => (
+            <Fragment key={system}>
+              {index > 0 && " and "}
+              <a href={downloadPath(edition, system)} aria-label={`Download ${downloadName(edition, system)}`}>
+                {SYSTEMS[system]}
+              </a>
+            </Fragment>
+          ))}
+          . On Linux it needs an x64 processor.
+        </p>
+      ) : (
+        <p className="hn-hint">The same file for Windows, Linux and macOS.</p>
+      )}
     </footer>
   );
 }

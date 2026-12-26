@@ -16,13 +16,13 @@ const PILLARS = [
   },
   {
     icon: <Gauge />,
-    title: "Eleven checks, one framework",
-    text: "KillAura, Reach, AutoClicker, Velocity, AutoBlock, Speed, BHop, NoSlow, Scaffold (Keep-Y), Scaffold (Flat) and LegitScaff, each with a confidence model and an evidence gate.",
+    title: "Fifteen checks, one framework",
+    text: "From KillAura, Reach and Velocity to Scaffold and Nuker, each with a confidence model and an evidence gate. Newer versions of Minecraft have six more, such as Fly and CrystalAura.",
   },
   {
     icon: <ShieldCheck />,
     title: "Private by design",
-    text: "No analytics, telemetry, usage tracking or automatic reports. The network is only used by the denickers and the look for a new version, and only if you agree to them.",
+    text: "No analytics, telemetry, usage tracking or automatic reports. The few requests that Vigil makes are all listed under Privacy & trust, and each can be switched off.",
   },
   {
     icon: <Keyboard />,
@@ -49,7 +49,7 @@ export function Home() {
           <div className="hn-hero-meta">
             <span>Free and open source</span>
             <span>No account in the app</span>
-            <span>One file, no administrator rights</span>
+            <span>For Windows, Linux and macOS</span>
           </div>
           <div className="vg-hero-shot">
             <Screenshot eager src={evidence} alt="Vigil's evidence explorer showing a player's observations, expected values and confidence" />
@@ -141,7 +141,7 @@ export function Home() {
           <div className="hn-cta">
             <div>
               <h2>Ready when you are.</h2>
-              <p>One file, as a program or a mod. The install guide covers the rest.</p>
+              <p>One download, as a program or a mod. The install guide covers the rest.</p>
             </div>
             <div className="hn-cluster">
               <LatestDownload showMeta={false} />

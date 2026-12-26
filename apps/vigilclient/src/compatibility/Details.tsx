@@ -1,7 +1,7 @@
 import { Button, Callout, DescriptionList, Dialog, useCopy } from "@hungernet/ui";
 import { Check, Download as DownloadIcon, Link2, MessageSquarePlus } from "lucide-react";
 import { resultUrl } from "../report";
-import { downloadPath, EDITIONS, type Edition } from "../vigil";
+import { downloadName, downloadPath, EDITIONS, isSystem, type Edition } from "../vigil";
 import { StatusTag } from "./Status";
 import { affects, formatDay, issueState, type Cell, type Compatibility } from "./model";
 
@@ -25,6 +25,7 @@ export function Details({ file, cells, cell, vigil, onOpen, onClose }: DetailsPr
   const siblings = cells.filter(
     (other) => other !== cell && other.minecraft === minecraft && other.client === client && other.loader === loader && other.status.id !== "nonexistent",
   );
+  const fileName = file.editions[edition]?.systems[system]?.file ?? file.editions[edition]?.file;
   const facts = [
     test?.date && { term: "Last tested", detail: `${formatDay(test.date)}${test.vigil ? ` with Vigil ${test.vigil}` : ""}` },
     cell.notes.length > 0 && { term: "Note", detail: cell.notes.join(" · ") },
@@ -33,7 +34,7 @@ export function Details({ file, cells, cell, vigil, onOpen, onClose }: DetailsPr
     status.works && version?.checks && { term: "Checks", detail: file.checks[version.checks] ?? version.checks },
     status.works && cell.since && { term: "Supported since", detail: `Vigil ${cell.since}` },
     status.works && cell.until && { term: "Supported until", detail: `Before Vigil ${cell.until}` },
-    file.editions[edition]?.file && { term: "File", detail: <code>{file.editions[edition].file}</code> },
+    fileName && { term: "File", detail: <code>{fileName}</code> },
   ].filter((fact) => fact !== false && fact !== undefined && fact !== "");
 
   return (
@@ -53,9 +54,9 @@ export function Details({ file, cells, cell, vigil, onOpen, onClose }: DetailsPr
               <a href={resultUrl(file, cell, vigil)}>Report a result</a>
             </Button>
           )}
-          {status.works && edition in EDITIONS && (
+          {status.works && edition in EDITIONS && isSystem(system) && (
             <Button asChild variant="primary" leadingIcon={<DownloadIcon />}>
-              <a href={downloadPath(edition as Edition, vigil)}>Download {EDITIONS[edition as Edition].name}</a>
+              <a href={downloadPath(edition as Edition, system, vigil)}>Download {downloadName(edition as Edition, system)}</a>
             </Button>
           )}
         </>

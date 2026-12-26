@@ -231,8 +231,18 @@ code,
   gap: var(--space-3);
   max-width: 36rem;
 }
-.vg-verify > .hn-copy {
+.vg-verify > :is(.hn-copy, .hn-stack) {
   width: 100%;
+}
+.vg-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
+  width: 100%;
+}
+.vg-link > span {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
 }
 .vg-release-list {
   margin: 0;
@@ -261,7 +271,8 @@ code,
 .vg-release-actions {
   margin-left: auto;
   display: inline-flex;
-  gap: var(--space-4);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
 }
 .vg-changelog {
   margin: 0;

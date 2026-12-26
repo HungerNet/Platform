@@ -4,7 +4,7 @@
  */
 import type { GithubRelease } from "@hungernet/api-client";
 import { compareVigil, isVigilVersion } from "./compatibility/model";
-import { EDITIONS, findFile, RELEASES_URL, REPO_URL, REPOSITORY, type Edition } from "./vigil";
+import { EDITIONS, findFile, RELEASES_URL, REPO_URL, REPOSITORY, type Edition, type System } from "./vigil";
 
 export interface Environment {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -123,10 +123,10 @@ export function releases(context: Context, env: Environment): Promise<Kept<Githu
 const VERSIONS_TRIED = 5;
 
 /** Finds a file by the names that Vigil gives its tags and files, for when the API refuses to answer. */
-async function guessFile(edition: Edition, version: string | undefined): Promise<string> {
+async function guessFile(edition: Edition, system: System, version: string | undefined): Promise<string> {
   const versions = version ? [version] : [...(await refs()).matchAll(/ refs\/tags\/(\S+)$/gm)].map((match) => match[1]).filter(isVigilVersion);
   for (const tag of versions.sort((a, b) => compareVigil(b, a)).slice(0, VERSIONS_TRIED)) {
-    const url = `${RELEASES_URL}/download/${encodeURIComponent(tag)}/${EDITIONS[edition].file.replace("<version>", encodeURIComponent(tag))}`;
+    const url = `${RELEASES_URL}/download/${encodeURIComponent(tag)}/${EDITIONS[edition].files[system].replace("<version>", encodeURIComponent(tag))}`;
     const answer = await fetch(url, { method: "HEAD", redirect: "manual", headers: { "User-Agent": "vigilclient.com" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
     // A file that exists is handed on to GitHub's storage.
     if (answer.status === 302) return url;
@@ -134,13 +134,13 @@ async function guessFile(edition: Edition, version: string | undefined): Promise
   throw new Error("no such file");
 }
 
-/** Where an edition's newest file is, or the one of a certain version; `null` if there is none. */
-export async function fileUrl(edition: Edition, version: string | undefined, context: Context, env: Environment): Promise<string | null> {
+/** Where an edition's newest file for a system is, or the one of a certain version; `null` if there is none. */
+export async function fileUrl(edition: Edition, system: System, version: string | undefined, context: Context, env: Environment): Promise<string | null> {
   const list = await releases(context, env);
-  const found = findFile(list?.value ?? [], edition, version)?.browser_download_url;
+  const found = findFile(list?.value ?? [], edition, system, version)?.browser_download_url;
   // The list reaches back 30 versions, and without an answer from GitHub it can be missing or old.
   const current = list && Date.now() - list.checkedAt <= RELEASES_FRESH_MS;
   if (found && (current || version)) return found;
-  const guess = await kept(`file/${edition}/${version ?? "newest"}`, RELEASES_FRESH_MS, context, () => guessFile(edition, version));
+  const guess = await kept(`file/${edition}/${system}/${version ?? "newest"}`, RELEASES_FRESH_MS, context, () => guessFile(edition, system, version));
   return guess?.value ?? found ?? null;
 }
