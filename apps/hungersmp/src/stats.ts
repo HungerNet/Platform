@@ -2,6 +2,7 @@
 import {
   ApiClientError,
   fetchLeaderboard,
+  fetchLeaders,
   fetchMinecraftPlayer,
   fetchMinecraftServer,
   fetchPastWinners,
@@ -34,6 +35,10 @@ export const useLeaderboard = (board: string, { page = 1, limit = PAGE, period =
   useLoader(["mc-board", board, period, date, page, limit], (signal) => fetchLeaderboard(SERVER, board, { limit, offset: (page - 1) * limit, period, date }, signal), {
     keepPrevious: true,
   });
+
+/** The first three of every leaderboard. */
+export const useLeaders = (period: LeaderboardPeriod, date: string | null) =>
+  useLoader(["mc-leaders", period, date], (signal) => fetchLeaders(SERVER, { period, date }, signal), { keepPrevious: true });
 
 export const usePastWinners = (board: string, kind: "week" | "month", limit = 5) =>
   useLoader(["mc-winners", board, kind, limit], (signal) => fetchPastWinners(SERVER, board, kind, limit, signal));

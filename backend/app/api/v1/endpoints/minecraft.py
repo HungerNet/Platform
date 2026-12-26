@@ -3,6 +3,7 @@
 Public
   GET /minecraft/servers/{key}                      status now, and what's ranked
   GET /minecraft/servers/{key}/history?range=       player counts and uptime (24h 7d 30d 90d 1y)
+  GET /minecraft/servers/{key}/leaderboards         the first few of every one; same ?period=&date=
   GET /minecraft/servers/{key}/leaderboards/{board} highest first; ?period=week|month&date=
   GET /minecraft/servers/{key}/winners/{board}      who won each ?period=week|month
   GET /minecraft/servers/{key}/milestones           what players reached lately
@@ -52,6 +53,7 @@ from app.db.models import (
 from app.db.session import lock_row
 from app.schemas.minecraft import (
     BoardInfo,
+    BoardLeaders,
     BotLeaderboardEntry,
     BotLeaderboardResponse,
     BotLinksResponse,
@@ -66,6 +68,7 @@ from app.schemas.minecraft import (
     HistoryResponse,
     LeaderboardEntry,
     LeaderboardResponse,
+    LeadersResponse,
     LinkCodeRequest,
     LinkedPlayer,
     LinkedPlayerUpdate,
@@ -114,6 +117,7 @@ def _info(board: rankings.Board) -> BoardInfo:
         key=board.key,
         label=board.label,
         unit=board.unit,
+        group=board.group,
         current=board.current,
         minimum=board.minimum,
     )
@@ -128,6 +132,10 @@ def _summary(player: MinecraftPlayer) -> PlayerSummary:
         skin=player.skin,
         profile=person(owner) if owner else None,
     )
+
+
+def _entry(entry: rankings.Entry) -> LeaderboardEntry:
+    return LeaderboardEntry(rank=entry.rank, value=entry.value, player=_summary(entry.player))
 
 
 async def _known_players(db: AsyncSession, server_id: str) -> int:
@@ -213,6 +221,29 @@ async def _span(
     )
 
 
+@router.get("/minecraft/servers/{key}/leaderboards", response_model=LeadersResponse)
+async def server_leaders(
+    key: str,
+    response: Response,
+    period: Literal["all", "week", "month"] = "all",
+    day: Annotated[date | None, Query(alias="date", ge=date(2020, 1, 1))] = None,
+    limit: Annotated[int, Query(ge=1, le=10)] = 3,
+    db: AsyncSession = Depends(get_db),
+) -> LeadersResponse:
+    """The first few of every leaderboard, in the order to show them."""
+    server = await _server(db, key)
+    span, info = await _span(db, server, period, day)
+    found = await rankings.leaders(db, server.id, span, limit)
+    response.headers["Cache-Control"] = "public, max-age=60"
+    return LeadersResponse(
+        period=info,
+        boards=[
+            BoardLeaders(board=_info(board), entries=[_entry(entry) for entry in found[board.key]])
+            for board in rankings.BOARDS.values()
+        ],
+    )
+
+
 @router.get("/minecraft/servers/{key}/leaderboards/{board}", response_model=LeaderboardResponse)
 async def server_leaderboard(
     key: str,
@@ -239,10 +270,7 @@ async def server_leaderboard(
         board=_info(chosen),
         period=info,
         total=total,
-        entries=[
-            LeaderboardEntry(rank=entry.rank, value=entry.value, player=_summary(entry.player))
-            for entry in found
-        ],
+        entries=[_entry(entry) for entry in found],
     )
 
 

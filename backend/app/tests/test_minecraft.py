@@ -486,6 +486,41 @@ def _values(board: dict) -> dict[str, int]:
     return {entry["player"]["name"]: entry["value"] for entry in board["entries"]}
 
 
+def test_boards_of_a_group_are_together() -> None:
+    groups = [board.group for board in rankings.BOARDS.values()]
+    changes = [name for name, before in zip(groups, ["", *groups], strict=False) if name != before]
+    assert all(groups) and len(changes) == len(set(changes))
+
+
+@pytest.mark.asyncio
+async def test_the_first_few_of_every_board(client, db, server) -> None:
+    url = f"{API}/minecraft/servers/hungersmp/leaderboards"
+    names = ("Ann", "Bea", "Cat", "Dan")
+    await _report(client, *(_player(n, deaths=7, xp_centilevels=4000) for n in names))
+    await _report(client, _player("Ann", deaths=9, xp_centilevels=5000), _player("Hid", deaths=99))
+    await db.execute(
+        update(MinecraftPlayer).where(MinecraftPlayer.name == "Hid").values(hidden=True)
+    )
+    await db.commit()
+    ever = (await client.get(url)).json()
+    assert ever["period"] is None
+    assert [item["board"]["key"] for item in ever["boards"]] == list(rankings.BOARDS)
+    # Each says what the board itself says, also when more people tie than fit.
+    for item in ever["boards"]:
+        alone = await _board(client, item["board"]["key"], limit=3)
+        assert item == {"board": alone["board"], "entries": alone["entries"]}
+    deaths = next(item for item in ever["boards"] if item["board"]["key"] == "deaths")
+    assert [entry["rank"] for entry in deaths["entries"]] == [1, 2, 2]
+
+    week = (await client.get(url, params={"period": "week"})).json()
+    found = {item["board"]["key"]: _values(item) for item in week["boards"]}
+    assert week["period"]["kind"] == "week"
+    assert found["deaths"] == {"Ann": 2} and found["playtime"] == {}
+    assert found["xp"]["Ann"] == 5000  # right now is right now
+    assert (await client.get(url, params={"period": "year"})).status_code == 422
+    assert (await client.get(f"{API}/minecraft/servers/nope/leaderboards")).status_code == 404
+
+
 def test_weeks_start_on_monday_and_months_on_the_first() -> None:
     week = rankings.period("week", date(2026, 12, 27))  # a Sunday
     assert (week.start, week.end) == (date(2026, 12, 21), date(2026, 12, 27))
@@ -701,6 +736,7 @@ async def test_current_xp_ranks_the_levels_players_have_now(client, db, server) 
         "key": "xp",
         "label": "Current XP",
         "unit": "levels",
+        "group": "Activity",
         "current": True,
         "minimum": 3000,
     }

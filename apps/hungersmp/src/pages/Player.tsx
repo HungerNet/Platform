@@ -2,6 +2,7 @@ import { Badge, ErrorState, formatStat, NotFoundState, parseTime, PlayerHead, pr
 import type { MinecraftPlayerDetail } from "@hungernet/types";
 import { ArrowLeft } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
+import { boardPath, byGroup } from "../boards";
 import { Milestones } from "../components/Milestones";
 import { ProfileLink } from "../components/PlayerRow";
 import { Wins } from "../components/Wins";
@@ -67,20 +68,27 @@ function PlayerDetails({ player }: { player: MinecraftPlayerDetail }) {
         </div>
       </header>
 
-      <ul className="smp-player-stats" aria-label="Statistics">
-        {player.stats.map((stat) => (
-          <li key={stat.key}>
-            <Link to={`/leaderboards?board=${stat.key}`}>
-              <span>{stat.label}</span>
-              <strong>{formatStat(stat.value, stat.unit)}</strong>
-              <span className="smp-player-rank" data-rank={stat.rank ?? undefined}>
-                {stat.rank ? `#${stat.rank.toLocaleString()} of ${player.ranked_players.toLocaleString()}` : "Not ranked"}
-              </span>
-              {!!stat.this_week && <span className="smp-player-week">+{formatStat(stat.this_week, stat.unit)} this week</span>}
-            </Link>
-          </li>
+      <div className="smp-stat-groups">
+        {byGroup(player.stats, (stat) => stat).map((group) => (
+          <section key={group.name} aria-label={group.name || "Statistics"}>
+            {group.name && <h2>{group.name}</h2>}
+            <ul className="smp-player-stats">
+              {group.items.map((stat) => (
+                <li key={stat.key}>
+                  <Link to={boardPath({ board: stat.key })}>
+                    <span>{stat.label}</span>
+                    <strong>{formatStat(stat.value, stat.unit)}</strong>
+                    <span className="smp-player-rank" data-rank={stat.rank ?? undefined}>
+                      {stat.rank ? `#${stat.rank.toLocaleString()} of ${player.ranked_players.toLocaleString()}` : "Not ranked"}
+                    </span>
+                    {!!stat.this_week && <span className="smp-player-week">+{formatStat(stat.this_week, stat.unit)} this week</span>}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
         ))}
-      </ul>
+      </div>
 
       <Wins wins={player.wins ?? []} />
       <Milestones player={player} />

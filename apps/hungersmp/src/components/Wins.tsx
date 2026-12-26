@@ -2,12 +2,12 @@ import type { LeaderboardSpan, PlayerWins, StatUnit } from "@hungernet/types";
 import { formatStat } from "@hungernet/ui";
 import { Trophy } from "lucide-react";
 import { Link } from "react-router-dom";
+import { boardPath } from "../boards";
 import { spanName, wonText } from "../periods";
 import { usePastWinners } from "../stats";
 import { PlayerName } from "./PlayerRow";
 
-const boardPath = (board: string, span: Pick<LeaderboardSpan, "kind" | "start">) =>
-  `/leaderboards?${new URLSearchParams({ board, period: span.kind, date: span.start })}`;
+const wonPath = (board: string, span: Pick<LeaderboardSpan, "kind" | "start">) => boardPath({ board, period: span.kind, date: span.start });
 
 /** Who won the leaderboard's last few weeks or months. Nothing at all until one is over. */
 export function PastWinners({ board, unit, kind }: { board: string; unit: StatUnit; kind: LeaderboardSpan["kind"] }) {
@@ -20,7 +20,7 @@ export function PastWinners({ board, unit, kind }: { board: string; unit: StatUn
         {data.map((win) => (
           <li key={`${win.start} ${win.player.uuid}`}>
             <PlayerName player={win.player} />
-            <Link className="smp-winner-span" to={boardPath(board, win)}>
+            <Link className="smp-winner-span" to={wonPath(board, win)}>
               {spanName(win)}
             </Link>
             <span className="smp-board-value">{formatStat(win.value, unit)}</span>
@@ -46,7 +46,7 @@ export function Wins({ wins }: { wins: PlayerWins[] }) {
             <div>
               <span className="hn-subtle">{win.label}</span>
               <strong>{wonText(win.weeks, win.months)}</strong>
-              <Link className="smp-winner-span" to={boardPath(win.board, win)}>
+              <Link className="smp-winner-span" to={wonPath(win.board, win)}>
                 Last: {spanName(win)}
               </Link>
             </div>

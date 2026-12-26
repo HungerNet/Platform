@@ -196,7 +196,7 @@ describe("a player's page", () => {
 
 describe("leaderboards", () => {
   it("can be switched, and link players and profiles", async () => {
-    open("/leaderboards");
+    open("/leaderboards?board=playtime");
     const list = await screen.findByRole("list", { name: "Play time" });
     expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("1Alex@alex4 d 4 h");
     expect(within(list).getByRole("link", { name: "@alex" }).getAttribute("href")).toMatch(/\/user\/alex$/);
@@ -204,6 +204,45 @@ describe("leaderboards", () => {
     await userEvent.click(screen.getByRole("link", { name: "Deaths" }));
     expect(await screen.findByRole("list", { name: "Deaths" })).toHaveTextContent("1,234");
     expect(window.location.search).toBe("?board=deaths");
+  });
+
+  it("start with the best of each, by group", async () => {
+    const [playtime, deaths] = [{ ...boards[0], group: "Activity" }, { ...boards[1], group: "Combat" }];
+    const xp = { key: "xp", label: "Current XP", unit: "levels", current: true, minimum: 3000, group: "Activity" };
+    const span = { kind: "week", start: "2026-12-21", end: "2026-12-27", previous: "2026-12-20", next: null, counted_from: null };
+    const api = open("/leaderboards", {
+      "GET /minecraft/servers/hungersmp/leaderboards": ({ query }: FakeRequest) => ({
+        period: query.get("period") ? span : null,
+        boards: [
+          { board: playtime, entries },
+          { board: xp, entries: [] },
+          { board: deaths, entries: [] },
+        ],
+      }),
+    });
+    const activity = within(await screen.findByRole("region", { name: "Activity" }));
+    expect(activity.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Play time", "Current XP"]);
+    expect(activity.getAllByRole("listitem")[0]).toHaveTextContent("1Alex4 d 4 h");
+    expect(activity.getByText("Nobody has 30.0 levels right now.")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("radio", { name: "Week" }));
+    expect(await screen.findByText(/^Dec 21/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Play time" })).toHaveAttribute("href", "/leaderboards?board=playtime&period=week");
+    expect(screen.getByRole("link", { name: "Current XP" })).toHaveAttribute("href", "/leaderboards?board=xp");
+
+    await userEvent.click(screen.getByRole("link", { name: "Combat" }));
+    expect(screen.queryByRole("region", { name: "Activity" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Combat" })).toHaveTextContent("Nobody here yet.");
+    expect(window.location.search).toBe("?group=combat&period=week");
+    expect(api.calls.filter((call) => call.path.endsWith("/leaderboards"))).toHaveLength(2);
+  });
+
+  it("have tabs for their own group only", async () => {
+    const grouped = [{ ...boards[0], group: "Activity" }, { ...boards[1], group: "Combat" }, { key: "mob-kills", label: "Mob kills", unit: "count", group: "Combat" }];
+    open("/leaderboards?board=deaths", { "GET /minecraft/servers/hungersmp": { ...server, boards: grouped } });
+    const tabs = within(await screen.findByRole("navigation", { name: "Combat" }));
+    expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual(["Deaths", "Mob kills"]);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Deaths");
   });
 
   it("go by week and month, back and forth", async () => {
@@ -227,10 +266,11 @@ describe("leaderboards", () => {
     await userEvent.click(screen.getByRole("button", { name: "Previous week" }));
     expect(await screen.findByText(/^Dec 14\s–\s20, 2026$/)).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Deaths" })).toHaveTextContent(/Alex7$/);
+    expect(screen.getByRole("link", { name: "All leaderboards" })).toHaveAttribute("href", "/leaderboards?period=week&date=2026-12-20");
     expect(screen.queryByText(/starts over/)).not.toBeInTheDocument();
     expect(window.location.search).toBe("?board=deaths&period=week&date=2026-12-20");
     // Another statistic of the same week.
-    expect(screen.getByRole("link", { name: "Play time" })).toHaveAttribute("href", "/leaderboards?period=week&date=2026-12-20");
+    expect(screen.getByRole("link", { name: "Play time" })).toHaveAttribute("href", "/leaderboards?board=playtime&period=week&date=2026-12-20");
 
     await userEvent.click(screen.getByRole("radio", { name: "Month" }));
     expect(await screen.findByText("December 2026")).toBeInTheDocument();
@@ -244,7 +284,7 @@ describe("leaderboards", () => {
 
   it("say who won the weeks before", async () => {
     const span = { kind: "week", start: "2026-12-21", end: "2026-12-27", previous: null, next: null, counted_from: null };
-    const api = open("/leaderboards?period=week", {
+    const api = open("/leaderboards?board=playtime&period=week", {
       "GET /minecraft/servers/hungersmp/leaderboards/playtime": { board: boards[0], period: span, total: 1, entries: [entries[1]] },
       "GET /minecraft/servers/hungersmp/winners/playtime": [{ kind: "week", start: "2026-12-14", end: "2026-12-20", value: 90_000, player: person("Alex") }],
     });
@@ -255,7 +295,7 @@ describe("leaderboards", () => {
   });
 
   it("doesn't pass all time off as a week while the API can't tell them apart", async () => {
-    open("/leaderboards?period=week");
+    open("/leaderboards?board=playtime&period=week");
     expect(await screen.findByText("Weeks and months start soon")).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Play time" })).not.toBeInTheDocument();
   });
@@ -270,8 +310,9 @@ describe("leaderboards", () => {
     expect(screen.getByText(/from 30\.0 levels up/)).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("radio", { name: "Week" })).not.toBeInTheDocument());
     await userEvent.click(screen.getByRole("link", { name: "Deaths" }));
-    expect(await screen.findByRole("radio", { name: "All time" })).toBeChecked();
-    expect(window.location.search).toBe("?board=deaths");
+    // The week they were looking at before.
+    expect(await screen.findByRole("radio", { name: "Week" })).toBeChecked();
+    expect(window.location.search).toBe("?board=deaths&period=week");
   });
 
   it("say what it takes when nobody has enough levels", async () => {
@@ -281,16 +322,16 @@ describe("leaderboards", () => {
   });
 
   it("goes through the pages", async () => {
-    const api = open("/leaderboards");
+    const api = open("/leaderboards?board=playtime");
     window.scrollTo = () => undefined;
     await screen.findByRole("list", { name: "Play time" });
     await userEvent.click(screen.getByRole("button", { name: /next/i }));
     await waitFor(() => expect(api.calls.at(-1)?.query.get("offset")).toBe("25"));
-    expect(window.location.search).toBe("?page=2");
+    expect(window.location.search).toBe("?board=playtime&page=2");
   });
 
   it("wait for the server to report", async () => {
-    open("/leaderboards", { "GET /minecraft/servers/hungersmp": NOT_FOUND, "GET /minecraft/servers/hungersmp/leaderboards/playtime": NOT_FOUND });
+    open("/leaderboards", { "GET /minecraft/servers/hungersmp": NOT_FOUND, "GET /minecraft/servers/hungersmp/leaderboards": NOT_FOUND });
     expect(await screen.findByText("No leaderboards yet")).toBeInTheDocument();
   });
 });

@@ -9,7 +9,7 @@ import { lookup, text } from "../../packages/api-client/src/preview";
 import { redirect } from "../../packages/api-client/src/worker";
 import { headPng } from "./src/head";
 import { isAppPath, metaFor, movedPath, previewApiPath, previewRoute, userApiPath } from "./src/preview";
-import { PAGES, SITE } from "./src/sitePages";
+import { SITE } from "./src/sitePages";
 
 interface Context {
   waitUntil(promise: Promise<unknown>): void;
@@ -57,8 +57,7 @@ export default {
     if (!route) return serveSite(request, env, SITE, isAppPath);
     if (route.kind === "leaderboard") {
       const meta = metaFor(route, await lookup(previewApiPath(route)), SITE.origin);
-      // Without a board in its address it's the page of all of them.
-      return servePage(request, env, SITE, { from: "/leaderboards", meta: meta && !url.search ? { ...meta, title: PAGES["/leaderboards"].title } : meta });
+      return servePage(request, env, SITE, { from: "/leaderboards", meta });
     }
     const answer = await ask<Record<string, unknown>>(previewApiPath(route));
     if (answer.state !== "found") return servePage(request, env, SITE, { status: answer.state === "missing" ? 404 : 503, main: "" });

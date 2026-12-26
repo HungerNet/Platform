@@ -3,6 +3,7 @@ import type {
   HistoryRange,
   Leaderboard,
   LeaderboardPeriod,
+  Leaders,
   MinecraftPlayer,
   MinecraftPlayerDetail,
   MinecraftServerStatus,
@@ -28,12 +29,22 @@ export interface LeaderboardQuery {
   date?: string | null;
 }
 
+function setPeriod(params: URLSearchParams, { period, date }: LeaderboardQuery) {
+  if (!period || period === "all") return;
+  params.set("period", period);
+  if (date) params.set("date", date);
+}
+
+/** The first `limit` of every leaderboard. */
+export function fetchLeaders(server: string, query: Omit<LeaderboardQuery, "offset"> = {}, signal?: AbortSignal) {
+  const params = new URLSearchParams({ limit: String(query.limit ?? 3) });
+  setPeriod(params, query);
+  return get<Leaders>(server, `/leaderboards?${params}`, signal);
+}
+
 export function fetchLeaderboard(server: string, board: string, query: LeaderboardQuery = {}, signal?: AbortSignal) {
   const params = new URLSearchParams({ limit: String(query.limit ?? 25), offset: String(query.offset ?? 0) });
-  if (query.period && query.period !== "all") {
-    params.set("period", query.period);
-    if (query.date) params.set("date", query.date);
-  }
+  setPeriod(params, query);
   return get<Leaderboard>(server, `/leaderboards/${encodeURIComponent(board)}?${params}`, signal);
 }
 

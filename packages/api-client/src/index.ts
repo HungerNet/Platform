@@ -576,6 +576,7 @@ export { RELEASE_EMAIL_LABELS, RELEASE_VERSION_LABELS } from "./notifications";
 export type { ErrorReportDetails } from "./errors";
 export {
   fetchLeaderboard,
+  fetchLeaders,
   fetchMinecraftPlayer,
   fetchMinecraftServer,
   fetchPastWinners,

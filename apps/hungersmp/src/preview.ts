@@ -24,12 +24,14 @@ export const isAppPath = (path: string): boolean => path === "/auth/callback";
 export function previewRoute(url: URL): PreviewRoute | null {
   const path = url.pathname.replace(/\/+$/, "");
   if (path === "/leaderboards") {
-    const board = url.searchParams.get("board") ?? "playtime";
+    // Without a board it's the page of all of them, which has its words from sitePages.ts.
+    const board = url.searchParams.get("board");
+    if (!board || !/^[a-z-]{1,40}$/.test(board)) return null;
     const period = url.searchParams.get("period");
     const date = url.searchParams.get("date");
     return {
       kind: "leaderboard",
-      board: /^[a-z-]{1,40}$/.test(board) ? board : "playtime",
+      board,
       period: period === "week" || period === "month" ? period : null,
       date: date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null,
     };
@@ -97,8 +99,7 @@ function playerMeta(data: Partial<MinecraftPlayerDetail>, origin: string): PageM
 function boardMeta(route: PreviewRoute & { kind: "leaderboard" }, data: Partial<Leaderboard>, origin: string): PageMeta | null {
   if (!data.board) return null;
   const { board, period, entries = [] } = data;
-  const params = new URLSearchParams();
-  if (board.key !== "playtime") params.set("board", board.key);
+  const params = new URLSearchParams({ board: board.key });
   if (period) params.set("period", period.kind);
   if (period?.next) params.set("date", period.start);
   const when = period ? ` ${heading(period)}` : "";
@@ -107,7 +108,7 @@ function boardMeta(route: PreviewRoute & { kind: "leaderboard" }, data: Partial<
     description: entries.length
       ? clip(entries.map((entry) => `${entry.rank}. ${entry.player.name}, ${formatStat(entry.value, board.unit)}`).join(" · "))
       : `The leaderboards of ${NAME}. Nobody is on this one yet.`,
-    url: `${origin}/leaderboards${params.size ? `?${params}` : ""}`,
+    url: `${origin}/leaderboards?${params}`,
     image: picture(entries[0]?.player.skin, origin),
   };
 }

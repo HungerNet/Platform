@@ -53,6 +53,8 @@ The code proves both halves: the server vouches for the player, the sign-in for 
 
 Current XP is a `current` board: not a total but the level a player has right now, progress to the next one included, so it falls when they die or enchant. It is stored in hundredths of a level (`xp_centilevels`) and shown with one decimal, never rounded up. Only players with at least 30 levels are on it (`Board.minimum`); anyone's own page shows theirs. A `current` board has no weeks, months, winners or milestones, and needs a column in `minecraft_stats` only.
 
+Boards are in groups (Activity, Combat, Resources). hungersmp.com shows them in the order of `BOARDS`, so put a new one where it belongs by importance, next to the others of its group; the sites need no change. `/leaderboards` has the first three of every board (`GET …/leaderboards?period=&date=`, one query), and each board has its own page with tabs for the rest of its group. A group of more than about six boards is better split in two. Player pages use the same groups.
+
 ### By week and month
 
 `GET …/leaderboards/{board}?period=week|month` ranks what players added in a calendar week (from Monday) or month; `date` picks an earlier one by any day in it. Days are UTC for everybody, so the board starts over at the same moment everywhere.

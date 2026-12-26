@@ -536,6 +536,8 @@ export interface MinecraftBoard {
   key: string;
   label: string;
   unit: StatUnit;
+  /** The heading it's under. Boards of one group are next to each other. */
+  group?: string;
   /** What players have right now, rather than a total: there are no weeks and months of it. */
   current?: boolean;
   /** Nobody is on it with less. */
@@ -620,6 +622,13 @@ export interface Leaderboard {
   period: LeaderboardSpan | null;
   total: number;
   entries: LeaderboardEntry[];
+}
+
+/** `GET /minecraft/servers/{key}/leaderboards`: the first few of every one. */
+export interface Leaders {
+  /** `null` for all time. */
+  period: LeaderboardSpan | null;
+  boards: Array<Pick<Leaderboard, "board" | "entries">>;
 }
 
 /** A round number in a player's totals. */

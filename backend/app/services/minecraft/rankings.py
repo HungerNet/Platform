@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import Select, delete, func, select
+from sqlalchemy import Select, delete, func, literal, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import MinecraftDay, MinecraftPlayer, MinecraftStats
@@ -30,6 +30,8 @@ class Board:
     unit: str
     """How to show the value: ``duration`` (seconds), ``distance`` (centimetres), ``levels``
     (hundredths of one), ``count``."""
+    group: str
+    """The heading it's under."""
     current: bool = False
     minimum: int = 1
     """Nobody is ranked for less."""
@@ -39,17 +41,28 @@ class Board:
         return getattr(row, self.column) or 0
 
 
+# In the order the site shows them: the most important group first, and in it the most important
+# board. Boards of one group stay together.
+_ACTIVITY, _COMBAT, _RESOURCES = "Activity", "Combat", "Resources"
 BOARDS = {
     board.key: board
     for board in (
-        Board("playtime", "play_seconds", "Time played", "duration"),
-        Board("player-kills", "player_kills", "Player kills", "count"),
-        Board("mob-kills", "mob_kills", "Mob kills", "count"),
-        Board("deaths", "deaths", "Deaths", "count"),
-        Board("distance", "distance_cm", "Distance travelled", "distance"),
-        Board("blocks-mined", "blocks_mined", "Blocks mined", "count"),
-        Board("villager-trades", "villager_trades", "Villager trades", "count"),
-        Board("xp", "xp_centilevels", "Current XP", "levels", current=True, minimum=30 * 100),
+        Board("playtime", "play_seconds", "Time played", "duration", _ACTIVITY),
+        Board("distance", "distance_cm", "Distance travelled", "distance", _ACTIVITY),
+        Board(
+            "xp",
+            "xp_centilevels",
+            "Current XP",
+            "levels",
+            _ACTIVITY,
+            current=True,
+            minimum=30 * 100,
+        ),
+        Board("player-kills", "player_kills", "Player kills", "count", _COMBAT),
+        Board("mob-kills", "mob_kills", "Mob kills", "count", _COMBAT),
+        Board("deaths", "deaths", "Deaths", "count", _COMBAT),
+        Board("blocks-mined", "blocks_mined", "Blocks mined", "count", _RESOURCES),
+        Board("villager-trades", "villager_trades", "Villager trades", "count", _RESOURCES),
     )
 }
 TOTALS = {key: board for key, board in BOARDS.items() if not board.current}
@@ -163,6 +176,35 @@ async def leaderboard(
         .limit(limit)
     )
     return [Entry(row[0], int(row[1]), row[2]) for row in rows], total
+
+
+async def leaders(
+    db: AsyncSession, server_id: str, span: Period | None, limit: int
+) -> dict[str, list[Entry]]:
+    """The first few of every board, by its key. ``current`` boards ignore ``span``."""
+    parts = []
+    for board in BOARDS.values():
+        values = _values(server_id, board, None if board.current else span).subquery()
+        highest = values.c.value.desc()
+        ranked = select(
+            values.c.player_uuid,
+            values.c.value,
+            func.rank().over(order_by=highest).label("rank"),
+            func.row_number().over(order_by=(highest, values.c.player_uuid)).label("position"),
+        ).subquery()
+        parts.append(
+            select(literal(board.key).label("board"), ranked).where(ranked.c.position <= limit)
+        )
+    first = union_all(*parts).subquery()
+    rows = await db.execute(
+        select(first.c.board, first.c.rank, first.c.value, MinecraftPlayer)
+        .join(MinecraftPlayer, MinecraftPlayer.uuid == first.c.player_uuid)
+        .order_by(first.c.position)
+    )
+    found: dict[str, list[Entry]] = {key: [] for key in BOARDS}
+    for row in rows:
+        found[row[0]].append(Entry(row[1], int(row[2]), row[3]))
+    return found
 
 
 async def rank(db: AsyncSession, row: MinecraftStats, board: Board) -> int | None:

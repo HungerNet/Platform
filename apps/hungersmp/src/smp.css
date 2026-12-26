@@ -1043,6 +1043,91 @@
 .smp-board-tabs .smp-board-tab--active:hover {
   color: var(--primary-fg);
 }
+/* All leaderboards: a card with the first three of each, by group */
+.smp-board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-8);
+}
+.smp-board-bar > .smp-board-tabs,
+.smp-board-bar > .smp-board-period {
+  margin-bottom: 0;
+}
+.smp-board-groups {
+  display: grid;
+  gap: var(--space-10);
+}
+.smp-board-groups[aria-busy="true"] {
+  opacity: 0.6;
+}
+.smp-board-groups h2,
+.smp-stat-groups h2 {
+  margin: 0 0 var(--space-4);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  letter-spacing: var(--tracking-tight);
+}
+.smp-stat-groups {
+  display: grid;
+  gap: var(--space-8);
+}
+.smp-board-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-4);
+}
+.smp-board-card {
+  padding: var(--space-4) var(--space-5);
+}
+.smp-board-card h3 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-md);
+}
+.smp-board-card h3 a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text);
+  text-decoration: none;
+}
+.smp-board-card h3 a:hover {
+  text-decoration: underline;
+}
+.smp-board-card h3 svg {
+  width: 18px;
+  height: 18px;
+  color: var(--text-subtle);
+}
+.smp-board-card > p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+.smp-board-card ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.smp-board-card li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+.smp-board-card .smp-rank {
+  min-width: 1.25rem;
+  font-size: var(--text-sm);
+}
+.smp-board-card .smp-player-name {
+  gap: var(--space-2);
+}
+.smp-board-page .smp-back {
+  margin-bottom: var(--space-4);
+}
 .smp-board-period {
   display: flex;
   flex-wrap: wrap;

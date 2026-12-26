@@ -199,6 +199,8 @@ class BoardInfo(BaseModel):
     key: str
     label: str
     unit: str
+    # The heading it's under. Boards come in the order to show them, those of one group together.
+    group: str = ""
     # What players have right now, rather than a total: there are no weeks and months of it.
     current: bool = False
     # Nobody is on it with less.
@@ -274,6 +276,19 @@ class LeaderboardResponse(BaseModel):
     period: PeriodInfo | None = None
     total: int
     entries: list[LeaderboardEntry] = Field(default_factory=list)
+
+
+class BoardLeaders(BaseModel):
+    board: BoardInfo
+    entries: list[LeaderboardEntry] = Field(default_factory=list)
+
+
+class LeadersResponse(BaseModel):
+    """The first few of every leaderboard."""
+
+    # ``None`` for all time. Boards of what players have right now are the same in every period.
+    period: PeriodInfo | None = None
+    boards: list[BoardLeaders] = Field(default_factory=list)
 
 
 class PlayerStat(BoardInfo):

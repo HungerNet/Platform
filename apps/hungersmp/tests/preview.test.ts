@@ -27,20 +27,19 @@ const player = {
 describe("which pages get a preview", () => {
   it("knows players and leaderboards", () => {
     expect(at("/player/.Gamer_1")).toEqual({ kind: "player", name: ".Gamer_1" });
-    expect(at("/leaderboards")).toEqual({ kind: "leaderboard", board: "playtime", period: null, date: null });
     expect(at("/leaderboards?board=deaths&period=week&date=2026-12-14&page=2")).toEqual({ kind: "leaderboard", board: "deaths", period: "week", date: "2026-12-14" });
   });
 
   it("leaves the rest alone, and doesn't pass on nonsense", () => {
-    for (const path of ["/", "/rules", "/nope", "/player/a/b", "/player/%E0%A4%A", "/player/two%20words", "/player/%3Cb%3E", "/constructor"]) expect(at(path), path).toBeNull();
-    expect(at("/leaderboards?board=../x&period=year&date=1")).toEqual({ kind: "leaderboard", board: "playtime", period: null, date: null });
+    for (const path of ["/", "/leaderboards", "/leaderboards?period=week", "/leaderboards?board=../x", "/rules", "/nope", "/player/a/b", "/player/%E0%A4%A", "/player/two%20words", "/player/%3Cb%3E", "/constructor"]) expect(at(path), path).toBeNull();
+    expect(at("/leaderboards?board=playtime&period=year&date=1")).toEqual({ kind: "leaderboard", board: "playtime", period: null, date: null });
   });
 
   it("asks the API for the top three, or the player", () => {
     const path = (address: string) => previewApiPath(at(address)!);
     expect(path("/player/Alex")).toBe("/api/v1/minecraft/servers/hungersmp/players/Alex");
-    expect(path("/leaderboards?period=month&date=2026-11-01")).toBe("/api/v1/minecraft/servers/hungersmp/leaderboards/playtime?limit=3&period=month&date=2026-11-01");
-    expect(path("/leaderboards?date=2026-11-01")).toBe("/api/v1/minecraft/servers/hungersmp/leaderboards/playtime?limit=3");
+    expect(path("/leaderboards?board=playtime&period=month&date=2026-11-01")).toBe("/api/v1/minecraft/servers/hungersmp/leaderboards/playtime?limit=3&period=month&date=2026-11-01");
+    expect(path("/leaderboards?board=playtime&date=2026-11-01")).toBe("/api/v1/minecraft/servers/hungersmp/leaderboards/playtime?limit=3");
   });
 });
 
@@ -66,13 +65,13 @@ describe("what a preview says", () => {
       url: `${ORIGIN}/leaderboards?board=mob-kills&period=week`,
       image: `${ORIGIN}/heads/${SKIN}.png`,
     });
-    const past = metaFor(at("/leaderboards?period=week&date=2026-12-23")!, { board, entries, period: { ...week, next: "2026-12-28" } }, ORIGIN);
+    const past = metaFor(at("/leaderboards?board=mob-kills&period=week&date=2026-12-23")!, { board, entries, period: { ...week, next: "2026-12-28" } }, ORIGIN);
     expect(past?.title).toMatch(/^Mob kills in the week of Dec 21\s–\s27, 2026 · Hunger SMP$/);
     expect(past?.url).toBe(`${ORIGIN}/leaderboards?board=mob-kills&period=week&date=2026-12-21`);
     const month = { ...week, kind: "month", start: "2026-11-01", end: "2026-11-30", next: "2026-12-01" };
-    expect(metaFor(at("/leaderboards")!, { board, entries: [], period: month }, ORIGIN)).toMatchObject({ title: "Mob kills in November 2026 · Hunger SMP" });
-    expect(metaFor(at("/leaderboards")!, { board, entries, period: null }, ORIGIN)?.title).toBe("Mob kills · Hunger SMP");
-    expect(metaFor(at("/leaderboards")!, null, ORIGIN)?.title).toBe("Leaderboards · Hunger SMP");
+    expect(metaFor(at("/leaderboards?board=mob-kills")!, { board, entries: [], period: month }, ORIGIN)).toMatchObject({ title: "Mob kills in November 2026 · Hunger SMP" });
+    expect(metaFor(at("/leaderboards?board=mob-kills")!, { board, entries, period: null }, ORIGIN)?.title).toBe("Mob kills · Hunger SMP");
+    expect(metaFor(at("/leaderboards?board=mob-kills")!, null, ORIGIN)?.title).toBe("Leaderboards · Hunger SMP");
   });
 });
 
@@ -195,9 +194,9 @@ describe("the worker", () => {
     expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
   });
 
-  it("titles the leaderboards, and only a chosen board after itself", async () => {
+  it("titles a chosen leaderboard after itself, and leaves the page of all of them alone", async () => {
     vi.stubGlobal("fetch", async () => Response.json({ board, entries, period: null }));
-    expect(await (await get("/leaderboards")).text()).toContain(`<title>${PAGES["/leaderboards"].title}</title>`);
+    expect(await (await get("/leaderboards")).text()).toBe(INDEX); // the page as it was built
     const chosen = await get("/leaderboards?board=mob-kills");
     expect(await chosen.text()).toContain("<title>Mob kills · Hunger SMP</title>");
     expect(chosen.headers.get("X-Robots-Tag")).toBeNull();
