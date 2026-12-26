@@ -1,8 +1,9 @@
 import { Callout, CopyField, PageHeader, Tabs, usePageTitle } from "@hungernet/ui";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { EditionCoverage, LatestDownload } from "../components";
-import { EDITION_IDS, EDITIONS, type Edition } from "../vigil";
+import { DataFolder, EditionCoverage, LatestDownload } from "../components";
+import { useSystem } from "../suggestion";
+import { EDITION_IDS, EDITIONS, hashCommand, isSystem, SYSTEM_IDS, SYSTEMS, type Edition, type System } from "../vigil";
 import { PAGES } from "../sitePages";
 
 const GUIDES: Record<Edition, () => ReactNode> = { inject: InjectGuide, mod: ModGuide };
@@ -10,7 +11,8 @@ const GUIDES: Record<Edition, () => ReactNode> = { inject: InjectGuide, mod: Mod
 export function Install() {
   const [params, setParams] = useSearchParams();
   const edition = params.get("edition") === "mod" ? "mod" : "inject";
-  usePageTitle(edition === "mod" ? "Install Vigil Mod" : PAGES["/install"].title);
+  const system = params.get("system");
+  usePageTitle(edition === "mod" ? "Install Vigil Mod" : isSystem(system) ? `Install Vigil Inject on ${SYSTEMS[system]}` : PAGES["/install"].title);
   return (
     <div className="hn-container hn-container--narrow vg-page">
       <PageHeader
@@ -36,15 +38,25 @@ export function Install() {
   );
 }
 
-function VerifyStep({ edition }: { edition: Edition }) {
+const SHELLS: Record<System, string> = { windows: "In PowerShell", linux: "In a terminal", macos: "In Terminal" };
+
+function VerifyStep({ edition, systems }: { edition: Edition; systems: System[] }) {
   return (
     <li>
       <h3>Verify it (optional)</h3>
       <p>
         Compare the file's hash with the <code className="hn-kbd">SHA256SUMS</code> published next to it on the{" "}
-        <Link to="/download">download page</Link>. In PowerShell:
+        <Link to="/download">download page</Link>.
       </p>
-      <CopyField label="the PowerShell command" value={`Get-FileHash .\\${EDITIONS[edition].file}`} />
+      {systems.map((system) => (
+        <Fragment key={system}>
+          <p>
+            {SHELLS[system]}
+            {systems.length > 1 && ` on ${SYSTEMS[system]}`}:
+          </p>
+          <CopyField label={`the command for ${SYSTEMS[system]}`} value={hashCommand(system, EDITIONS[edition].files[system])} />
+        </Fragment>
+      ))}
     </li>
   );
 }
@@ -60,21 +72,53 @@ function OpenStep() {
   );
 }
 
+const INJECT_GUIDES: Record<System, () => ReactNode> = {
+  windows: InjectOnWindows,
+  linux: () => <InjectOnUnix system="linux" />,
+  macos: () => <InjectOnUnix system="macos" />,
+};
+
 function InjectGuide() {
+  const [params, setParams] = useSearchParams();
+  const here = useSystem();
+  const asked = params.get("system");
   return (
     <>
       <EditionCoverage edition="inject" />
+      <Tabs
+        aria-label="Your system"
+        keepMounted
+        value={isSystem(asked) ? asked : here}
+        onValueChange={(system) => setParams({ system }, { replace: true })}
+        items={SYSTEM_IDS.map((id) => {
+          const Guide = INJECT_GUIDES[id];
+          return { value: id, label: SYSTEMS[id], content: <Guide /> };
+        })}
+      />
+    </>
+  );
+}
+
+function DownloadInject({ system, children }: { system: System; children: ReactNode }) {
+  return (
+    <li>
+      <h3>Download Vigil Inject</h3>
+      <p>
+        Download <code className="hn-kbd">{EDITIONS.inject.files[system]}</code> from the latest release. {children}
+      </p>
+      <div style={{ marginTop: "var(--space-3)" }}>
+        <LatestDownload size="sm" editions={["inject"]} system={system} showMeta={false} />
+      </div>
+    </li>
+  );
+}
+
+function InjectOnWindows() {
+  return (
+    <>
       <ol className="hn-steps">
-        <li>
-          <h3>Download Vigil Inject</h3>
-          <p>
-            Download <code className="hn-kbd">{EDITIONS.inject.file}</code> from the latest release. It's the only file you need.
-          </p>
-          <div style={{ marginTop: "var(--space-3)" }}>
-            <LatestDownload size="sm" editions={["inject"]} showMeta={false} />
-          </div>
-        </li>
-        <VerifyStep edition="inject" />
+        <DownloadInject system="windows">It's the only file you need.</DownloadInject>
+        <VerifyStep edition="inject" systems={["windows"]} />
         <li>
           <h3>Run it</h3>
           <p>
@@ -90,6 +134,9 @@ function InjectGuide() {
           Installing copies the one file to <code className="hn-kbd">%LOCALAPPDATA%\Programs\Vigil</code> and needs no administrator rights. Settings
           and data live in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code> (Settings → Data opens it).
         </Callout>
+        <Callout title="Other programs in the game">
+          If others have to be in the game first, switch on <strong>Ask before connecting</strong> in the menu of Vigil's icon. Then Vigil asks each time.
+        </Callout>
         <Callout title="Updating and removing">
           An installed Vigil can look for a new version every few hours, if you agree. It tells you about it and opens the download page; it doesn't
           replace itself. To remove Vigil, use Windows' list of apps or the icon beside the clock.
@@ -99,8 +146,89 @@ function InjectGuide() {
           exactly what it does, and verify your download with SHA256SUMS.
         </Callout>
         <Callout title="Self-check">
-          <code className="hn-kbd">{EDITIONS.inject.file} --self-check report.json</code> checks that the file and the runtime inside it belong
+          <code className="hn-kbd">{EDITIONS.inject.files.windows} --self-check report.json</code> checks that the file and the runtime inside it belong
           together, without starting anything.
+        </Callout>
+      </Notes>
+    </>
+  );
+}
+
+const JAVA_LINE: Record<Exclude<System, "windows">, string> = {
+  linux: "-javaagent:/home/you/.local/share/Vigil/Vigil-Inject.jar",
+  macos: "-javaagent:/Users/you/Library/Vigil/Vigil-Inject.jar",
+};
+
+function InjectOnUnix({ system }: { system: "linux" | "macos" }) {
+  const linux = system === "linux";
+  return (
+    <>
+      <ol className="hn-steps">
+        <DownloadInject system={system}>
+          {linux
+            ? "It's the only file you need, for computers with an x64 processor."
+            : "It works on Macs with Apple's processors and with Intel's. Open it, and leave the two files in it together."}
+        </DownloadInject>
+        <VerifyStep edition="inject" systems={[system]} />
+        {linux ? (
+          <li>
+            <h3>Allow it to run</h3>
+            <p>Right click the file → Properties → Executable, or in a terminal:</p>
+            <CopyField label="the command that allows it to run" value="chmod +x Vigil-Inject-*-linux" />
+          </li>
+        ) : (
+          <li>
+            <h3>Allow it to run</h3>
+            <p>
+              Open <code className="hn-kbd">vigil-inject</code>. macOS refuses the first time, because Vigil is not registered with Apple: open System
+              Settings → Privacy &amp; Security and choose <strong>Open Anyway</strong>.
+            </p>
+          </li>
+        )}
+        <li>
+          <h3>Run it</h3>
+          <p>
+            {linux ? "Start it, best in a terminal." : "Open it again."} It waits for Minecraft, connects once the game is open, and ends. Vigil stays in
+            the game until you close that. Start it again for the next game, or let your launcher do it, as described below.
+          </p>
+          <p>Lunar Client lets Vigil in only through the launcher.</p>
+        </li>
+        <OpenStep />
+      </ol>
+      <Notes>
+        <Callout title="You have a mod loader?">
+          Then <Link to="/install?edition=mod">Vigil Mod</Link> is easier to set up on {SYSTEMS[system]}, and does the same in the game.
+        </Callout>
+        <Callout title="Start Vigil with every game">
+          <p>
+            Run the program once in a terminal with <code className="hn-kbd">--install</code>. It puts Vigil's file where it stays and shows a line such
+            as <code className="hn-kbd">{JAVA_LINE[system]}</code>. Write the line it shows into your launcher's JVM arguments, behind what is there
+            already and with a space before it.
+          </p>
+        </Callout>
+        <Callout tone="warning" title="Updating and removing">
+          To update, run the new version; if your launcher starts Vigil, run it with <code className="hn-kbd">--install</code>, and the line stays the
+          same. To remove Vigil, <strong>take that line out of your launcher first</strong> and only then delete the files: Java doesn't start a game whose
+          file is missing.
+        </Callout>
+        <Callout title="Where Vigil keeps things">
+          {linux ? (
+            <>
+              Everything is in <code className="hn-kbd">~/.local/share/Vigil</code>.
+            </>
+          ) : (
+            <>
+              Settings and data live in <code className="hn-kbd">~/Library/Application Support/Vigil</code>, the file that the game loads in{" "}
+              <code className="hn-kbd">~/Library/Vigil</code>.
+            </>
+          )}
+        </Callout>
+        <Callout title="Several games at once">
+          <code className="hn-kbd">--list</code> shows the games that are open, and <code className="hn-kbd">--pid NUMBER</code> chooses one of them.
+        </Callout>
+        <Callout title="New on this system">
+          Vigil Inject for {SYSTEMS[system]} was tried by GitHub's computers in the real game, but hardly by people yet.{" "}
+          <Link to={`/compatibility?edition=inject&system=${system}`}>See what was tested</Link>, and <Link to="/help#report">tell us how it goes</Link>.
         </Callout>
       </Notes>
     </>
@@ -116,19 +244,20 @@ function ModGuide() {
           <h3>Install a mod loader</h3>
           <p>
             Install <a href="https://fabricmc.net/use/">Fabric</a>, <a href="https://neoforged.net/">NeoForge</a> or{" "}
-            <a href="https://files.minecraftforge.net/">Forge</a> for your version of Minecraft. Vigil needs no other mod.
+            <a href="https://files.minecraftforge.net/">Forge</a> for your version of Minecraft. For 1.8.9, Fabric comes from{" "}
+            <a href="https://legacyfabric.net/">Legacy Fabric</a>. Vigil needs no other mod.
           </p>
         </li>
         <li>
           <h3>Download Vigil Mod</h3>
           <p>
-            Download <code className="hn-kbd">{EDITIONS.mod.file}</code> from the latest release. One file serves every loader and version.
+            Download <code className="hn-kbd">{EDITIONS.mod.files.windows}</code> from the latest release. One file serves every loader, version and system.
           </p>
           <div style={{ marginTop: "var(--space-3)" }}>
             <LatestDownload size="sm" editions={["mod"]} showMeta={false} />
           </div>
         </li>
-        <VerifyStep edition="mod" />
+        <VerifyStep edition="mod" systems={SYSTEM_IDS} />
         <li>
           <h3>Put it into your mods folder</h3>
           <p>
@@ -139,8 +268,7 @@ function ModGuide() {
       </ol>
       <Notes>
         <Callout title="Where Vigil keeps things">
-          Settings and data live in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code>, on Linux in{" "}
-          <code className="hn-kbd">~/.local/share/Vigil</code>. Vigil Inject uses the same folder.
+          Settings and data live in <DataFolder />. Vigil Inject uses the same folder.
         </Callout>
         <Callout title="Updating and removing">To update, replace the file in your mods folder. To remove Vigil, delete it.</Callout>
         <Callout title="If Vigil doesn't appear">

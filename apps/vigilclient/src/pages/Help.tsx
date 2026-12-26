@@ -2,6 +2,7 @@ import { Button, Callout, FAQ_ANSWER, FAQ_PAGE, FAQ_QUESTION, PageHeader, usePag
 import { Bug, Link2, Plus } from "lucide-react";
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { DataFolder } from "../components";
 import { PROBLEM_URL } from "../report";
 import { EDITIONS, REPO_URL } from "../vigil";
 import { PAGES } from "../sitePages";
@@ -23,14 +24,14 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         answer: (
           <p>
             One of them; in the game they do the same. Vigil Mod is a file for your mods folder, so it needs a mod loader. Vigil Inject is a program that
-            connects to the game while it runs, with or without mods. The <Link to="/download">download page</Link> says which one fits your computer.
+            connects to the game while it runs, with or without mods. Both run on Windows, Linux and macOS. The <Link to="/download">download page</Link> says which one fits your computer.
           </p>
         ),
       },
       {
         id: "both",
         question: "Can I have both?",
-        answer: <p>Yes. Vigil Inject leaves a game alone that already has the mod.</p>,
+        answer: <p>Yes. Vigil starts only once in a game.</p>,
       },
       {
         id: "supported",
@@ -69,6 +70,17 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         ),
       },
       {
+        id: "macos",
+        question: "macOS doesn't let me open Vigil Inject",
+        answer: (
+          <p>
+            It refuses the first time, because Vigil is not registered with Apple. Open System Settings → Privacy &amp; Security, choose{" "}
+            <strong>Open Anyway</strong>, and open <code className="hn-kbd">vigil-inject</code> again. Compare your download with{" "}
+            <code className="hn-kbd">SHA256SUMS</code> before you do.
+          </p>
+        ),
+      },
+      {
         id: "antivirus",
         question: "My antivirus warns about Vigil. Is that normal?",
         answer: (
@@ -90,8 +102,9 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         question: "How do I update?",
         answer: (
           <p>
-            Vigil Inject: download the new version and run it. It offers to replace the installed one. Vigil Mod: replace the file in your mods folder. Then
-            restart the game if it was running.
+            Vigil Inject: download the new version and run it. On Windows it offers to replace the installed one; if your launcher starts Vigil on Linux or
+            macOS, run the new one once with <code className="hn-kbd">--install</code>. Vigil Mod: replace the file in your mods folder. Then restart the game if
+            it was running.
           </p>
         ),
       },
@@ -99,10 +112,16 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         id: "remove",
         question: "How do I remove it?",
         answer: (
-          <p>
-            Vigil Inject: use Windows' list of apps or the icon beside the clock; it asks whether settings, records and history go too. Vigil Mod: delete its
-            file from the mods folder, and Vigil's data folder if you want nothing left.
-          </p>
+          <ul>
+            <li>
+              Vigil Inject on Windows: use Windows' list of apps or the icon beside the clock; it asks whether settings, records and history go too.
+            </li>
+            <li>
+              Vigil Inject on Linux and macOS: if you wrote Vigil's line into your launcher, <strong>take that out first</strong>, or the game no longer starts.
+              Then delete the program and <Link to="#folder">Vigil's folder</Link>, on macOS also <code className="hn-kbd">~/Library/Vigil</code>.
+            </li>
+            <li>Vigil Mod: delete its file from the mods folder, and Vigil's folder if you want nothing left.</li>
+          </ul>
         ),
       },
     ],
@@ -130,8 +149,12 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
             </li>
             <li>“Restart the game” means that another Vigil is or was in this game. Close Minecraft and start it again.</li>
             <li>
-              An installed Vigil waits beside the clock. If its icon isn't there, start Vigil from the Start menu. A game that it already tried is only tried
+              On Windows, an installed Vigil waits beside the clock. If its icon isn't there, start Vigil from the Start menu. A game that it already tried is only tried
               again when you open its window.
+            </li>
+            <li>
+              On Linux and macOS, start it in a terminal to see what it says. Lunar Client lets Vigil in only through its launcher:{" "}
+              <Link to="/install?system=linux">how to set that up</Link>.
             </li>
           </ul>
         ),
@@ -158,9 +181,9 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         question: "Why do I get no alerts?",
         answer: (
           <p>
-            Vigil speaks up only when it has enough evidence, so a quiet match is normal. In some versions of Minecraft the checks are on trial: they collect
-            evidence, but alert only if you switch that on under Settings → Alerts. <Link to="/compatibility">Compatibility</Link> says for which versions, under
-            “Checks by version”.
+            Vigil speaks up only when it has enough evidence, so a quiet match is normal. Checks in beta collect evidence, but alert
+            only while “Beta checks” is on, in the side bar of Vigil's menu. In Minecraft 1.8.9 these are LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot; in
+            1.21.11 and later, all of them.
           </p>
         ),
       },
@@ -184,7 +207,8 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         question: "What does Vigil send, and to whom?",
         answer: (
           <p>
-            Nothing to us. It uses the internet only for things you agreed to, and <Link to="/privacy">Privacy &amp; trust</Link> lists each of them.
+            Nothing to us, and nothing about you unless you turn on a denicker. <Link to="/privacy">Privacy &amp; trust</Link> lists every request and how to
+            switch it off.
           </p>
         ),
       },
@@ -193,8 +217,7 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         question: "Where are my settings and records?",
         answer: (
           <p>
-            On your computer, in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code> or, on Linux, <code className="hn-kbd">~/.local/share/Vigil</code>. Both
-            editions use the same folder.
+            On your computer, in <DataFolder />. Both editions use the same folder.
           </p>
         ),
       },

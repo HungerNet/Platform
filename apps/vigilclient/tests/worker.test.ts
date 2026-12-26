@@ -36,7 +36,7 @@ const release = (tag: string, ...names: string[]) => ({ id: 1, tag_name: tag, na
 const RELEASES = [
   { ...release("1.0-dev.46", "Vigil-1.0-dev.46.exe"), draft: true },
   release("1.0-dev.45", "SHA256SUMS", "Vigil-1.0-dev.45.exe"),
-  release("1.0-dev.44", "Vigil-1.0-dev.44.exe", "Vigil-Mod-1.0-dev.44.jar"),
+  release("1.0-dev.44", "Vigil-1.0-dev.44.exe", "Vigil-Mod-1.0-dev.44.jar", "Vigil-Inject-1.0-dev.44-linux", "Vigil-Inject-1.0-dev.44-macos.zip"),
 ];
 
 /** What GitHub answers; `null` is an outage. */
@@ -161,6 +161,13 @@ describe("releases and downloads", () => {
     expect(asked).toHaveLength(1);
   });
 
+  it("has Vigil Inject for each system", async () => {
+    expect(await goesTo("/download/inject/windows")).toBe("https://github.com/files/Vigil-1.0-dev.45.exe");
+    expect(await goesTo("/download/inject/linux")).toBe("https://github.com/files/Vigil-Inject-1.0-dev.44-linux");
+    expect(await goesTo("/download/inject/macos/1.0-dev.44")).toBe("https://github.com/files/Vigil-Inject-1.0-dev.44-macos.zip");
+    expect(await goesTo("/download/inject/linux/1.0-dev.45")).toBe("https://github.com/HungerNet/Vigil/releases");
+  });
+
   it("goes to GitHub's list for a version without the file, or without an answer", async () => {
     expect(await goesTo("/download/mod/1.0-dev.45")).toBe("https://github.com/HungerNet/Vigil/releases");
     github.api = null;
@@ -170,9 +177,10 @@ describe("releases and downloads", () => {
 
   it("finds the newest file by its name when the API refuses", async () => {
     const at = (tag: string, name: string) => `https://github.com/HungerNet/Vigil/releases/download/${tag}/${name}`;
-    github = { ...github, api: null, files: [at("1.0-dev.45", "Vigil-Mod-1.0-dev.45.jar"), at("1.0-dev.9", "Vigil-1.0-dev.9.exe")] };
+    github = { ...github, api: null, files: [at("1.0-dev.45", "Vigil-Mod-1.0-dev.45.jar"), at("1.0-dev.9", "Vigil-1.0-dev.9.exe"), at("1.0-dev.46", "Vigil-Inject-1.0-dev.46-linux")] };
     expect(await goesTo("/download/mod")).toBe(at("1.0-dev.45", "Vigil-Mod-1.0-dev.45.jar"));
     expect(await goesTo("/download/inject")).toBe(at("1.0-dev.9", "Vigil-1.0-dev.9.exe"));
+    expect(await goesTo("/download/inject/linux")).toBe(at("1.0-dev.46", "Vigil-Inject-1.0-dev.46-linux"));
     expect(await goesTo("/download/mod/1.0-dev.9")).toBe("https://github.com/HungerNet/Vigil/releases");
   });
 
@@ -200,7 +208,7 @@ describe("link previews", () => {
   };
 
   it("gives every page that depends on data its own words", async () => {
-    const paths = ["/compatibility", "/download", "/install", "/install?edition=mod", "/changelog/"];
+    const paths = ["/compatibility", "/download", "/install", "/install?edition=mod", "/install?system=linux", "/changelog/"];
     const pages = await Promise.all(paths.map(head));
     expect(new Set(pages.map((page) => page.title)).size).toBe(paths.length);
     expect(new Set(pages.map((page) => page.description)).size).toBe(paths.length);

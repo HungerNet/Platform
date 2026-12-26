@@ -2,7 +2,8 @@
  * vigilclient.com Worker: the fixed pages (made at build time) and the `/api/v1` proxy, plus
  * - `/data/…`: Vigil's compatibility.json and releases, asked from GitHub once for every visitor
  *   (see src/upstream.ts);
- * - `/download/<edition>` and `/download/<edition>/<version>`: on to the file on GitHub;
+ * - `/download/mod` and `/download/inject`, the latter also with `/linux` or `/macos`, and each also
+ *   with `/<version>`: on to the file on GitHub;
  * - what depends on that data, written into the pages for link previews (src/preview.ts) and for
  *   readers without JavaScript (src/documents.tsx, docs/seo.md).
  */
@@ -13,10 +14,10 @@ import { changelog, summary } from "./src/documents";
 import { metaFor, previewPath, type PreviewData } from "./src/preview";
 import { SITE } from "./src/sitePages";
 import { compatibility, fileUrl, releases, type Context, type Environment } from "./src/upstream";
-import { CHECKED_HEADER, COMMIT_HEADER, COMPATIBILITY_PATH, RELEASES_PATH, RELEASES_URL, REPOSITORY, type Edition } from "./src/vigil";
+import { CHECKED_HEADER, COMMIT_HEADER, COMPATIBILITY_PATH, RELEASES_PATH, RELEASES_URL, REPOSITORY, type Edition, type System } from "./src/vigil";
 
 const isAppPath = (path: string) => path === "/auth/callback";
-const DOWNLOAD_PATH = /^\/download\/(inject|mod)(?:\/([\w.+-]{1,40}))?\/?$/;
+const DOWNLOAD_PATH = /^\/download\/(?:(mod)|inject(?:\/(windows|linux|macos))?)(?:\/([\w.+-]{1,40}))?\/?$/;
 /** Don't hold a page up for its preview: without the data it gets the general words. */
 const PREVIEW_WAIT_MS = 1500;
 
@@ -36,8 +37,8 @@ function unavailable(): Response {
   return new Response("GitHub can't be reached right now.", { status: 502, headers: { "Cache-Control": "no-store" } });
 }
 
-async function download(edition: Edition, version: string | undefined, env: Environment, context: Context): Promise<Response> {
-  const file = await fileUrl(edition, version, context, env);
+async function download(edition: Edition, system: System, version: string | undefined, env: Environment, context: Context): Promise<Response> {
+  const file = await fileUrl(edition, system, version, context, env);
   return new Response(null, {
     status: 302,
     headers: { Location: file ?? RELEASES_URL, "Cache-Control": file ? "public, max-age=60" : "no-store" },
@@ -85,7 +86,7 @@ export default {
       return found ? json(JSON.stringify(found.value), found.checkedAt) : unavailable();
     }
     const wanted = DOWNLOAD_PATH.exec(url.pathname);
-    if (wanted) return download(wanted[1] as Edition, wanted[2], env, context);
+    if (wanted) return download(wanted[1] ? "mod" : "inject", (wanted[2] ?? "windows") as System, wanted[3], env, context);
     const path = cleanPath(url.pathname);
     if (previewPath(path)) return servePage(request, env, SITE, await page(path, url, env, context));
     return serveSite(request, env, SITE, isAppPath);

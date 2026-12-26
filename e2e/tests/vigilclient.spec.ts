@@ -18,7 +18,7 @@ const release = (id: number, version: string, names: string[]) => ({
   assets: names.map(asset),
 });
 const RELEASES = [
-  release(3, "1.2", ["Vigil-1.2.exe", "Vigil-Mod-1.2.jar", "SHA256SUMS"]),
+  release(3, "1.2", ["Vigil-1.2.exe", "Vigil-Inject-1.2-linux", "Vigil-Inject-1.2-macos.zip", "Vigil-Mod-1.2.jar", "SHA256SUMS"]),
   release(2, "1.1", ["Vigil-1.1.exe", "SHA256SUMS"]),
 ];
 
@@ -72,7 +72,8 @@ test.describe("on Windows", () => {
     await expect(page.getByRole("heading", { name: "Vigil 1.2" })).toBeVisible();
     await expect(page.getByText("On Windows, both work")).toBeVisible();
     const main = page.getByRole("main");
-    await expect(main.getByRole("link", { name: "Download Vigil Inject" })).toHaveAttribute("href", "/download/inject");
+    await expect(main.getByRole("link", { name: "Download Vigil Inject for Windows" })).toHaveAttribute("href", "/download/inject");
+    await expect(main.getByRole("link", { name: "Download Vigil Inject for macOS" })).toHaveAttribute("href", "/download/inject/macos");
     await expect(main.getByRole("link", { name: "Download Vigil Mod" })).toHaveAttribute("href", "/download/mod");
     await expect(main.getByText("Vigil-Mod-1.2.jar · 4.8 MB")).toBeVisible();
 
@@ -84,7 +85,7 @@ test.describe("on Windows", () => {
   test("the download buttons are there without any data", async ({ page }) => {
     await serve(page, null, null);
     await page.goto(`${SITE}/download`);
-    await expect(page.getByRole("link", { name: "Download Vigil Inject" })).toHaveAttribute("href", "/download/inject");
+    await expect(page.getByRole("link", { name: "Download Vigil Inject for Windows" })).toHaveAttribute("href", "/download/inject");
     await expect(page.getByRole("link", { name: "Download Vigil Mod" })).toHaveAttribute("href", "/download/mod");
     await expect(page.getByText("Couldn't load the list of versions")).toBeVisible();
   });
@@ -101,6 +102,21 @@ test.describe("on Linux", () => {
     await expect(page.getByText("On Linux, take Vigil Mod")).toBeVisible();
     await expect(page.getByRole("article").first()).toContainText("For Linux");
     await expect(page.getByRole("article").last()).toContainText("Not for Linux");
+  });
+
+  test("gets the files and the guide for Linux", async ({ page }) => {
+    await serve(page, null);
+    await page.goto(`${SITE}/download`);
+    await expect(page.getByRole("link", { name: "Download Vigil Inject for Linux" })).toHaveAttribute("href", "/download/inject/linux");
+    await expect(page.getByText("Vigil-Inject-1.2-linux · 4.8 MB")).toBeVisible();
+    await expect(page.getByText("sha256sum Vigil-Inject-1.2-linux")).toBeVisible();
+    await page.getByRole("article").filter({ hasText: "Vigil Inject" }).getByRole("link", { name: "How to install it" }).click();
+    await expect(page.getByRole("tab", { name: "Linux" })).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText("chmod +x Vigil-Inject-*-linux")).toBeVisible();
+    await page.getByRole("tab", { name: "macOS" }).click();
+    await expect(page).toHaveURL(/system=macos/);
+    await expect(page.getByText("Open Anyway")).toBeVisible();
+    await expect(page.getByText("chmod +x")).toBeHidden();
   });
 });
 
