@@ -1,10 +1,10 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { useCompatibility } from "./compatibility/load";
 import { cellsOf, coverageOf, joinWords, type Compatibility } from "./compatibility/model";
-import { EDITION_IDS, EDITIONS, type Edition } from "./vigil";
+import { EDITION_IDS, EDITIONS, isSystem, type Edition, type System } from "./vigil";
 
 /** What the visitor is on. The computers are named like the systems in compatibility.json. */
-export type Device = "windows" | "linux" | "macos" | "mobile";
+export type Device = System | "mobile";
 
 export function deviceOf({ userAgent, maxTouchPoints = 0 }: { userAgent: string; maxTouchPoints?: number }): Device | null {
   // Android also says Linux, and an iPad says it's a Mac: only its touch screen gives it away.
@@ -54,7 +54,7 @@ export function suggestionFor(file: Compatibility, device: Device | null): Sugge
       fits,
       system,
       title: `On ${system}, both work`,
-      text: `If you already play with ${joinWords(mod?.loaders ?? []).replace(/ and ([^ ]+)$/, " or $1")}, ${EDITIONS.mod.name} is one file in your mods folder. Otherwise take ${EDITIONS.inject.name}.`,
+      text: `If you already play with ${joinWords(mod?.loaders ?? []).replace(/ and ([^ ]+)$/, " or $1")}, ${EDITIONS.mod.name} is one file in your mods folder${device === "windows" ? "" : " and easier to set up"}. Otherwise take ${EDITIONS.inject.name}.`,
     };
   }
   if (works.length === 1) {
@@ -71,10 +71,20 @@ export function suggestionFor(file: Compatibility, device: Device | null): Sugge
 
 const neverChanges = () => () => undefined;
 
+/** Not known while the page is made at build time. */
+function useDevice(): Device | null {
+  return useSyncExternalStore(neverChanges, () => deviceOf(navigator), () => null);
+}
+
+/** The system whose files to offer first: the visitor's, or Windows where Vigil has none. */
+export function useSystem(): System {
+  const device = useDevice();
+  return isSystem(device) ? device : "windows";
+}
+
 /** The suggestion for this visitor. `pending` while an answer could still change which edition comes first. */
 export function useSuggestion(): { suggestion: Suggestion | null; pending: boolean } {
-  // Not known while the page is made at build time.
-  const device = useSyncExternalStore(neverChanges, () => deviceOf(navigator), () => null);
+  const device = useDevice();
   const { data, error } = useCompatibility();
   const file = data?.file;
   const suggestion = useMemo(() => (file ? suggestionFor(file, device) : null), [file, device]);

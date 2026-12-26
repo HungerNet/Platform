@@ -342,7 +342,8 @@ function Reference({ file, vigil }: { file: CompatibilityFile; vigil: string | n
     return versions.length ? [{ versions: versionRange(file, versions), text }] : [];
   });
   const levels = Object.entries(file.testing).sort(([, a], [, b]) => b.rank - a.rank);
-  const issues = file.issues.filter((issue) => issueState(issue, vigil) !== "not-yet").sort((a, b) => Number(issueState(a, vigil) === "fixed") - Number(issueState(b, vigil) === "fixed"));
+  // Those that the shown version of Vigil has.
+  const issues = file.issues.filter((issue) => issueState(issue, vigil) === "open");
   return (
     <div className="vg-reference">
       <section>
@@ -378,9 +379,7 @@ function Reference({ file, vigil }: { file: CompatibilityFile; vigil: string | n
             {issues.map((issue) => (
               <li key={issue.text}>
                 <span>{issue.text}</span>
-                <span className="hn-subtle">
-                  {issueState(issue, vigil) === "fixed" ? `Fixed in Vigil ${issue.fixedIn}` : "Open"} · {scopeOf(file, issue)}
-                </span>
+                <span className="hn-subtle">{scopeOf(file, issue)}</span>
               </li>
             ))}
           </ul>
@@ -425,5 +424,5 @@ function scopeOf(file: CompatibilityFile, issue: Issue): string {
     names(file.editions, issue.editions),
     names(file.systems, issue.systems),
   ].filter(Boolean);
-  return parts.length ? parts.join(", ") : "everywhere";
+  return parts.length ? parts.join(", ") : "Everywhere";
 }

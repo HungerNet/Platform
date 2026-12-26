@@ -13,45 +13,84 @@ export const RELEASES_PATH = "/data/releases.json";
 export const COMMIT_HEADER = "X-Vigil-Commit";
 export const CHECKED_HEADER = "X-Vigil-Checked";
 
+const MOD_FILE = "Vigil-Mod-<version>.jar";
+
 /** Vigil comes as two downloads with the same version number; players take one of them. */
 export type Edition = "inject" | "mod";
 
-export const EDITIONS: Record<Edition, { name: string; what: string; pick: string; file: string }> = {
+/** The computers it runs on, named like the systems in compatibility.json. */
+export type System = "windows" | "linux" | "macos";
+
+export const SYSTEMS: Record<System, string> = { windows: "Windows", linux: "Linux", macos: "macOS" };
+export const SYSTEM_IDS = Object.keys(SYSTEMS) as System[];
+
+export function isSystem(id: string | null | undefined): id is System {
+  return SYSTEM_IDS.some((system) => system === id);
+}
+
+/** `files` is what Vigil's releases call them. The part after the version tells them apart. */
+export const EDITIONS: Record<Edition, { name: string; what: string; pick: string; files: Record<System, string> }> = {
   inject: {
     name: "Vigil Inject",
     what: "A program that connects to the game while it runs.",
     pick: "For playing without mods, or with any mod loader. Nothing changes in your game's folder.",
-    file: "Vigil-<version>.exe",
+    files: {
+      windows: "Vigil-<version>.exe",
+      linux: "Vigil-Inject-<version>-linux",
+      macos: "Vigil-Inject-<version>-macos.zip",
+    },
   },
   mod: {
     name: "Vigil Mod",
     what: "A mod that the game loads when it starts.",
     pick: "For you if you already use a mod loader: it's one more file in your mods folder.",
-    file: "Vigil-Mod-<version>.jar",
+    files: { windows: MOD_FILE, linux: MOD_FILE, macos: MOD_FILE },
   },
 };
 
 export const EDITION_IDS = Object.keys(EDITIONS) as Edition[];
 
-/** The Worker sends this on to the file on GitHub: the newest one, or a certain version's. */
-export function downloadPath(edition: Edition, version?: string | null): string {
-  return `/download/${edition}${version ? `/${encodeURIComponent(version)}` : ""}`;
+/** The systems that an edition has a file of its own for: the mod's one file serves them all. */
+export function systemsOf(edition: Edition): System[] {
+  const { files } = EDITIONS[edition];
+  return SYSTEM_IDS.filter((system, index) => SYSTEM_IDS.findIndex((other) => files[other] === files[system]) === index);
 }
 
-/** An edition's file in a release. Vigil Mod is the newer one: early releases don't have it. */
-export function fileOf(release: GithubRelease, edition: Edition): GithubReleaseAsset | undefined {
-  const extension = edition === "mod" ? ".jar" : ".exe";
-  return release.assets.find((asset) => asset.name.toLowerCase().endsWith(extension));
+/** "Vigil Inject for Linux", but only "Vigil Mod", which is the same everywhere. */
+export function downloadName(edition: Edition, system: System): string {
+  return EDITIONS[edition].name + (systemsOf(edition).length > 1 ? ` for ${SYSTEMS[system]}` : "");
 }
 
-/** The newest file of an edition, or the one of a certain version. */
-export function findFile(releases: GithubRelease[], edition: Edition, version?: string): GithubReleaseAsset | undefined {
+/**
+ * The Worker sends this on to the file on GitHub: the newest one, or a certain version's. Without a
+ * system it's Windows' file, as in links from before there were others.
+ */
+export function downloadPath(edition: Edition, system: System = "windows", version?: string | null): string {
+  const parts = ["/download", edition];
+  if (EDITIONS[edition].files[system] !== EDITIONS[edition].files.windows) parts.push(system);
+  if (version) parts.push(encodeURIComponent(version));
+  return parts.join("/");
+}
+
+/** A file in a release. Early releases have only Vigil Inject for Windows. */
+export function fileOf(release: GithubRelease, edition: Edition, system: System = "windows"): GithubReleaseAsset | undefined {
+  const ending = EDITIONS[edition].files[system].split("<version>")[1];
+  return release.assets.find((asset) => asset.name.toLowerCase().endsWith(ending));
+}
+
+/** The newest file of an edition for a system, or the one of a certain version. */
+export function findFile(releases: GithubRelease[], edition: Edition, system: System = "windows", version?: string): GithubReleaseAsset | undefined {
   const from = version ? releases.filter((release) => release.tag_name === version) : releases;
-  return from.map((release) => fileOf(release, edition)).find((file) => file !== undefined);
+  return from.map((release) => fileOf(release, edition, system)).find((file) => file !== undefined);
 }
 
 export function checksumsOf(release: GithubRelease): GithubReleaseAsset | undefined {
   return release.assets.find((asset) => asset.name === "SHA256SUMS");
+}
+
+/** Prints a file's hash, to compare with SHA256SUMS. */
+export function hashCommand(system: System, name: string): string {
+  return { windows: `Get-FileHash .\\${name}`, linux: `sha256sum ${name}`, macos: `shasum -a 256 ${name}` }[system];
 }
 
 export function formatSize(bytes: number): string {

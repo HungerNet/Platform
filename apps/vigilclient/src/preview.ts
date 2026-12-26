@@ -18,7 +18,7 @@ import {
   type Facet,
 } from "./compatibility/model";
 import { PAGES, SITE } from "./sitePages";
-import { EDITION_IDS, EDITIONS, formatDate } from "./vigil";
+import { EDITION_IDS, EDITIONS, formatDate, isSystem, SYSTEMS } from "./vigil";
 
 export interface PreviewData {
   file: Compatibility | null;
@@ -45,6 +45,11 @@ export function metaFor(url: URL, { file, releases }: PreviewData): PageMeta | n
 
   if (path === "/install" && url.searchParams.get("edition") === "mod") {
     return { ...page, title: "Install Vigil Mod", description: "Install a mod loader, put one file into your mods folder and start the game.", url: `${page.url}?edition=mod` };
+  }
+  const system = url.searchParams.get("system");
+  if (path === "/install" && isSystem(system)) {
+    const name = `Vigil Inject on ${SYSTEMS[system]}`;
+    return { ...page, title: `Install ${name}`, description: `How to install, verify, update and remove ${name}.`, url: `${page.url}?system=${system}` };
   }
   if (path === "/download" && latest) {
     return { ...page, title: `Download Vigil ${latest.tag_name}`, description: clip(`Released ${formatDate(latest.published_at)}. ${page.description}`) };

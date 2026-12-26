@@ -42,7 +42,7 @@ export interface Combination {
 
 export interface EditionInfo extends Named {
   file?: string;
-  systems: Record<string, { support: string; note?: string }>;
+  systems: Record<string, { support: string; file?: string; note?: string }>;
 }
 
 export interface Compatibility {

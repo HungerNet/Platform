@@ -5,13 +5,22 @@ import { Link } from "react-router-dom";
 import { useCoverage } from "./compatibility/load";
 import { joinWords } from "./compatibility/model";
 import { useReleases } from "./releases";
-import { useSuggestion } from "./suggestion";
-import { downloadPath, EDITION_IDS, EDITIONS, formatDate, type Edition } from "./vigil";
+import { useSuggestion, useSystem } from "./suggestion";
+import { downloadName, downloadPath, EDITION_IDS, EDITIONS, formatDate, type Edition, type System } from "./vigil";
 
 export const EDITION_ICONS: Record<Edition, ReactNode> = { inject: <Plug />, mod: <Puzzle /> };
 
+interface LatestDownloadProps {
+  size?: "sm" | "lg";
+  editions?: Edition[];
+  /** Without it, this computer's. */
+  system?: System;
+  showMeta?: boolean;
+}
+
 /** Download buttons for the newest version, the edition that fits this computer first. */
-export function LatestDownload({ size = "lg", editions, showMeta = true }: { size?: "sm" | "lg"; editions?: Edition[]; showMeta?: boolean }) {
+export function LatestDownload({ size = "lg", editions, system, showMeta = true }: LatestDownloadProps) {
+  const here = useSystem();
   const latest = useReleases().data?.[0];
   const { suggestion, pending } = useSuggestion();
   const shown = editions ?? suggestion?.order ?? EDITION_IDS;
@@ -23,7 +32,7 @@ export function LatestDownload({ size = "lg", editions, showMeta = true }: { siz
             <Skeleton key={edition} width={220} height={size === "lg" ? 44 : 32} radius={10} />
           ) : (
             <Button key={edition} asChild size={size} variant={index === 0 ? "primary" : "secondary"} leadingIcon={<DownloadIcon />}>
-              <a href={downloadPath(edition)}>Download {EDITIONS[edition].name}</a>
+              <a href={downloadPath(edition, system ?? here)}>Download {downloadName(edition, system ?? here)}</a>
             </Button>
           ),
         )}
@@ -36,6 +45,16 @@ export function LatestDownload({ size = "lg", editions, showMeta = true }: { siz
         </span>
       )}
     </div>
+  );
+}
+
+/** Where Vigil keeps settings and data, on every system. */
+export function DataFolder() {
+  return (
+    <>
+      <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code>, on Linux in <code className="hn-kbd">~/.local/share/Vigil</code> and on macOS in{" "}
+      <code className="hn-kbd">~/Library/Application Support/Vigil</code>
+    </>
   );
 }
 
