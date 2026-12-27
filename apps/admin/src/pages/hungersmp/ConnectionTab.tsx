@@ -17,6 +17,7 @@ import {
   Skeleton,
   Switch,
   Tabs,
+  ToggleRow,
   useConfirm,
   useToast,
 } from "@hungernet/ui";
@@ -33,7 +34,7 @@ export function ConnectionTab() {
   const connection = useApiQuery<ApiConnection>(PATH, { refetchInterval: 60_000 });
   const overview = useApiQuery<ApiOverview>(HUNGERAPI);
   const [tier, setTier] = useState<ApiConnectionTier | "new" | null>(null);
-  const [adding, setAdding] = useState<ApiConnectionTier | null>(null);
+  const [adding, setAdding] = useState<ApiConnectionTier | "every" | null>(null);
   const { client } = useAuth();
   const { run, busy, error } = useChange();
   const data = connection.data;
@@ -50,7 +51,7 @@ export function ConnectionTab() {
       <Addresses key={`${data.api_url} ${data.bridge_url}`} connection={data} />
       <SettingsSection
         title="Tiers"
-        description="How fast people can read. A tier's speed is the rate limit of its issuers' policy on the server. All tokens of one issuer share that limit, and it can have 100 out, so a busy tier needs more than one."
+        description="How fast people can read. With a speed of its own, a tier gives each token that much for itself, and one issuer can serve all of them. Without, its tokens share the limit of its issuer's policy."
       >
         {error && <Callout tone="danger">{error}</Callout>}
         {data.tiers.length === 0 && <EmptyState bordered icon={<Gauge />} title="No tiers yet" description="Start with one, such as “Standard”, that's granted right away." />}
@@ -59,6 +60,7 @@ export function ConnectionTab() {
             key={item.id}
             tier={item}
             tiers={data.tiers}
+            shared={data.shared.length > 0}
             onEdit={() => setTier(item)}
             onAdd={() => setAdding(item)}
             onUp={index > 0 && !busy ? () => move(index, -1) : undefined}
@@ -71,9 +73,46 @@ export function ConnectionTab() {
           </Button>
         </div>
       </SettingsSection>
+      <SettingsSection
+        title="Issuers for all tiers"
+        description="One token on the server that makes those of every tier with a speed of its own. Its policy needs created-tokens.rate-limit, from HungerBridge 5-beta.2."
+      >
+        {data.shared.length > 0 && !data.hides_players && <Hiding />}
+        {data.shared.length > 0 && (
+          <Card>
+            <div className="hn-stack">
+              {data.shared.map((issuer) => (
+                <IssuerRow key={issuer.id} issuer={issuer} tiers={data.tiers} />
+              ))}
+            </div>
+          </Card>
+        )}
+        <div>
+          <Button leadingIcon={<KeyRound />} variant={data.shared.length === 0 && data.tiers.length > 0 && data.tiers.every((item) => item.problem) ? "primary" : undefined} onClick={() => setAdding("every")}>
+            Add an issuer for all tiers
+          </Button>
+        </div>
+      </SettingsSection>
       {tier && <TierDialog tier={tier === "new" ? null : tier} onClose={() => setTier(null)} />}
-      {adding && <IssuerDialog tier={adding} nodes={overview.data?.scopes.filter((scope) => scope.level !== "off").map((scope) => scope.node) ?? []} onClose={() => setAdding(null)} />}
+      {adding && (
+        <IssuerDialog
+          tier={adding === "every" ? null : adding}
+          tiers={data.tiers}
+          nodes={overview.data?.scopes.filter((scope) => scope.level !== "off").map((scope) => scope.node) ?? []}
+          onClose={() => setAdding(null)}
+        />
+      )}
     </>
+  );
+}
+
+/** Shown while somebody's `/link hide` wouldn't reach the API. */
+function Hiding() {
+  return (
+    <Callout tone="warning" title="Hidden players are still in the API">
+      Players who used <code>/link hide</code> are named to every program. HungerNet tells the server to keep them out once an issuer&apos;s policy also has <code>players.hidden</code> and{" "}
+      <code>players.hide</code>. That takes HungerBridge 5-beta.2.
+    </Callout>
   );
 }
 
@@ -112,6 +151,7 @@ function Addresses({ connection }: { connection: ApiConnection }) {
 function TierCard({
   tier,
   tiers,
+  shared,
   onEdit,
   onAdd,
   onUp,
@@ -119,6 +159,8 @@ function TierCard({
 }: {
   tier: ApiConnectionTier;
   tiers: ApiConnectionTier[];
+  /** Whether there are issuers for all tiers. */
+  shared: boolean;
   onEdit: () => void;
   onAdd: () => void;
   onUp?: () => void;
@@ -140,7 +182,7 @@ function TierCard({
       }
       description={tier.description}
       action={
-        <span className="hn-cluster" style={{ flexWrap: "nowrap" }}>
+        <span className="hn-cluster" style={{ justifyContent: "flex-end" }}>
           {tiers.length > 1 && (
             <>
               <Button size="sm" variant="ghost" aria-label={`Move ${tier.name} up`} disabled={!onUp} onClick={onUp} leadingIcon={<ArrowUp />} />
@@ -165,7 +207,9 @@ function TierCard({
       }
     >
       <div className="hn-stack">
-        {tier.issuers.length === 0 && <p className="hn-subtle">No issuer yet, so nobody can ask for this tier.</p>}
+        {tier.burst !== null && <p className="hn-subtle">Each token: {limitLabel(tier)}.</p>}
+        {tier.problem && <Callout tone="warning">{tier.problem}</Callout>}
+        {tier.issuers.length === 0 && !tier.problem && shared && <p className="hn-subtle">Its tokens come from the issuers for all tiers.</p>}
         {tier.issuers.map((issuer) => (
           <IssuerRow key={issuer.id} issuer={issuer} tiers={tiers} />
         ))}
@@ -175,6 +219,9 @@ function TierCard({
   );
 }
 
+/** Stands for "all tiers" in a list of tiers. */
+const EVERY = "every";
+
 function IssuerRow({ issuer, tiers }: { issuer: ApiIssuer; tiers: ApiConnectionTier[] }) {
   const { client } = useAuth();
   const confirm = useConfirm();
@@ -182,6 +229,15 @@ function IssuerRow({ issuer, tiers }: { issuer: ApiIssuer; tiers: ApiConnectionT
   const { run, busy, error } = useChange();
   const path = `${HUNGERAPI}/issuers/${issuer.id}`;
   const state = issuer.problem ? { tone: "danger" as const, label: "Not working" } : !issuer.enabled ? { tone: "neutral" as const, label: "Paused" } : { tone: "success" as const, label: "Working" };
+
+  const renew = async () => {
+    const ok = await confirm({
+      title: `Give ${issuer.token_id} a new secret?`,
+      description: "HungerNet gets it and keeps it encrypted. The tokens it made go on working, and so does the old secret, for a day. If the old one got out, revoke the issuer instead.",
+      confirmLabel: "New secret",
+    });
+    if (ok && (await run(() => client.post(`${path}/secret`)))) toast.success("The issuer has a new secret");
+  };
 
   const remove = async () => {
     const count = issuer.active_tokens;
@@ -226,7 +282,7 @@ function IssuerRow({ issuer, tiers }: { issuer: ApiIssuer; tiers: ApiConnectionT
           </strong>
           <span>
             {[
-              limitLabel(issuer),
+              issuer.token_burst !== null ? `each token ${limitLabel({ burst: issuer.token_burst, rps: issuer.token_rps })} at most` : `${limitLabel(issuer)}, shared`,
               issuer.policy && `policy ${issuer.policy}`,
               `${issuer.active_tokens} of ${issuer.capacity} tokens out`,
               issuer.expires_at && `expires ${formatDate(issuer.expires_at)}`,
@@ -254,15 +310,23 @@ function IssuerRow({ issuer, tiers }: { issuer: ApiIssuer; tiers: ApiConnectionT
         <Button size="sm" disabled={busy} onClick={() => void run(() => client.post(`${path}/check`))}>
           Check now
         </Button>
-        {tiers.length > 1 && (
+        {(tiers.length > 1 || issuer.token_burst !== null) && (
           <Select
             aria-label={`Tier of ${issuer.token_id}`}
             className="admin-filter"
-            value={issuer.tier_id}
+            value={issuer.tier_id ?? EVERY}
             disabled={busy}
-            onValueChange={(tier_id) => void run(() => client.patch(path, { tier_id }))}
-            options={tiers.map((tier) => ({ value: tier.id, label: tier.name }))}
+            onValueChange={(value) => void run(() => client.patch(path, { tier_id: value === EVERY ? null : value }))}
+            options={[
+              ...(issuer.token_burst !== null || issuer.tier_id === null ? [{ value: EVERY, label: "All tiers" }] : []),
+              ...tiers.map((tier) => ({ value: tier.id, label: tier.name })),
+            ]}
           />
+        )}
+        {issuer.can_renew && (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void renew()}>
+            New secret
+          </Button>
         )}
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => void remove()}>
           Revoke
@@ -278,8 +342,12 @@ function TierDialog({ tier, onClose }: { tier: ApiConnectionTier | null; onClose
   const [name, setName] = useState(tier?.name ?? "");
   const [description, setDescription] = useState(tier?.description ?? "");
   const [level, setLevel] = useState<AccessLevel>(tier?.level ?? "auto");
+  const [own, setOwn] = useState(tier ? tier.burst !== null : true);
+  const [rps, setRps] = useState(String(tier?.rps ?? 5));
+  const [burst, setBurst] = useState(String(tier?.burst ?? 20));
   const save = async () => {
-    const body = { name, description, level };
+    const speed = own ? { burst: Number(burst), rps: Number(rps) } : { burst: null, rps: null };
+    const body = { name, description, level, ...speed };
     if (await run(() => (tier ? client.put(`${HUNGERAPI}/tiers/${tier.id}`, body) : client.post(`${HUNGERAPI}/tiers`, body)))) onClose();
   };
   return (
@@ -307,6 +375,24 @@ function TierDialog({ tier, onClose }: { tier: ApiConnectionTier | null; onClose
         <Field label="How it's granted">
           <Select<AccessLevel> value={level} onValueChange={setLevel} options={LEVELS} />
         </Field>
+        <ToggleRow
+          control="switch"
+          label="A speed of its own"
+          description="Each token gets this for itself. Takes an issuer with created-tokens.rate-limit. Off, its tokens share the limit of its issuer's policy."
+          checked={own}
+          onCheckedChange={setOwn}
+        />
+        {own && (
+          <div className="admin-form-pair">
+            <Field label="Requests a second" hint="In the long run.">
+              <Input required type="number" min={1} max={10000} value={rps} onChange={(event) => setRps(event.target.value)} />
+            </Field>
+            <Field label="Requests at once" hint="After a pause. At least as many as a second.">
+              <Input required type="number" min={Number(rps) || 1} max={10000} value={burst} onChange={(event) => setBurst(event.target.value)} />
+            </Field>
+          </div>
+        )}
+        {tier && <p className="hn-hint">Tokens people have follow within a few minutes.</p>}
         {error && <Callout tone="danger">{error}</Callout>}
       </div>
     </Dialog>
@@ -314,13 +400,27 @@ function TierDialog({ tier, onClose }: { tier: ApiConnectionTier | null; onClose
 }
 
 const ISSUER_NODES = ["tokens.create", "tokens.list", "tokens.rotate", "tokens.revoke"];
+/** To keep players who hid themselves out of the API. */
+const HIDING_NODES = ["players.hidden", "players.hide"];
 
 /** An entry for policies.yaml: the scopes by name, because a wildcard also has what comes later. */
-function policy(id: string, nodes: string[]): string {
-  return [`  - id: ${id}`, "    default-expiry: 0", "    rate-limit: {burst: 60, rps: 30}", "    permissions:", ...[...nodes, ...ISSUER_NODES].map((node) => `      - "${node}"`)].join("\n");
+function policy(id: string, nodes: string[], tiers: ApiConnectionTier[]): string {
+  const fastest = (values: Array<number | null>, least: number) => Math.max(least, ...values.map((value) => value ?? 0));
+  return [
+    `  - id: ${id}`,
+    "    default-expiry: 0",
+    "    # For HungerNet itself.",
+    "    rate-limit: {burst: 60, rps: 30}",
+    "    created-tokens:",
+    "      max: 500",
+    "      # The most that one token can get. Tiers give each their own, up to this.",
+    `      rate-limit: {burst: ${fastest(tiers.map((tier) => tier.burst), 60)}, rps: ${fastest(tiers.map((tier) => tier.rps), 30)}}`,
+    "    permissions:",
+    ...[...nodes, ...HIDING_NODES, ...ISSUER_NODES].map((node) => `      - "${node}"`),
+  ].join("\n");
 }
 
-function IssuerDialog({ tier, nodes, onClose }: { tier: ApiConnectionTier; nodes: string[]; onClose: () => void }) {
+function IssuerDialog({ tier, tiers, nodes, onClose }: { tier: ApiConnectionTier | null; tiers: ApiConnectionTier[]; nodes: string[]; onClose: () => void }) {
   const { client } = useAuth();
   const toast = useToast();
   const { run, busy, error } = useChange();
@@ -328,11 +428,11 @@ function IssuerDialog({ tier, nodes, onClose }: { tier: ApiConnectionTier; nodes
   const [link, setLink] = useState("");
   const [tokenId, setTokenId] = useState("");
   const [secret, setSecret] = useState("");
-  const slug = `hungerapi-${tier.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tier"}`;
+  const slug = tier ? `hungerapi-${tier.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "tier"}` : "hungerapi";
 
   const save = async () => {
     const credentials = how === "link" ? { pickup_link: link.trim() } : { token_id: tokenId.trim(), token_secret: secret.trim() };
-    if (!(await run(() => client.post(`${HUNGERAPI}/issuers`, { tier_id: tier.id, ...credentials })))) return;
+    if (!(await run(() => client.post(`${HUNGERAPI}/issuers`, { tier_id: tier?.id ?? null, ...credentials })))) return;
     toast.success("Issuer connected");
     onClose();
   };
@@ -341,7 +441,7 @@ function IssuerDialog({ tier, nodes, onClose }: { tier: ApiConnectionTier; nodes
     <Dialog
       open
       size="lg"
-      title={`Add an issuer to ${tier.name}`}
+      title={tier ? `Add an issuer to ${tier.name}` : "Add an issuer for all tiers"}
       description="A token on the server that makes the tokens people get."
       onOpenChange={(open) => !open && onClose()}
       onSubmit={() => void save()}
@@ -357,12 +457,12 @@ function IssuerDialog({ tier, nodes, onClose }: { tier: ApiConnectionTier; nodes
       <div className="hn-stack">
         <ol className="admin-howto">
           <li>
-            Add this under <code>policies:</code> in HungerBridge&apos;s <code>policies.yaml</code>, with the speed you want, then run <code>hb reload</code>. An issuer only hands out what it has itself. If one
-            program should get more than 10 requests a second, raise <code>per-ip</code> in <code>security.yaml</code> too.
-            <CodeBlock language="yaml" title="policies.yaml" code={policy(slug, nodes)} />
+            Add this under <code>policies:</code> in HungerBridge&apos;s <code>policies.yaml</code>, then run <code>hb reload</code>. An issuer only hands out what it has itself. If one program should get more than 10
+            requests a second, raise <code>per-ip</code> in <code>security.yaml</code> too. <code>created-tokens</code> and the two <code>players.hid…</code> lines take HungerBridge 5-beta.2.
+            <CodeBlock language="yaml" title="policies.yaml" code={policy(slug, nodes, tiers)} />
           </li>
           <li>
-            Run this on the console. For another issuer in the same tier, change the first name.
+            Run this on the console. For another issuer with the same policy, change the first name.
             <CodeBlock language="console" code={`hb token create ${slug} ${slug}`} />
           </li>
           <li>Paste what it prints. The link works once, for five minutes.</li>

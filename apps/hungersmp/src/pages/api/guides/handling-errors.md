@@ -5,8 +5,9 @@ In this guide you learn what can go wrong, what to do about each, and how to kee
 Every error of `hungerbridge` is a `HungerBridgeError`. The ones you treat differently have a class of their own:
 
 ```python title="careful.py"
-from hungerapi import connect
+from dotenv import load_dotenv
 from hungerbridge import (
+    BridgeClient,
     HungerBridgeAuthError,
     HungerBridgeConnectionError,
     HungerBridgeError,
@@ -14,7 +15,9 @@ from hungerbridge import (
     HungerBridgeRateLimit,
 )
 
-with connect() as server:
+load_dotenv()
+
+with BridgeClient.fromEnv() as server:
     try:
         print(server.getTPS("1m"))
     except HungerBridgeAuthError as error:
@@ -40,51 +43,38 @@ with connect() as server:
 
 ## The speed limit
 
-Each token has a number of requests a second, and a few more at once. `hungerbridge` waits and tries twice more by itself when the server says it's too much. If you still get `HungerBridgeRateLimit`, your program asks too often. Others may share the limit with you, so stay well under it.
+Each token has a number of requests a second, and a few more at once. `hungerbridge` waits and tries twice more by itself when the server says it's too much. If you still get `HungerBridgeRateLimit`, your program asks too often. Your account shows how many requests your token made, and how many were refused for being too fast.
 
 These help most, in this order:
 
 1. **Keep answers.** Nobody notices whether a player count is 15 seconds old.
 2. **Ask for more at once.** `getStatus()` replaces `getTPSStats()`, `getMSPT()`, `getPlayerStats()` and `getUptime()`.
 3. **Listen instead of asking.** For joins and leaves, use [live events](/api/live-events).
-4. **Leave time between requests.** `BridgeClient(…, min_interval=0.5)` waits by itself so that requests are at least half a second apart.
+4. **Leave time between requests.** `BridgeClient.fromEnv(min_interval=0.5)` waits by itself so that requests are at least half a second apart.
+
+After each request, `server.rate_limit` says how many more you can send right now: `server.rate_limit.remaining` of `server.rate_limit.limit`.
 
 ## Keep answers
 
-This works for any method:
+With `cache_seconds`, the client keeps each answer for that long and gives it to you again instead of asking:
 
 ```python title="kept.py"
-import time
+from dotenv import load_dotenv
+from hungerbridge import BridgeClient
 
-from hungerapi import connect
+load_dotenv()
 
-
-def keep(seconds, ask):
-    """Calls `ask` at most once every `seconds`, and gives the last answer in between."""
-    asked_at, answer = float("-inf"), None
-
-    def get():
-        nonlocal asked_at, answer
-        if time.monotonic() - asked_at > seconds:
-            answer = ask()
-            asked_at = time.monotonic()
-        return answer
-
-    return get
-
-
-with connect() as server:
-    status = keep(15, server.getStatus)
+with BridgeClient.fromEnv(cache_seconds=15) as server:
     for _ in range(1000):
-        status()  # one request, not a thousand
-    print(status()["players_online"], "online")
+        status = server.getStatus()  # one request, not a thousand
+    print(status["players_online"], "online")
 ```
 
 ## When your token ends
 
-You get a message before a token expires. Ask for a new one, change the two values in `.env` and restart your program.
+You get a message before a token expires. Ask for a new one, change its ID and secret in `.env` and restart your program.
 
-If your secret got out, for example into a public repository, use **Replace secret** in [your account](https://account.hungernet.dev/hungerapi) right away. Deleting the commit isn't enough.
+If your secret got out, for example into a public repository, use **Replace secret** in [your account](https://account.hungernet.dev/hungerapi) right away, and let the old one stop at once. Deleting the commit isn't enough.
 
 ## Be a good neighbour
 

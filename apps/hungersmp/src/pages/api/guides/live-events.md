@@ -1,13 +1,16 @@
 In this guide your program hears about joins, leaves and deaths the moment they happen, without asking over and over.
 
-You need `hungerapi.py` from [Your first script](/api/first-script), and a token with the **Game events** scope.
+You need the `.env` file from [Your first script](/api/first-script), and a token with the **Game events** scope.
 
 ## Listen
 
 ```python title="watch.py"
-from hungerapi import connect
+from dotenv import load_dotenv
+from hungerbridge import BridgeClient
 
-with connect() as server:
+load_dotenv()
+
+with BridgeClient.fromEnv() as server:
     for event in server.streamEvents(["player_join", "player_leave", "player_death"]):
         if event.type == "player_join":
             print(f"+ {event.player} ({event.data['online']} online)")
@@ -40,14 +43,19 @@ If the connection breaks, `streamEvents` connects again by itself and carries on
 `history` first gives you up to that many events from before you connected:
 
 ```python title="recent.py"
-from hungerapi import connect
+from dotenv import load_dotenv
+from hungerbridge import BridgeClient
 
-with connect() as server:
+load_dotenv()
+
+with BridgeClient.fromEnv() as server:
     for event in server.streamEvents(["player_join"], history=10, timeout=5):
         print(event.player, "joined")
 ```
 
 `timeout` ends the loop when nothing has happened for that many seconds. Without it, the loop never ends by itself.
+
+Players who hid themselves with `/link hide` aren't in the events. `online` still counts them.
 
 ## One connection is enough
 

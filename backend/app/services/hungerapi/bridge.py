@@ -1,8 +1,8 @@
 """Requests to HungerBridge, signed as one of the issuers.
 
 The protocol is HungerBridge's (ENDPOINTS.md there): every request is signed with the token's
-secret, which never leaves this process. Only what HungerAPI needs is here, tokens and nothing
-else, so that no mistake elsewhere can run a command on the server.
+secret, which never leaves this process. Only what HungerAPI needs is here: tokens, whom to hide,
+and reading. So no mistake elsewhere can run a command on the server.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ import ipaddress
 import json
 import re
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
@@ -27,7 +27,10 @@ PROTOCOL = "2"
 TIMEOUT = httpx.Timeout(10, connect=5)
 # An issuer shares its rate limit with everyone it made a token for, so a 429 is nothing unusual.
 RETRIES = 3
+# How often a request that can be repeated safely is sent again after a lost answer.
+RESENDS = 2
 LONGEST_WAIT = 3.0
+RESEND_WAIT = 0.5
 SECRET = re.compile(r"[0-9a-f]{64}")
 
 _transport: Callable[[], httpx.AsyncBaseTransport] | None = None
@@ -77,6 +80,12 @@ class NewToken:
 
 
 @dataclass(frozen=True)
+class Speed:
+    burst: int
+    rps: int
+
+
+@dataclass(frozen=True)
 class IssuerInfo:
     policy: str | None
     permissions: list[str]
@@ -84,6 +93,18 @@ class IssuerInfo:
     rps: int | None
     allowed_ips: list[str] | None
     expires_at: datetime | None
+    # How many tokens it can have in use; null before HungerBridge 5-beta.2.
+    token_max: int | None = None
+    # The highest limit it can give each token for itself; null if they share its own.
+    token_speed: Speed | None = None
+
+
+@dataclass(frozen=True)
+class Usage:
+    last_used_at: datetime | None
+    requests: int
+    # Of requests over the token's rate limit.
+    limited: int
 
 
 @dataclass(frozen=True)
@@ -92,6 +113,8 @@ class ListedToken:
     name: str | None
     status: str
     created_at: datetime | None
+    speed: Speed | None = None
+    usage: Usage | None = None
 
 
 def _local(host: str) -> bool:
@@ -216,6 +239,38 @@ async def _call(
     raise AssertionError("unreachable")
 
 
+def _count(value: Any) -> int:
+    return value if isinstance(value, int) and value > 0 else 0
+
+
+def _speed(value: Any) -> Speed | None:
+    if not isinstance(value, dict) or not (_count(value.get("burst")) and _count(value.get("rps"))):
+        return None
+    return Speed(value["burst"], value["rps"])
+
+
+def _usage(value: Any) -> Usage | None:
+    if not isinstance(value, dict):
+        return None
+    return Usage(
+        last_used_at=_moment(value.get("last_used")),
+        requests=_count(value.get("requests")),
+        limited=_count(value.get("limited")),
+    )
+
+
+async def _resend(work: Callable[[], Awaitable[dict[str, Any]]]) -> dict[str, Any]:
+    """Again after a lost answer. Only for what comes to the same if it's done twice."""
+    for _ in range(RESENDS):
+        try:
+            return await work()
+        except BridgeError as error:
+            if not error.sent:
+                raise
+        await asyncio.sleep(RESEND_WAIT)
+    return await work()
+
+
 def _new_token(body: dict[str, Any]) -> NewToken:
     token_id, secret = body.get("token_id"), body.get("token_secret")
     if not isinstance(token_id, str) or not SECRET.fullmatch(str(secret)):
@@ -227,6 +282,7 @@ async def check(base: str, credentials: Credentials) -> IssuerInfo:
     body = await _call(base, credentials, "GET", "/auth/check")
     limit = body.get("rate_limit") or {}
     ips = body.get("allowed_ips")
+    created = body.get("created_tokens") or {}
     return IssuerInfo(
         policy=body.get("policy_id"),
         permissions=[str(node) for node in body.get("permissions") or []],
@@ -234,14 +290,34 @@ async def check(base: str, credentials: Credentials) -> IssuerInfo:
         rps=limit.get("rps"),
         allowed_ips=[str(ip) for ip in ips] if isinstance(ips, list) else None,
         expires_at=_moment(body.get("expiry")),
+        token_max=_count(created.get("max")) or None,
+        token_speed=_speed(created.get("rate_limit")),
     )
 
 
 async def create(
-    base: str, issuer: Credentials, *, scopes: list[str], seconds: int, name: str
+    base: str,
+    issuer: Credentials,
+    *,
+    scopes: list[str],
+    seconds: int,
+    name: str,
+    speed: Speed | None = None,
+    request_id: str | None = None,
 ) -> NewToken:
-    payload = {"permissions": scopes, "expiry_seconds": seconds, "name": name}
-    return _new_token(await _call(base, issuer, "POST", "/auth/tokens", payload))
+    """With a ``request_id`` (HungerBridge 5-beta.2 or later) a lost answer is asked for again."""
+    payload: dict[str, Any] = {"permissions": scopes, "expiry_seconds": seconds, "name": name}
+    if speed is not None:
+        payload["rate_limit"] = {"burst": speed.burst, "rps": speed.rps}
+    if request_id is None:
+        return _new_token(await _call(base, issuer, "POST", "/auth/tokens", payload))
+    payload["request_id"] = request_id
+    return _new_token(await _resend(lambda: _call(base, issuer, "POST", "/auth/tokens", payload)))
+
+
+async def set_speed(base: str, issuer: Credentials, token_id: str, speed: Speed) -> None:
+    payload = {"token_id": token_id, "rate_limit": {"burst": speed.burst, "rps": speed.rps}}
+    await _call(base, issuer, "POST", "/auth/tokens/update", payload)
 
 
 async def list_tokens(base: str, issuer: Credentials) -> list[ListedToken]:
@@ -252,14 +328,43 @@ async def list_tokens(base: str, issuer: Credentials) -> list[ListedToken]:
             name=row.get("name"),
             status=str(row.get("status")),
             created_at=_moment(row.get("created_at")),
+            speed=_speed(row.get("rate_limit")),
+            usage=_usage(row.get("usage")),
         )
         for row in body.get("tokens") or []
     ]
 
 
-async def rotate(base: str, issuer: Credentials, token_id: str) -> NewToken:
-    payload = {"token_id": token_id}
-    return _new_token(await _call(base, issuer, "POST", "/auth/tokens/rotate", payload))
+async def rotate(
+    base: str, issuer: Credentials, token_id: str, *, overlap: int | None = None
+) -> NewToken:
+    """A new secret. With an ``overlap`` the old one works for that many seconds more."""
+    payload: dict[str, Any] = {"token_id": token_id}
+    if overlap is not None:
+        payload["overlap_seconds"] = overlap
+    if overlap is None or token_id != issuer.token_id:
+        return _new_token(await _call(base, issuer, "POST", "/auth/tokens/rotate", payload))
+    # Its own: a lost answer isn't the end, because the secret we have works for that long.
+    return _new_token(
+        await _resend(lambda: _call(base, issuer, "POST", "/auth/tokens/rotate", payload))
+    )
+
+
+async def hidden_players(base: str, issuer: Credentials) -> set[str]:
+    """The UUIDs of the players whom tokens don't see."""
+    body = await _call(base, issuer, "GET", "/players/hidden")
+    return {str(row.get("uuid")).lower() for row in body.get("players") or []}
+
+
+async def set_player_hidden(
+    base: str, issuer: Credentials, *, uuid: str, name: str, hidden: bool
+) -> None:
+    payload = {"player": name, "uuid": uuid, "hidden": hidden}
+    await _call(base, issuer, "POST", "/players/hidden", payload)
+
+
+async def read(base: str, token: Credentials, path: str) -> dict[str, Any]:
+    return await _call(base, token, "GET", path)
 
 
 async def remove(base: str, issuer: Credentials, token_id: str) -> None:
