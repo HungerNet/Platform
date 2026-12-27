@@ -127,7 +127,7 @@ class Entry:
     player: MinecraftPlayer
 
 
-def _values(server_id: str, board: Board, span: Period | None) -> Select[Any]:
+def _values(server_id: str, board: Board, span: Period | None) -> Select[str, Any]:
     """Everyone on ``board`` with their value. Nobody is ranked for too little, or hidden.
 
     ``span`` is only for ``TOTALS``."""
