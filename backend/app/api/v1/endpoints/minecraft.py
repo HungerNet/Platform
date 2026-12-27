@@ -85,6 +85,7 @@ from app.schemas.minecraft import (
     ServerResponse,
 )
 from app.services import inbox, throttle
+from app.services.hungerapi import privacy
 from app.services.minecraft import milestones, monitor, players, rankings, winners
 from app.services.profile_service import person
 
@@ -554,6 +555,7 @@ async def update_my_player(
     if payload.hidden is not None and payload.hidden != player.hidden:
         await players.set_hidden(db, player, payload.hidden)
     await db.commit()
+    await privacy.tell(db, player)
     return player
 
 
@@ -659,6 +661,7 @@ async def set_player_privacy(
     player = await players.remember_player(db, str(uuid), payload.name)
     await players.set_hidden(db, player, payload.hidden)
     await db.commit()
+    await privacy.tell(db, player)
     return BridgePlayerState(
         hidden=player.hidden, linked_to=person(player.user) if player.user else None
     )

@@ -168,8 +168,8 @@ export function PrivacyPolicy() {
           whether you've seen it; and what you chose to be told about.
         </li>
         <li>
-          <strong>HungerAPI:</strong> if you ask for a token, what you asked for and why, our answer, and which tokens you have. We never
-          store a token's secret. Once a request is answered or a token ends, we delete its record after a year.
+          <strong>HungerAPI:</strong> if you ask for a token, what you asked for and why, our answer, which tokens you have, and how many
+          requests each made and when it was last used. We never store a token's secret. Once a request is answered or a token ends, we delete its record after a year.
         </li>
       </ul>
       <h3 id="minecraft">When you play on Hunger SMP</h3>
@@ -193,8 +193,9 @@ export function PrivacyPolicy() {
       </p>
       <p>
         Through <a href="https://hungersmp.com/api">HungerAPI</a>, other people's programs can read from the server who is online and what
-        happens in the game, such as joins and deaths. They need a token from us, which we can take back. This is about everyone who
-        plays, also if you hid your statistics.
+        happens in the game, such as joins and deaths. They need a token from us, which we can take back. hungersmp.com/api also
+        shows anyone who is online. If you hid your statistics, programs don&apos;t get your name in either, only how many are online. It
+        can still be in what other people write in chat, and in the server&apos;s console, for the few programs that we let read those.
       </p>
       <p>
         If you've also connected Discord, our Discord bot gets your Discord ID and gives you a role for linked players in the Hunger SMP

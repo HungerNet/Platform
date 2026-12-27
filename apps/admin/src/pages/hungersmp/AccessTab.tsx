@@ -45,6 +45,7 @@ function Form({ settings }: { settings: ApiSettings }) {
         enabled: draft.enabled,
         intro: draft.intro,
         lifetimes: draft.lifetimes,
+        demo: draft.demo,
         require_verified_email: draft.require_verified_email,
         require_linked_player: draft.require_linked_player,
         notify_reviewers: draft.notify_reviewers,
@@ -86,6 +87,13 @@ function Form({ settings }: { settings: ApiSettings }) {
           description="Everyone who can answer them, by email and under the bell. Each can turn it off for themselves."
           checked={draft.notify_reviewers}
           onCheckedChange={(notify_reviewers) => update({ notify_reviewers })}
+        />
+        <ToggleRow
+          control="switch"
+          label="Let anyone try it"
+          description="hungersmp.com/api can ask the server what's granted right away, such as who's online, without an account."
+          checked={draft.demo}
+          onCheckedChange={(demo) => update({ demo })}
         />
         <Field label="Introduction" optional hint="Markdown, above the tokens and on hungersmp.com/api. For rules, or news.">
           <Textarea rows={3} maxLength={5000} value={draft.intro ?? ""} onChange={(event) => update({ intro: event.target.value })} />

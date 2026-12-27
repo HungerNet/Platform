@@ -21,7 +21,7 @@ This needs Node.js 20.6 or newer, and nothing else:
 import { createHmac, randomUUID } from "node:crypto";
 
 const API = "https://api.hungersmp.com";
-const { HUNGERAPI_TOKEN_ID: id, HUNGERAPI_TOKEN_SECRET: secret } = process.env;
+const { HB_TOKEN_ID: id, HB_TOKEN_SECRET: secret } = process.env;
 
 async function get(path) {
   const timestamp = Math.floor(Date.now() / 1000).toString();
@@ -57,10 +57,10 @@ path=/players/list
 timestamp=$(date +%s)
 nonce=$(openssl rand -hex 16)
 signature=$(printf 'GET\n%s\n%s\n%s\n' "$path" "$timestamp" "$nonce" |
-  openssl dgst -sha256 -mac HMAC -macopt "hexkey:$HUNGERAPI_TOKEN_SECRET" | awk '{print $NF}')
+  openssl dgst -sha256 -mac HMAC -macopt "hexkey:$HB_TOKEN_SECRET" | awk '{print $NF}')
 
 curl -sS "https://api.hungersmp.com$path" \
-  -H "X-Auth-Id: $HUNGERAPI_TOKEN_ID" \
+  -H "X-Auth-Id: $HB_TOKEN_ID" \
   -H "X-Auth-Timestamp: $timestamp" \
   -H "X-Auth-Nonce: $nonce" \
   -H "X-Auth-Signature: $signature"
@@ -80,7 +80,7 @@ With the secret `00112233445566778899aabbccddeeff` written twice, the timestamp 
 | --- | --- | --- |
 | `/ping` | `server.ping` | `server_time` |
 | `/server/meta` | `server.meta` | `platform`, `minecraft_version` |
-| `/server/status` | `server.status` | `players_online`, `players_max`, `players`, `tps_1m`, `mspt`, `uptime_ms`, … |
+| `/server/status` | `server.status`, or `server.status.basic` without `players` | `players_online`, `players_max`, `players`, `tps_1m`, `mspt`, `uptime_ms`, … |
 | `/players/list` | `players.list` | `count`, `max`, `players` |
 | `/world/tps` | `world.tps` | `tps`, `tps_1m`, `tps_5m`, `tps_15m` |
 | `/world/time` | `world.time` | `time`, `day` |
@@ -88,4 +88,4 @@ With the secret `00112233445566778899aabbccddeeff` written twice, the timestamp 
 | `/server/events` | `events.read` | [Live events](/api/live-events), as server-sent events |
 | `/auth/check` | none | What your token may do |
 
-Errors are JSON as well, with `error`, `message` and mostly a `reason`. After a 429, wait as many seconds as the `Retry-After` header says. HungerBridge's [endpoint reference](https://github.com/HungerNet/HungerBridge/blob/main/ENDPOINTS.md) has every path, and how to sign one with a query.
+Errors are JSON as well, with `error`, `message` and mostly a `reason`. After a 429, wait as many seconds as the `Retry-After` header says. `X-RateLimit-Remaining` tells you before that how many requests you have left. HungerBridge's [endpoint reference](https://github.com/HungerNet/HungerBridge/blob/main/ENDPOINTS.md) has every path, and how to sign one with a query.

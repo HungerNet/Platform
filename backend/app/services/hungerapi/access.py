@@ -40,10 +40,10 @@ from app.services.hungerapi.scopes import (
 )
 
 API_URL = "https://api.hungersmp.com"
-# HungerBridge's limit for one issuer (TokenManager.MAX_MINTED).
+# HungerBridge's limit for one issuer, unless its policy says otherwise.
 CAPACITY = 100
-# From here on, an issuer is said to be filling up.
-NEARLY_FULL = 85
+# From this share on, an issuer is said to be filling up.
+NEARLY_FULL = 0.85
 
 
 def new_id() -> str:
@@ -81,6 +81,7 @@ async def get_settings(db: AsyncSession, *, for_update: bool = False) -> HungerA
             collect_days=14,
             expiry_notice_days=7,
             notify_reviewers=True,
+            demo=True,
             updated_at=now(),
         )
         if for_update:
@@ -162,11 +163,46 @@ def works(issuer: HungerApiIssuer) -> bool:
     return issuer.expires_at is None or aware(issuer.expires_at) > now()
 
 
+def capacity(issuer: HungerApiIssuer) -> int:
+    return issuer.token_max or CAPACITY
+
+
+def newer(issuer: HungerApiIssuer) -> bool:
+    """HungerBridge 5-beta.2 or later: smaller permission nodes, limits per token, retries."""
+    return issuer.token_max is not None
+
+
+def can_give(issuer: HungerApiIssuer, node: str) -> bool:
+    if SCOPES[node].newer and not newer(issuer):
+        return False
+    return holds(issuer.permissions, node)
+
+
+def token_speed(tier: HungerApiTier) -> bridge.Speed | None:
+    """What each token of the tier has for itself; none if the issuer's policy decides."""
+    return bridge.Speed(tier.burst, tier.rps) if tier.burst and tier.rps else None
+
+
+def serves(issuer: HungerApiIssuer, tier: HungerApiTier) -> bool:
+    """Whether tokens of ``tier`` come from ``issuer``: from its own, and, if the tier has a speed
+    of its own, from those for every tier. They have to be able to give that speed."""
+    if issuer.tier_id not in {None, tier.id}:
+        return False
+    if (speed := token_speed(tier)) is None:
+        return issuer.tier_id == tier.id
+    if issuer.token_burst is None or issuer.token_rps is None:
+        return False
+    return speed.burst <= issuer.token_burst and speed.rps <= issuer.token_rps
+
+
 def apply_check(issuer: HungerApiIssuer, info: bridge.IssuerInfo) -> None:
     issuer.policy = info.policy
     issuer.permissions = info.permissions
     issuer.burst, issuer.rps = info.burst, info.rps
     issuer.allowed_ips = info.allowed_ips
+    issuer.token_max = info.token_max
+    issuer.token_burst = info.token_speed.burst if info.token_speed else None
+    issuer.token_rps = info.token_speed.rps if info.token_speed else None
     issuer.expires_at = info.expires_at
     issuer.checked_at = now()
     missing = [node for node in ISSUER_NODES if not holds(info.permissions, node)]
@@ -182,20 +218,32 @@ def warnings(issuer: HungerApiIssuer, offered: Collection[str], active: int) -> 
             "It can change things on the server, which HungerAPI never needs. Whoever got hold of "
             f"its secret could too. Take these out of its policy: {', '.join(extra)}."
         )
-    missing = [node for node in offered if not holds(issuer.permissions, node)]
+    missing = [node for node in offered if not can_give(issuer, node)]
     if missing:
         found.append(f"It can't hand out {', '.join(missing)}: its policy doesn't have them.")
+    if issuer.tier_id is None and issuer.token_burst is None:
+        found.append(
+            "It's for all tiers, but its policy has no created-tokens.rate-limit, so it can't give "
+            "tokens a speed of their own. Add that, or choose one tier for it."
+        )
     if issuer.allowed_ips is not None:
         found.append(
-            "Its policy has allowed-ips, which count for everyone's tokens too. Only programs at "
-            "those addresses can use them."
+            "Its policy has allowed-ips. They count for everyone's tokens too, unless its "
+            "created-tokens has allowed-ips of its own: 0.0.0.0/0 and ::/0 for everywhere."
+            if newer(issuer)
+            else "Its policy has allowed-ips, which count for everyone's tokens too. Only programs "
+            "at those addresses can use them."
         )
     if issuer.expires_at is not None:
         found.append(
             f"It expires on {issuer.expires_at:%-d %B %Y}. No token it makes can last longer."
         )
-    if active >= NEARLY_FULL:
-        found.append(f"{active} of {CAPACITY} tokens are in use. Add another issuer to this tier.")
+    if active >= NEARLY_FULL * capacity(issuer):
+        found.append(
+            f"{active} of {capacity(issuer)} tokens are in use. "
+            + ("Raise created-tokens.max in its policy" if newer(issuer) else "Add another issuer")
+            + "."
+        )
     return found
 
 
@@ -204,15 +252,20 @@ async def candidates(
 ) -> list[HungerApiIssuer]:
     """The issuers that can make such a token now, the one with the fewest first."""
     wanted = list(scopes)
+    tier = await db.get(HungerApiTier, tier_id) if tier_id else None
+    if tier is None:
+        return []
     used = await in_use(db)
     until = now() + timedelta(days=days) if days else None
 
     def can(issuer: HungerApiIssuer) -> bool:
-        if issuer.tier_id != tier_id or not works(issuer) or used.get(issuer.id, 0) >= CAPACITY:
+        if not serves(issuer, tier) or not works(issuer):
+            return False
+        if used.get(issuer.id, 0) >= capacity(issuer):
             return False
         if issuer.expires_at is not None and (until is None or until > aware(issuer.expires_at)):
             return False
-        return all(holds(issuer.permissions, node) for node in wanted)
+        return all(can_give(issuer, node) for node in wanted)
 
     return sorted(
         (issuer for issuer in await issuers(db) if can(issuer)), key=lambda i: used.get(i.id, 0)
@@ -229,26 +282,30 @@ async def tiers(db: AsyncSession) -> list[HungerApiTier]:
     return list(rows)
 
 
-def limits(found: Iterable[HungerApiIssuer]) -> tuple[int | None, int | None]:
-    """What someone in the tier can count on: the lowest among its issuers (0 is no limit)."""
-    working = [issuer for issuer in found if works(issuer)]
+def limits(tier: HungerApiTier, found: Iterable[HungerApiIssuer]) -> tuple[int | None, int | None]:
+    """What someone in the tier can count on: its own speed, or the lowest among its issuers (0 is
+    no limit). Nothing while no issuer works."""
+    working = [issuer for issuer in found if works(issuer) and serves(issuer, tier)]
     if not working:
         return None, None
+    if speed := token_speed(tier):
+        return speed.burst, speed.rps
 
     def lowest(values: Iterable[int | None]) -> int:
         return min((value for value in values if value), default=0)
 
-    return lowest(issuer.burst for issuer in working), lowest(issuer.rps for issuer in working)
+    return (
+        lowest(issuer.token_burst or issuer.burst for issuer in working),
+        lowest(issuer.token_rps or issuer.rps for issuer in working),
+    )
 
 
 async def tier_offers(db: AsyncSession) -> list[TierOffer]:
     """Every tier, those that nobody can ask for (``off``) too."""
-    by_tier: dict[str, list[HungerApiIssuer]] = {}
-    for issuer in await issuers(db):
-        by_tier.setdefault(issuer.tier_id, []).append(issuer)
+    known = await issuers(db)
     offers = []
     for tier in await tiers(db):
-        burst, rps = limits(by_tier.get(tier.id, []))
+        burst, rps = limits(tier, known)
         offers.append(
             TierOffer(
                 id=tier.id,
@@ -275,17 +332,40 @@ def setup_problem(scopes: list[ScopeOffer], offers: list[TierOffer]) -> str | No
     return None
 
 
+# What anyone can ask the server from hungersmp.com, and where.
+DEMO_PATHS = {
+    "server.status": "/server/status",
+    "players.list": "/players/list",
+    "world.tps": "/world/tps",
+    "world.time": "/world/time",
+    "world.weather": "/world/weather",
+    "system.uptime": "/system/uptime",
+    "server.ping": "/ping",
+}
+
+
+def demo_nodes(scopes: list[ScopeOffer]) -> list[str]:
+    """Only what anyone with an account gets without a review."""
+    open_to_all = {scope.node for scope in scopes if scope.level == "auto"}
+    return [node for node in DEMO_PATHS if node in open_to_all]
+
+
 async def catalogue(db: AsyncSession, settings: HungerApiSettings | None = None) -> Catalogue:
     settings = settings or await get_settings(db)
+    known = [issuer for issuer in await issuers(db) if works(issuer)]
     scopes = [
         ScopeOffer.model_validate(scope.model_dump())
         for scope in scope_settings(settings)
         if scope.level != "off"
+        # Not before the server knows them: nobody could get a token.
+        and (not SCOPES[scope.node].newer or any(can_give(i, scope.node) for i in known))
     ]
     offers = await tier_offers(db)
     offered = [tier for tier in offers if tier.level != "off" and tier.burst is not None]
+    is_open = settings.enabled and setup_problem(scopes, offers) is None
     return Catalogue(
-        open=settings.enabled and setup_problem(scopes, offers) is None,
+        open=is_open,
+        demo=demo_nodes(scopes) if is_open and settings.demo else [],
         api_url=settings.api_url,
         intro=settings.intro,
         scopes=scopes,

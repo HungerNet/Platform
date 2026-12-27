@@ -1,14 +1,15 @@
+import { usageLabel } from "@hungernet/api-client";
 import { useApiQuery, useAuth } from "@hungernet/auth";
 import { Badge, Button, Callout, DataTable, Dialog, EmptyState, ErrorState, Field, Input, Pagination, SearchInput, Select, useToast, type Column } from "@hungernet/ui";
 import { KeyRound } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { formatDate, useDebounced, useHasPermission, withQuery, type Page } from "../../lib";
+import { formatDate, relativeTime, useDebounced, useHasPermission, withQuery, type Page } from "../../lib";
 import { HUNGERAPI, type AdminApiToken, type ApiOverview } from "./types";
 import { useChange } from "./useChange";
 
 const LIMIT = 25;
-type Filter = "active" | "ended" | "every";
+type Filter = "active" | "unused" | "ended" | "every";
 
 export function TokensTab({ overview }: { overview: ApiOverview }) {
   const can = useHasPermission();
@@ -54,6 +55,17 @@ export function TokensTab({ overview }: { overview: ApiOverview }) {
         <div className="admin-cell-main">
           <strong>{token.tier ?? "—"}</strong>
           <span className="hn-mono">{token.issuer}</span>
+        </div>
+      ),
+    },
+    {
+      key: "used",
+      header: "Used",
+      hideBelow: 900,
+      cell: (token) => (
+        <div className="admin-cell-main">
+          <strong>{token.last_used_at ? relativeTime(token.last_used_at) : token.usage_at ? "Never" : "—"}</strong>
+          {token.last_used_at && <span>{usageLabel(token)}</span>}
         </div>
       ),
     },
@@ -109,6 +121,7 @@ export function TokensTab({ overview }: { overview: ApiOverview }) {
           }}
           options={[
             { value: "active", label: "Active" },
+            { value: "unused", label: "Unused for 30 days" },
             { value: "ended", label: "Ended" },
             { value: "every", label: "All" },
           ]}

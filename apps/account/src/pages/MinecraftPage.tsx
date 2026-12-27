@@ -257,7 +257,7 @@ function PlayerCard({
     await confirm({
       title: `Hide ${player.name}'s statistics?`,
       description:
-        "HungerNet deletes them, and the player leaves the leaderboards and gets no page on hungersmp.com. In the game nothing changes, and you can turn this on again.",
+        "HungerNet deletes them, and the player leaves the leaderboards and gets no page on hungersmp.com. Programs that read the server with HungerAPI no longer see them by name. In the game nothing changes, and you can turn this on again.",
       confirmLabel: "Hide",
       onConfirm: async () => void (await save({ hidden: true })),
     });
@@ -312,7 +312,7 @@ function PlayerCard({
         <ToggleRow
           control="switch"
           label="Public statistics"
-          description="On the Hunger SMP leaderboards, with a page of its own."
+          description="On the Hunger SMP leaderboards, with a page of its own, and by name in HungerAPI."
           checked={!player.hidden}
           disabled={busy}
           onCheckedChange={(shown) => void setStatistics(shown)}

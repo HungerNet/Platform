@@ -1,8 +1,9 @@
-import { fetchHungerApi, lifetimeLabel, limitLabel, settingsUrl } from "@hungernet/api-client";
+import { ApiClientError, fetchHungerApi, lifetimeLabel, limitLabel, settingsUrl, tryHungerApi } from "@hungernet/api-client";
 import { useLoader } from "@hungernet/auth";
-import type { AccessLevel, HungerApiCatalogue } from "@hungernet/types";
+import type { AccessLevel, HungerApiCatalogue, HungerApiDemo } from "@hungernet/types";
 import { Badge, Button, Callout, CodeBlock, Markdown, Skeleton, usePageTitle } from "@hungernet/ui";
 import { ArrowRight, KeyRound } from "lucide-react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHero } from "../../components/PageHero";
 import { PAGES } from "../../sitePages";
@@ -25,9 +26,12 @@ const METHODS: Record<string, string> = {
   "server.ping": "getPing()",
   "server.meta": "getServerMeta()",
   "server.status": "getStatus()",
+  "server.status.basic": "getStatus()",
   "server.stream": "streamLogs()",
   "players.list": "getPlayers()",
   "players.info": "getPlayerInfo(name)",
+  "players.info.basic": "getPlayerInfo(name)",
+  "players.whitelist.read": "getWhitelist()",
   "events.read": "streamEvents()",
   "events.chat": 'streamEvents(["player_chat"])',
   "events.audit": 'streamEvents(["command_executed"])',
@@ -73,7 +77,7 @@ export function Api() {
                 <a href={settingsUrl("hungerapi")}>Ask for a token</a> with your HungerNet account, and choose what it may read.
               </li>
               <li>
-                Install the Python package: <code>pip install &quot;hungerbridge&gt;=2a1&quot;</code>
+                Install the Python package: <code>pip install hungerbridge</code>
               </li>
               <li>
                 Put in your token, and run it. <Link to="/api/first-script">Your first script</Link> goes through it step by step.
@@ -83,6 +87,8 @@ export function Api() {
           </div>
           <CodeBlock language="python" code={QUICK_START} />
         </section>
+
+        {offer.data && offer.data.demo.length > 0 && <TryIt offer={offer.data} />}
 
         <section className="hn-band" aria-labelledby="guides-title">
           <div className="hn-band-head">
@@ -128,6 +134,59 @@ export function Api() {
         </div>
       </div>
     </>
+  );
+}
+
+/** What the server says right now, before anyone has a token. */
+function TryIt({ offer }: { offer: HungerApiCatalogue }) {
+  const [node, setNode] = useState("");
+  const [answer, setAnswer] = useState<HungerApiDemo | null>(null);
+  const [error, setError] = useState("");
+  const latest = useRef("");
+
+  const ask = async (next: string) => {
+    latest.current = next;
+    setNode(next);
+    setError("");
+    setAnswer(null);
+    try {
+      const found = await tryHungerApi(next);
+      if (latest.current === next) setAnswer(found);
+    } catch (cause) {
+      if (latest.current === next) setError(cause instanceof ApiClientError ? cause.message : "That didn't work. Try again in a moment.");
+    }
+  };
+
+  return (
+    <section className="hn-band" aria-labelledby="try-title">
+      <div className="hn-band-head">
+        <span className="smp-label">Try it</span>
+        <h2 id="try-title">Ask the server now</h2>
+        <p>Choose a question. The answer comes from Hunger SMP, and you don&apos;t need a token for these here.</p>
+      </div>
+      <div className="smp-api-try">
+        <div className="hn-cluster" role="group" aria-label="Questions">
+          {offer.demo.map((item) => (
+            <Button key={item} size="sm" variant={item === node ? "primary" : undefined} aria-pressed={item === node} onClick={() => void ask(item)}>
+              {offer.scopes.find((scope) => scope.node === item)?.label ?? item}
+            </Button>
+          ))}
+        </div>
+        {node && <CodeBlock language="python" code={`server.${METHODS[node]}`} />}
+        <div aria-live="polite" className="hn-stack">
+          {error ? (
+            <Callout tone="danger">{error}</Callout>
+          ) : answer ? (
+            <>
+              <CodeBlock language="json" title={`GET ${answer.path}`} code={JSON.stringify(answer.body, null, 2)} />
+              <p className="hn-hint">Answered at {new Date(answer.asked_at).toLocaleTimeString("en-GB")}. For everyone&apos;s sake, the server is asked at most every ten seconds here.</p>
+            </>
+          ) : (
+            node && <Skeleton height={160} />
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
 

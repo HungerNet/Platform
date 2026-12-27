@@ -17,7 +17,7 @@ const catalogue: HungerApiCatalogue = {
     { id: "t2", name: "Fast", description: "For busy programs", level: "reason", burst: 60, rps: 30 },
   ],
   lifetimes: [{ days: 30, level: "auto" }, { days: 0, level: "reason" }],
-  max_tokens: 3, min_account_days: 0, min_reason_length: 20, require_verified_email: true, require_linked_player: false, collect_days: 14,
+  max_tokens: 3, min_account_days: 0, min_reason_length: 20, require_verified_email: true, require_linked_player: false, collect_days: 14, demo: [],
 };
 const request: ApiRequest = {
   id: "r1", name: "Status page", scopes: ["server.status"], tier_id: "t1", tier: "Standard", days: 30, reason: null, status: "approved",
@@ -27,6 +27,7 @@ const request: ApiRequest = {
 const token: ApiToken = {
   id: "k1", token_id: "abc123", name: "Status page", scopes: ["server.status"], tier_id: "t1", tier: "Standard", burst: 10, rps: 5,
   created_at: "2026-12-27T10:00:00Z", rotated_at: null, expires_at: null, ended_at: null, end_reason: null, still_works: false,
+  usage_at: "2026-12-27T10:10:00Z", last_used_at: "2026-12-27T10:05:00Z", requests: 1204, limited: 3, can_overlap: true,
 };
 const empty: MyHungerApi = { catalogue, obstacles: [], requests: [], tokens: [] };
 
@@ -88,17 +89,45 @@ describe("HungerAPI tokens", () => {
   it("show their secret once", async () => {
     const secret = "f".repeat(64);
     const api = open("/hungerapi", { ...empty, requests: [request] }, {
-      "POST /users/me/hungerapi/requests/r1/token": { token, token_secret: secret, api_url: catalogue.api_url },
+      "POST /users/me/hungerapi/requests/r1/token": { token, token_secret: secret, api_url: catalogue.api_url, old_secret_until: null },
     });
     const collect = await screen.findByRole("button", { name: "Collect token" });
     api.on({ "GET /users/me/hungerapi": { ...empty, tokens: [token] } });
     await userEvent.click(collect);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(secret)).toBeInTheDocument();
-    expect(within(dialog).getByRole("region", { name: ".env" })).toHaveTextContent("HUNGERAPI_TOKEN_ID=abc123");
+    expect(within(dialog).getByRole("region", { name: ".env" })).toHaveTextContent("HB_URL=https://api.hungersmp.com HB_TOKEN_ID=abc123");
     await userEvent.click(within(dialog).getByRole("button", { name: "I've saved it" }));
     await waitFor(() => expect(screen.queryByText(secret)).not.toBeInTheDocument());
     expect(await screen.findByText("Standard: 5 a second, up to 10 at once")).toBeInTheDocument();
+  });
+
+  it("say how they're used", async () => {
+    open("/hungerapi", { ...empty, tokens: [token, { ...token, id: "k2", token_id: "def", last_used_at: null, requests: 0, limited: 0 }, { ...token, id: "k3", token_id: "ghi", usage_at: null }] });
+    expect(await screen.findByText(/1,204 requests, and 3 refused for being too fast/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "How to stay under the limit" })).toBeInTheDocument();
+    expect(screen.getByText("Never used")).toBeInTheDocument();
+    expect(screen.getAllByText("Used")).toHaveLength(2);
+  });
+
+  it("get a new secret, at once or with time to change it", async () => {
+    const made = { token, token_secret: "0".repeat(64), api_url: catalogue.api_url, old_secret_until: "2026-12-28T10:00:00Z" };
+    const api = open("/hungerapi", { ...empty, tokens: [token] }, { "POST /users/me/hungerapi/tokens/k1/secret": made });
+    await userEvent.click(await screen.findByRole("button", { name: "Replace secret" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("radio", { name: /stops at once/ })).toBeChecked();
+    await userEvent.click(within(dialog).getByRole("radio", { name: /another day/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Replace secret" }));
+    expect(await screen.findByText(/The old secret works until/)).toBeInTheDocument();
+    expect(api.sent("POST /users/me/hungerapi/tokens/k1/secret")).toEqual([{ keep_hours: 24 }]);
+  });
+
+  it("have no choice about the old secret on an older server", async () => {
+    open("/hungerapi", { ...empty, tokens: [{ ...token, can_overlap: false }] });
+    await userEvent.click(await screen.findByRole("button", { name: "Replace secret" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("radio")).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent("stops working at once");
   });
 
   it("are revoked after a question, and failures are told", async () => {
