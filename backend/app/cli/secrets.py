@@ -15,7 +15,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import reencrypt_secret
-from app.db.models import EmailMessage, EmailTransport, OAuthProviderConfig, User
+from app.db.models import EmailMessage, EmailTransport, HungerApiIssuer, OAuthProviderConfig, User
 from app.db.session import SessionLocal, engine
 
 app = typer.Typer(no_args_is_help=True, help="Stored secrets.")
@@ -25,6 +25,7 @@ STORED: tuple[tuple[Any, str], ...] = (
     (EmailMessage, "payload"),
     (EmailTransport, "encrypted_api_token"),
     (EmailTransport, "encrypted_smtp_password"),
+    (HungerApiIssuer, "encrypted_secret"),
     (OAuthProviderConfig, "encrypted_client_secret"),
 )
 
@@ -61,7 +62,7 @@ def _group() -> None:
 
 @app.command()
 def reencrypt() -> None:
-    """Encrypt authenticators, provider and email credentials with the current key."""
+    """Encrypt authenticators and other services' credentials with the current key."""
 
     async def run() -> tuple[int, list[str]]:
         async with SessionLocal() as db:

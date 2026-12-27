@@ -37,6 +37,7 @@ const TOPICS = [
   { key: "teams", label: "Teams", description: "Someone invites you to a team, or answers your invitation." },
   { key: "badges", label: "Badges", description: "You got a badge." },
   { key: "minecraft", label: "Minecraft", description: "A player you linked reached a milestone, or won the week or month." },
+  { key: "hungerapi", label: "HungerAPI", description: "Your request for a token is answered, or a token ends. Reviewers also hear about new requests." },
   { key: "sign_in", label: "New sign-ins", description: "Your account was signed in to on a device or browser we haven't seen." },
 ] as const;
 

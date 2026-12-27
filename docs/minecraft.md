@@ -8,13 +8,14 @@ HungerNet knows about Minecraft servers: how many people are on, how that change
 | API | `backend/app/api/v1/endpoints/minecraft.py`, `…/admin/minecraft.py`, `backend/app/services/minecraft/` |
 | Players, leaderboards, player count history | hungersmp.com: `/players`, `/leaderboards`, `/player/<name>`; `/user/<HungerNet username>` leads to that person's player ([routing.md](routing.md#page-addresses)) |
 | Linking a player | Account → Minecraft (`/minecraft`) |
-| Servers and tokens | Admin → Minecraft (`admin.minecraft.manage`) |
+| Servers and tokens | Admin → Hunger SMP → Servers (`admin.minecraft.manage`) |
+| Tokens to read the server with | [HungerAPI](hungerapi.md), which uses HungerBridge, not this mod |
 | `/<server> top` and the role for linked players on Discord | [HungerNet Bot](https://github.com/HungerNet/Bot), a repository of its own |
 
 ## Connecting a server
 
 1. Put the mod's jar on the server ([its README](https://github.com/HungerNet/Hunger-SMP-Link#readme) has the steps).
-2. Admin → Minecraft → the server → **Connect the mod** makes a token. It's shown once; only a hash is stored.
+2. Admin → Hunger SMP → Servers → the server → **Connect the mod** makes a token. It's shown once; only a hash is stored.
 3. In the server console: `smplink setup <token>`.
 
 **New token** replaces the old one at once. **Disconnect the mod** removes it: the player count then comes from pinging the server, and what players did so far stays. All of these, and adding, changing or deleting a server, need [Sudo Mode](sudo-mode.md) and are in the audit log. Deleting a server deletes its statistics and history; players stay linked.

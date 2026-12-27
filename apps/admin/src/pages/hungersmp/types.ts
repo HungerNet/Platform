@@ -1,0 +1,112 @@
+import type { AccessLevel, ApiLifetime, ApiRequest, ApiScope, ApiTier, ApiToken } from "@hungernet/types";
+import type { BadgeTone } from "@hungernet/ui";
+
+export const HUNGERAPI = "/admin/hungerapi";
+export const REVIEW = "admin.hungerapi.review";
+export const MANAGE = "admin.hungerapi.manage";
+export const WHY = "HungerAPI decides who can read the Hunger SMP server.";
+
+export interface AdminScope extends ApiScope {
+  default_description: string;
+}
+
+/** `GET /admin/hungerapi`. */
+export interface ApiOverview {
+  open: boolean;
+  problem: string | null;
+  pending: number;
+  active_tokens: number;
+  scopes: AdminScope[];
+  tiers: ApiTier[];
+  lifetimes: ApiLifetime[];
+}
+
+export interface ApiPerson {
+  id: string;
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+}
+
+export interface AdminApiRequest extends ApiRequest {
+  user: ApiPerson;
+  granted_tier_id: string | null;
+  decided_by: ApiPerson | null;
+  /** The scopes that need a look. */
+  reviewed_scopes: string[];
+  account_created_at: string;
+  active_tokens: number;
+  earlier_requests: number;
+  players: string[];
+}
+
+export interface AdminApiToken extends ApiToken {
+  user: ApiPerson | null;
+  issuer: string | null;
+}
+
+export interface ApiSettings {
+  enabled: boolean;
+  intro: string | null;
+  scopes: AdminScope[];
+  lifetimes: ApiLifetime[];
+  max_tokens: number;
+  max_pending: number;
+  min_account_days: number;
+  min_reason_length: number;
+  require_verified_email: boolean;
+  require_linked_player: boolean;
+  wait_days: number;
+  collect_days: number;
+  expiry_notice_days: number;
+  notify_reviewers: boolean;
+  updated_at: string;
+}
+
+export interface ApiIssuer {
+  id: string;
+  tier_id: string;
+  token_id: string;
+  enabled: boolean;
+  policy: string | null;
+  burst: number | null;
+  rps: number | null;
+  allowed_ips: string[] | null;
+  expires_at: string | null;
+  checked_at: string | null;
+  problem: string | null;
+  warnings: string[];
+  active_tokens: number;
+  capacity: number;
+}
+
+export interface ApiConnectionTier {
+  id: string;
+  name: string;
+  description: string | null;
+  level: AccessLevel;
+  position: number;
+  issuers: ApiIssuer[];
+}
+
+export interface ApiConnection {
+  api_url: string;
+  bridge_url: string | null;
+  tiers: ApiConnectionTier[];
+}
+
+export const LEVELS: ReadonlyArray<{ value: AccessLevel; label: string }> = [
+  { value: "off", label: "Not offered" },
+  { value: "auto", label: "Right away" },
+  { value: "review", label: "Reviewed" },
+  { value: "reason", label: "Reviewed, with a reason" },
+];
+
+export const STATUS: Record<ApiRequest["status"], { label: string; tone: BadgeTone }> = {
+  pending: { label: "Waiting", tone: "warning" },
+  approved: { label: "Approved, not collected", tone: "success" },
+  collected: { label: "Approved", tone: "success" },
+  denied: { label: "Denied", tone: "danger" },
+  withdrawn: { label: "Withdrawn", tone: "neutral" },
+  lapsed: { label: "Never collected", tone: "neutral" },
+};

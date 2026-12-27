@@ -40,6 +40,34 @@ export const PAGES = {
     title: "FAQ · Hunger SMP",
     description: "Answers to common questions about playing on Hunger SMP.",
   },
+  "/api": {
+    title: "HungerAPI: read Hunger SMP from your own programs",
+    description: "A free, read-only API for the Hunger SMP Minecraft server: players online, TPS, uptime and live events, with a Python package.",
+  },
+  "/api/first-script": {
+    title: "Your first script · HungerAPI",
+    description: "Install hungerbridge, save your HungerAPI token, and ask Hunger SMP who's online with a few lines of Python.",
+  },
+  "/api/status-page": {
+    title: "A status page in Python · HungerAPI",
+    description: "Make a web page that shows how Hunger SMP is doing and keeps itself up to date, without putting your token in it.",
+  },
+  "/api/live-events": {
+    title: "Live joins, leaves and deaths · HungerAPI",
+    description: "Hear about joins, leaves and deaths on Hunger SMP the moment they happen, with one connection that repairs itself.",
+  },
+  "/api/discord-bot": {
+    title: "A Discord bot for Hunger SMP · HungerAPI",
+    description: "Write a Discord bot with an /online command that lists who's on Hunger SMP, using discord.py and hungerbridge.",
+  },
+  "/api/handling-errors": {
+    title: "Errors and the speed limit · HungerAPI",
+    description: "What each HungerAPI error means, what to do about it, and how to stay well under the limit of requests a second.",
+  },
+  "/api/without-python": {
+    title: "HungerAPI from JavaScript or a shell",
+    description: "Sign HungerAPI requests yourself with HMAC-SHA256, with working examples for Node.js and a shell, and every path.",
+  },
 } satisfies Record<string, SitePage>;
 
 export const SITE = { name: "Hunger SMP", origin: "https://hungersmp.com", image: "/favicons/android-chrome-512x512.png", pages: PAGES };

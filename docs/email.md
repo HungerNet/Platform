@@ -38,6 +38,7 @@ Account → **Notifications** has a switch for email, and one for the bell, for 
 | `teams` | Being invited to a team, and the answers to your invitations | on | on |
 | `badges` | Getting a badge | off | on |
 | `minecraft` | A linked player's milestones and wins | off | on |
+| `hungerapi` | The answer to a request for a token, and a token that ends; new requests, for those who answer them | on | on |
 | `sign_in` | Sign-ins from a new device | on | not shown |
 
 Emails about **releases** come for each release, or in a daily or weekly summary, for all versions or only stable ones, and each watched project can differ ([projects.md](projects.md#watching-and-notifications)).

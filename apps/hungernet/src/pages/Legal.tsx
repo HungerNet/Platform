@@ -13,7 +13,7 @@ import { PAGES } from "../sitePages";
 // When either changes significantly, update its date here and its version in
 // backend/app/core/legal.py: signed-in people are then asked again (see LegalBanner).
 const TERMS_EFFECTIVE = "December 20, 2026";
-const PRIVACY_EFFECTIVE = "December 23, 2026";
+const PRIVACY_EFFECTIVE = "December 27, 2026";
 const CONTACT = "support@hungernet.dev";
 
 const SITES = [
@@ -167,6 +167,10 @@ export function PrivacyPolicy() {
           <strong>Notifications:</strong> what the bell on hungernet.dev told you, such as a new release of a project you watch, and
           whether you've seen it; and what you chose to be told about.
         </li>
+        <li>
+          <strong>HungerAPI:</strong> if you ask for a token, what you asked for and why, our answer, and which tokens you have. We never
+          store a token's secret. Once a request is answered or a token ends, we delete its record after a year.
+        </li>
       </ul>
       <h3 id="minecraft">When you play on Hunger SMP</h3>
       <p>
@@ -186,6 +190,11 @@ export function PrivacyPolicy() {
       <p>
         If you type <code>/link</code> and finish on our site, we record which HungerNet account the player belongs to. You choose
         whether your profile and the player page point at each other, and you can undo the link at any time.
+      </p>
+      <p>
+        Through <a href="https://hungersmp.com/api">HungerAPI</a>, other people's programs can read from the server who is online and what
+        happens in the game, such as joins and deaths. They need a token from us, which we can take back. This is about everyone who
+        plays, also if you hid your statistics.
       </p>
       <p>
         If you've also connected Discord, our Discord bot gets your Discord ID and gives you a role for linked players in the Hunger SMP

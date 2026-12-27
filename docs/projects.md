@@ -111,7 +111,7 @@ So that nobody can be flooded, inviting people and offering them projects needs 
 | `project_statuses` | status badges (NEW, INDEV, …) |
 | `project_collections` + `project_collection_items(position)` | curated, ordered collections (replaced `project_publications`) |
 
-Bodies are rendered by the safe `Markdown` component in `@hungernet/ui` (React nodes only, no `innerHTML`; links limited to http(s), mailto and relative URLs).
+Code blocks that name a language (` ```python `) get colours and a copy button; ` ```python title="bot.py" ` shows a file name. The languages are in `packages/ui/src/highlight.ts`. Bodies are rendered by the safe `Markdown` component in `@hungernet/ui` (React nodes only, no `innerHTML`; links limited to http(s), mailto and relative URLs).
 
 ## API
 

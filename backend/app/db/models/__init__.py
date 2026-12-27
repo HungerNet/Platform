@@ -15,6 +15,14 @@ from app.db.models.email import (
     EmailSuppression,
     EmailTransport,
 )
+from app.db.models.hungerapi import (
+    HUNGERAPI_REQUEST_STATUSES,
+    HungerApiIssuer,
+    HungerApiRequest,
+    HungerApiSettings,
+    HungerApiTier,
+    HungerApiToken,
+)
 from app.db.models.identity import Identity
 from app.db.models.invitation import INVITATION_DAYS, Invitation
 from app.db.models.minecraft import (
@@ -67,6 +75,12 @@ from app.db.models.team import TEAM_ROLES, Team, TeamMember
 from app.db.models.user import PRESENCE_STATUSES, User
 
 __all__ = [
+    "HUNGERAPI_REQUEST_STATUSES",
+    "HungerApiIssuer",
+    "HungerApiRequest",
+    "HungerApiSettings",
+    "HungerApiTier",
+    "HungerApiToken",
     "INVITATION_DAYS",
     "Invitation",
     "MINECRAFT_EDITIONS",

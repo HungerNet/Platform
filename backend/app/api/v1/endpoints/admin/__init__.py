@@ -9,6 +9,7 @@
   outbox.py      sent messages, suppressed addresses, templates, writing to people
   operations.py  errors and backups
   minecraft.py   Minecraft servers and their tokens
+  hungerapi.py   who gets HungerAPI tokens, and what for
   badges.py      badges and who has them
 
 Projects and reports have their own modules next to this package (``admin_projects.py``,
@@ -21,6 +22,7 @@ from app.api.v1.endpoints.admin import (
     audit,
     badges,
     email,
+    hungerapi,
     minecraft,
     operations,
     outbox,
@@ -50,7 +52,7 @@ from app.api.v1.endpoints.admin.users import (
 from app.core.deps import require_admin_access
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin_access)])
-for module in (audit, users, roles, sso, email, outbox, operations, minecraft, badges):
+for module in (audit, users, roles, sso, email, outbox, operations, minecraft, hungerapi, badges):
     router.include_router(module.router)
 
 __all__ = [

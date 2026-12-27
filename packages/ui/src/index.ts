@@ -19,6 +19,8 @@ export {
   usePageTitle,
 } from "./Content";
 export type { CopyFieldProps, FaqAccordionProps, FaqItem, FileUploadProps, PresenceIndicatorProps, PresenceValue } from "./Content";
+export { CodeBlock } from "./CodeBlock";
+export type { CodeBlockProps } from "./CodeBlock";
 export { cx } from "./cx";
 export { Card, DataTable, DescriptionList, Pagination, Stat } from "./Data";
 export type { CardProps, Column, DataTableProps, PaginationProps } from "./Data";

@@ -9,6 +9,7 @@ from app.api.v1.endpoints import (
     admin_user_reports,
     auth,
     email_public,
+    hungerapi,
     inbox,
     invitations,
     minecraft,
@@ -45,6 +46,7 @@ router.include_router(telemetry.router)
 router.include_router(public.router)
 router.include_router(inbox.router)
 router.include_router(minecraft.router)
+router.include_router(hungerapi.router)
 # Before ``projects``: its catch-all ``GET /projects/{slug}`` would shadow ``/projects/pins``.
 router.include_router(project_community.router)
 router.include_router(project_transfers.router)

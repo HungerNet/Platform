@@ -1,7 +1,7 @@
 import { hubUrl, settingsUrl } from "@hungernet/api-client";
 import type { InboxItem, InboxPage } from "@hungernet/types";
 import { Button, cx, EmptyState, IconButton, Popover, relativeTime, resolveProjectIconUrl, Skeleton } from "@hungernet/ui";
-import { ArrowLeftRight, Award, Bell, BellOff, ClipboardCheck, Gamepad2, Rocket, ShieldAlert, Tag, UserPlus, Users } from "lucide-react";
+import { ArrowLeftRight, Award, Bell, BellOff, ClipboardCheck, Gamepad2, KeyRound, Rocket, ShieldAlert, Tag, UserPlus, Users } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "./AuthProvider";
 import { useApiQuery } from "./query";
@@ -16,6 +16,7 @@ const ICONS: Record<string, ReactNode> = {
   team: <Users />,
   badge: <Award />,
   minecraft_link: <Gamepad2 />,
+  hungerapi: <KeyRound />,
   project: <Rocket />,
   follower: <UserPlus />,
   listing: <ClipboardCheck />,

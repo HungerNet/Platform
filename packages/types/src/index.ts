@@ -713,3 +713,107 @@ export interface ModrinthVersion {
   changelog?: string | null;
   files?: Array<{ url?: string; filename?: string; size?: number }>;
 }
+
+/**
+ * How easily something in HungerAPI is granted: right away, after a look at the request, after a
+ * look with a reason, or not at all. A request is as strict as its strictest part.
+ */
+export type AccessLevel = "off" | "auto" | "review" | "reason";
+
+export interface ApiScope {
+  /** HungerBridge's permission node. */
+  node: string;
+  group: string;
+  label: string;
+  description: string;
+  level: AccessLevel;
+  preselected: boolean;
+  warning: string | null;
+}
+
+export interface ApiTier {
+  id: string;
+  name: string;
+  description: string | null;
+  level: AccessLevel;
+  /** Requests at once and per second after that; 0 is no limit, `null` nothing works in it now. */
+  burst: number | null;
+  rps: number | null;
+}
+
+export interface ApiLifetime {
+  /** 0 never expires. */
+  days: number;
+  level: AccessLevel;
+}
+
+/** `GET /hungerapi`: what people can ask for. */
+export interface HungerApiCatalogue {
+  open: boolean;
+  api_url: string;
+  /** Markdown. */
+  intro: string | null;
+  scopes: ApiScope[];
+  tiers: ApiTier[];
+  lifetimes: ApiLifetime[];
+  max_tokens: number;
+  min_account_days: number;
+  min_reason_length: number;
+  require_verified_email: boolean;
+  require_linked_player: boolean;
+  collect_days: number;
+}
+
+export type ApiRequestStatus = "pending" | "approved" | "denied" | "withdrawn" | "lapsed" | "collected";
+
+export interface ApiRequest {
+  id: string;
+  name: string;
+  scopes: string[];
+  tier_id: string | null;
+  tier: string | null;
+  days: number;
+  reason: string | null;
+  status: ApiRequestStatus;
+  created_at: string;
+  decided_at: string | null;
+  automatic: boolean;
+  message: string | null;
+  granted: { scopes: string[]; tier: string | null; days: number } | null;
+  /** Until when an approved token can be collected. */
+  collect_until: string | null;
+}
+
+export interface ApiToken {
+  id: string;
+  token_id: string;
+  name: string;
+  scopes: string[];
+  tier_id: string | null;
+  tier: string | null;
+  burst: number | null;
+  rps: number | null;
+  created_at: string;
+  rotated_at: string | null;
+  expires_at: string | null;
+  ended_at: string | null;
+  end_reason: string | null;
+  /** It ended here, but the server couldn't be told yet. */
+  still_works: boolean;
+}
+
+/** The only answer with a token's secret. */
+export interface CollectedApiToken {
+  token: ApiToken;
+  token_secret: string;
+  api_url: string;
+}
+
+/** `GET /users/me/hungerapi`. */
+export interface MyHungerApi {
+  catalogue: HungerApiCatalogue;
+  /** Why this account can't ask right now. */
+  obstacles: Array<{ code: string; message: string }>;
+  requests: ApiRequest[];
+  tokens: ApiToken[];
+}

@@ -35,6 +35,7 @@ TOPICS: dict[str, Topic] = {
     "teams": Topic(email=True, site=True, was="activity"),
     "badges": Topic(email=False, site=True),
     "minecraft": Topic(email=False, site=True),
+    "hungerapi": Topic(email=True, site=True),
     "sign_in": Topic(email=True, site=None),
 }
 EMAIL_TOPICS = tuple(key for key, topic in TOPICS.items() if topic.email is not None)
@@ -56,6 +57,7 @@ KIND_TOPICS = {
     "team": "teams",
     "badge": "badges",
     "minecraft": "minecraft",
+    "hungerapi": "hungerapi",
 }
 
 

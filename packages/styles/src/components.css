@@ -1441,6 +1441,113 @@
     font-size: var(--text-sm);
   }
 
+  /* ── Code block ─────────────────────────────────────────────────────────────────── */
+  .hn-codeblock {
+    --code-comment: var(--text-subtle);
+    --code-string: #8fd6a4;
+    --code-number: #f0b679;
+    --code-keyword: #c3a6ff;
+    --code-function: #82c4ff;
+    --code-type: #7fdcd2;
+    --code-property: #9ccbff;
+    --code-deleted: #ff9b9b;
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface-sunken);
+  }
+  [data-mode="light"] .hn-codeblock {
+    --code-comment: #6b6b74;
+    --code-string: #15703a;
+    --code-number: #a34a08;
+    --code-keyword: #7a3bc8;
+    --code-function: #1d5bc4;
+    --code-type: #0b6e75;
+    --code-property: #1d5bc4;
+    --code-deleted: #b91c1c;
+  }
+  .hn-codeblock-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4);
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: var(--text-xs);
+  }
+  .hn-codeblock-bar > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hn-codeblock-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 1.75rem;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-sm);
+    color: inherit;
+    font-size: inherit;
+    flex: none;
+  }
+  .hn-codeblock-copy:hover {
+    background: var(--surface-hover);
+    color: var(--text);
+  }
+  .hn-codeblock-copy svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  @media (scripting: none) {
+    .hn-codeblock-copy {
+      display: none;
+    }
+  }
+  .hn-codeblock pre {
+    margin: 0;
+    padding: var(--space-4);
+    overflow-x: auto;
+    font-family: var(--font-mono);
+    font-size: var(--text-sm);
+    line-height: 1.6;
+    tab-size: 4;
+  }
+  .hn-codeblock pre:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+  .hn-tok-comment {
+    color: var(--code-comment);
+    font-style: italic;
+  }
+  .hn-tok-string,
+  .hn-tok-inserted {
+    color: var(--code-string);
+  }
+  .hn-tok-number,
+  .hn-tok-constant {
+    color: var(--code-number);
+  }
+  .hn-tok-keyword {
+    color: var(--code-keyword);
+  }
+  .hn-tok-function {
+    color: var(--code-function);
+  }
+  .hn-tok-type,
+  .hn-tok-decorator {
+    color: var(--code-type);
+  }
+  .hn-tok-property,
+  .hn-tok-variable {
+    color: var(--code-property);
+  }
+  .hn-tok-deleted {
+    color: var(--code-deleted);
+  }
+
   /* ── Prose (Markdown) ───────────────────────────────────────────────────────────── */
   .hn-prose {
     color: var(--text);
@@ -1490,6 +1597,12 @@
   }
   .hn-prose pre code {
     padding: 0;
+    background: none;
+  }
+  .hn-prose .hn-codeblock pre {
+    padding: var(--space-4);
+    border: 0;
+    border-radius: 0;
     background: none;
   }
   .hn-prose blockquote {

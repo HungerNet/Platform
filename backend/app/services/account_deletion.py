@@ -31,6 +31,7 @@ from app.db.models import (
 )
 from app.schemas.project import ProjectRef
 from app.schemas.user import AccountDeletionPlanResponse, AccountDeletionTeam
+from app.services.hungerapi import tokens as hungerapi
 from app.services.media_service import delete_image
 from app.services.notifications import security_notice
 from app.services.permission_service import is_superuser, other_active_superusers
@@ -136,6 +137,8 @@ async def delete_account(
         .values(user_id=None, linked_at=None, show_on_profile=True)
         .execution_options(synchronize_session=False)
     )
+    # Their HungerAPI tokens stay on record until the Minecraft server has removed them.
+    await hungerapi.end_all(db, user.id, "The account was deleted")
     await db.execute(
         update(AuditEvent).where(AuditEvent.actor_user_id == user.id).values(actor_user_id=None)
     )
@@ -160,3 +163,4 @@ async def delete_account(
     await db.commit()
     for url, kind in files:
         delete_image(url, kind)  # type: ignore[arg-type]
+    await hungerapi.remove_ended(db)
