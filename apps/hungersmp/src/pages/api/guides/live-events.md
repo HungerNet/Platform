@@ -1,16 +1,17 @@
 In this guide your program hears about joins, leaves and deaths the moment they happen, without asking over and over.
 
-You need the `.env` file from [Your first script](/api/first-script), and a token with the **Game events** scope.
+You need `hungerbridge` from [Your first script](/api/first-script), and a token with the **Game events** scope.
 
 ## Listen
 
 ```python title="watch.py"
-from dotenv import load_dotenv
 from hungerbridge import BridgeClient
 
-load_dotenv()
-
-with BridgeClient.fromEnv() as server:
+with BridgeClient(
+    "https://api.hungersmp.com",
+    token_id="the ID of your token",
+    token_secret="the secret of your token",
+) as server:
     for event in server.streamEvents(["player_join", "player_leave", "player_death"]):
         if event.type == "player_join":
             print(f"+ {event.player} ({event.data['online']} online)")
@@ -43,12 +44,13 @@ If the connection breaks, `streamEvents` connects again by itself and carries on
 `history` first gives you up to that many events from before you connected:
 
 ```python title="recent.py"
-from dotenv import load_dotenv
 from hungerbridge import BridgeClient
 
-load_dotenv()
-
-with BridgeClient.fromEnv() as server:
+with BridgeClient(
+    "https://api.hungersmp.com",
+    token_id="the ID of your token",
+    token_secret="the secret of your token",
+) as server:
     for event in server.streamEvents(["player_join"], history=10, timeout=5):
         print(event.player, "joined")
 ```

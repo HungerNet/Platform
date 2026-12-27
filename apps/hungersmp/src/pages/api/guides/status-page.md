@@ -1,6 +1,6 @@
 In this guide you make a web page that shows how the server is doing, and that keeps itself up to date.
 
-You need the `.env` file from [Your first script](/api/first-script), and a token with the **Status** scope.
+You need `hungerbridge` from [Your first script](/api/first-script), and a token with the **Status** scope.
 
 ## Why not ask from the page itself?
 
@@ -14,10 +14,11 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from dotenv import load_dotenv
 from hungerbridge import BridgeClient, HungerBridgeError
 
-load_dotenv()
+API = "https://api.hungersmp.com"
+TOKEN_ID = "the ID of your token"
+TOKEN_SECRET = "the secret of your token"
 
 PAGE = Path("status.html")
 EVERY = 60  # seconds
@@ -39,7 +40,7 @@ def render(status: dict) -> str:
 
 
 def main() -> None:
-    with BridgeClient.fromEnv() as server:
+    with BridgeClient(API, token_id=TOKEN_ID, token_secret=TOKEN_SECRET) as server:
         while True:
             try:
                 PAGE.write_text(render(server.getStatus()), encoding="utf-8")
@@ -62,7 +63,7 @@ python status_page.py
 
 - `html.escape` is there because names come from outside. Never put text from somewhere else into a page without it.
 - If a request fails, the last page stays. Its time tells people that it's old.
-- One connection is used for all requests, because `BridgeClient.fromEnv()` is outside the loop.
+- One connection is used for all requests, because `BridgeClient` is outside the loop.
 
 ## Without names
 
