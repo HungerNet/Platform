@@ -7,10 +7,11 @@ says what a token can be is for ``admin.hungerapi.manage``.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -51,13 +52,15 @@ from app.schemas.hungerapi import (
     TierWrite,
     TokenFilter,
 )
-from app.services.hungerapi import access, bridge, tokens
+from app.services.hungerapi import access, bridge, privacy, tokens
 from app.services.permission_service import PermissionService
 from app.services.profile_service import person
 
 router = APIRouter(prefix="/hungerapi")
 REVIEW = Depends(require_permission(tokens.REVIEW))
 MANAGE = Depends(require_permission(tokens.MANAGE))
+# A token nobody has used for this long is "unused".
+UNUSED = timedelta(days=30)
 CLOSED = ("denied", "withdrawn", "lapsed", "collected")
 
 
@@ -226,8 +229,15 @@ async def list_tokens(
     db: AsyncSession = Depends(get_db),
 ) -> AdminTokenPage:
     conditions: list[ColumnElement[bool]] = []
-    if status == "active":
+    if status in {"active", "unused"}:
         conditions += access.is_active()
+    if status == "unused":
+        since = access.now() - UNUSED
+        conditions += [
+            HungerApiToken.usage_at.is_not(None),
+            HungerApiToken.created_at < since,
+            or_(HungerApiToken.last_used_at.is_(None), HungerApiToken.last_used_at < since),
+        ]
     elif status == "ended":
         conditions.append(
             or_(HungerApiToken.ended_at.is_not(None), HungerApiToken.expires_at <= access.now())
@@ -341,16 +351,19 @@ async def _connection(db: AsyncSession) -> ConnectionResponse:
     settings = await access.get_settings(db)
     used = await access.in_use(db)
     offered = [scope.node for scope in access.scope_settings(settings) if scope.level != "off"]
-    by_tier: dict[str, list[IssuerResponse]] = {}
-    names = IssuerResponse.model_fields.keys() - {"warnings", "active_tokens", "capacity"}
-    for issuer in await access.issuers(db):
+    by_tier: dict[str | None, list[IssuerResponse]] = {}
+    ours = {"warnings", "active_tokens", "capacity", "can_renew"}
+    names = IssuerResponse.model_fields.keys() - ours
+    known = await access.issuers(db)
+    for issuer in known:
         active = used.get(issuer.id, 0)
         by_tier.setdefault(issuer.tier_id, []).append(
             IssuerResponse(
                 **{name: getattr(issuer, name) for name in names},
                 warnings=access.warnings(issuer, offered, active),
                 active_tokens=active,
-                capacity=access.CAPACITY,
+                capacity=access.capacity(issuer),
+                can_renew=access.newer(issuer),
             )
         )
     return ConnectionResponse(
@@ -363,10 +376,26 @@ async def _connection(db: AsyncSession) -> ConnectionResponse:
                 description=tier.description,
                 level=tier.level,
                 position=tier.position,
+                burst=tier.burst,
+                rps=tier.rps,
+                problem=_tier_problem(tier, known),
                 issuers=by_tier.get(tier.id, []),
             )
             for tier in await access.tiers(db)
         ],
+        shared=by_tier.get(None, []),
+        hides_players=any(privacy.can_hide(issuer) for issuer in known),
+    )
+
+
+def _tier_problem(tier: HungerApiTier, issuers: list[HungerApiIssuer]) -> str | None:
+    if any(access.works(issuer) and access.serves(issuer, tier) for issuer in issuers):
+        return None
+    if access.token_speed(tier) is None:
+        return "No issuer yet, or none that works, so nobody can ask for this tier."
+    return (
+        "No working issuer can give tokens this speed, so nobody can ask for this tier. It takes "
+        "one whose policy has created-tokens.rate-limit, at least this high."
     )
 
 
@@ -462,9 +491,11 @@ async def change_tier(
     tier = await _tier(db, tier_id)
     for name, value in payload.model_dump().items():
         setattr(tier, name, value)
-    details = f"{tier.name}: {tier.level}"
+    speed = access.token_speed(tier)
+    details = f"{tier.name}: {tier.level}" + (f", {speed.burst} / {speed.rps}" if speed else "")
     audit(db, actor, "hungerapi.tier_changed", "hungerapi_tier", tier.id, details)
     await _save_tier(db)
+    await tokens.apply_speeds(db)  # tokens that people have follow
     return await _connection(db)
 
 
@@ -495,7 +526,7 @@ async def add_issuer(
     db: AsyncSession = Depends(get_db),
 ) -> ConnectionResponse:
     """Saved only if it works. One we know gets a new secret, or another tier, this way."""
-    tier = await _tier(db, payload.tier_id)
+    tier = await _tier(db, payload.tier_id) if payload.tier_id else None
     base = access.bridge_url(await access.get_settings(db))
     info, problem = None, ""
     try:
@@ -522,7 +553,7 @@ async def add_issuer(
             id=access.new_id(), token_id=credentials.token_id, enabled=True, created_at=access.now()
         )
         db.add(issuer)
-    issuer.tier_id = tier.id
+    issuer.tier_id = tier.id if tier else None
     issuer.encrypted_secret = encrypt_secret(credentials.secret)
     if info is None:
         issuer.permissions, issuer.checked_at, issuer.problem = [], access.now(), problem
@@ -530,8 +561,14 @@ async def add_issuer(
         access.apply_check(issuer, info)
     if issuer.problem and not payload.pickup_link:
         raise HTTPException(422, detail=f"This token can't make others. {issuer.problem}")
+    if tier is None and issuer.token_burst is None and not payload.pickup_link:
+        raise HTTPException(
+            422,
+            detail="Its policy has no created-tokens.rate-limit, so it can't work for all tiers",
+        )
     action = "hungerapi.issuer_replaced" if known else "hungerapi.issuer_added"
-    audit(db, actor, action, "hungerapi_issuer", issuer.id, f"{issuer.token_id} ({tier.name})")
+    name = tier.name if tier else "all tiers"
+    audit(db, actor, action, "hungerapi_issuer", issuer.id, f"{issuer.token_id} ({name})")
     await db.commit()
     if known:
         await tokens.check_issuer(db, issuer)  # a new secret on the server ended its tokens
@@ -557,10 +594,18 @@ async def change_issuer(
 ) -> ConnectionResponse:
     issuer = await _issuer(db, issuer_id)
     details = [issuer.token_id]
-    if payload.tier_id is not None and payload.tier_id != issuer.tier_id:
-        tier = await _tier(db, payload.tier_id)
-        issuer.tier_id = tier.id
-        details.append(f"moved to {tier.name}")
+    if "tier_id" in payload.model_fields_set and payload.tier_id != issuer.tier_id:
+        tier = await _tier(db, payload.tier_id) if payload.tier_id else None
+        if tier is not None:
+            # Tokens that share its speed belong where it is.
+            await db.execute(
+                update(HungerApiToken)
+                .where(HungerApiToken.issuer_id == issuer.id, HungerApiToken.burst.is_(None))
+                .values(tier_id=tier.id)
+                .execution_options(synchronize_session=False)
+            )
+        issuer.tier_id = tier.id if tier else None
+        details.append(f"moved to {tier.name if tier else 'all tiers'}")
     if payload.enabled is not None and payload.enabled != issuer.enabled:
         issuer.enabled = payload.enabled
         details.append("switched on" if payload.enabled else "switched off")
@@ -578,6 +623,23 @@ async def change_issuer(
 )
 async def check_issuer(issuer_id: str, db: AsyncSession = Depends(get_db)) -> ConnectionResponse:
     await tokens.check_issuer(db, await _issuer(db, issuer_id))
+    await db.commit()
+    return await _connection(db)
+
+
+@router.post(
+    "/issuers/{issuer_id}/secret",
+    response_model=ConnectionResponse,
+    dependencies=[*SENSITIVE, MANAGE],
+)
+async def renew_issuer(
+    issuer_id: str, actor: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> ConnectionResponse:
+    await lock_row(db, HungerApiIssuer, issuer_id)
+    issuer = await _issuer(db, issuer_id)
+    await tokens.renew_issuer(db, issuer)
+    details = f"{issuer.token_id} got a new secret"
+    audit(db, actor, "hungerapi.issuer_renewed", "hungerapi_issuer", issuer.id, details)
     await db.commit()
     return await _connection(db)
 

@@ -60,18 +60,24 @@ export interface ApiSettings {
   collect_days: number;
   expiry_notice_days: number;
   notify_reviewers: boolean;
+  demo: boolean;
   updated_at: string;
 }
 
 export interface ApiIssuer {
   id: string;
-  tier_id: string;
+  /** `null` for one that makes tokens for every tier with a speed of its own. */
+  tier_id: string | null;
   token_id: string;
   enabled: boolean;
   policy: string | null;
   burst: number | null;
   rps: number | null;
   allowed_ips: string[] | null;
+  /** The highest speed it can give each token for itself; `null` if they share its own. */
+  token_burst: number | null;
+  token_rps: number | null;
+  can_renew: boolean;
   expires_at: string | null;
   checked_at: string | null;
   problem: string | null;
@@ -86,6 +92,11 @@ export interface ApiConnectionTier {
   description: string | null;
   level: AccessLevel;
   position: number;
+  /** What each token has for itself; `null` if the issuers' policy decides. */
+  burst: number | null;
+  rps: number | null;
+  /** Why nobody can get a token of this tier. */
+  problem: string | null;
   issuers: ApiIssuer[];
 }
 
@@ -93,6 +104,10 @@ export interface ApiConnection {
   api_url: string;
   bridge_url: string | null;
   tiers: ApiConnectionTier[];
+  /** The issuers for all tiers. */
+  shared: ApiIssuer[];
+  /** Whether players who used `/link hide` stay out of the API. */
+  hides_players: boolean;
 }
 
 export const LEVELS: ReadonlyArray<{ value: AccessLevel; label: string }> = [

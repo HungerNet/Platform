@@ -572,7 +572,7 @@ export {
 } from "./domains";
 export type { AppDefinition, AppId, AppKind, DeploymentMode, DomainConfig, ProjectLocation } from "./domains";
 export { reportError, startErrorReporting } from "./errors";
-export { apiDocsUrl, fetchHungerApi, lifetimeLabel, limitLabel, strictest } from "./hungerapi";
+export { apiDocsUrl, fetchHungerApi, lifetimeLabel, limitLabel, tryHungerApi, usageLabel, strictest } from "./hungerapi";
 export { RELEASE_EMAIL_LABELS, RELEASE_VERSION_LABELS } from "./notifications";
 export type { ErrorReportDetails } from "./errors";
 export {
