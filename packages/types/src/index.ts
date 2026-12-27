@@ -762,6 +762,14 @@ export interface HungerApiCatalogue {
   require_verified_email: boolean;
   require_linked_player: boolean;
   collect_days: number;
+  /** Scopes whose answer anyone can see: `GET /hungerapi/demo/<node>`. */
+  demo: string[];
+}
+
+export interface HungerApiDemo {
+  path: string;
+  body: Record<string, unknown>;
+  asked_at: string;
 }
 
 export type ApiRequestStatus = "pending" | "approved" | "denied" | "withdrawn" | "lapsed" | "collected";
@@ -800,6 +808,14 @@ export interface ApiToken {
   end_reason: string | null;
   /** It ended here, but the server couldn't be told yet. */
   still_works: boolean;
+  /** How it's used, as of `usage_at`; `null` while the server hasn't said. */
+  usage_at: string | null;
+  last_used_at: string | null;
+  requests: number;
+  /** Requests over its rate limit. */
+  limited: number;
+  /** Whether the old secret can go on working for a while after it's replaced. */
+  can_overlap: boolean;
 }
 
 /** The only answer with a token's secret. */
@@ -807,6 +823,8 @@ export interface CollectedApiToken {
   token: ApiToken;
   token_secret: string;
   api_url: string;
+  /** Until when the secret before works too, after replacing it. */
+  old_secret_until: string | null;
 }
 
 /** `GET /users/me/hungerapi`. */

@@ -118,7 +118,7 @@ To stop, run `/<bot-id> linked-role clear` first: it takes the role back.
 
 ## Privacy
 
-- **Hiding** (`/link hide`, or the switch in Account) deletes the player's statistics here, days, milestones and wins included, and stops the mod from sending them. Showing again brings the totals back, because the server still has them.
+- **Hiding** (`/link hide`, or the switch in Account) deletes the player's statistics here, days, milestones and wins included, and stops the mod from sending them. It also keeps their name out of [HungerAPI](hungerapi.md#players-who-hide). Showing again brings the totals back, because the server still has them.
 - **Deleting an account** unlinks its players. The statistics stay: they belong to the player on the server, who can hide them in the game without an account.
 - The [data export](authentication.md#downloading-your-data) includes linked players and their statistics.
 - Player pages are `noindex` and not in the sitemap: people come from the leaderboards, not from searching a player's name.
