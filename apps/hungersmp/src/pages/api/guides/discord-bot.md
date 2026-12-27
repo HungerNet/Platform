@@ -1,30 +1,24 @@
 In this guide you write a Discord bot with an `/online` command that lists who's on the server.
 
-You need the `.env` file from [Your first script](/api/first-script), a token with the **Player list** scope, and a bot from the [Discord developer portal](https://discord.com/developers/applications). Discord's own documentation shows how to make one and invite it to your server.
+You need `hungerbridge` from [Your first script](/api/first-script), a token with the **Player list** scope, and a bot from the [Discord developer portal](https://discord.com/developers/applications). Discord's own documentation shows how to make one and invite it to your server.
 
 ```bash
 pip install discord.py
 ```
 
-Add the bot's token to `.env`:
-
-```env title=".env"
-DISCORD_TOKEN=the token of your bot
-```
-
 ## The bot
 
 ```python title="bot.py"
-import os
-
 import discord
 from discord import app_commands
-from dotenv import load_dotenv
 from hungerbridge import AsyncBridgeClient, HungerBridgeError
 
-load_dotenv()
-
-server = AsyncBridgeClient.fromEnv(cache_seconds=15)
+server = AsyncBridgeClient(
+    "https://api.hungersmp.com",
+    token_id="the ID of your token",
+    token_secret="the secret of your token",
+    cache_seconds=15,
+)
 bot = discord.Client(intents=discord.Intents.default())
 tree = app_commands.CommandTree(bot)
 
@@ -48,7 +42,7 @@ async def setup_hook() -> None:
 
 
 if __name__ == "__main__":
-    bot.run(os.environ["DISCORD_TOKEN"])
+    bot.run("the token of your bot")
 ```
 
 ```bash

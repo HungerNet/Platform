@@ -15,13 +15,14 @@ The signature is HMAC-SHA256 of five lines, joined with `\n`: the method, the pa
 
 ## In JavaScript
 
-This needs Node.js 20.6 or newer, and nothing else:
+This needs Node.js 18 or newer, and nothing else:
 
 ```js title="online.mjs"
 import { createHmac, randomUUID } from "node:crypto";
 
 const API = "https://api.hungersmp.com";
-const { HB_TOKEN_ID: id, HB_TOKEN_SECRET: secret } = process.env;
+const id = "the ID of your token";
+const secret = "the secret of your token";
 
 async function get(path) {
   const timestamp = Math.floor(Date.now() / 1000).toString();
@@ -41,7 +42,7 @@ console.log(`${status.players_online} of ${status.players_max} online: ${status.
 ```
 
 ```bash
-node --env-file=.env online.mjs
+node online.mjs
 ```
 
 Run it on your computer or server, never in a web page: visitors could read your secret. That's also why the API doesn't answer browsers on other sites.
@@ -51,16 +52,18 @@ Run it on your computer or server, never in a web page: visitors could read your
 ```bash title="online.sh"
 #!/usr/bin/env bash
 set -euo pipefail
-set -a; source .env; set +a
+
+id="the ID of your token"
+secret="the secret of your token"
 
 path=/players/list
 timestamp=$(date +%s)
 nonce=$(openssl rand -hex 16)
 signature=$(printf 'GET\n%s\n%s\n%s\n' "$path" "$timestamp" "$nonce" |
-  openssl dgst -sha256 -mac HMAC -macopt "hexkey:$HB_TOKEN_SECRET" | awk '{print $NF}')
+  openssl dgst -sha256 -mac HMAC -macopt "hexkey:$secret" | awk '{print $NF}')
 
 curl -sS "https://api.hungersmp.com$path" \
-  -H "X-Auth-Id: $HB_TOKEN_ID" \
+  -H "X-Auth-Id: $id" \
   -H "X-Auth-Timestamp: $timestamp" \
   -H "X-Auth-Nonce: $nonce" \
   -H "X-Auth-Signature: $signature"

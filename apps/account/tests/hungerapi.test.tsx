@@ -96,7 +96,7 @@ describe("HungerAPI tokens", () => {
     await userEvent.click(collect);
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByText(secret)).toBeInTheDocument();
-    expect(within(dialog).getByRole("region", { name: ".env" })).toHaveTextContent("HB_URL=https://api.hungersmp.com HB_TOKEN_ID=abc123");
+    expect(within(dialog).getByRole("region", { name: "Python" })).toHaveTextContent('"https://api.hungersmp.com", token_id="abc123"');
     await userEvent.click(within(dialog).getByRole("button", { name: "I've saved it" }));
     await waitFor(() => expect(screen.queryByText(secret)).not.toBeInTheDocument());
     expect(await screen.findByText("Standard: 5 a second, up to 10 at once")).toBeInTheDocument();

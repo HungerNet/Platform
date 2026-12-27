@@ -5,7 +5,6 @@ In this guide you learn what can go wrong, what to do about each, and how to kee
 Every error of `hungerbridge` is a `HungerBridgeError`. The ones you treat differently have a class of their own:
 
 ```python title="careful.py"
-from dotenv import load_dotenv
 from hungerbridge import (
     BridgeClient,
     HungerBridgeAuthError,
@@ -15,9 +14,11 @@ from hungerbridge import (
     HungerBridgeRateLimit,
 )
 
-load_dotenv()
-
-with BridgeClient.fromEnv() as server:
+with BridgeClient(
+    "https://api.hungersmp.com",
+    token_id="the ID of your token",
+    token_secret="the secret of your token",
+) as server:
     try:
         print(server.getTPS("1m"))
     except HungerBridgeAuthError as error:
@@ -50,7 +51,7 @@ These help most, in this order:
 1. **Keep answers.** Nobody notices whether a player count is 15 seconds old.
 2. **Ask for more at once.** `getStatus()` replaces `getTPSStats()`, `getMSPT()`, `getPlayerStats()` and `getUptime()`.
 3. **Listen instead of asking.** For joins and leaves, use [live events](/api/live-events).
-4. **Leave time between requests.** `BridgeClient.fromEnv(min_interval=0.5)` waits by itself so that requests are at least half a second apart.
+4. **Leave time between requests.** Give `BridgeClient` `min_interval=0.5` as well. It then waits by itself so that requests are at least half a second apart.
 
 After each request, `server.rate_limit` says how many more you can send right now: `server.rate_limit.remaining` of `server.rate_limit.limit`.
 
@@ -59,12 +60,14 @@ After each request, `server.rate_limit` says how many more you can send right no
 With `cache_seconds`, the client keeps each answer for that long and gives it to you again instead of asking:
 
 ```python title="kept.py"
-from dotenv import load_dotenv
 from hungerbridge import BridgeClient
 
-load_dotenv()
-
-with BridgeClient.fromEnv(cache_seconds=15) as server:
+with BridgeClient(
+    "https://api.hungersmp.com",
+    token_id="the ID of your token",
+    token_secret="the secret of your token",
+    cache_seconds=15,
+) as server:
     for _ in range(1000):
         status = server.getStatus()  # one request, not a thousand
     print(status["players_online"], "online")
@@ -72,7 +75,7 @@ with BridgeClient.fromEnv(cache_seconds=15) as server:
 
 ## When your token ends
 
-You get a message before a token expires. Ask for a new one, change its ID and secret in `.env` and restart your program.
+You get a message before a token expires. Ask for a new one, change its ID and secret in your program and restart your program.
 
 If your secret got out, for example into a public repository, use **Replace secret** in [your account](https://account.hungernet.dev/hungerapi) right away, and let the old one stop at once. Deleting the commit isn't enough.
 

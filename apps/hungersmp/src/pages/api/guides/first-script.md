@@ -4,37 +4,28 @@ You need Python 3.9 or newer, and a token with the **Status** and **Player list*
 
 ## Install the package
 
-`hungerbridge` talks to the server for you. `python-dotenv` reads your token from a file, so that it isn't in your code.
+`hungerbridge` talks to the server for you.
 
 ```bash
-pip install hungerbridge python-dotenv
+pip install hungerbridge
 ```
 
-## Save your token
+## Copy your token
 
-When you collect your token, you see its ID and its secret. The secret is shown only once. Make a folder for your project and save both in a file called `.env`. Your account shows it ready to copy:
+When you collect your token, you see its ID and its secret. The secret is shown only once, so copy both right away. In the examples here, put them in place of `the ID of your token` and `the secret of your token`.
 
-```env title=".env"
-HB_URL=https://api.hungersmp.com
-HB_TOKEN_ID=the ID of your token
-HB_TOKEN_SECRET=the secret of your token
-```
-
-If you use Git, add `.env` to `.gitignore` before your first commit. Whoever finds your secret can read the server as you, until you replace it in your account.
-
-## Connect
-
-`load_dotenv()` puts what's in `.env` where programs look for such things, the environment, and `BridgeClient.fromEnv()` takes the address and your token from there. Every guide here starts with these lines.
+The secret is a password. Don't show your program to others while it's in there, and don't upload it to a public place such as GitHub. If it does get out, replace it in your account.
 
 ## Ask the server something
 
 ```python title="online.py"
-from dotenv import load_dotenv
 from hungerbridge import BridgeClient
 
-load_dotenv()
-
-with BridgeClient.fromEnv() as server:
+with BridgeClient(
+    "https://api.hungersmp.com",
+    token_id="the ID of your token",
+    token_secret="the secret of your token",
+) as server:
     status = server.getStatus()
 
 print(f"{status['players_online']} of {status['players_max']} players online")
@@ -63,12 +54,13 @@ TPS over the last minute: 20.0
 `getTokenInfo()` needs no scope. It's a quick way to find out whether your token works, what it may read and how fast:
 
 ```python title="my_token.py"
-from dotenv import load_dotenv
 from hungerbridge import BridgeClient
 
-load_dotenv()
-
-with BridgeClient.fromEnv() as server:
+with BridgeClient(
+    "https://api.hungersmp.com",
+    token_id="the ID of your token",
+    token_secret="the secret of your token",
+) as server:
     info = server.getTokenInfo()
 
 print("Scopes:", ", ".join(info["permissions"]))

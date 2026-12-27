@@ -381,7 +381,13 @@ function ReplaceSecret({ token, onReplace, onClose }: { token: ApiToken; onRepla
 }
 
 function NewToken({ made, onClose }: { made: CollectedApiToken; onClose: () => void }) {
-  const env = `HB_URL=${made.api_url}\nHB_TOKEN_ID=${made.token.token_id}\nHB_TOKEN_SECRET=${made.token_secret}`;
+  const code = `from hungerbridge import BridgeClient
+
+server = BridgeClient(
+    "${made.api_url}",
+    token_id="${made.token.token_id}",
+    token_secret="${made.token_secret}",
+)`;
   return (
     <Dialog
       open
@@ -402,10 +408,10 @@ function NewToken({ made, onClose }: { made: CollectedApiToken; onClose: () => v
             { term: "Secret", detail: <CopyField label="secret" value={made.token_secret} /> },
           ]}
         />
-        <CodeBlock language="env" title=".env" code={env} />
+        <CodeBlock language="python" title="Python" code={code} />
         {made.old_secret_until && <p className="hn-hint">The old secret works until {formatDateTime(made.old_secret_until)}.</p>}
         <p className="hn-hint">
-          Keep it out of your code and out of Git. <a href={apiDocsUrl("first-script")}>Your first script</a> shows how to use it with Python.
+          It&apos;s a password: don&apos;t share a program with it inside, or put it on GitHub. <a href={apiDocsUrl("first-script")}>Your first script</a> shows what to do next.
         </p>
       </div>
     </Dialog>
