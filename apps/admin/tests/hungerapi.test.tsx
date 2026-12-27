@@ -26,15 +26,16 @@ const request: AdminApiRequest = {
 };
 const settings: ApiSettings = {
   enabled: false, intro: null, scopes, lifetimes, max_tokens: 3, max_pending: 2, min_account_days: 0, min_reason_length: 20, require_verified_email: true,
-  require_linked_player: false, wait_days: 0, collect_days: 14, expiry_notice_days: 7, notify_reviewers: true, updated_at: "2026-12-27T10:00:00Z",
+  require_linked_player: false, wait_days: 0, collect_days: 14, expiry_notice_days: 7, notify_reviewers: true, demo: true, updated_at: "2026-12-27T10:00:00Z",
 };
 const issuer = {
-  id: "i1", tier_id: "t1", token_id: "hungerapi", enabled: true, policy: "hungerapi", burst: 10, rps: 5, allowed_ips: null, expires_at: null,
+  id: "i1", tier_id: "t1", token_id: "hungerapi", enabled: true, policy: "hungerapi", burst: 10, rps: 5, allowed_ips: null, token_burst: null, token_rps: null, can_renew: false, expires_at: null,
   checked_at: "2026-12-27T10:00:00Z", problem: null, warnings: ["It can't hand out events.read."], active_tokens: 2, capacity: 100,
 };
 const connection: ApiConnection = {
   api_url: "https://api.hungersmp.com", bridge_url: null,
-  tiers: [{ id: "t1", name: "Standard", description: null, level: "auto", position: 0, issuers: [issuer] }],
+  tiers: [{ id: "t1", name: "Standard", description: null, level: "auto", position: 0, burst: null, rps: null, problem: null, issuers: [issuer] }],
+  shared: [], hides_players: true,
 };
 const page = (...items: unknown[]) => ({ items, total: items.length, limit: 20, offset: 0 });
 
@@ -119,11 +120,49 @@ describe("Hunger SMP", () => {
     await userEvent.click(screen.getByRole("button", { name: "Add an issuer" }));
     const dialog = await screen.findByRole("dialog");
     expect(within(dialog).getByRole("region", { name: "Console" })).toHaveTextContent("hb token create hungerapi-standard hungerapi-standard");
-    expect(within(dialog).getByRole("region", { name: "policies.yaml" })).toHaveTextContent('- "players.list" - "events.read" - "tokens.create"');
+    expect(within(dialog).getByRole("region", { name: "policies.yaml" })).toHaveTextContent('- "players.list" - "events.read" - "players.hidden" - "players.hide" - "tokens.create"');
     await userEvent.type(within(dialog).getByRole("textbox", { name: "Pickup link" }), "https://x/pickup/1?passkey=2");
     await userEvent.click(within(dialog).getByRole("button", { name: "Connect" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(api.sent("POST /admin/hungerapi/issuers")).toEqual([{ tier_id: "t1", pickup_link: "https://x/pickup/1?passkey=2" }]);
+  });
+
+  it("serves every tier with one issuer, and gives each a speed", async () => {
+    const every = { ...issuer, id: "i2", tier_id: null, token_id: "every", token_burst: 60, token_rps: 30, can_renew: true, capacity: 500, warnings: [] };
+    const tier = { ...connection.tiers[0], burst: 20, rps: 5, issuers: [] };
+    const api = open("/hungersmp/connection", {
+      "GET /admin/hungerapi/connection": { ...connection, tiers: [tier], shared: [every], hides_players: false },
+      "POST /admin/hungerapi/issuers": connection,
+      "POST /admin/hungerapi/issuers/i2/secret": connection,
+      "PUT /admin/hungerapi/tiers/t1": connection,
+    });
+    const user = userEvent.setup();
+    expect(await screen.findByText("Each token: 5 a second, up to 20 at once.")).toBeInTheDocument();
+    expect(screen.getByText("Its tokens come from the issuers for all tiers.")).toBeInTheDocument();
+    expect(screen.getByText("Hidden players are still in the API")).toBeInTheDocument();
+    expect(screen.getByText(/2 of 500 tokens out/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "New secret" }));
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "New secret" }));
+    await waitFor(() => expect(api.sent("POST /admin/hungerapi/issuers/i2/secret")).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Edit Standard" }));
+    let dialog = await screen.findByRole("dialog");
+    await user.clear(within(dialog).getByLabelText("Requests a second"));
+    await user.type(within(dialog).getByLabelText("Requests a second"), "8");
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.sent("PUT /admin/hungerapi/tiers/t1")).toEqual([{ name: "Standard", description: "", level: "auto", burst: 20, rps: 8 }]));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Add an issuer for all tiers" }));
+    dialog = await screen.findByRole("dialog");
+    const yaml = within(dialog).getByRole("region", { name: "policies.yaml" });
+    expect(yaml).toHaveTextContent("created-tokens: max: 500");
+    expect(yaml).toHaveTextContent('- "players.hidden" - "players.hide" - "tokens.create"');
+    await user.type(within(dialog).getByRole("textbox", { name: "Pickup link" }), "https://x/pickup/1?passkey=2");
+    await user.click(within(dialog).getByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(api.sent("POST /admin/hungerapi/issuers")).toEqual([{ tier_id: null, pickup_link: "https://x/pickup/1?passkey=2" }]));
   });
 
   it("only forgets an issuer the server couldn't revoke after saying what that means", async () => {

@@ -17,10 +17,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import APPLICATIONS
+from app.core.security import encrypt_secret
 from app.db.models import (
     HungerApiIssuer,
     HungerApiRequest,
     HungerApiSettings,
+    HungerApiTier,
     HungerApiToken,
     Permission,
     Role,
@@ -31,7 +33,7 @@ from app.db.session import lock_row
 from app.schemas.hungerapi import AccessRequestCreate, Decision
 from app.services import inbox, notifications
 from app.services.email.templates import account_link
-from app.services.hungerapi import access, bridge
+from app.services.hungerapi import access, bridge, privacy
 from app.services.hungerapi.access import aware, now
 from app.services.hungerapi.scopes import LEVELS, SCOPES, in_order
 from app.services.permission_service import ADMIN_ACCESS_PERMISSION, PermissionService
@@ -40,10 +42,14 @@ logger = logging.getLogger("hungernet.api")
 
 REVIEW = "admin.hungerapi.review"
 MANAGE = "admin.hungerapi.manage"
-CHECK_EVERY = timedelta(hours=1)
+# Also how old the numbers about someone's use of a token can be.
+CHECK_EVERY = timedelta(minutes=10)
 KEPT = timedelta(days=365)
 # Requests to the server in one round of upkeep, so it keeps some of the issuers' rate limit.
 REMOVALS_AT_ONCE = 30
+SPEEDS_AT_ONCE = 30
+# How long an issuer's old secret works after it got a new one: time to store the new one.
+ISSUER_OVERLAP = 86_400
 
 
 def unavailable(message: str) -> HTTPException:
@@ -302,6 +308,8 @@ async def collect(db: AsyncSession, request: HungerApiRequest) -> tuple[HungerAp
         raise HTTPException(409, detail="There's no token waiting for this request")
     base = access.bridge_url(await access.get_settings(db))
     scopes, days = request.granted_scopes or [], request.granted_days or 0
+    tier = request.granted_tier
+    speed = access.token_speed(tier) if tier else None
     token = HungerApiToken(
         user_id=request.user_id, request_id=request.id, name=request.name, scopes=scopes
     )
@@ -312,7 +320,13 @@ async def collect(db: AsyncSession, request: HungerApiRequest) -> tuple[HungerAp
     ):
         try:
             made = await bridge.create(
-                base, access.credentials(issuer), scopes=scopes, seconds=days * 86_400, name=name
+                base,
+                access.credentials(issuer),
+                scopes=scopes,
+                seconds=days * 86_400,
+                name=name,
+                speed=speed,
+                request_id=token.id if access.newer(issuer) else None,
             )
         except bridge.BridgeError as error:
             logger.warning(
@@ -329,6 +343,9 @@ async def collect(db: AsyncSession, request: HungerApiRequest) -> tuple[HungerAp
                 issuer.problem = f"HungerBridge doesn't accept it: {error}"
             continue
         token.issuer_id = issuer.id
+        token.tier_id = request.granted_tier_id
+        token.burst = speed.burst if speed else issuer.token_burst
+        token.rps = speed.rps if speed else issuer.token_rps
         token.token_id = made.token_id
         token.created_at = now()
         token.expires_at = made.expires_at
@@ -345,13 +362,20 @@ async def collect(db: AsyncSession, request: HungerApiRequest) -> tuple[HungerAp
     raise unavailable("There's no room for another token right now. We'll sort it out; try later")
 
 
-async def rotate(db: AsyncSession, token: HungerApiToken) -> str:
-    """A new secret; the old one stops working at once. Commits."""
+async def rotate(db: AsyncSession, token: HungerApiToken, *, keep_hours: int = 0) -> str:
+    """A new secret; the old one stops working at once, or after ``keep_hours``. Commits."""
     if token.ended_at is not None or token.issuer is None:
         raise HTTPException(409, detail="This token has ended")
+    if keep_hours and not access.newer(token.issuer):
+        raise HTTPException(409, detail="The old secret can't go on working on this server")
     base = access.bridge_url(await access.get_settings(db))
     try:
-        made = await bridge.rotate(base, access.credentials(token.issuer), token.token_id)
+        made = await bridge.rotate(
+            base,
+            access.credentials(token.issuer),
+            token.token_id,
+            overlap=keep_hours * 3600 or None,
+        )
     except bridge.BridgeError as error:
         if error.reason in {"token_not_found", "token_not_active"}:
             _end(token, "It was ended on the server")
@@ -472,7 +496,7 @@ async def check_issuer(db: AsyncSession, issuer: HungerApiIssuer) -> None:
             f"HungerBridge doesn't accept it: {error}" if error.refused_us else str(error)
         )
         return
-    alive = {token.token_id for token in listed if token.status == "active"}
+    alive = {token.token_id: token for token in listed if token.status == "active"}
     rows = await db.scalars(
         select(HungerApiToken).where(
             HungerApiToken.issuer_id == issuer.id,
@@ -481,11 +505,74 @@ async def check_issuer(db: AsyncSession, issuer: HungerApiIssuer) -> None:
         )
     )
     for token in rows.unique():
-        if token.token_id not in alive:
+        found = alive.get(token.token_id)
+        if found is None:
             _end(token, "It was ended on the server")
             token.removed_at = now()
             if token.user is not None:
                 await _tell_end(db, token)
+            continue
+        own = found.speed if issuer.token_burst is not None else None
+        token.burst, token.rps = (own.burst, own.rps) if own else (None, None)
+        if found.usage is not None:
+            token.usage_at = started
+            token.last_used_at = found.usage.last_used_at
+            token.requests, token.limited = found.usage.requests, found.usage.limited
+
+
+async def renew_issuer(db: AsyncSession, issuer: HungerApiIssuer) -> None:
+    """A new secret for an issuer, without ending its tokens. The old one works for a day more, so
+    nothing is lost if this isn't stored. The caller commits."""
+    if not access.newer(issuer):
+        raise HTTPException(
+            409, detail="A new secret would end its tokens. That takes HungerBridge 5-beta.2"
+        )
+    base = access.bridge_url(await access.get_settings(db))
+    try:
+        made = await bridge.rotate(
+            base, access.credentials(issuer), issuer.token_id, overlap=ISSUER_OVERLAP
+        )
+    except bridge.BridgeError as error:
+        raise unavailable(f"It didn't get a new secret, and the old one stays: {error}") from error
+    issuer.encrypted_secret = encrypt_secret(made.secret)
+
+
+async def apply_speeds(db: AsyncSession) -> None:
+    """Give tokens the speed of their tier, if it has changed. Commits. What doesn't work now is
+    tried again with the next upkeep."""
+    rows = await db.scalars(
+        select(HungerApiToken)
+        .join(HungerApiTier, HungerApiTier.id == HungerApiToken.tier_id)
+        .join(HungerApiIssuer, HungerApiIssuer.id == HungerApiToken.issuer_id)
+        .where(
+            *access.is_active(),
+            HungerApiTier.burst.is_not(None),
+            HungerApiTier.rps.is_not(None),
+            HungerApiTier.burst <= HungerApiIssuer.token_burst,
+            HungerApiTier.rps <= HungerApiIssuer.token_rps,
+            HungerApiIssuer.problem.is_(None),
+            or_(
+                HungerApiToken.burst.is_distinct_from(HungerApiTier.burst),
+                HungerApiToken.rps.is_distinct_from(HungerApiTier.rps),
+            ),
+        )
+        .order_by(HungerApiToken.created_at)
+        .limit(SPEEDS_AT_ONCE)
+    )
+    base = access.bridge_url(await access.get_settings(db))
+    for token in rows.unique():
+        speed = access.token_speed(token.tier)
+        if speed is None:
+            continue
+        try:
+            await bridge.set_speed(base, access.credentials(token.issuer), token.token_id, speed)
+        except bridge.BridgeError as error:
+            logger.warning("hungerapi_speed_failed", extra={"reason": error.reason})
+            if error.sent or error.refused_us or error.status == 429:
+                break
+            continue
+        token.burst, token.rps = speed.burst, speed.rps
+    await db.commit()
 
 
 # Upkeep --------------------------------------------------------------------------------------
@@ -551,6 +638,8 @@ async def upkeep(db: AsyncSession) -> None:
             await check_issuer(db, issuer)
             await db.commit()
     await remove_ended(db)
+    await apply_speeds(db)
+    await privacy.sync(db)
 
 
 def reviewed_scopes(settings: HungerApiSettings, scopes: Iterable[str]) -> list[str]:

@@ -2,6 +2,7 @@
 
 Public
   GET    /hungerapi                               what can be asked for
+  GET    /hungerapi/demo/{scope}                  what the server says about one of them
 
 Signed in, from the account site
   GET    /users/me/hungerapi                      that, and your requests and tokens
@@ -13,6 +14,8 @@ Signed in, from the account site
 """
 
 from __future__ import annotations
+
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -27,11 +30,13 @@ from app.schemas.hungerapi import (
     AccessToken,
     Catalogue,
     CollectedToken,
+    DemoAnswer,
     Granted,
     MyAccess,
+    SecretReplace,
 )
 from app.services import throttle
-from app.services.hungerapi import access, tokens
+from app.services.hungerapi import access, bridge, demo, tokens
 
 router = APIRouter(tags=["hungerapi"])
 mine = APIRouter(prefix="/users/me/hungerapi", dependencies=[Depends(require_app("account"))])
@@ -62,12 +67,14 @@ def request_fields(request: HungerApiRequest) -> dict:
 
 def token_fields(token: HungerApiToken) -> dict:
     names = ("id", "token_id", "name", "scopes", "created_at", "rotated_at", "expires_at")
+    more = ("ended_at", "end_reason", "tier_id", "usage_at", "last_used_at", "requests", "limited")
     issuer = token.issuer
-    return {name: getattr(token, name) for name in (*names, "ended_at", "end_reason")} | {
-        "tier_id": issuer.tier_id if issuer else None,
-        "tier": issuer.tier.name if issuer else None,
-        "burst": issuer.burst if issuer else None,
-        "rps": issuer.rps if issuer else None,
+    shared = issuer if token.burst is None else token
+    return {name: getattr(token, name) for name in (*names, *more)} | {
+        "tier": token.tier.name if token.tier else None,
+        "burst": shared.burst if shared else None,
+        "rps": shared.rps if shared else None,
+        "can_overlap": issuer is not None and access.newer(issuer),
         "still_works": token.ended_at is not None
         and token.removed_at is None
         and (token.expires_at is None or access.aware(token.expires_at) > access.now()),
@@ -89,6 +96,18 @@ def _audit(db: AsyncSession, user: User, action: str, target: str, kind: str, de
 @router.get("/hungerapi", response_model=Catalogue)
 async def what_is_offered(db: AsyncSession = Depends(get_db)) -> Catalogue:
     return await access.catalogue(db)
+
+
+@router.get("/hungerapi/demo/{node}", response_model=DemoAnswer)
+async def try_it(node: str, db: AsyncSession = Depends(get_db)) -> DemoAnswer:
+    nodes = (await access.catalogue(db)).demo
+    if node not in nodes:
+        raise HTTPException(status_code=404, detail="This can't be tried here")
+    try:
+        answer = await demo.ask(db, node, nodes)
+    except bridge.BridgeError as error:
+        raise tokens.unavailable("The Minecraft server isn't answering right now") from error
+    return DemoAnswer(path=answer.path, body=answer.body, asked_at=answer.asked_at)
 
 
 @mine.get("", response_model=MyAccess)
@@ -183,14 +202,20 @@ async def collect(
 
 @mine.post("/tokens/{token_id}/secret", response_model=CollectedToken, dependencies=mutation)
 async def replace_secret(
-    token_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+    token_id: str,
+    payload: SecretReplace | None = None,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ) -> CollectedToken:
     await _limit("hungerapi-secret", user, SECRETS_PER_HOUR)
     token = await _my_token(db, user, token_id)
-    secret = await tokens.rotate(db, token)
-    _audit(db, user, "secret_replaced", token.id, "token", f"“{token.name}”, {token.token_id}")
+    hours = payload.keep_hours if payload else 0
+    secret = await tokens.rotate(db, token, keep_hours=hours)
+    details = f"“{token.name}”, {token.token_id}" + (f"; the old one for {hours} h" * bool(hours))
+    _audit(db, user, "secret_replaced", token.id, "token", details)
     await db.commit()
     return CollectedToken(
+        old_secret_until=access.now() + timedelta(hours=hours) if hours else None,
         token=AccessToken(**token_fields(token)),
         token_secret=secret,
         api_url=(await access.get_settings(db)).api_url,

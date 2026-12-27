@@ -1,9 +1,9 @@
 """The permission nodes HungerAPI can hand out.
 
 This list is the limit, whatever the settings say: nodes that change something on the server
-(``server.run``, ``players.ban``, …) aren't in it, nor is ``players.whitelist``, which reads the
-whitelist but also changes it. Wildcards aren't either, because they include the nodes that later
-versions of HungerBridge add.
+(``server.run``, ``players.ban``, …) aren't in it, nor is ``players.whitelist``, which also changes
+the whitelist; ``players.whitelist.read`` only reads it. Wildcards aren't either, because they
+include the nodes that later versions of HungerBridge add.
 """
 
 from __future__ import annotations
@@ -31,6 +31,8 @@ class Scope:
     preselected: bool = False
     # Why to think twice, for the admin app and the request form.
     warning: str | None = None
+    # Whether it takes HungerBridge 5-beta.2, which can also create tokens with limits of their own.
+    newer: bool = False
 
 
 _ALL = (
@@ -44,6 +46,14 @@ _ALL = (
         "auto",
         True,
     ),
+    Scope(
+        "server.status.basic",
+        "Server",
+        "Status without names",
+        "The same, with how many players are online but not who",
+        "auto",
+        newer=True,
+    ),
     Scope("players.list", "Players", "Player list", "Who's online", "auto", True),
     Scope(
         "players.info",
@@ -52,6 +62,22 @@ _ALL = (
         "One player's game mode, health, level, bans and more",
         "off",
         warning="Includes where the player is right now, so it can be used to hunt people.",
+    ),
+    Scope(
+        "players.info.basic",
+        "Players",
+        "Player details without the place",
+        "One player's game mode, health, level, bans and more, but not where they are",
+        "review",
+        newer=True,
+    ),
+    Scope(
+        "players.whitelist.read",
+        "Players",
+        "Whitelist",
+        "Whether the whitelist is on, and who's on it",
+        "review",
+        newer=True,
     ),
     Scope(
         "events.read",
@@ -109,6 +135,8 @@ DEFAULT_LIFETIMES: tuple[tuple[int, Level], ...] = (
 
 # What an issuer needs besides the scopes it hands out.
 ISSUER_NODES = ("tokens.create", "tokens.list", "tokens.rotate", "tokens.revoke")
+# What one of them needs to keep players who hid themselves out of the API (privacy.py).
+HIDING_NODES = ("players.hidden", "players.hide")
 # A wildcard leaves these out (HungerBridge's ENDPOINTS.md, "Permission nodes").
 _ONLY_BY_NAME = {
     "server.run",
@@ -117,17 +145,30 @@ _ONLY_BY_NAME = {
     "players.ban",
     "players.whitelist",
     "players.message",
+    "players.whitelist.read",
+    *HIDING_NODES,
     "tokens.create",
     "tokens.rotate",
     "tokens.revoke",
 }
-_CHANGES_THINGS = (*sorted(_ONLY_BY_NAME - set(ISSUER_NODES)), "server.log")
+_CHANGES_THINGS = (
+    *sorted(_ONLY_BY_NAME - {*ISSUER_NODES, *HIDING_NODES, "players.whitelist.read"}),
+    "server.log",
+)
+# A node includes its smaller version.
+_INCLUDED_IN = {
+    "server.status.basic": "server.status",
+    "players.info.basic": "players.info",
+    "players.whitelist.read": "players.whitelist",
+}
 
 
 def holds(permissions: Iterable[str], node: str) -> bool:
     """Whether ``permissions``, which may have wildcards, include ``node``."""
     held = set(permissions)
     if node in held or "*" in held:
+        return True
+    if (whole := _INCLUDED_IN.get(node)) and holds(held, whole):
         return True
     return node not in _ONLY_BY_NAME and f"{node.split('.')[0]}.*" in held
 
@@ -149,3 +190,9 @@ def strictest(levels: Iterable[Level]) -> Level:
 def in_order(nodes: Iterable[str]) -> list[str]:
     wanted = set(nodes)
     return [node for node in SCOPES if node in wanted]
+
+
+def without_parts(nodes: Iterable[str]) -> list[str]:
+    """In order, and without the smaller version of a node that's there too."""
+    wanted = set(nodes)
+    return in_order(node for node in wanted if _INCLUDED_IN.get(node) not in wanted)
