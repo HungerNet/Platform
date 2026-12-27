@@ -18,6 +18,7 @@ The admin app (and every `/admin/*` API route, via `require_admin_access`) requi
 | `admin.errors.manage` | Errors ([error-tracking.md](error-tracking.md)) |
 | `admin.backups.manage` | Backups ([backups.md](backups.md)) |
 | `admin.minecraft.manage` | Minecraft servers and their tokens ([minecraft.md](minecraft.md)) |
+| `admin.hungerapi.review` / `admin.hungerapi.manage` | HungerAPI: answer requests and revoke tokens / what can be asked for and the connection ([hungerapi.md](hungerapi.md)) |
 | `admin.badges.manage` | Badges: make them and choose who gets them ([profiles-and-presence.md](profiles-and-presence.md#badges)) |
 | `admin.projects.manage` | Project moderation, collections, taxonomy ([projects.md](projects.md)) |
 | `projects.submit` / `projects.official` | Not admin nodes: ask for / get a place in the official directory for your own projects (anyone can publish to their profile) |
@@ -35,7 +36,7 @@ Safeguards:
 - **Grant ceiling.** Only superusers can grant anything. Everyone else can only create, edit, assign or revoke roles whose nodes they hold themselves, and never the `superuser` role. The role editor disables nodes you don't hold, and the API enforces it (`permission_service`).
 - **Protected superusers.** Non-superusers can't edit, suspend, delete, reset or change the roles of a superuser account. The same goes for any account with a permission they don't hold themselves.
 - System roles can't be edited. You can't remove your own superuser role, disable or delete yourself, or remove, disable or delete the last active superuser.
-- **Sudo Mode** is required for: user suspend/restore/delete, sign-out-everywhere, 2FA reset, role assignment changes, role create/edit/delete, provider changes, email connections, senders and settings, Minecraft servers and tokens, project owner transfer and project deletion ([sudo-mode.md](sudo-mode.md)).
+- **Sudo Mode** is required for: user suspend/restore/delete, sign-out-everywhere, 2FA reset, role assignment changes, role create/edit/delete, provider changes, email connections, senders and settings, Minecraft servers and tokens, HungerAPI, project owner transfer and project deletion ([sudo-mode.md](sudo-mode.md)).
 - Everything is written to the audit log (actor, target, action, request id; never secrets).
 
 ## Sections
@@ -46,7 +47,7 @@ Safeguards:
 - **Badges:** make badges (name, description, colour, icon), search for people and give or take them. The automatic ones can look different or be reset, but not be given, taken or deleted.
 - **Projects:** moderation (state, owner transfer, delete), featured collections (drag to order), tags/credits/statuses. Editing happens on hungernet.dev.
 - **Email:** delivery at a glance, connections and their domains, senders, outbox, blocked addresses, template previews, compose, settings.
-- **Minecraft:** servers, whether their mod and the Discord bot are connected, and a token for each.
+- **Hunger SMP:** servers, whether their mod and the Discord bot are connected, and a token for each; and [HungerAPI](hungerapi.md): requests, tokens, what people can ask for, and the connection to HungerBridge. `/minecraft`, where the servers were, leads there.
 - **Errors:** failures in the API and in browsers, grouped.
 - **Backups:** past runs and "Back up now". Restoring is a command on the server.
 - **Audit:** search, actor, action, target and date-range filters.

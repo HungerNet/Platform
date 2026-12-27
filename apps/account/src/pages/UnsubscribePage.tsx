@@ -22,6 +22,7 @@ const LABELS: Record<string, string> = {
   teams: "team invitations",
   badges: "badges you get",
   minecraft: "your Minecraft players",
+  hungerapi: "your HungerAPI requests and tokens",
 };
 
 /** `/unsubscribe#token=…`: stop one kind of optional email, without signing in. */

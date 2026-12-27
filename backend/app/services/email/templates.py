@@ -685,6 +685,103 @@ def _minecraft_news(ctx: dict[str, Any], brand: Brand) -> EmailContent:
     )
 
 
+_HUNGERAPI = "You're receiving this because emails about HungerAPI are on."
+
+
+def _hungerapi_request(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    rows = [
+        ("For", str(ctx["title"])),
+        ("Scopes", str(ctx["scopes"])),
+        ("Lifetime", str(ctx["lifetime"])),
+    ]
+    if ctx.get("why"):
+        rows.append(("Reason", str(ctx["why"])))
+    return EmailContent(
+        subject=f"{ctx['by']} asks for a HungerAPI token",
+        preheader=str(ctx["title"]),
+        blocks=[
+            Heading("Someone asks for a HungerAPI token"),
+            _hi(ctx),
+            Paragraph(f"**{ctx['by']}** (@{ctx['username']}) wants to use HungerAPI."),
+            Details(rows),
+            Button("Look at the request", ctx["url"]),
+        ],
+        reason="You're receiving this because you can decide about HungerAPI requests.",
+    )
+
+
+def _hungerapi_decided(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    title = ctx["title"]
+    if not ctx["approved"]:
+        blocks: list[Block] = [
+            Heading("Your HungerAPI request was denied"),
+            _hi(ctx),
+            Paragraph(f"We looked at your request for **{title}** and can't give you a token."),
+        ]
+        if ctx.get("note"):
+            blocks.append(Details([("Their note", str(ctx["note"]))]))
+        blocks.append(Button("Your requests", ctx["url"]))
+        return EmailContent(
+            subject=f"Your HungerAPI request “{title}” was denied",
+            preheader=str(ctx.get("note") or "About your request."),
+            blocks=blocks,
+            reason=_HUNGERAPI,
+        )
+    text = f"Your token for **{title}** is ready. Collect it by {ctx['until']}."
+    if ctx.get("changed"):
+        text += " It's not quite what you asked for, so have a look at what it can do."
+    rows = [("Scopes", str(ctx["scopes"])), ("Lifetime", str(ctx["lifetime"]))]
+    if ctx.get("note"):
+        rows.append(("Their note", str(ctx["note"])))
+    return EmailContent(
+        subject=f"Your HungerAPI token “{title}” is ready",
+        preheader=f"Collect it by {ctx['until']}.",
+        blocks=[
+            Heading("Your HungerAPI token is ready"),
+            _hi(ctx),
+            Paragraph(text),
+            Details(rows),
+            Button("Collect the token", ctx["url"]),
+            Note("The token's secret is shown once, when you collect it. We never email it."),
+        ],
+        reason=_HUNGERAPI,
+    )
+
+
+def _hungerapi_ended(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    blocks: list[Block] = [
+        Heading("Your HungerAPI token was revoked"),
+        _hi(ctx),
+        Paragraph(f"The token **{ctx['title']}** doesn't work any more."),
+    ]
+    if ctx.get("note"):
+        blocks.append(Details([("Why", str(ctx["note"]))]))
+    blocks.append(Button("Your tokens", ctx["url"]))
+    return EmailContent(
+        subject=f"Your HungerAPI token “{ctx['title']}” was revoked",
+        preheader=str(ctx.get("note") or "It doesn't work any more."),
+        blocks=blocks,
+        reason=_HUNGERAPI,
+    )
+
+
+def _hungerapi_expiring(ctx: dict[str, Any], brand: Brand) -> EmailContent:
+    return EmailContent(
+        subject=f"Your HungerAPI token “{ctx['title']}” expires on {ctx['day']}",
+        preheader="Ask for a new one if you still need it.",
+        blocks=[
+            Heading("Your HungerAPI token expires soon"),
+            _hi(ctx),
+            Paragraph(
+                f"The token **{ctx['title']}** stops working on **{ctx['day']}**. If you still "
+                "need it, ask for a new one before then: Ask again fills in the same request."
+            ),
+            Button("Your tokens", ctx["url"]),
+        ],
+        reason=_HUNGERAPI,
+    )
+
+
 def _listing_decided(ctx: dict[str, Any], brand: Brand) -> EmailContent:
     project = ctx["project"]
     title, text = {
@@ -932,6 +1029,67 @@ TEMPLATES: dict[str, Template] = {
                 "url": "https://hungersmp.com/player/AlexPlays",
             },
             "minecraft",
+        ),
+        Template(
+            "hungerapi_request",
+            "activity",
+            "Someone asks for a HungerAPI token (to reviewers)",
+            _hungerapi_request,
+            {
+                "name": "Sam",
+                "by": "Alex",
+                "username": "alex",
+                "title": "Discord status bot",
+                "scopes": "Status, Player list, Game events",
+                "lifetime": "365 days",
+                "why": "Shows who's online in our Discord server.",
+                "url": "https://admin.hungernet.dev/hungersmp/requests",
+            },
+            "hungerapi",
+        ),
+        Template(
+            "hungerapi_decided",
+            "activity",
+            "A HungerAPI request was approved or denied",
+            _hungerapi_decided,
+            {
+                "name": "Alex",
+                "approved": True,
+                "changed": True,
+                "title": "Discord status bot",
+                "note": "Have fun! We left out the chat.",
+                "scopes": "Status, Player list, Game events",
+                "lifetime": "365 days",
+                "until": "20 January 2027",
+                "url": "https://account.hungernet.dev/hungerapi",
+            },
+            "hungerapi",
+        ),
+        Template(
+            "hungerapi_ended",
+            "activity",
+            "A HungerAPI token was revoked",
+            _hungerapi_ended,
+            {
+                "name": "Alex",
+                "title": "Discord status bot",
+                "note": "Its secret was in a public repository.",
+                "url": "https://account.hungernet.dev/hungerapi",
+            },
+            "hungerapi",
+        ),
+        Template(
+            "hungerapi_expiring",
+            "activity",
+            "A HungerAPI token expires soon",
+            _hungerapi_expiring,
+            {
+                "name": "Alex",
+                "title": "Discord status bot",
+                "day": "20 January 2027",
+                "url": "https://account.hungernet.dev/hungerapi",
+            },
+            "hungerapi",
         ),
         Template(
             "listing_decided",

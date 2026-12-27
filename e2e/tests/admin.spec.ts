@@ -108,7 +108,7 @@ test("a backup is made, encrypted", async () => {
 });
 
 test("connect a Minecraft server, then link a player with the code from the game", async ({ browser, request }) => {
-  await page.goto(`${ADMIN}/minecraft`);
+  await page.goto(`${ADMIN}/hungersmp/servers`);
   await page.getByRole("button", { name: "Add a server" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Add a server" });
   await dialog.getByLabel("Name").fill("Test Realm");

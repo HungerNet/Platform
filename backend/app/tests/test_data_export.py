@@ -51,7 +51,7 @@ def test_every_table_about_accounts_is_exported_or_deliberately_not() -> None:
 def test_every_secret_column_is_left_out() -> None:
     """Fails for a new column that sounds secret: add it to SECRET_COLUMNS if it is."""
     suspicious = ("hash", "secret", "token", "encrypted", "password", "payload")
-    harmless: set[str] = set()
+    harmless = {"token_id"}  # HungerBridge's name for a token, which it's no secret of
     for table in {source.table for source in SOURCES} | {"users"}:
         for column in Base.metadata.tables[table].columns:
             if any(word in column.name for word in suspicious) and column.name not in harmless:

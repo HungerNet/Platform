@@ -209,7 +209,7 @@ async def test_notification_preferences(client, db) -> None:
     await sign_in(client, db, user)
     url = f"{API}/users/me/notification-preferences"
     before = (await client.get(url)).json()
-    on = {"releases": True, "listing": True, "offers": True, "teams": True}
+    on = {"releases": True, "listing": True, "offers": True, "teams": True, "hungerapi": True}
     quiet = {"followed_projects": False, "followers": False, "badges": False, "minecraft": False}
     assert before == {
         "email": {**on, **quiet, "sign_in": True},

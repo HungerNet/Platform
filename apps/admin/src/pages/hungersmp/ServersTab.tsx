@@ -11,17 +11,15 @@ import {
   ErrorState,
   Field,
   Input,
-  PageHeader,
   parseTime,
   Skeleton,
   ToggleRow,
   useConfirm,
-  usePageTitle,
   useToast,
 } from "@hungernet/ui";
 import { Gamepad2, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { failure, relativeTime } from "../lib";
+import { failure, relativeTime } from "../../lib";
 
 interface MinecraftServer {
   id: string;
@@ -69,22 +67,19 @@ function connection(server: MinecraftServer) {
     : { tone: "danger" as const, label: `Silent since ${relativeTime(server.reported_at)}` };
 }
 
-export function MinecraftPage() {
-  usePageTitle("Minecraft", "HungerNet Admin");
+/** Servers whose players are counted, and the mod and bot that report to HungerNet. */
+export function ServersTab() {
   const servers = useApiQuery<MinecraftServer[]>(PATH, { refetchInterval: 30_000 });
   const [editing, setEditing] = useState<MinecraftServer | "new" | null>(null);
 
   return (
     <>
-      <PageHeader
-        title="Minecraft"
-        description="Servers whose player count is watched, and whose mod reports statistics and links players."
-        actions={
-          <Button variant="primary" leadingIcon={<Plus />} onClick={() => setEditing("new")}>
-            Add a server
-          </Button>
-        }
-      />
+      <div className="admin-tab-intro">
+        <p>Servers whose player count is watched, and whose mod reports statistics and links players.</p>
+        <Button variant="primary" leadingIcon={<Plus />} onClick={() => setEditing("new")}>
+          Add a server
+        </Button>
+      </div>
       {servers.error && !servers.data ? (
         <ErrorState bordered error={servers.error} onRetry={() => void servers.reload()} />
       ) : !servers.data ? (

@@ -33,7 +33,7 @@ function open(routes: Record<string, unknown> = {}, permissions = ["admin.access
     "GET /admin/minecraft/servers": [server],
     ...routes,
   });
-  window.history.replaceState(null, "", "/minecraft");
+  window.history.replaceState(null, "", "/minecraft"); // where it used to be
   render(
     <AppProviders app="admin" platform>
       <App />
@@ -99,6 +99,6 @@ describe("Minecraft servers", () => {
   it("are only for those allowed to manage them", async () => {
     open({}, ["admin.access", "admin.audit.read"]);
     expect(await screen.findByText("Not found or not permitted")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Minecraft" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Hunger SMP" })).not.toBeInTheDocument();
   });
 });

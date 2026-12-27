@@ -28,14 +28,14 @@ import {
   Users,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useHasPermission } from "./lib";
 import { AuditPage } from "./pages/AuditPage";
 import { BackupsPage } from "./pages/BackupsPage";
 import { BadgesPage } from "./pages/BadgesPage";
 import { EmailPage } from "./pages/email/EmailPage";
 import { ErrorDetailPage, ErrorsPage } from "./pages/ErrorsPage";
-import { MinecraftPage } from "./pages/MinecraftPage";
+import { HungerSmpPage, HUNGERSMP_PERMISSIONS } from "./pages/hungersmp/HungerSmpPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { RolesPage } from "./pages/RolesPage";
@@ -61,7 +61,7 @@ function AdminShell() {
       label: "Content",
       items: [
         ...(can("admin.projects.manage") ? [{ to: "/projects", label: "Projects", icon: <FolderKanban /> }] : []),
-        ...(can("admin.minecraft.manage") ? [{ to: "/minecraft", label: "Minecraft", icon: <Gamepad2 /> }] : []),
+        ...(HUNGERSMP_PERMISSIONS.some(can) ? [{ to: "/hungersmp", label: "Hunger SMP", icon: <Gamepad2 /> }] : []),
       ],
     },
     {
@@ -119,7 +119,8 @@ function AdminShell() {
           {can("admin.users.read") && <Route path="/roles" element={<RolesPage />} />}
           {can("admin.badges.manage") && <Route path="/badges" element={<BadgesPage />} />}
           {can("admin.projects.manage") && <Route path="/projects/*" element={<ProjectsPage />} />}
-          {can("admin.minecraft.manage") && <Route path="/minecraft" element={<MinecraftPage />} />}
+          {HUNGERSMP_PERMISSIONS.some(can) && <Route path="/hungersmp/*" element={<HungerSmpPage />} />}
+          <Route path="/minecraft" element={<Navigate to="/hungersmp" replace />} />
           {can("admin.email.read") && <Route path="/email/*" element={<EmailPage />} />}
           {can("admin.errors.manage") && <Route path="/errors" element={<ErrorsPage />} />}
           {can("admin.errors.manage") && <Route path="/errors/:id" element={<ErrorDetailPage />} />}

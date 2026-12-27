@@ -4,6 +4,8 @@ import { Route, Routes, useLocation } from "react-router-dom";
 import { CopyIpButton } from "./components/CopyIp";
 import { PlayerMenuItem } from "./components/PlayerMenuItem";
 import { DISCORD_URL } from "./server";
+import { Api } from "./pages/api/Api";
+import { Guide } from "./pages/api/Guide";
 import { Faq } from "./pages/Faq";
 import { Home } from "./pages/Home";
 import { Info } from "./pages/Info";
@@ -20,6 +22,7 @@ const NAV = [
   { to: "/leaderboards", label: "Leaderboards" },
   { to: "/rules", label: "Rules" },
   { to: "/faq", label: "FAQ" },
+  { to: "/api", label: "API" },
 ];
 
 function Brand() {
@@ -73,6 +76,13 @@ export function App() {
             <Route path="/leaderboards" element={<Leaderboards />} />
             <Route path="/rules" element={<Rules />} />
             <Route path="/faq" element={<Faq />} />
+            <Route path="/api" element={<Api />} />
+            <Route path="/api/first-script" element={<Guide path="/api/first-script" />} />
+            <Route path="/api/status-page" element={<Guide path="/api/status-page" />} />
+            <Route path="/api/live-events" element={<Guide path="/api/live-events" />} />
+            <Route path="/api/discord-bot" element={<Guide path="/api/discord-bot" />} />
+            <Route path="/api/handling-errors" element={<Guide path="/api/handling-errors" />} />
+            <Route path="/api/without-python" element={<Guide path="/api/without-python" />} />
             <Route path="*" element={<NotFoundState homeLabel="Back to Hunger SMP" />} />
           </Routes>
         </PageBoundary>

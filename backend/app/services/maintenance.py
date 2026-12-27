@@ -22,6 +22,7 @@ from app.db.models import (
 from app.services import error_tracking, inbox
 from app.services.backup import service as backups
 from app.services.email.service import purge as purge_email
+from app.services.hungerapi import tokens as hungerapi
 from app.services.minecraft import monitor as minecraft_monitor
 from app.services.minecraft import rankings as minecraft_rankings
 from app.services.minecraft import winners as minecraft_winners
@@ -103,6 +104,8 @@ async def run(engine: AsyncEngine, session_factory: Any) -> None:
                 await backups.execute(engine, session_factory, started.id)
             async with session_factory() as db:
                 await minecraft_winners.settle(db)
+            async with session_factory() as db:
+                await hungerapi.upkeep(db)
         except asyncio.CancelledError:
             raise
         except Exception as error:

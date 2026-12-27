@@ -9,7 +9,7 @@ import {
   ThemeToggle,
   type SidebarSection,
 } from "@hungernet/ui";
-import { AppWindow, ArrowUpRight, Bell, Fingerprint, Gamepad2, MonitorSmartphone, Palette, UserRound } from "lucide-react";
+import { AppWindow, ArrowUpRight, Bell, Braces, Fingerprint, Gamepad2, MonitorSmartphone, Palette, UserRound } from "lucide-react";
 import { useState, type ComponentType } from "react";
 import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { VerifyEmailBanner } from "./components/VerifyEmailBanner";
@@ -17,6 +17,8 @@ import { keepLinkCode } from "./linkCode";
 import { AppearancePage } from "./pages/AppearancePage";
 import { AuthorizePage } from "./pages/AuthorizePage";
 import { ConnectedAppsPage } from "./pages/ConnectedAppsPage";
+import { HungerApiPage } from "./pages/HungerApiPage";
+import { HungerApiRequestPage } from "./pages/HungerApiRequestPage";
 import { MinecraftPage } from "./pages/MinecraftPage";
 import { NotificationsPage } from "./pages/NotificationsPage";
 import { ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordResetPages";
@@ -43,6 +45,7 @@ const SECTIONS: SidebarSection[] = [
       { to: "/appearance", label: "Appearance", icon: <Palette /> },
       { to: "/notifications", label: "Notifications", icon: <Bell /> },
       { to: "/minecraft", label: "Minecraft", icon: <Gamepad2 /> },
+      { to: "/hungerapi", label: "HungerAPI", icon: <Braces /> },
     ],
   },
   {
@@ -97,6 +100,8 @@ function AccountShell() {
           <Route path="/appearance" element={<AppearancePage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="/minecraft" element={<MinecraftPage />} />
+          <Route path="/hungerapi" element={<HungerApiPage />} />
+          <Route path="/hungerapi/request" element={<HungerApiRequestPage />} />
           <Route path="/security" element={<SecurityPage />} />
           <Route path="/sessions" element={<SessionsPage />} />
           <Route path="/devices" element={<Navigate to="/sessions" replace />} />

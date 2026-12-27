@@ -44,6 +44,7 @@ The account limit (`backend/app/services/throttle.py`) stops guessing spread ove
 - Signing out everywhere, which a password reset does too, cancels a change of address that wasn't confirmed yet. A reset that confirms the address for the first time also removes every passkey, authenticator and linked provider.
 - Passkeys are tied to `hungernet.dev`, so a look-alike site can't use them, and each sign-in answers a challenge that works once ([authentication.md](authentication.md#passkeys)).
 - Codes for linking a Minecraft player last 10 minutes and work once. A Minecraft server's token is stored as a hash, can be replaced in Admin, and gives access to that server's players only. The Discord bot has a token of its own that only reads the leaderboards and which Discord accounts have linked a player.
+- The secret of a HungerAPI token is shown once and not stored. The tokens that make them are encrypted, and should only be able to read ([hungerapi.md](hungerapi.md#setting-it-up)).
 - An authenticator code works once. Two-factor comes with 10 single-use recovery codes.
 - App refresh tokens are replaced on every use. If a replaced token comes back after its replacement was used, someone else has a copy, and the whole session ends. If the replacement was never used, the reply was lost (a page closed at the wrong moment) and a new one is issued.
 

@@ -37,6 +37,8 @@ SECRET_COLUMNS = frozenset(
         "last_error",
         "meta",
         "resolved_by_id",
+        "decided_by_id",
+        "issuer_id",
     }
 )
 
@@ -65,6 +67,8 @@ SOURCES = (
         "minecraft",
         "Minecraft accounts you linked, and their statistics",
     ),
+    Source("hungerapi_requests", "user_id", "hungerapi_requests", "HungerAPI tokens you asked for"),
+    Source("hungerapi_tokens", "user_id", "hungerapi_tokens", "HungerAPI tokens you have or had"),
     Source("project_watches", "user_id", "watched_projects", "Projects you watch"),
     Source(
         "release_digest_items",
@@ -97,6 +101,7 @@ EXCLUDED = {
     ("user_reports", "resolved_by_id"): "staff work, in the activity log",
     ("project_reports", "resolved_by_id"): "staff work, in the activity log",
     ("email_suppressions", "created_by"): "staff work, in the activity log",
+    ("hungerapi_requests", "decided_by_id"): "staff work, in the activity log",
     ("backup_runs", "created_by"): "staff work, in the activity log",
 }
 

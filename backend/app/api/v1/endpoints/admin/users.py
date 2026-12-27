@@ -39,6 +39,7 @@ from app.services import account_tokens, mfa_service, notifications
 from app.services.account_deletion import delete_account, deletion_plan, plan_response
 from app.services.auth_service import AuthService
 from app.services.email import mask_email, verified_address
+from app.services.hungerapi import tokens as hungerapi
 from app.services.media_service import stored_file
 from app.services.permission_service import (
     SUPERUSER_ROLE_KEY,
@@ -286,6 +287,7 @@ async def update_user_status(
     user.is_active = payload.active
     if not payload.active:
         await AuthService.revoke_sessions(db, [user.id])
+        await hungerapi.end_all(db, user.id, "The account was suspended")
     reason = payload.reason.strip() if payload.reason and payload.reason.strip() else None
     db.add(
         AuditEvent(
@@ -298,6 +300,8 @@ async def update_user_status(
         )
     )
     await db.commit()
+    if not payload.active:
+        await hungerapi.remove_ended(db)
     return admin_user_response(user)
 
 

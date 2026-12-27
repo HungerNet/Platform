@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CodeBlock } from "./CodeBlock";
 import { cx } from "./cx";
 
 /**
@@ -11,6 +12,10 @@ import { cx } from "./cx";
  * Supported: headings (#–####), paragraphs, **bold**, *italic* / _italic_, `code`, fenced
  * code blocks, links, images, unordered and ordered lists (one level of nesting), block
  * quotes, horizontal rules, and pipe tables.
+ *
+ * A code block that names its language (```python) gets a label, colours and a copy button
+ * (highlight.ts has the languages); ```python title="bot.py" shows the file's name instead. A
+ * block fenced with more backticks can have ``` in it.
  */
 
 /** Stands for the page's own address, to see where a link would lead. */
@@ -91,6 +96,13 @@ function splitRow(line: string) {
     .map((cell) => cell.trim());
 }
 
+/** What's behind the opening ```: `python`, `python title="bot.py"`. */
+function codeInfo(info: string): { language?: string; title?: string } {
+  const language = /^\s*\{?\.?([\w+#.-]{1,24})(?=[\s,}]|$)/.exec(info)?.[1];
+  const title = /\b(?:title|filename)="([^"]{1,80})"/.exec(info)?.[1];
+  return { language, title };
+}
+
 export function parseMarkdown(text: string, quotes = 0): ReactNode[] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
@@ -106,16 +118,22 @@ export function parseMarkdown(text: string, quotes = 0): ReactNode[] {
       continue;
     }
 
-    if (trimmed.startsWith("```")) {
-      const lang = trimmed.slice(3).trim();
+    const fence = /^(`{3,})(.*)$/.exec(trimmed);
+    if (fence) {
+      const { language, title } = codeInfo(fence[2]);
       const code: string[] = [];
       i++;
-      while (i < lines.length && !lines[i].trim().startsWith("```")) code.push(lines[i++]);
+      while (i < lines.length && !lines[i].trim().startsWith(fence[1])) code.push(lines[i++]);
       i++;
+      const source = code.join("\n");
       blocks.push(
-        <pre key={key()}>
-          <code data-lang={lang || undefined}>{code.join("\n")}</code>
-        </pre>,
+        language || title ? (
+          <CodeBlock key={key()} code={source} language={language} title={title} />
+        ) : (
+          <pre key={key()}>
+            <code>{source}</code>
+          </pre>
+        ),
       );
       continue;
     }

@@ -4,11 +4,11 @@
 
 ```text
 apps/
-  account/            Sign-in, /authorize, profile, appearance, notifications, Minecraft, security, sessions, connected apps
-  admin/              Overview, users, roles, project moderation, audit log, sign-in providers, Minecraft
+  account/            Sign-in, /authorize, profile, appearance, notifications, Minecraft, HungerAPI, security, sessions, connected apps
+  admin/              Overview, users, roles, project moderation, audit log, sign-in providers, Hunger SMP
   hungernet/          Project directory, project pages + editor, public profiles, tools
   ifamished/          Creator portfolio (directory collection)
-  hungersmp/          Server site (live status via mcsrvstat.us, players and leaderboards from the API)
+  hungersmp/          Server site (live status via mcsrvstat.us, players and leaderboards from the API, HungerAPI's guides)
   optifineforfabric/  Modpack site (live Modrinth data)
   status/             Status page with its own monitor; uses neither the API nor its Worker
   vigilclient/        Vigil site (GitHub releases), optional sign-in (the app has none)
