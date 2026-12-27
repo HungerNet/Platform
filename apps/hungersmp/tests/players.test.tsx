@@ -197,8 +197,9 @@ describe("a player's page", () => {
 describe("leaderboards", () => {
   it("can be switched, and link players and profiles", async () => {
     open("/leaderboards?board=playtime");
+    // The initials in place of a missing skin are drawn a moment later, so they may not be there yet.
     const list = await screen.findByRole("list", { name: "Play time" });
-    expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent("1Alex@alex4 d 4 h");
+    expect(within(list).getAllByRole("listitem")[0]).toHaveTextContent(/^1(AL)?Alex@alex4 d 4 h$/);
     expect(within(list).getByRole("link", { name: "@alex" }).getAttribute("href")).toMatch(/\/user\/alex$/);
     expect(screen.getByText(/1.*25.*60/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("link", { name: "Deaths" }));
@@ -222,7 +223,7 @@ describe("leaderboards", () => {
     });
     const activity = within(await screen.findByRole("region", { name: "Activity" }));
     expect(activity.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual(["Play time", "Current XP"]);
-    expect(activity.getAllByRole("listitem")[0]).toHaveTextContent("1Alex4 d 4 h");
+    expect(activity.getAllByRole("listitem")[0]).toHaveTextContent(/^1(AL)?Alex4 d 4 h$/);
     expect(activity.getByText("Nobody has 30.0 levels right now.")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("radio", { name: "Week" }));
