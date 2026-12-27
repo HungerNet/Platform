@@ -10,7 +10,17 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import uuid4
 
-from sqlalchemy import JSON, Boolean, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    Boolean,
+    DateTime,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -63,14 +73,16 @@ class HungerApiSettings(Base):
     # Days before a token expires that its owner is told; 0 for never.
     expiry_notice_days: Mapped[int] = mapped_column(Integer, default=7, nullable=False)
     notify_reviewers: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Whether hungersmp.com/api can ask the server a few things for anyone (demo.py).
+    demo: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, nullable=False
     )
 
 
 class HungerApiTier(Base):
-    """A rate limit people can ask for. HungerBridge sets limits per policy, so what it really is
-    comes from the issuers of the tier."""
+    """A rate limit people can ask for. With ``burst`` and ``rps`` each token has that for itself.
+    Without, what it really is comes from the policy of the tier's issuers."""
 
     __tablename__ = "hungerapi_tiers"
 
@@ -78,6 +90,8 @@ class HungerApiTier(Base):
     name: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
     description: Mapped[str | None] = mapped_column(String(300), nullable=True)
     level: Mapped[str] = mapped_column(String(12), default="review", nullable=False)
+    burst: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rps: Mapped[int | None] = mapped_column(Integer, nullable=True)
     position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, nullable=False
@@ -86,13 +100,14 @@ class HungerApiTier(Base):
 
 class HungerApiIssuer(Base):
     """A HungerBridge token that may create others. Everyone whose token it made shares its rate
-    limit, and it can have 100 in use, so a tier may have several."""
+    limit, unless its policy lets each have their own (``token_burst``, ``token_rps``)."""
 
     __tablename__ = "hungerapi_issuers"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
-    tier_id: Mapped[str] = mapped_column(
-        ForeignKey("hungerapi_tiers.id", ondelete="RESTRICT"), index=True, nullable=False
+    # Null for one that makes tokens for every tier with a speed of its own.
+    tier_id: Mapped[str | None] = mapped_column(
+        ForeignKey("hungerapi_tiers.id", ondelete="RESTRICT"), index=True, nullable=True
     )
     token_id: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
     encrypted_secret: Mapped[str] = mapped_column(Text, nullable=False)
@@ -103,6 +118,11 @@ class HungerApiIssuer(Base):
     burst: Mapped[int | None] = mapped_column(Integer, nullable=True)
     rps: Mapped[int | None] = mapped_column(Integer, nullable=True)
     allowed_ips: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    # How many tokens it can have in use; null before HungerBridge 5-beta.2, which is 100.
+    token_max: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The highest limit it can give each token for itself; null if they share its own.
+    token_burst: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    token_rps: Mapped[int | None] = mapped_column(Integer, nullable=True)
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Why it can't be used, or null.
@@ -171,6 +191,12 @@ class HungerApiToken(Base):
     issuer_id: Mapped[str | None] = mapped_column(
         ForeignKey("hungerapi_issuers.id", ondelete="SET NULL"), index=True, nullable=True
     )
+    tier_id: Mapped[str | None] = mapped_column(
+        ForeignKey("hungerapi_tiers.id", ondelete="SET NULL"), nullable=True
+    )
+    # Its own rate limit; null if it shares the issuer's.
+    burst: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    rps: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # HungerBridge's id of it.
     token_id: Mapped[str] = mapped_column(String(128), unique=True, nullable=False)
     name: Mapped[str] = mapped_column(String(60), nullable=False)
@@ -188,6 +214,12 @@ class HungerApiToken(Base):
     )
     end_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # How it's used, as of ``usage_at``; null until HungerBridge has said.
+    usage_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    requests: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
+    limited: Mapped[int] = mapped_column(BigInteger, default=0, nullable=False)
 
     user = relationship("User", lazy="joined")
+    tier = relationship("HungerApiTier", lazy="joined")
     issuer = relationship("HungerApiIssuer", lazy="joined")

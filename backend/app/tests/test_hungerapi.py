@@ -18,8 +18,8 @@ from app.db.models import (
     Notification,
     User,
 )
-from app.services.hungerapi import bridge, tokens
-from app.services.hungerapi.scopes import SCOPES, holds, strictest, writes
+from app.services.hungerapi import bridge, demo, tokens
+from app.services.hungerapi.scopes import SCOPES, holds, strictest, without_parts, writes
 from app.tests.helpers import make_user, set_up_email, sign_in, templates
 from app.tests.hungerbridge import ISSUER_NODES, FakeBridge
 
@@ -35,6 +35,7 @@ def server():
     fake.install()
     yield fake
     bridge.set_transport(None)
+    demo.reset()
 
 
 @pytest_asyncio.fixture
@@ -44,13 +45,15 @@ async def boss(client, db) -> User:
     return boss
 
 
-async def _tier(client, name: str = "Standard", level: str = "auto") -> str:
-    made = await client.post(f"{ADMIN}/tiers", json={"name": name, "level": level})
+async def _tier(client, name: str = "Standard", level: str = "auto", **speed) -> str:
+    made = await client.post(f"{ADMIN}/tiers", json={"name": name, "level": level, **speed})
     assert made.status_code == 201, made.text
     return next(tier["id"] for tier in made.json()["tiers"] if tier["name"] == name)
 
 
-async def _connect(client, server: FakeBridge, tier_id: str, token_id: str = "hungerapi", **limits):
+async def _connect(
+    client, server: FakeBridge, tier_id: str | None, token_id: str = "hungerapi", **limits
+):
     token = server.issuer(token_id, **limits)
     body = {"tier_id": tier_id, "token_id": token.token_id, "token_secret": token.secret}
     return await client.post(f"{ADMIN}/issuers", json=body)
@@ -96,6 +99,12 @@ def test_wildcards_mean_what_they_do_on_the_server() -> None:
     assert holds(["*"], "server.run") and holds(["server.*"], "server.stream")
     assert not holds(["server.*"], "server.run") and not holds(["tokens.*"], "tokens.create")
     assert "server.run" in writes(["*"]) and writes(["server.*"]) == ["server.log"]
+    assert holds(["players.info"], "players.info.basic") and holds(["*"], "players.hidden")
+    assert holds(["players.whitelist"], "players.whitelist.read")
+    assert not holds(["players.*"], "players.whitelist.read")
+    assert not holds(["players.info.basic"], "players.info")
+    both = ["server.status.basic", "server.status", "players.info.basic"]
+    assert without_parts(both) == ["server.status", "players.info.basic"]
 
 
 def test_a_request_is_as_strict_as_its_strictest_part() -> None:
@@ -359,6 +368,8 @@ async def test_a_server_that_is_down_only_delays_the_end(client, db, server, tie
 
 @pytest.mark.asyncio
 async def test_a_lost_answer_leaves_no_token_behind(client, db, server, tier) -> None:
+    server.old = True  # a newer one can be asked again
+    await _check_again(db)
     await _member(client, db)
     request = (await client.post(f"{MINE}/requests", json=_wish(tier))).json()
     server.lose_answers = True
@@ -480,6 +491,259 @@ async def test_a_token_ended_on_the_console_is_noticed(client, db, server, tier)
     await tokens.upkeep(db)
     [token] = (await client.get(MINE)).json()["tokens"]
     assert token["end_reason"] == "It was ended on the server"
+
+
+# Speeds, usage and retries, which take HungerBridge 5-beta.2 ------------------------------------
+
+
+@pytest_asyncio.fixture
+async def speedy(client, server, boss) -> dict[str, str]:
+    """HungerAPI is open with two tiers of their own speed, and one issuer for both."""
+    ids = {
+        "slow": await _tier(client, "Slow", burst=5, rps=1),
+        "fast": await _tier(client, "Fast", burst=30, rps=10),
+    }
+    added = await _connect(client, server, None, burst=60, rps=30, each=(40, 20))
+    assert added.status_code == 201, added.text
+    assert (await _save(client, enabled=True)).status_code == 200
+    return ids
+
+
+async def _check_again(db) -> None:
+    checked = datetime.now(UTC) - timedelta(hours=2)
+    await db.execute(update(HungerApiIssuer).values(checked_at=checked))
+    await db.commit()
+    await tokens.upkeep(db)
+
+
+@pytest.mark.asyncio
+async def test_one_issuer_for_every_speed(client, db, server, speedy, boss) -> None:
+    alex = await _member(client, db)
+    offer = (await client.get(f"{API}/hungerapi")).json()
+    assert [(tier["name"], tier["burst"], tier["rps"]) for tier in offer["tiers"]] == [
+        ("Slow", 5, 1),
+        ("Fast", 30, 10),
+    ]
+    slow, fast = [(await _token(client, speedy[name]))["token"] for name in ("slow", "fast")]
+    assert (slow["tier"], slow["burst"], slow["rps"]) == ("Slow", 5, 1)
+    assert (fast["tier"], fast["burst"], fast["rps"]) == ("Fast", 30, 10)
+    assert [(token.burst, token.rps) for token in server.made()] == [(5, 1), (30, 10)]
+
+    # The tokens people have follow their tier.
+    await sign_in(client, db, boss, sudo=True, app="admin")
+    url = f"{ADMIN}/tiers/{speedy['slow']}"
+    half = {"name": "Slow", "level": "auto", "burst": 8}
+    assert (await client.put(url, json=half)).status_code == 422
+    changed = await client.put(url, json=half | {"rps": 2})
+    assert changed.status_code == 200, changed.text
+    assert (server.made()[0].burst, server.made()[0].rps) == (8, 2)
+    # Faster than the policy lets anyone be: nobody can ask for it, and the page says why.
+    changed = (await client.put(url, json=half | {"burst": 99, "rps": 50})).json()
+    assert "created-tokens" in changed["tiers"][0]["problem"]
+    assert changed["tiers"][1]["problem"] is None
+    await sign_in(client, db, alex)
+    offer = (await client.get(f"{API}/hungerapi")).json()
+    assert [tier["name"] for tier in offer["tiers"]] == ["Fast"]
+
+
+@pytest.mark.asyncio
+async def test_a_speed_changed_while_the_server_was_down(client, db, server, speedy, boss) -> None:
+    await _member(client, db)
+    await _token(client, speedy["slow"])
+    await sign_in(client, db, boss, sudo=True, app="admin")
+    server.down = True
+    body = {"name": "Slow", "level": "auto", "burst": 8, "rps": 2}
+    assert (await client.put(f"{ADMIN}/tiers/{speedy['slow']}", json=body)).status_code == 200
+    server.down = False
+    assert server.made()[0].rps == 1
+    await tokens.upkeep(db)
+    assert server.made()[0].rps == 2
+
+
+@pytest.mark.asyncio
+async def test_an_issuer_for_all_tiers_needs_limits_per_token(client, server, boss) -> None:
+    await _tier(client, burst=5, rps=1)
+    refused = await _connect(client, server, None)
+    assert refused.status_code == 422 and "created-tokens" in refused.json()["message"]
+
+
+@pytest.mark.asyncio
+async def test_an_older_server_still_works(client, db, server, boss) -> None:
+    server.old = True
+    tier_id = await _tier(client)
+    assert (await _connect(client, server, tier_id)).status_code == 201
+    await _save(client, enabled=True)
+    await _member(client, db)
+    offer = (await client.get(f"{API}/hungerapi")).json()
+    assert "server.status.basic" not in [scope["node"] for scope in offer["scopes"]]
+    made = await _token(client, tier_id)
+    assert made["token"]["rps"] == 5 and made["token"]["can_overlap"] is False
+    url = f"{MINE}/tokens/{made['token']['id']}/secret"
+    assert (await client.post(url, json={"keep_hours": 24})).status_code == 409
+    assert (await client.post(url)).status_code == 200
+    await _check_again(db)
+    assert (await client.get(MINE)).json()["tokens"][0]["usage_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_smaller_scopes(client, db, server, tier) -> None:
+    await _member(client, db)
+    offer = (await client.get(f"{API}/hungerapi")).json()
+    assert "server.status.basic" in [scope["node"] for scope in offer["scopes"]]
+    wish = _wish(tier, scopes=["server.status.basic", "server.status"])
+    asked = (await client.post(f"{MINE}/requests", json=wish)).json()
+    assert asked["scopes"] == ["server.status"]
+
+
+@pytest.mark.asyncio
+async def test_people_see_how_a_token_is_used(client, db, server, tier, boss) -> None:
+    alex = await _member(client, db)
+    assert (await _token(client, tier))["token"]["usage_at"] is None
+    [made] = server.made()
+    made.used, made.limited = 42, 3
+    await _check_again(db)
+    [token] = (await client.get(MINE)).json()["tokens"]
+    assert (token["requests"], token["limited"]) == (42, 3)
+    assert token["last_used_at"] and token["usage_at"]
+
+    await sign_in(client, db, boss, sudo=True, app="admin")
+    url = f"{ADMIN}/tokens?status=unused"
+    assert (await client.get(url)).json()["total"] == 0
+    long_ago = datetime.now(UTC) - timedelta(days=31)
+    await db.execute(update(HungerApiToken).values(created_at=long_ago, last_used_at=long_ago))
+    await db.commit()
+    [row] = (await client.get(url)).json()["items"]
+    assert row["requests"] == 42 and row["user"]["username"] == alex.username
+
+
+@pytest.mark.asyncio
+async def test_a_lost_answer_is_asked_for_again(client, db, server, tier, monkeypatch) -> None:
+    monkeypatch.setattr(bridge, "RESEND_WAIT", 0)
+    await _member(client, db)
+    server.lose_answers = True
+    made = await _token(client, tier)
+    assert made["token_secret"] == server.made()[0].secret and len(server.made()) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_old_secret_can_go_on_for_a_while(client, db, server, tier) -> None:
+    await _member(client, db)
+    made = await _token(client, tier)
+    url = f"{MINE}/tokens/{made['token']['id']}/secret"
+    fresh = (await client.post(url, json={"keep_hours": 24})).json()
+    left = datetime.fromisoformat(fresh["old_secret_until"]) - datetime.now(UTC)
+    assert timedelta(hours=23) < left <= timedelta(hours=24)
+    assert server.made()[0].previous == made["token_secret"]
+    # Not when it got out.
+    fresh = (await client.post(url)).json()
+    assert fresh["old_secret_until"] is None and server.made()[0].previous is None
+
+
+@pytest.mark.asyncio
+async def test_a_new_secret_for_an_issuer(client, db, server, tier, boss, monkeypatch) -> None:
+    monkeypatch.setattr(bridge, "RESEND_WAIT", 0)
+    await _member(client, db)
+    await _token(client, tier)
+    before = server.tokens["hungerapi"].secret
+    await sign_in(client, db, boss, sudo=True, app="admin")
+    url = f"{ADMIN}/issuers/{await db.scalar(select(HungerApiIssuer.id))}/secret"
+    server.lose_answers = True
+    assert (await client.post(url)).status_code == 200
+    assert server.tokens["hungerapi"].secret != before
+    assert server.made()[0].active  # its tokens go on
+    server.tokens["hungerapi"].previous = None  # a day later
+    await _check_again(db)
+    assert (await client.get(ADMIN)).json()["open"] is True
+
+
+# Players who hid themselves --------------------------------------------------------------------
+
+ALEX = "5c3b9c1e-6c2f-4c3a-9d5e-1f2a3b4c5d6e"
+SOMEONE = "11111111-1111-4111-8111-111111111111"
+
+
+async def _player(client, db, **values) -> str:
+    user = await _member(client, db)
+    db.add(MinecraftPlayer(uuid=ALEX, name="Alex", name_lower="alex", user_id=user.id, **values))
+    await db.commit()
+    return f"{API}/users/me/minecraft/{ALEX}"
+
+
+@pytest.mark.asyncio
+async def test_hidden_players_stay_out_of_the_api(client, db, server, tier) -> None:
+    url = await _player(client, db)
+    server.hidden[SOMEONE] = "Someone"  # by hand, on the server
+    assert (await client.patch(url, json={"hidden": True})).status_code == 200
+    assert server.hidden == {SOMEONE: "Someone", ALEX: "Alex"}
+    assert (await client.get(f"{API}/hungerapi/demo/players.list")).json()["body"]["players"] == []
+    assert (await client.patch(url, json={"hidden": False})).status_code == 200
+    assert server.hidden == {SOMEONE: "Someone"}
+
+
+@pytest.mark.asyncio
+async def test_hiding_works_without_the_server_and_arrives_later(client, db, server, tier) -> None:
+    url = await _player(client, db)
+    server.down = True
+    assert (await client.patch(url, json={"hidden": True})).json()["hidden"] is True
+    server.down = False
+    assert server.hidden == {}
+    await tokens.upkeep(db)
+    assert server.hidden == {ALEX: "Alex"}
+    server.hidden.clear()  # it lost its files
+    await tokens.upkeep(db)
+    assert server.hidden == {ALEX: "Alex"}
+    server.down = True
+    await client.patch(url, json={"hidden": False})
+    server.down = False
+    await tokens.upkeep(db)
+    assert server.hidden == {}
+
+
+@pytest.mark.asyncio
+async def test_the_connection_says_whether_hiding_works(client, server, boss) -> None:
+    tier_id = await _tier(client)
+    token = server.issuer("plain", *SCOPES, *ISSUER_NODES)
+    body = {"tier_id": tier_id, "token_id": "plain", "token_secret": token.secret}
+    assert (await client.post(f"{ADMIN}/issuers", json=body)).json()["hides_players"] is False
+    assert (await _connect(client, server, tier_id)).json()["hides_players"] is True
+
+
+# Trying it -------------------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_anyone_can_try_what_needs_no_review(client, db, server, tier) -> None:
+    client.cookies.clear()
+    offer = (await client.get(f"{API}/hungerapi")).json()
+    assert "players.list" in offer["demo"] and "events.read" not in offer["demo"]
+    for _ in range(3):
+        answer = await client.get(f"{API}/hungerapi/demo/players.list")
+        assert answer.status_code == 200, answer.text
+        assert answer.json()["path"] == "/players/list"
+        assert answer.json()["body"]["players"] == ["Alex"]
+    # Asked once, with a token that can do this and nothing else.
+    assert [path for path, _ in server.requests].count("/players/list") == 1
+    [made] = server.made()
+    assert set(made.permissions) == set(offer["demo"]) and made.expiry
+    assert (await client.get(f"{API}/hungerapi/demo/players.info")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_trying_it_gets_over_a_lost_token(client, server, tier, monkeypatch) -> None:
+    monkeypatch.setattr(demo, "KEPT", -1)
+    url = f"{API}/hungerapi/demo/players.list"
+    assert (await client.get(url)).status_code == 200
+    server.made()[0].revoked = True
+    assert (await client.get(url)).status_code == 200
+    server.down = True
+    assert (await client.get(url)).status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_trying_it_can_be_switched_off(client, server, tier) -> None:
+    assert (await _save(client, demo=False)).status_code == 200
+    assert (await client.get(f"{API}/hungerapi")).json()["demo"] == []
+    assert (await client.get(f"{API}/hungerapi/demo/players.list")).status_code == 404
 
 
 # The connection ------------------------------------------------------------------------------

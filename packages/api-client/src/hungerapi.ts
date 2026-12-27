@@ -1,9 +1,12 @@
 /** HungerAPI's words and rules, on every site that shows them. */
-import type { AccessLevel, HungerApiCatalogue } from "@hungernet/types";
+import type { AccessLevel, ApiToken, HungerApiCatalogue, HungerApiDemo } from "@hungernet/types";
 import { getDomainConfig } from "./domains";
 import { createApiClient } from "./index";
 
 export const fetchHungerApi = (signal?: AbortSignal) => createApiClient({ credentials: "omit" }).get<HungerApiCatalogue>("/hungerapi", { signal });
+
+/** What the server says right now, for anyone. */
+export const tryHungerApi = (node: string) => createApiClient({ credentials: "omit" }).get<HungerApiDemo>(`/hungerapi/demo/${encodeURIComponent(node)}`);
 
 /** The guides on hungersmp.com: `<hungersmp>/api`, or one of them. */
 export function apiDocsUrl(page = "", origin?: string): string {
@@ -29,4 +32,13 @@ export function limitLabel(limit: { burst: number | null; rps: number | null }):
   if (limit.burst === null || limit.rps === null) return "Not available now";
   if (limit.rps === 0) return "No limit";
   return `${limit.rps} a second, up to ${limit.burst} at once`;
+}
+
+const count = (value: number, noun: string) => `${value.toLocaleString("en")} ${noun}${value === 1 ? "" : "s"}`;
+
+/** How much a token is used: "1,204 requests, 3 of them too fast". `null` while the server hasn't said. */
+export function usageLabel(token: Pick<ApiToken, "usage_at" | "last_used_at" | "requests" | "limited">): string | null {
+  if (!token.usage_at) return null;
+  if (!token.last_used_at && !token.limited) return "Never used";
+  return `${count(token.requests, "request")}${token.limited ? `, and ${token.limited.toLocaleString("en")} refused for being too fast` : ""}`;
 }

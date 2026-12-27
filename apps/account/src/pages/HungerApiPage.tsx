@@ -1,4 +1,4 @@
-import { apiDocsUrl, lifetimeLabel, limitLabel } from "@hungernet/api-client";
+import { apiDocsUrl, lifetimeLabel, limitLabel, usageLabel } from "@hungernet/api-client";
 import { useApiQuery, useAuth } from "@hungernet/auth";
 import type { ApiRequest, ApiRequestStatus, ApiToken, CollectedApiToken, HungerApiCatalogue, MyHungerApi } from "@hungernet/types";
 import {
@@ -14,6 +14,7 @@ import {
   ErrorState,
   Markdown,
   PageHeader,
+  RadioCards,
   SettingsSection,
   Skeleton,
   usePageTitle,
@@ -24,7 +25,7 @@ import {
 import { ArrowUpRight, KeyRound, Plus } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { failure, formatDate } from "../lib";
+import { failure, formatDate, formatDateTime, relativeTime } from "../lib";
 
 export const HUNGERAPI = "/users/me/hungerapi";
 
@@ -280,14 +281,12 @@ function TokenCard({
   const { client } = useAuth();
   const confirm = useConfirm();
   const toast = useToast();
+  const [replacing, setReplacing] = useState(false);
+  const usage = usageLabel(token);
 
-  const replace = async () => {
-    const ok = await confirm({
-      title: "Replace the secret?",
-      description: "The one you have stops working at once. Programs that use it fail until you give them the new one.",
-      confirmLabel: "Replace secret",
-    });
-    if (ok) await run(token.id, "Couldn't replace the secret", async () => onSecret(await client.post<CollectedApiToken>(`${HUNGERAPI}/tokens/${token.id}/secret`)));
+  const replace = async (keep_hours: number) => {
+    setReplacing(false);
+    await run(token.id, "Couldn't replace the secret", async () => onSecret(await client.post<CollectedApiToken>(`${HUNGERAPI}/tokens/${token.id}/secret`, { keep_hours })));
   };
   const revoke = async () => {
     const ok = await confirm({
@@ -309,7 +308,7 @@ function TokenCard({
           <Button size="sm" variant="ghost" disabled={busy} onClick={() => void revoke()}>
             Revoke
           </Button>
-          <Button size="sm" disabled={busy} onClick={() => void replace()}>
+          <Button size="sm" disabled={busy} onClick={() => setReplacing(true)}>
             Replace secret
           </Button>
         </>
@@ -320,15 +319,69 @@ function TokenCard({
           { term: "Token ID", detail: <CopyField label="token ID" value={token.token_id} /> },
           { term: "Can read", detail: <ScopeList nodes={token.scopes} catalogue={catalogue} /> },
           { term: "Speed", detail: token.tier ? `${token.tier}: ${limitLabel(token)}` : "—" },
+          ...(usage
+            ? [
+                {
+                  term: "Used",
+                  detail: (
+                    <>
+                      {usage}
+                      {token.last_used_at && `, last ${relativeTime(token.last_used_at)}`}
+                      {token.limited > 0 && (
+                        <>
+                          . <a href={apiDocsUrl("handling-errors")}>How to stay under the limit</a>
+                        </>
+                      )}
+                    </>
+                  ),
+                },
+              ]
+            : []),
           { term: "Made", detail: `${formatDate(token.created_at)}${token.rotated_at ? `, secret replaced on ${formatDate(token.rotated_at)}` : ""}` },
         ]}
       />
+      {replacing && <ReplaceSecret token={token} onReplace={(hours) => void replace(hours)} onClose={() => setReplacing(false)} />}
     </Card>
   );
 }
 
+const KEEP_HOURS = 24;
+
+function ReplaceSecret({ token, onReplace, onClose }: { token: ApiToken; onReplace: (keepHours: number) => void; onClose: () => void }) {
+  const [keep, setKeep] = useState<"no" | "yes">("no");
+  return (
+    <Dialog
+      open
+      title="Replace the secret?"
+      description={token.can_overlap ? "You get a new one now." : "The one you have stops working at once. Programs that use it fail until you give them the new one."}
+      onOpenChange={(open) => !open && onClose()}
+      onSubmit={() => onReplace(keep === "yes" ? KEEP_HOURS : 0)}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button type="submit" variant="primary">
+            Replace secret
+          </Button>
+        </>
+      }
+    >
+      {token.can_overlap && (
+        <RadioCards
+          aria-label="The old secret"
+          value={keep}
+          onValueChange={(value) => setKeep(value === "yes" ? "yes" : "no")}
+          options={[
+            { value: "no", label: "The old one stops at once", description: "If somebody else may have seen it. Programs fail until you give them the new one." },
+            { value: "yes", label: "The old one works for another day", description: "Time to change it in your programs without stopping them." },
+          ]}
+        />
+      )}
+    </Dialog>
+  );
+}
+
 function NewToken({ made, onClose }: { made: CollectedApiToken; onClose: () => void }) {
-  const env = `HUNGERAPI_TOKEN_ID=${made.token.token_id}\nHUNGERAPI_TOKEN_SECRET=${made.token_secret}`;
+  const env = `HB_URL=${made.api_url}\nHB_TOKEN_ID=${made.token.token_id}\nHB_TOKEN_SECRET=${made.token_secret}`;
   return (
     <Dialog
       open
@@ -350,6 +403,7 @@ function NewToken({ made, onClose }: { made: CollectedApiToken; onClose: () => v
           ]}
         />
         <CodeBlock language="env" title=".env" code={env} />
+        {made.old_secret_until && <p className="hn-hint">The old secret works until {formatDateTime(made.old_secret_until)}.</p>}
         <p className="hn-hint">
           Keep it out of your code and out of Git. <a href={apiDocsUrl("first-script")}>Your first script</a> shows how to use it with Python.
         </p>

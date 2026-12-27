@@ -1,6 +1,6 @@
 In this guide you make a web page that shows how the server is doing, and that keeps itself up to date.
 
-You need `hungerapi.py` and the token from [Your first script](/api/first-script), with the **Status** scope.
+You need the `.env` file from [Your first script](/api/first-script), and a token with the **Status** scope.
 
 ## Why not ask from the page itself?
 
@@ -14,8 +14,10 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from hungerapi import connect
-from hungerbridge import HungerBridgeError
+from dotenv import load_dotenv
+from hungerbridge import BridgeClient, HungerBridgeError
+
+load_dotenv()
 
 PAGE = Path("status.html")
 EVERY = 60  # seconds
@@ -37,7 +39,7 @@ def render(status: dict) -> str:
 
 
 def main() -> None:
-    with connect() as server:
+    with BridgeClient.fromEnv() as server:
         while True:
             try:
                 PAGE.write_text(render(server.getStatus()), encoding="utf-8")
@@ -60,7 +62,11 @@ python status_page.py
 
 - `html.escape` is there because names come from outside. Never put text from somewhere else into a page without it.
 - If a request fails, the last page stays. Its time tells people that it's old.
-- One connection is used for all requests, because `connect()` is outside the loop.
+- One connection is used for all requests, because `BridgeClient.fromEnv()` is outside the loop.
+
+## Without names
+
+If your page only needs numbers, ask for **Status without names** instead. `status["players"]` is then `None`, so take the list out of the page.
 
 ## Put it online
 
