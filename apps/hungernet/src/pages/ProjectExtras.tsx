@@ -208,6 +208,7 @@ export function StatsPanel({ project }: { project: ProjectSummary }) {
         ))}
       </ul>
       {latest && <p className="hn-subtle hub-stats-note">Latest upstream version: {latest}</p>}
+      {project.listing === "official" && <p className="hn-subtle hub-stats-note">GitHub stars and Modrinth followers count towards the project's stars.</p>}
     </section>
   );
 }

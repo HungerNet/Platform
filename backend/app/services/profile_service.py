@@ -94,7 +94,7 @@ async def stats(db: AsyncSession, user: User) -> ProfileStats:
     )
     return ProfileStats(
         projects=len(projects),
-        stars=sum(project.star_count or 0 for project in projects),
+        stars=sum(project.total_stars for project in projects),
         downloads=sum(downloads) if downloads else None,
         followers=followers or 0,
         following=following or 0,

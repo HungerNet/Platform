@@ -45,7 +45,7 @@ from app.schemas.project import (
     TeamRef,
 )
 from app.services.permission_service import PermissionService
-from app.services.project_stats import readme_target
+from app.services.project_stats import readme_target, source_key
 
 MODERATE = "admin.projects.manage"
 SUBMIT = "projects.submit"
@@ -240,7 +240,7 @@ def _public_fields(project: Project) -> dict[str, object]:
         "status": project.status.name if project.status else None,
         "owners": _owners(project),
         "team": TeamRef(slug=project.team.slug, name=project.team.name) if project.team else None,
-        "star_count": project.star_count or 0,
+        "star_count": project.total_stars,
         "gallery": [
             ProjectImageResponse(id=image.id, url=image.url, caption=image.caption)
             for image in project.images
@@ -466,7 +466,7 @@ async def search_projects(
         select(func.count()).select_from(query.with_only_columns(Project.id).subquery())
     )
     if sort == "stars":
-        query = query.order_by(Project.star_count.desc(), Project.updated_at.desc())
+        query = query.order_by(Project.total_stars.desc(), Project.updated_at.desc())
     elif sort == "title":
         query = query.order_by(func.lower(Project.title))
     elif sort == "new":
@@ -513,6 +513,7 @@ async def apply_write(db: AsyncSession, project: Project, payload: ProjectWriteR
     requested_slug = payload.slug or (project.slug if project.slug else slugify(payload.title))
     project.slug = await unique_slug(db, requested_slug, exclude_id=project.id)
     previous = readme_target(project, project.readme_source)
+    previous_sources = source_key(project)
     for kind in PROJECT_LINK_TYPES:
         setattr(project, f"{kind}_url", getattr(payload.links, kind))
     target = readme_target(project, project.readme_source)
@@ -520,6 +521,10 @@ async def apply_write(db: AsyncSession, project: Project, payload: ProjectWriteR
         # What the new link leads to comes with the next pass. Without one, the text stays.
         project.readme_source = project.readme_source if target else None
         project.readme_checked_at = project.readme_error = None
+    if source_key(project) != previous_sources:
+        # The stars were another repository's. The new one's come with the next look at it.
+        project.external_stars = 0
+        project.stats_fetched_at = None
 
     for field, model in (("creator_id", ProjectCreator), ("status_id", ProjectStatus)):
         value = getattr(payload, field)

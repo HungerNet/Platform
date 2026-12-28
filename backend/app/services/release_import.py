@@ -297,12 +297,12 @@ async def run_due(session_factory: Any) -> int:
 
 
 async def run(session_factory: Any) -> None:
-    """Every few minutes: imports, READMEs, and the summaries of releases that are due."""
-    from app.services import error_tracking, readme_sync, release_digest
+    """Every few minutes: imports, READMEs, stats, and the summaries of releases that are due."""
+    from app.services import error_tracking, project_stats, readme_sync, release_digest
 
     while True:
         await asyncio.sleep(PASS_SECONDS)
-        for job in (run_due, readme_sync.run_due, release_digest.run_due):
+        for job in (run_due, readme_sync.run_due, project_stats.run_due, release_digest.run_due):
             try:
                 await job(session_factory)
             except asyncio.CancelledError:

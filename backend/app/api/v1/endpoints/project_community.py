@@ -172,7 +172,7 @@ async def set_pins(
 
 async def _star_state(db: AsyncSession, project_id: str, user_id: str) -> StarResponse:
     starred = await db.get(ProjectStar, (user_id, project_id)) is not None
-    count = await db.scalar(select(Project.star_count).where(Project.id == project_id))
+    count = await db.scalar(select(Project.total_stars).where(Project.id == project_id))
     return StarResponse(starred=starred, star_count=count or 0)
 
 

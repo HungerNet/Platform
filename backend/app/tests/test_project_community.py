@@ -343,6 +343,52 @@ async def test_live_stats_are_cached_and_keep_old_numbers_on_failure(db, monkeyp
 
 
 @pytest.mark.asyncio
+async def test_stars_elsewhere_count_for_official_projects(db, sessions, monkeypatch) -> None:
+    _, trusted, _, member = await _people(db)
+    links = ProjectLinks(
+        github="https://github.com/HungerNet/Vigil", modrinth="https://modrinth.com/mod/vigil"
+    )
+    linked = await _published(db, trusted, "Linked", links=links)
+    plain = await _published(db, trusted, "Plain")
+    for project in (linked, plain):
+        await change_project_listing(
+            project.id, ProjectListingRequest(listing="official"), trusted, db
+        )
+    personal = await _published(db, trusted, "Personal", links=links)
+    await community.add_star(plain.id, member, db)
+
+    async def github(_client, repo):
+        return {"url": f"https://github.com/{repo}", "stars": 40}
+
+    async def modrinth(_client, slug):
+        return {"url": f"https://modrinth.com/project/{slug}", "followers": 2}
+
+    monkeypatch.setattr(project_stats, "fetch_github", github)
+    monkeypatch.setattr(project_stats, "fetch_modrinth", modrinth)
+    # Only the official one with links, and not again right away.
+    assert await project_stats.run_due(sessions) == 1
+    assert await project_stats.run_due(sessions) == 0
+    db.expire_all()
+
+    assert (await get_project("linked", None, db)).star_count == 42
+    assert [p.slug for p in await listed(db, sort="stars")] == ["linked", "plain"]
+    assert (await community.add_star(linked.id, member, db)).star_count == 43
+    assert (await community.remove_star(linked.id, member, db)).star_count == 42
+
+    # Nobody checked where a personal project links to.
+    await community.project_stats("personal", db)
+    assert (await get_project("personal", None, db)).star_count == 0
+    assert (await community.get_star(personal.id, member, db)).star_count == 0
+
+    # Another repository's stars don't stay.
+    other = ProjectLinks(github="https://github.com/HungerNet/Other")
+    await update_project(linked.id, _write("Linked", links=other), trusted, db)
+    assert (await get_project("linked", None, db)).star_count == 0
+    await community.project_stats("linked", db)
+    assert (await get_project("linked", None, db)).star_count == 40
+
+
+@pytest.mark.asyncio
 async def test_teams_share_projects(db) -> None:
     moderator, trusted, newcomer, member = await _people(db)
     team = await teams.create_team(TeamWriteRequest(name="Hunger Devs"), trusted, db)

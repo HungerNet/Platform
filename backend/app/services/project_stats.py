@@ -1,7 +1,9 @@
 """Live numbers from a project's linked GitHub repository and Modrinth project.
 
 Fetched on demand by ``GET /projects/{slug}/stats`` and cached on the project row
-(``stats`` / ``stats_fetched_at``) for ``STATS_TTL``. A failed fetch keeps the previous
+(``stats`` / ``stats_fetched_at``) for ``STATS_TTL``. GitHub stars and Modrinth followers also
+count towards an official project's stars (``external_stars``), so ``run_due`` looks at those
+nobody opened for ``INTERVAL``. A failed fetch keeps the previous
 numbers and still counts as a refresh, so a source that is down is not hammered. Changing a
 link invalidates the cache (the cached source key no longer matches).
 """
@@ -14,23 +16,26 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import httpx
-from sqlalchemy import update
+from sqlalchemy import or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core.config import settings
-from app.db.models import Project
+from app.db.models import PUBLIC_STATES, Project
 
 logger = logging.getLogger("hungernet.api")
 
 STATS_TTL = timedelta(hours=1)
+INTERVAL = timedelta(days=1)
+# Projects looked at per pass: GitHub's hourly limit is shared with imports and page syncing.
+BATCH = 10
 TIMEOUT = httpx.Timeout(5.0)
 USER_AGENT = "HungerNet/1.0 (+https://hungernet.dev)"
 
 _GITHUB = re.compile(r"https?://(?:www\.)?github\.com/([\w.-]+)/([\w.-]+?)(?:\.git)?(?:[/?#].*)?$")
 _MODRINTH = re.compile(
     r"https?://(?:www\.)?modrinth\.com/"
-    r"(?:mod|plugin|datapack|resourcepack|shader|modpack|project)/([\w.-]+)(?:[/?#].*)?$"
+    r"(?:mod|plugin|datapack|resourcepack|shader|modpack|server|project)/([\w.-]+)(?:[/?#].*)?$"
 )
 
 _PYPI = re.compile(r"https?://(?:www\.)?pypi\.org/(?:project|p)/([\w.-]+)(?:[/?#].*)?$")
@@ -115,6 +120,15 @@ async def fetch_modrinth(client: httpx.AsyncClient, slug: str) -> dict[str, Any]
     return stats
 
 
+def external_stars(stats: dict[str, Any]) -> int:
+    """What the linked sources add to a project's stars."""
+    counts = (
+        (stats.get("github") or {}).get("stars"),
+        (stats.get("modrinth") or {}).get("followers"),
+    )
+    return sum(count for count in counts if isinstance(count, int))
+
+
 def is_fresh(project: Project, now: datetime | None = None) -> bool:
     fetched = project.stats_fetched_at
     if fetched is None or not project.stats:
@@ -146,18 +160,48 @@ async def refresh_stats(db: AsyncSession, project: Project) -> bool:
                 continue
             try:
                 stats[name] = await fetch(client, value)
-            except (httpx.HTTPError, ValueError) as error:
+            except (httpx.HTTPError, ValueError, AttributeError) as error:
                 logger.warning("project_stats_failed", extra={"source": name, "error": str(error)})
                 if same_source and previous.get(name):
                     stats[name] = previous[name]
     fetched_at = datetime.now(UTC)
+    stars = external_stars(stats)
     await db.execute(
         update(Project)
         .where(Project.id == project.id)
-        .values(stats=stats, stats_fetched_at=fetched_at, updated_at=Project.updated_at)
+        .values(
+            stats=stats,
+            stats_fetched_at=fetched_at,
+            external_stars=stars,
+            updated_at=Project.updated_at,
+        )
         .execution_options(synchronize_session=False)
     )
     # Not as a change of its own: saving that would make the project look edited.
     set_committed_value(project, "stats", stats)
     set_committed_value(project, "stats_fetched_at", fetched_at)
+    set_committed_value(project, "external_stars", stars)
     return True
+
+
+async def run_due(session_factory: Any) -> int:
+    """Refresh official projects whose numbers are older than ``INTERVAL``. Returns how many."""
+    cutoff = datetime.now(UTC) - INTERVAL
+    async with session_factory() as db:
+        ids = list(
+            await db.scalars(
+                select(Project.id)
+                .where(Project.listing == "official", Project.state.in_(PUBLIC_STATES))
+                .where(Project.taken_down_at.is_(None))
+                .where(or_(Project.github_url.is_not(None), Project.modrinth_url.is_not(None)))
+                .where(or_(Project.stats_fetched_at.is_(None), Project.stats_fetched_at < cutoff))
+                .order_by(Project.stats_fetched_at.asc().nulls_first())
+                .limit(BATCH)
+            )
+        )
+    for project_id in ids:
+        async with session_factory() as db:
+            project = await db.get(Project, project_id)
+            if project is not None and await refresh_stats(db, project):
+                await db.commit()
+    return len(ids)

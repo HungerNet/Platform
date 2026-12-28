@@ -29,6 +29,7 @@ from uuid import uuid4
 from sqlalchemy import (
     JSON,
     Boolean,
+    ColumnElement,
     Connection,
     DateTime,
     ForeignKey,
@@ -37,8 +38,10 @@ from sqlalchemy import (
     Table,
     Text,
     UniqueConstraint,
+    case,
     event,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -320,7 +323,10 @@ class Project(Base):
     team_id: Mapped[str | None] = mapped_column(
         ForeignKey("teams.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # Stars given here, and the GitHub stars and Modrinth followers of the project's links as of
+    # the last ``stats``. Shown and sorted by together, as ``total_stars``.
     star_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    external_stars: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     # A moderator's note to the owner about the directory listing (e.g. why it was declined).
     listing_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     # Moderator takedown: hidden everywhere public, whatever its state, until restored.
@@ -351,6 +357,18 @@ class Project(Base):
         DateTime(timezone=True), nullable=True
     )
     readme_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
+    @hybrid_property
+    def total_stars(self) -> int:
+        """External stars only count in the official directory: moderators check the links there,
+        while a personal project could link to any popular repository."""
+        external = self.external_stars if self.listing == "official" else 0
+        return (self.star_count or 0) + (external or 0)
+
+    @total_stars.inplace.expression
+    @classmethod
+    def _total_stars(cls) -> ColumnElement[int]:
+        return cls.star_count + case((cls.listing == "official", cls.external_stars), else_=0)
 
     team = relationship("Team", lazy="joined")
     images: Mapped[list[ProjectImage]] = relationship(
