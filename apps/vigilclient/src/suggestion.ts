@@ -54,7 +54,7 @@ export function suggestionFor(file: Compatibility, device: Device | null): Sugge
       fits,
       system,
       title: `On ${system}, both work`,
-      text: `If you already play with ${joinWords(mod?.loaders ?? []).replace(/ and ([^ ]+)$/, " or $1")}, ${EDITIONS.mod.name} is one file in your mods folder${device === "windows" ? "" : " and easier to set up"}. Otherwise take ${EDITIONS.inject.name}.`,
+      text: `If you already play with ${joinWords(mod?.loaders ?? []).replace(/ and ([^ ]+)$/, " or $1")}, ${EDITIONS.mod.name} is one file in your mods folder. Otherwise take ${EDITIONS.inject.name}.`,
     };
   }
   if (works.length === 1) {

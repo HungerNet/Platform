@@ -44,6 +44,12 @@ const file = (macos: string) =>
 
 it("suggests what the file says works", () => {
   expect(suggestionFor(file("in-progress"), "windows")).toMatchObject({ fits: ["inject", "mod"], text: expect.stringContaining("with Fabric or NeoForge,") });
+  const both = file("in-progress");
+  both.combinations.push({ ...both.combinations[0], testing: { linux: { level: "untested" } } });
+  expect(suggestionFor(both, "linux")).toMatchObject({
+    title: "On Linux, both work",
+    text: "If you already play with Fabric or NeoForge, Vigil Mod is one file in your mods folder. Otherwise take Vigil Inject.",
+  });
   expect(suggestionFor(file("in-progress"), "linux")).toMatchObject({ order: ["mod", "inject"], fits: ["mod"], title: "On Linux, take Vigil Mod" });
   expect(suggestionFor(file("in-progress"), "macos")).toMatchObject({ fits: [], title: "Vigil doesn't run on macOS yet", text: "Vigil Mod: In progress (For 26.4)." });
   expect(suggestionFor(file("not-planned"), "macos")).toMatchObject({ title: "Vigil doesn't run on macOS", text: "" });
