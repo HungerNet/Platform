@@ -43,6 +43,8 @@ For the admin project, use `pnpm --filter @hungernet/admin run deploy` as the de
 
 Run from the repository root.
 
+Every Worker is connected to this repository and deploys each push to `master`. In each one's **Settings → Build → Branch control**, the production branch is `master` and **Builds for non-production branches** is off. With it on, Cloudflare builds every commit again when CI moves `production`, tries to upload a preview that these Workers don't have, and puts a red cross on a commit whose real deployment worked.
+
 **From GitHub:** Actions → *Deploy sites* → Run workflow builds, tests and deploys one site or all of them from `master`. Create the environment `production-sites` with the two variables above as secrets first.
 
 The built sites contain no secrets. Each Worker except status has one, `API_PROXY_SECRET`, equal to the API's `PROXY_SHARED_SECRET` ([../security.md](../security.md#the-workers-shared-secret)): `pnpm --filter @hungernet/admin exec wrangler secret put API_PROXY_SECRET --config <full path>/apps/<app>/wrangler.jsonc`.

@@ -135,5 +135,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      # Never forced: the branch only ever moves on to a newer commit.
-      - run: git push origin "$GITHUB_SHA:refs/heads/production"
+      # Never forced: the branch only ever moves on to a newer commit. When a newer one got there
+      # first, or master no longer has this one, there is nothing to release and nothing wrong.
+      - run: |
+          git fetch origin master
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::notice::master doesn't have this commit any more: not released"
+          elif git fetch origin production && git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+            echo "::notice::production already has this commit"
+          else
+            git push origin "$GITHUB_SHA:refs/heads/production"
+          fi
