@@ -48,10 +48,10 @@ from app.core.deps import (
     require_sudo,
 )
 from app.db.models import (
-    PROJECT_CATEGORIES,
     PUBLIC_STATES,
     AuditEvent,
     Project,
+    ProjectCategory,
     ProjectCollection,
     ProjectCreator,
     ProjectMember,
@@ -64,6 +64,7 @@ from app.db.models import (
 )
 from app.schemas.project import (
     CategoryCount,
+    CategoryResponse,
     CollectionPublicResponse,
     CollectionResponse,
     DirectoryMetaResponse,
@@ -192,6 +193,7 @@ async def directory_meta(db: AsyncSession = Depends(get_db)) -> DirectoryMetaRes
         .group_by(Project.category)
     )
     counts = dict(category_rows.all())
+    categories = await db.scalars(select(ProjectCategory).order_by(ProjectCategory.position))
 
     async def taxonomy(kind: str, model: TaxonomyModel) -> list[TaxonomyResponse]:
         usage = await taxonomy_usage(db, kind)
@@ -205,7 +207,12 @@ async def directory_meta(db: AsyncSession = Depends(get_db)) -> DirectoryMetaRes
         await db.scalars(select(ProjectCollection).order_by(ProjectCollection.key))
     ).all()
     return DirectoryMetaResponse(
-        categories=[CategoryCount(key=key, count=counts.get(key, 0)) for key in PROJECT_CATEGORIES],
+        categories=[
+            CategoryCount(
+                **CategoryResponse.model_validate(item).model_dump(), count=counts.get(item.key, 0)
+            )
+            for item in categories
+        ],
         tags=await taxonomy("tags", ProjectTag),
         credits=await taxonomy("creators", ProjectCreator),
         statuses=await taxonomy("statuses", ProjectStatus),

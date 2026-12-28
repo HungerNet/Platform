@@ -3,7 +3,7 @@ import { projectPath } from "@hungernet/api-client";
 import { clip } from "@hungernet/api-client/preview";
 import { breadcrumbs, type Schema } from "@hungernet/api-client/schema";
 import type { ProjectCategory, ProjectRelease, ProjectSummary, PublicProfile, Team } from "@hungernet/types";
-import { CATEGORY_PAGES, categoryPath } from "./categories";
+import { categoryPage, categoryPath } from "./categories";
 import { plain } from "./preview";
 import { latestRelease, releaseKey } from "./releases";
 import { SITE } from "./sitePages";
@@ -12,9 +12,9 @@ const PROJECTS = ["Projects", "/projects"] as const;
 const userPath = (username: string) => `/user/${encodeURIComponent(username)}`;
 const absolute = (url: string | null | undefined) => (url ? new URL(url, SITE.origin).href : undefined);
 
-const SOFTWARE: Schema["@type"][] = ["mod", "client", "tool", "infrastructure"];
+const SOFTWARE: readonly string[] = ["mod", "client", "tool", "infrastructure"];
 
-function typeOf(category: ProjectCategory | null | undefined): string {
+function typeOf(category: string | null | undefined): string {
   if (category === "library") return "SoftwareSourceCode";
   if (category === "server") return "GameServer";
   if (category === "website") return "WebSite";
@@ -92,5 +92,5 @@ export function teamSchema(team: Team): Schema[] {
 }
 
 export function categorySchema(category: ProjectCategory): Schema[] {
-  return [breadcrumbs(SITE, [PROJECTS, [CATEGORY_PAGES[category].heading, categoryPath(category)]])];
+  return [breadcrumbs(SITE, [PROJECTS, [categoryPage(category).heading, categoryPath(category.key)]])];
 }

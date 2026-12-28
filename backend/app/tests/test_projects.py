@@ -5,14 +5,19 @@ from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints.admin_projects import (
+    create_category,
     create_collection,
     create_taxonomy,
+    delete_category,
     delete_taxonomy,
     list_admin_projects,
+    list_categories,
     moderate_project_listing,
     moderate_project_state,
+    order_categories,
     set_collection_projects,
     transfer_project_owner,
+    update_category,
 )
 from app.api.v1.endpoints.projects import (
     change_project_listing,
@@ -30,6 +35,9 @@ from app.api.v1.endpoints.projects import (
 )
 from app.db.models import Role, User
 from app.schemas.project import (
+    CategoryCreateRequest,
+    CategoryOrderRequest,
+    CategoryUpdateRequest,
     CollectionWriteRequest,
     ProjectLinks,
     ProjectListingRequest,
@@ -302,6 +310,61 @@ async def test_taxonomy_is_moderated_and_deleting_a_tag_detaches_it(db) -> None:
     await delete_taxonomy("tags", tag.id, moderator, db)
     db.expire_all()
     assert (await edit_project(project.id, trusted, db)).tags == []
+
+
+@pytest.mark.asyncio
+async def test_moderators_change_the_categories(db) -> None:
+    moderator, trusted, _, _ = await _people(db)
+
+    async def add(key: str, name: str):
+        payload = CategoryCreateRequest(key=key, name=name, icon="bot", heading=" ")
+        return await create_category(payload, moderator, db)
+
+    with pytest.raises(HTTPException) as unknown:
+        await create_project(_write("Bot", category="discord-bot"), trusted, db)
+    assert unknown.value.status_code == 422
+    await db.rollback()
+
+    assert (await add("discord-bot", " Discord  bot ")).name == "Discord bot"
+    for key, name in (("discord-bot", "Another"), ("another", "discord BOT")):
+        with pytest.raises(HTTPException) as duplicate:
+            await add(key, name)
+        assert duplicate.value.status_code == 409
+
+    project = await create_project(_write("Bot", category="discord-bot"), trusted, db)
+    assert (project.category, project.category_name) == ("discord-bot", "Discord bot")
+    changed = CategoryUpdateRequest(name="Bot", icon="cpu", heading="Bots", description="All bots.")
+    await update_category("discord-bot", changed, moderator, db)
+    before = await edit_project(project.id, trusted, db)
+    assert before.category_name == "Bot"
+
+    keys = [item.key for item in await list_categories(db)]
+    assert keys[0] == "mod"
+    assert keys[-1] == "discord-bot"
+    await order_categories(CategoryOrderRequest(keys=keys[::-1]), moderator, db)
+    with pytest.raises(HTTPException) as outdated:
+        await order_categories(CategoryOrderRequest(keys=keys[1:]), moderator, db)
+    assert outdated.value.status_code == 409
+    first = (await directory_meta(db)).categories[0]
+    assert (first.key, first.name, first.icon) == ("discord-bot", "Bot", "cpu")
+    assert (first.heading, first.description) == ("Bots", "All bots.")
+    assert (await list_categories(db))[0].project_count == 1
+
+    # The project stays as it was, without a category.
+    await delete_category("discord-bot", moderator, db)
+    db.expire_all()
+    after = await edit_project(project.id, trusted, db)
+    assert (after.category, after.category_name) == (None, None)
+    assert after.updated_at == before.updated_at
+    with pytest.raises(HTTPException) as gone:
+        await update_category("discord-bot", changed, moderator, db)
+    assert gone.value.status_code == 404
+
+
+def test_category_addresses_and_icons_are_checked() -> None:
+    for wrong in ({"key": "all"}, {"key": "Two words"}, {"icon": "nope"}, {"name": " "}):
+        with pytest.raises(ValueError):
+            CategoryCreateRequest(**{"key": "bot", "name": "Bot", "icon": "bot"} | wrong)
 
 
 def test_links_are_validated_and_closed() -> None:

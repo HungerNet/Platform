@@ -1,9 +1,8 @@
 import { fetchProjects, PROJECT_PAGE, type ProjectQuery } from "@hungernet/api-client";
 import { useLoader } from "@hungernet/auth";
-import type { ProjectCategory, ProjectSummary } from "@hungernet/types";
+import type { ProjectSummary } from "@hungernet/types";
 import {
   Button,
-  CATEGORY_LABELS,
   EmptyState,
   ErrorState,
   PageHeader,
@@ -15,7 +14,7 @@ import {
 import { SearchX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { CATEGORY_PAGES, categoryLinks, isCategory } from "../categories";
+import { categoriesOf, categoryLinks, categoryPage, findCategory } from "../categories";
 import { useDirectoryMeta } from "../lib";
 import { PAGES } from "../sitePages";
 import { CardGridSkeleton, ProjectGrid } from "./Home";
@@ -51,8 +50,10 @@ export function Directory() {
   const projects = listing.data && [...new Map([...listing.data, ...extra.projects].map((project) => [project.id, project])).values()];
   const hasMore = !extra.complete && listing.data?.length === PROJECT_PAGE;
   const meta = useDirectoryMeta().data;
-  const known = isCategory(category) ? category : null;
-  usePageTitle((known ? CATEGORY_PAGES[known] : PAGES["/projects"]).title);
+  const found = findCategory(meta, category);
+  const known = found?.key ?? null;
+  const page = found && categoryPage(found);
+  usePageTitle((page ?? PAGES["/projects"]).title);
 
   const changed = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
@@ -90,10 +91,10 @@ export function Directory() {
     <div className="hn-container hn-container--wide hub-page">
       <div data-slot="heading">
         <PageHeader
-          title={known ? CATEGORY_PAGES[known].heading : "Projects"}
+          title={page ? page.heading : "Projects"}
           description={
-            known && !q && tag === "all"
-              ? CATEGORY_PAGES[known].description
+            page && !q && tag === "all"
+              ? page.description
               : projects
               ? `${projects.length}${hasMore ? "+" : ""} ${projects.length === 1 ? "project" : "projects"}${filtered ? " match" : " in the directory"}`
               : "Everything published on HungerNet."
@@ -129,7 +130,7 @@ export function Directory() {
               onValueChange={(value) => update({ category: value })}
               options={[
                 { value: "all", label: "All categories" },
-                ...(Object.keys(CATEGORY_LABELS) as ProjectCategory[]).map((key) => ({ value: key, label: CATEGORY_LABELS[key] })),
+                ...categoriesOf(meta).map(({ key, name }) => ({ value: key, label: name })),
               ]}
             />
             {meta && meta.tags.length > 0 && (

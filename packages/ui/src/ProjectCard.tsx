@@ -1,22 +1,11 @@
 import { getDomainConfig } from "@hungernet/api-client";
-import type { ProjectCategory, ProjectSummary } from "@hungernet/types";
+import type { ProjectSummary } from "@hungernet/types";
 import { ExternalLink, Star } from "lucide-react";
 import { GithubIcon } from "./BrandIcons";
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cx } from "./cx";
 import { Badge } from "./Feedback";
-
-export const CATEGORY_LABELS: Record<ProjectCategory, string> = {
-  mod: "Mod",
-  client: "Client",
-  server: "Server",
-  library: "Library",
-  tool: "Tool",
-  infrastructure: "Infrastructure",
-  website: "Website",
-  other: "Other",
-};
 
 /**
  * Project icons are either uploads (absolute media URLs) or built-in defaults stored as a
@@ -73,7 +62,7 @@ export interface ProjectCardProps {
  */
 export function ProjectCard({ project, to, href, hideCreator, footer, className }: ProjectCardProps) {
   const title = to ? <Link to={to}>{project.title}</Link> : href ? <a href={href}>{project.title}</a> : project.title;
-  const meta = [project.category ? CATEGORY_LABELS[project.category] : null, hideCreator ? null : project.creator]
+  const meta = [project.category_name, hideCreator ? null : project.creator]
     .filter(Boolean)
     .join(" · ");
   return (

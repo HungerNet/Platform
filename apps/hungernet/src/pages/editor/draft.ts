@@ -1,5 +1,5 @@
 import { ApiClientError } from "@hungernet/api-client";
-import type { ProjectCategory, ProjectDetail, ProjectExtraLink } from "@hungernet/types";
+import type { ProjectDetail, ProjectExtraLink } from "@hungernet/types";
 
 /** The Details form: text fields as typed, "none" where nothing is chosen. */
 export interface Draft {
@@ -8,7 +8,8 @@ export interface Draft {
   tagline: string;
   description: string;
   body: string;
-  category: ProjectCategory | "none";
+  /** A category's key, or "none". */
+  category: string;
   tag_ids: string[];
   bullets: string[];
   links: { website: string; github: string; modrinth: string; pypi: string };

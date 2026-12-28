@@ -226,16 +226,25 @@ describe("hub worker", () => {
   });
 
   it("gives a category with several projects a page of its own", async () => {
-    const meta = { categories: [{ key: "mod", count: 2 }, { key: "tool", count: 1 }], tags: [], credits: [], statuses: [], collections: [], total: 3 };
-    api({ "/api/v1/projects/meta": meta, "/api/v1/projects?category=mod&sort=updated": [project()], "/api/v1/projects?category=tool&sort=updated": [project()] });
+    const meta = {
+      categories: [
+        { key: "mod", name: "Mod", icon: "blocks", heading: "Minecraft mods", description: "Mods.", count: 2 },
+        { key: "tool", name: "Tool", icon: "wrench", heading: null, description: null, count: 1 },
+        { key: "discord-bot", name: "Discord bots", icon: "bot", heading: null, description: null, count: 2 },
+      ], tags: [], credits: [], statuses: [], collections: [], total: 3 };
+    api({ "/api/v1/projects/meta": meta, "/api/v1/projects?category=mod&sort=updated": [project()], "/api/v1/projects?category=tool&sort=updated": [project()], "/api/v1/projects?category=discord-bot&sort=updated": [project()] });
     const mods = await get("/projects?category=mod");
     expect(mods).toMatchObject({ status: 200, title: "Minecraft mods · HungerNet", noindex: false });
     expect(mods.html).toContain('<link rel="canonical" href="https://hungernet.dev/projects?category=mod" />');
     expect(mods.html).toMatch(/<a href="\/projects\?category=mod" aria-current="page">[\s\S]*<a href="\/projects\?category=tool">/);
     expect(mods.html).toContain('href="/project/vigil"');
     expect(await get("/projects?category=tool")).toMatchObject({ status: 200, noindex: true });
-    // What isn't a category, or is filtered further, is the app's work.
-    for (const query of ["category=constructor", "category=mod&q=x"]) expect((await get(`/projects?${query}`)).html).toBe(FILES["/projects"]);
+    // One that moderators added, without texts of its own.
+    const bots = await get("/projects?category=discord-bot");
+    expect(bots).toMatchObject({ status: 200, title: "Discord bots · HungerNet", noindex: false });
+    expect(bots.html).toContain("Discord bots from the HungerNet community.");
+    // What isn't a category (such as one they deleted), or is filtered further, is the app's work.
+    for (const query of ["category=constructor", "category=server", "category=mod&q=x"]) expect((await get(`/projects?${query}`)).html).toBe(FILES["/projects"]);
     // While nobody knows, it isn't taken out of the results.
     vi.stubGlobal("fetch", async () => Promise.reject(new Error("down")));
     expect(await get("/projects?category=tool")).toMatchObject({ status: 200, noindex: false });

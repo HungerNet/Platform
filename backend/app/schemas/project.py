@@ -4,11 +4,10 @@ import re
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.db.models.project import (
     MEMBER_ROLES,
-    PROJECT_CATEGORIES,
     PROJECT_STATES,
     RELEASE_CHANNELS,
     REPORT_REASONS,
@@ -99,6 +98,7 @@ class ProjectPublicResponse(BaseModel):
     tagline: str | None = None
     body: str | None = None
     category: str | None = None
+    category_name: str | None = None
     state: str = "published"
     # ``official`` projects are in the directory (``/project/<slug>``); ``personal`` and
     # ``requested`` ones live on their owner's profile (``/user/<owner>/<slug>``).
@@ -207,7 +207,7 @@ class ProjectWriteRequest(BaseModel):
     slug: str | None = Field(default=None, max_length=120, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
     tagline: str | None = Field(default=None, max_length=200)
     body: str | None = Field(default=None, max_length=50_000)
-    category: str | None = None
+    category: str | None = Field(default=None, max_length=24)
     tag_ids: list[str] = Field(default_factory=list, max_length=24)
     bullets: list[str] = Field(default_factory=list, max_length=24)
     links: ProjectLinks = Field(default_factory=ProjectLinks)
@@ -230,12 +230,8 @@ class ProjectWriteRequest(BaseModel):
 
     @field_validator("category")
     @classmethod
-    def validate_category(cls, value: str | None) -> str | None:
-        if value in (None, ""):
-            return None
-        if value not in PROJECT_CATEGORIES:
-            raise ValueError("Unknown category")
-        return value
+    def empty_category(cls, value: str | None) -> str | None:
+        return value or None
 
     @field_validator("bullets")
     @classmethod
@@ -499,9 +495,95 @@ class TaxonomyResponse(BaseModel):
     project_count: int = 0
 
 
-class CategoryCount(BaseModel):
+# Drawn by ``CATEGORY_ICONS`` in packages/ui/src/CategoryIcon.tsx; keep the two in step.
+CATEGORY_ICONS = (
+    "blocks",
+    "monitor",
+    "server",
+    "library",
+    "wrench",
+    "boxes",
+    "globe",
+    "package",
+    "puzzle",
+    "gamepad",
+    "terminal",
+    "bot",
+    "plug",
+    "cpu",
+    "database",
+    "palette",
+    "image",
+    "map",
+    "book",
+    "code",
+    "swords",
+    "shield",
+    "music",
+    "phone",
+)
+
+
+class CategoryUpdateRequest(BaseModel):
+    name: str = Field(max_length=40)
+    icon: str
+    heading: str | None = Field(default=None, max_length=80)
+    description: str | None = Field(default=None, max_length=300)
+
+    @field_validator("name")
+    @classmethod
+    def named(cls, value: str) -> str:
+        if not (value := " ".join(value.split())):
+            raise ValueError("Name is required")
+        return value
+
+    @field_validator("icon")
+    @classmethod
+    def known_icon(cls, value: str) -> str:
+        if value not in CATEGORY_ICONS:
+            raise ValueError("Pick one of the icons")
+        return value
+
+    @field_validator("heading", "description")
+    @classmethod
+    def one_line(cls, value: str | None) -> str | None:
+        return " ".join(value.split()) or None if value is not None else None
+
+
+class CategoryCreateRequest(CategoryUpdateRequest):
+    key: str = Field(max_length=24, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+    @field_validator("key")
+    @classmethod
+    def not_reserved(cls, value: str) -> str:
+        # The sites' filters and forms use these for "any" and "no category".
+        if value in ("all", "none"):
+            raise ValueError("That address is reserved")
+        return value
+
+
+class CategoryOrderRequest(BaseModel):
+    keys: list[str] = Field(max_length=200)
+
+
+class CategoryResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     key: str
-    count: int
+    name: str
+    icon: str
+    heading: str | None = None
+    description: str | None = None
+
+
+class CategoryAdminResponse(CategoryResponse):
+    # In any state.
+    project_count: int = 0
+
+
+class CategoryCount(CategoryResponse):
+    # Those in the directory.
+    count: int = 0
 
 
 class DirectoryMetaResponse(BaseModel):

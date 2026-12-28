@@ -9,7 +9,7 @@ A project is a single global record with:
   directory and search, ``/project/<slug>``). Becoming official is what permissions control.
 * ownership through ``project_members`` (``owner`` / ``maintainer``); the owner can offer
   ownership to someone else (``project_transfers``), who accepts or declines it
-* a ``category`` (closed set, below), ordered tags, and optional credit / status labels
+* a ``category`` (``project_categories``), ordered tags, and optional credit / status labels
 * curated, ordered ``collections`` that sites query (``hungernet`` featured, ``ifamished``)
 * an optional ``team`` (see ``team.py``), a screenshot ``gallery``, ``releases``,
   ``stars``, profile ``pins``, ``reports`` and a moderator takedown, and cached ``stats``
@@ -29,12 +29,15 @@ from uuid import uuid4
 from sqlalchemy import (
     JSON,
     Boolean,
+    Connection,
     DateTime,
     ForeignKey,
     Integer,
     String,
+    Table,
     Text,
     UniqueConstraint,
+    event,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -49,16 +52,72 @@ PROJECT_STATES = ("draft", "published", "unlisted", "archived")
 # States visible to the public by slug; only ``published`` is listed (profile, directory).
 PUBLIC_STATES = ("published", "unlisted")
 PROJECT_LISTINGS = ("personal", "requested", "official")
-PROJECT_CATEGORIES = (
-    "mod",
-    "client",
-    "server",
-    "library",
-    "tool",
-    "infrastructure",
-    "website",
-    "other",
-)
+# What a new database starts with; moderators change them in Admin. The migration has its own copy.
+DEFAULT_CATEGORIES = [
+    {
+        "key": "mod",
+        "name": "Mod",
+        "icon": "blocks",
+        "heading": "Minecraft mods",
+        "description": "Minecraft mods and modpacks from the HungerNet community, with downloads, "
+        "release notes and source code.",
+    },
+    {
+        "key": "client",
+        "name": "Client",
+        "icon": "monitor",
+        "heading": "Minecraft clients",
+        "description": "Minecraft clients from the HungerNet community, with downloads, release "
+        "notes and source code.",
+    },
+    {
+        "key": "server",
+        "name": "Server",
+        "icon": "server",
+        "heading": "Minecraft servers",
+        "description": "Minecraft servers run by the HungerNet community: what each is like and "
+        "how to join.",
+    },
+    {
+        "key": "library",
+        "name": "Library",
+        "icon": "library",
+        "heading": "Libraries for developers",
+        "description": "Open-source libraries by the HungerNet community for automating servers, "
+        "building tools and more, with releases and source code.",
+    },
+    {
+        "key": "tool",
+        "name": "Tool",
+        "icon": "wrench",
+        "heading": "Minecraft tools",
+        "description": "Tools for Minecraft players and server owners from the HungerNet "
+        "community, with downloads, release notes and source code.",
+    },
+    {
+        "key": "infrastructure",
+        "name": "Infrastructure",
+        "icon": "boxes",
+        "heading": "Minecraft server infrastructure",
+        "description": "What keeps Minecraft servers running: monitoring, automation and hosting "
+        "projects from the HungerNet community.",
+    },
+    {
+        "key": "website",
+        "name": "Website",
+        "icon": "globe",
+        "heading": "Minecraft websites",
+        "description": "Websites for Minecraft players and server owners, made by the HungerNet "
+        "community.",
+    },
+    {
+        "key": "other",
+        "name": "Other",
+        "icon": "package",
+        "heading": "Other projects",
+        "description": "Projects from the HungerNet community that fit no other category.",
+    },
+]
 MEMBER_ROLES = ("owner", "maintainer")
 RELEASE_CHANNELS = ("release", "beta", "alpha")
 RELEASE_SOURCES = ("github", "modrinth")
@@ -71,6 +130,31 @@ TRANSFER_DAYS = 14
 
 def _now() -> datetime:
     return datetime.now(UTC)
+
+
+class ProjectCategory(Base):
+    """What kind of project it is. Each has a page in the directory."""
+
+    __tablename__ = "project_categories"
+
+    # In addresses (``/projects?category=mod``), so it never changes.
+    key: Mapped[str] = mapped_column(String(24), primary_key=True)
+    name: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
+    # One of ``CATEGORY_ICONS`` (schemas/project.py).
+    icon: Mapped[str] = mapped_column(String(24), nullable=False)
+    # What its page says; null: the sites make something of the name.
+    heading: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    description: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
+@event.listens_for(ProjectCategory.__table__, "after_create")
+def _add_default_categories(table: Table, connection: Connection, **_: object) -> None:
+    """For databases made by ``create_all`` (tests); others get them from the migration."""
+    connection.execute(
+        table.insert(),
+        [item | {"position": index} for index, item in enumerate(DEFAULT_CATEGORIES)],
+    )
 
 
 class ProjectCreator(Base):
@@ -191,7 +275,9 @@ class Project(Base):
     bullets: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     state: Mapped[str] = mapped_column(String(16), default="draft", nullable=False, index=True)
     listing: Mapped[str] = mapped_column(String(16), default="personal", nullable=False, index=True)
-    category: Mapped[str | None] = mapped_column(String(24), nullable=True, index=True)
+    category: Mapped[str | None] = mapped_column(
+        ForeignKey("project_categories.key", ondelete="SET NULL"), nullable=True, index=True
+    )
     icon_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     banner_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     website_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
@@ -212,6 +298,7 @@ class Project(Base):
         DateTime(timezone=True), default=_now, onupdate=_now, nullable=False
     )
 
+    category_details: Mapped[ProjectCategory | None] = relationship(lazy="joined", viewonly=True)
     creator: Mapped[ProjectCreator | None] = relationship(lazy="joined")
     status: Mapped[ProjectStatus | None] = relationship(lazy="joined")
     tag_links: Mapped[list[ProjectTagLink]] = relationship(

@@ -1,11 +1,10 @@
 import { projectPath } from "@hungernet/api-client";
 import { useAuth } from "@hungernet/auth";
-import type { DirectoryMeta, ProjectCategory, ProjectDetail } from "@hungernet/types";
+import type { DirectoryMeta, ProjectDetail } from "@hungernet/types";
 import {
   Button,
   Callout,
   Card,
-  CATEGORY_LABELS,
   EmptyState,
   Field,
   IconButton,
@@ -19,6 +18,7 @@ import {
 import { Eye, Plus, X } from "lucide-react";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { categoriesOf } from "../../categories";
 import { README_LABELS, ReadmeSyncRow } from "./ReadmeSyncRow";
 import { errorText, toDraft, toPayload, type Draft } from "./draft";
 
@@ -105,8 +105,8 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
           <Field label="Category">
             <Select
               value={draft.category}
-              onValueChange={(value) => set("category", value as Draft["category"])}
-              options={[{ value: "none", label: "None" }, ...(Object.keys(CATEGORY_LABELS) as ProjectCategory[]).map((key) => ({ value: key, label: CATEGORY_LABELS[key] }))]}
+              onValueChange={(value) => set("category", value)}
+              options={[{ value: "none", label: "None" }, ...categoriesOf(meta).map(({ key, name }) => ({ value: key, label: name }))]}
             />
           </Field>
           <Field label="Status label" optional>

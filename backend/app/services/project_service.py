@@ -16,6 +16,7 @@ from app.db.models import (
     PUBLIC_STATES,
     README_SOURCES,
     Project,
+    ProjectCategory,
     ProjectCollection,
     ProjectCollectionItem,
     ProjectCreator,
@@ -223,6 +224,7 @@ def _public_fields(project: Project) -> dict[str, object]:
         "tagline": project.tagline,
         "body": project.body,
         "category": project.category,
+        "category_name": project.category_details.name if project.category_details else None,
         "state": project.state,
         "listing": project.listing,
         "icon_url": project.icon_url,
@@ -503,6 +505,8 @@ async def apply_write(db: AsyncSession, project: Project, payload: ProjectWriteR
     # A form opened before the last sync has an older text.
     if project.readme_source is None:
         project.body = payload.body
+    if payload.category and await db.get(ProjectCategory, payload.category) is None:
+        raise HTTPException(status_code=422, detail="Unknown category")
     project.category = payload.category
     project.bullets = payload.bullets
     project.extra_links = [link.model_dump() for link in payload.extra_links]

@@ -44,7 +44,6 @@ from app.db.models.passkey import Passkey
 from app.db.models.permission import Permission, Role, RolePermission, UserPermission, UserRole
 from app.db.models.project import (
     MEMBER_ROLES,
-    PROJECT_CATEGORIES,
     PROJECT_LINK_TYPES,
     PROJECT_LISTINGS,
     PROJECT_STATES,
@@ -56,6 +55,7 @@ from app.db.models.project import (
     REPORT_STATUSES,
     TRANSFER_DAYS,
     Project,
+    ProjectCategory,
     ProjectCollection,
     ProjectCollectionItem,
     ProjectCreator,
@@ -121,7 +121,6 @@ __all__ = [
     "AppGrant",
     "AppRefreshToken",
     "MEMBER_ROLES",
-    "PROJECT_CATEGORIES",
     "PROJECT_LISTINGS",
     "PROJECT_STATES",
     "PUBLIC_STATES",
@@ -152,6 +151,7 @@ __all__ = [
     "PROJECT_LINK_TYPES",
     "Permission",
     "Project",
+    "ProjectCategory",
     "ProjectCreator",
     "ProjectStatus",
     "ProjectTag",

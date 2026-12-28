@@ -3,7 +3,6 @@ import { useApiQuery, useAuth, useSudo } from "@hungernet/auth";
 import type { ProjectDetail, ProjectListing, ProjectState } from "@hungernet/types";
 import {
   Badge,
-  CATEGORY_LABELS,
   DataTable,
   EmptyState,
   ErrorState,
@@ -135,7 +134,7 @@ export function ProjectsTab() {
       key: "category",
       header: "Category",
       hideBelow: 900,
-      cell: (project) => (project.category ? CATEGORY_LABELS[project.category] : "—"),
+      cell: (project) => project.category_name ?? "—",
     },
     {
       key: "owner",

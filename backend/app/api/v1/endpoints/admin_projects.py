@@ -4,7 +4,8 @@ Admin is not a second project editor: content is edited on hungernet.dev (modera
 edit any project there). Admin owns what only moderators do: reviewing every project and
 its state, approving or declining requests for the official directory (``listing``, with an
 optional note to the owner), reports and takedowns,
-transferring ownership, curating collections, and the shared taxonomy.
+transferring ownership, curating collections, and the shared taxonomy
+and categories.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from app.db.models import (
     REPORT_STATUSES,
     AuditEvent,
     Project,
+    ProjectCategory,
     ProjectCollection,
     ProjectCreator,
     ProjectMember,
@@ -39,6 +41,11 @@ from app.db.models import (
     User,
 )
 from app.schemas.project import (
+    CategoryAdminResponse,
+    CategoryCreateRequest,
+    CategoryOrderRequest,
+    CategoryResponse,
+    CategoryUpdateRequest,
     CollectionResponse,
     CollectionWriteRequest,
     ProjectDetailResponse,
@@ -439,6 +446,130 @@ async def delete_taxonomy(
     model, _ = _taxonomy(kind)
     row = await _taxonomy_item(db, model, item_id)
     _audit(db, actor, f"project_{kind}.deleted", f"project_{kind}", row.id, row.name)
+    await db.delete(row)
+    await db.commit()
+
+
+# Categories -------------------------------------------------------------------------------
+
+
+async def _category(db: AsyncSession, key: str) -> ProjectCategory:
+    row = await db.get(ProjectCategory, key)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Category not found")
+    return row
+
+
+async def _unused_category_name(db: AsyncSession, name: str, key: str) -> None:
+    if await db.scalar(
+        select(ProjectCategory.key).where(
+            func.lower(ProjectCategory.name) == name.lower(), ProjectCategory.key != key
+        )
+    ):
+        raise HTTPException(status_code=409, detail="That name already exists")
+
+
+async def _save_category(db: AsyncSession) -> None:
+    try:
+        await db.commit()
+    except IntegrityError as error:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="That category already exists") from error
+
+
+@router.get("/project-categories", response_model=list[CategoryAdminResponse])
+async def list_categories(db: AsyncSession = Depends(get_db)) -> list[CategoryAdminResponse]:
+    usage = dict(
+        (await db.execute(select(Project.category, func.count()).group_by(Project.category))).all()
+    )
+    rows = await db.scalars(select(ProjectCategory).order_by(ProjectCategory.position))
+    return [
+        CategoryAdminResponse(
+            **CategoryResponse.model_validate(row).model_dump(), project_count=usage.get(row.key, 0)
+        )
+        for row in rows
+    ]
+
+
+@router.post(
+    "/project-categories",
+    response_model=CategoryResponse,
+    status_code=status.HTTP_201_CREATED,
+    dependencies=mutation,
+)
+async def create_category(
+    payload: CategoryCreateRequest,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> CategoryResponse:
+    """Added at the end of the list."""
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    if await db.get(ProjectCategory, payload.key) is not None:
+        raise HTTPException(status_code=409, detail="A category with that address exists")
+    await _unused_category_name(db, payload.name, payload.key)
+    last = await db.scalar(select(func.max(ProjectCategory.position)))
+    row = ProjectCategory(**payload.model_dump(), position=0 if last is None else last + 1)
+    db.add(row)
+    _audit(db, actor, "project_category.created", "project_category", row.key, row.name)
+    await _save_category(db)
+    return CategoryResponse.model_validate(row)
+
+
+@router.put(
+    "/project-categories", response_model=list[CategoryAdminResponse], dependencies=mutation
+)
+async def order_categories(
+    payload: CategoryOrderRequest,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> list[CategoryAdminResponse]:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    rows = {row.key: row for row in await db.scalars(select(ProjectCategory))}
+    if sorted(payload.keys) != sorted(rows):
+        raise HTTPException(
+            status_code=409, detail="The categories changed meanwhile. Reload and try again."
+        )
+    for position, key in enumerate(payload.keys):
+        rows[key].position = position
+    _audit(
+        db,
+        actor,
+        "project_category.reordered",
+        "project_category",
+        "order",
+        ", ".join(payload.keys),
+    )
+    await db.commit()
+    return await list_categories(db)
+
+
+@router.patch("/project-categories/{key}", response_model=CategoryResponse, dependencies=mutation)
+async def update_category(
+    key: str,
+    payload: CategoryUpdateRequest,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> CategoryResponse:
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    row = await _category(db, key)
+    await _unused_category_name(db, payload.name, key)
+    for field, value in payload.model_dump().items():
+        setattr(row, field, value)
+    _audit(db, actor, "project_category.updated", "project_category", key, payload.name)
+    await _save_category(db)
+    return CategoryResponse.model_validate(row)
+
+
+@router.delete("/project-categories/{key}", status_code=204, dependencies=mutation)
+async def delete_category(
+    key: str,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Its projects stay, without a category."""
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    row = await _category(db, key)
+    _audit(db, actor, "project_category.deleted", "project_category", key, row.name)
     await db.delete(row)
     await db.commit()
 

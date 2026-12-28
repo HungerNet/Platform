@@ -46,7 +46,7 @@ const vigilRelease = {
 const ANSWERS: Record<string, unknown> = {
   "/public/sitemap": ["/project/bridge", "/project/bridge/releases/1.0.0", "/user/someone", "/team/crew"].map((path) => ({ path, updated_at: DAY })),
   "/projects": [project, other],
-  "/projects/meta": { categories: Object.entries(counts).map(([key, count]) => ({ key, count })), tags: [], credits: [], statuses: [], collections: [], total: 3 },
+  "/projects/meta": { categories: Object.entries(counts).map(([key, count]) => ({ key, name: key, icon: "package", heading: null, description: null, count })), tags: [], credits: [], statuses: [], collections: [], total: 3 },
   "/projects/bridge": project,
   "/projects/bridge/releases": [release],
   "/projects/gate": other,

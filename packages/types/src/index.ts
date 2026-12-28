@@ -196,15 +196,17 @@ export type ProjectState = "draft" | "published" | "unlisted" | "archived";
 export type ProjectListing = "personal" | "requested" | "official";
 /** How the viewer can get a project into the official directory. */
 export type DirectoryAccess = "direct" | "review" | "none";
-export type ProjectCategory =
-  | "mod"
-  | "client"
-  | "server"
-  | "library"
-  | "tool"
-  | "infrastructure"
-  | "website"
-  | "other";
+/** A kind of project, with a page of its own in the directory. Moderators change them in Admin. */
+export interface ProjectCategory {
+  /** In addresses (`/projects?category=mod`). */
+  key: string;
+  name: string;
+  /** One of `CATEGORY_ICONS` in @hungernet/ui. */
+  icon: string;
+  /** What its page says; without them the sites make something of the name. */
+  heading: string | null;
+  description: string | null;
+}
 
 export interface ProjectPerson {
   username: string;
@@ -230,7 +232,9 @@ export interface ProjectSummary {
   description: string;
   tagline?: string | null;
   body?: string | null;
-  category?: ProjectCategory | null;
+  /** The category's key. */
+  category?: string | null;
+  category_name?: string | null;
   state?: ProjectState;
   listing?: ProjectListing;
   icon_url?: string | null;
@@ -492,7 +496,8 @@ export interface ProjectReport {
 
 /** `GET /projects/meta`. */
 export interface DirectoryMeta {
-  categories: Array<{ key: ProjectCategory; count: number }>;
+  /** In order. */
+  categories: Array<ProjectCategory & { count: number }>;
   tags: TaxonomyItem[];
   credits: TaxonomyItem[];
   statuses: TaxonomyItem[];

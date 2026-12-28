@@ -4,7 +4,6 @@ import {
   Avatar,
   Badge,
   Button,
-  CATEGORY_LABELS,
   EmptyState,
   ErrorState,
   GithubIcon,
@@ -131,7 +130,7 @@ export function ProjectPage({ section }: { section: ProjectSection }) {
             <div className="hn-cluster" style={{ gap: "var(--space-2)" }}>
               {project.category && (
                 <Link to={`/projects?category=${project.category}`} className="hn-badge">
-                  {CATEGORY_LABELS[project.category]}
+                  {project.category_name ?? project.category}
                 </Link>
               )}
               {project.status && <Badge tone="accent">{project.status}</Badge>}

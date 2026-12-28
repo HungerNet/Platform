@@ -1,0 +1,60 @@
+import {
+  Blocks,
+  Book,
+  Bot,
+  Boxes,
+  Code,
+  Cpu,
+  Database,
+  Gamepad2,
+  Globe,
+  Image,
+  Library,
+  Map,
+  MonitorSmartphone,
+  Music,
+  Package,
+  Palette,
+  Plug,
+  Puzzle,
+  Server,
+  Shield,
+  Smartphone,
+  Swords,
+  Terminal,
+  Wrench,
+  type LucideIcon,
+} from "lucide-react";
+
+/** The icons a category can have. Keep in step with `CATEGORY_ICONS` in backend/app/schemas/project.py. */
+export const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  blocks: Blocks,
+  monitor: MonitorSmartphone,
+  server: Server,
+  library: Library,
+  wrench: Wrench,
+  boxes: Boxes,
+  globe: Globe,
+  package: Package,
+  puzzle: Puzzle,
+  gamepad: Gamepad2,
+  terminal: Terminal,
+  bot: Bot,
+  plug: Plug,
+  cpu: Cpu,
+  database: Database,
+  palette: Palette,
+  image: Image,
+  map: Map,
+  book: Book,
+  code: Code,
+  swords: Swords,
+  shield: Shield,
+  music: Music,
+  phone: Smartphone,
+};
+
+export function CategoryIcon({ icon, size }: { icon: string; size?: number }) {
+  const Icon = CATEGORY_ICONS[icon] ?? Package;
+  return <Icon aria-hidden="true" {...(size && { size })} />;
+}

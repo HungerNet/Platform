@@ -16,6 +16,7 @@ import {
 import { Pencil, Trash2 } from "lucide-react";
 import { useState, type CSSProperties } from "react";
 import { failure } from "../../lib";
+import { CategoriesCard } from "./CategoriesCard";
 
 const TAXONOMY = [
   { kind: "tags", title: "Tags", description: "Topics shown on cards and used for filtering.", noun: "tag" },
@@ -25,10 +26,13 @@ const TAXONOMY = [
 
 export function TaxonomyTab() {
   return (
-    <div className="hn-grid" style={{ "--grid-min": "20rem" } as CSSProperties}>
-      {TAXONOMY.map((entry) => (
-        <TaxonomyCard key={entry.kind} {...entry} />
-      ))}
+    <div className="hn-stack">
+      <CategoriesCard />
+      <div className="hn-grid" style={{ "--grid-min": "20rem" } as CSSProperties}>
+        {TAXONOMY.map((entry) => (
+          <TaxonomyCard key={entry.kind} {...entry} />
+        ))}
+      </div>
     </div>
   );
 }

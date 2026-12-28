@@ -13,7 +13,7 @@ import { ask, askShared, cleanPath, isRead, servePage, serveSite, type Answer, t
 import type { Schema } from "../../packages/api-client/src/schema";
 import { sitemapResponse, sitemapXml } from "../../packages/api-client/src/sitemap";
 import { API_ORIGIN, redirect } from "../../packages/api-client/src/worker";
-import { CATEGORY_PAGES, categoryPath, isCategory, worthFinding } from "./src/categories";
+import { categoryPage, categoryPath, findCategory, worthFinding } from "./src/categories";
 import { categoryHeading, directoryCategories, homeCategories, profileDocument, projectDocument, projectGrid, teamDocument } from "./src/documents";
 import { canonicalPath, isAppPath, metaFor, previewApiPath, previewRoute, type PreviewRoute } from "./src/preview";
 import { findRelease } from "./src/releases";
@@ -56,14 +56,14 @@ async function llms(request: Request, env: PageEnvironment): Promise<Response> {
 
 /** /, /projects and the pages of its categories, with the projects on them. They stay up without the API. */
 async function listPage(path: "/" | "/projects", category: ProjectCategory | null): Promise<Served> {
-  const query: Record<string, string> = { ...(category && { category }), sort: "updated" };
+  const query: Record<string, string> = { ...(category && { category: category.key }), sort: "updated" };
   const [featured, projects, meta] = await Promise.all([path === "/" ? list("collection=hungernet") : null, list(new URLSearchParams(query).toString()), directory()]);
   const about: Served = {
     from: path,
     ...(category && {
-      meta: { ...CATEGORY_PAGES[category], url: SITE.origin + categoryPath(category), schema: categorySchema(category) },
+      meta: { ...categoryPage(category), url: SITE.origin + categoryPath(category.key), schema: categorySchema(category) },
       // Unless the API can't say: an outage must not take a page out of the results.
-      index: !meta || worthFinding(meta, category),
+      index: !meta || worthFinding(meta, category.key),
     }),
   };
   const heading = category && { heading: categoryHeading(category) };
@@ -72,7 +72,7 @@ async function listPage(path: "/" | "/projects", category: ProjectCategory | nul
       ...about,
       slots: {
         ...heading,
-        ...(meta && { categories: path === "/" ? homeCategories(meta) : directoryCategories(meta, category) }),
+        ...(meta && { categories: path === "/" ? homeCategories(meta) : directoryCategories(meta, category?.key ?? null) }),
         ...(featured && { featured: projectGrid(featured) }),
         ...(projects && { projects: projectGrid(projects) }),
       },
@@ -150,8 +150,9 @@ export default {
     const path = cleanPath(url.pathname);
     // Of the filters, a category makes a page of its own. Others are the app's work.
     const category = path === "/projects" && url.searchParams.size === 1 ? url.searchParams.get("category") : null;
-    if ((path === "/" || path === "/projects") && (!url.search || isCategory(category))) {
-      return servePage(request, env, SITE, await listPage(path, isCategory(category) ? category : null));
+    const found = category ? findCategory(await directory(), category) : null;
+    if ((path === "/" || path === "/projects") && (!url.search || found)) {
+      return servePage(request, env, SITE, await listPage(path, found));
     }
     const route = previewRoute(path);
     if (!route) return serveSite(request, env, SITE, isAppPath);

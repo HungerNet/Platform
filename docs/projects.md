@@ -3,7 +3,7 @@
 HungerNet.dev is the **canonical project directory**. Every project is one record with an owner, optional maintainers, a visibility **state** and a directory **listing**. Anyone with an account can publish projects to their profile; a place in the **official directory** is what permissions control. Product sites don't keep their own lists; they show **collections** of directory projects (iFamished shows the `ifamished` collection; the hub's Featured row is the `hungernet` collection).
 
 - **Everyone signed in** creates and edits projects on hungernet.dev (`/new`, `/project/<slug>/edit`, `/me/projects`). Published projects show on their profile.
-- **Moderators** (`admin.projects.manage`) use Admin → Projects for moderation only: directory requests (approve / decline), state changes, ownership transfer, deletion, collections and the shared taxonomy. Full editing for moderators also happens on the hub (the editor accepts moderators).
+- **Moderators** (`admin.projects.manage`) use Admin → Projects for moderation only: directory requests (approve / decline), state changes, ownership transfer, deletion, collections, categories and the shared taxonomy. Full editing for moderators also happens on the hub (the editor accepts moderators).
 
 ## Permissions
 
@@ -12,7 +12,7 @@ HungerNet.dev is the **canonical project directory**. Every project is one recor
 | (none) | create projects, publish them to your profile, unlist, archive, delete |
 | `projects.submit` | ask for a place in the official directory (a moderator reviews it) |
 | `projects.official` | add your projects to the official directory without review |
-| `admin.projects.manage` | moderate every project, directory requests, collections and taxonomy |
+| `admin.projects.manage` | moderate every project, directory requests, collections, categories and taxonomy |
 
 The `member` role has no nodes, which is enough for personal projects. Each account can own up to 50 projects (`MAX_OWNED_PROJECTS`; moderators are exempt). `20261221_personal_projects` renamed the old nodes (`projects.create` → `projects.submit`, `projects.publish` → `projects.official`) and moved existing grants with them.
 
@@ -126,6 +126,7 @@ So that nobody can be flooded, inviting people and offering them projects needs 
 | --- | --- |
 | `projects` | slug, title, description, tagline, body (Markdown), category, state, listing, icon/banner URLs, bullets, fixed links (website, GitHub, Modrinth, PyPI), `extra_links`, credit (`creator_id`), status label, `published_at` |
 | `project_members(project_id, user_id, role)` | owner / maintainers |
+| `project_categories(key, name, icon, heading, description, position)` | the kinds of projects, changed in Admin → Projects → Tags & labels. `projects.category` is a key (never changes: it is in links); deleting one leaves its projects without a category. Without a heading or description the sites make one from the name |
 | `project_tags` + `project_tag_links(position)` | curated tags |
 | `project_creators` | credit labels (team or studio shown as the author) |
 | `project_statuses` | status badges (NEW, INDEV, …) |
@@ -142,7 +143,7 @@ Public (anonymous). Visitors may reuse an answer for a minute; someone signed in
 | `GET /projects?q&category&tag&credit&sort=updated\|title\|new&limit&offset` | published official projects, 100 at most; `X-Total-Count` has how many there are |
 | `GET /projects?owner=<username>` | every published project that person owns or maintains (profiles) |
 | `GET /projects?collection=<key>` (alias `?site=<key>`, kept for compatibility) | a collection in its order (published + unlisted) |
-| `GET /projects/meta` | categories with counts, tags, credits, statuses, collections, total |
+| `GET /projects/meta` | categories in order, with their page texts and counts, tags, credits, statuses, collections, total |
 | `GET /projects/{slug}` (`?site=` still accepted) | one published or unlisted project, personal or official (`listing` says which) |
 | `GET /collections/{key}` | collection metadata |
 
@@ -159,7 +160,7 @@ Signed in (mutations need CSRF):
 | `POST /projects/{id}/members {username}` (invites) · `DELETE /projects/{id}/members/{username}` | owner, moderator (a maintainer may remove themselves) |
 | `DELETE /projects/{id}` ([Sudo Mode](sudo-mode.md)) | the project's own owner, moderator (`can_delete`); not a team's admins |
 
-Admin (`/admin`, `admin.access` + `admin.projects.manage`): `GET /projects?state&listing&q`, `POST /projects/{id}/state`, `POST /projects/{id}/listing` (approve: `official`, decline: `personal`), `POST /projects/{id}/owner` (sudo), `DELETE /projects/{id}` (sudo), collections CRUD and `PUT /collections/{key}/projects` (order), `…/project-taxonomy/{tags|creators|statuses}`.
+Admin (`/admin`, `admin.access` + `admin.projects.manage`): `GET /projects?state&listing&q`, `POST /projects/{id}/state`, `POST /projects/{id}/listing` (approve: `official`, decline: `personal`), `POST /projects/{id}/owner` (sudo), `DELETE /projects/{id}` (sudo), collections CRUD and `PUT /collections/{key}/projects` (order), `…/project-taxonomy/{tags|creators|statuses}`, `…/project-categories` (CRUD by key; `PUT` with every key sets the order).
 
 ## Migration from the per-site catalog
 
