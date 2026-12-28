@@ -46,7 +46,7 @@ true size, the SVG, or the render at 1024 px. `overview.png` shows them all.
 | Icon | Idea |
 |---|---|
 | CalagoAPI | The Calagopus icon with the Python logo |
-| Hunger SMP Link | The Hunger SMP icon with two links of a chain, one white, one in HungerNet's orange |
+| Hunger SMP Link | The Hunger SMP icon with a link (Lucide's, ISC licence), not pixelated |
 | Sidedoor | A side door with a console for a window |
 | Audit Manager | A log with one entry blacked out, and the quill that did it |
 | Lectern | A lectern whose book is a log, with its warnings and errors |
