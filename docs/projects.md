@@ -77,19 +77,25 @@ An editor can let HungerNet fill in the releases: editor → Releases → **Impo
 
 Endpoints: `GET`/`PUT /projects/{id}/releases/source`, `POST /projects/{id}/releases/import`.
 
-## Syncing the README
+## Syncing the page
 
-An editor can let a project's page (`projects.body`) be the README of its linked GitHub repository: editor → Details → Project page → **Sync with the GitHub README** (`projects.readme_sync`). The summary and tagline stay as written.
+An editor can let a project's page (`projects.body`) be its text on another site: editor → Details → Project page → **Text from** (`projects.readme_source`). It follows the project's link to that site. The summary and tagline stay as written.
 
-- `readme_sync.py` looks at each README once a day, and an hour after one that didn't work, 20 per pass. **Sync now** does it at once (6 times in 10 minutes).
-- Turning it on replaces the page's text. Meanwhile it can't be written by hand; turning it off keeps the last README to go on from.
-- Linking another repository syncs that one within a few minutes. Removing the link turns syncing off.
+| Source | Text |
+| --- | --- |
+| `github` | the repository's README, in Markdown |
+| `modrinth` | the project's description |
+| `pypi` | the package's description, when its content type is Markdown (or plain text) |
+
+- `readme_sync.py` looks at each page's source once a day, and an hour after one that didn't work, 20 per pass. **Sync now** does it at once (6 times in 10 minutes).
+- Choosing a source replaces the page's text. Meanwhile it can't be written by hand; going back to "Written here" keeps the last text to go on from.
+- When the link changes, the new one is synced within a few minutes. Removing it turns syncing off.
 - When a sync fails, the page stays as it was and the editor shows why (`readme_error`).
-- `readme_markdown.py` rewrites what the sites' Markdown doesn't have: common HTML, reference links, and addresses relative to the repository. Beyond 50,000 characters a link leads to the rest.
-- New sites linked from an official project's README go to moderators like any [change after the review](#community-features), as the owner's change when nobody pressed Sync now.
-- It shares GitHub's request limit with the release imports (`GITHUB_TOKEN`).
+- `readme_markdown.py` rewrites what the sites' Markdown doesn't have: common HTML, reference links, and addresses relative to the repository. On Modrinth and PyPI there are no files to link to, so relative links become plain text. Beyond 50,000 characters a link leads to the rest.
+- New sites linked from an official project's text go to moderators like any [change after the review](#community-features), as the owner's change when nobody pressed Sync now.
+- GitHub's request limit is shared with stats and release imports (`GITHUB_TOKEN`). When it's used up, `README.md` is read from raw.githubusercontent.com, which has no such limit.
 
-Endpoints: `PUT /projects/{id}/readme {enabled}`, `POST /projects/{id}/readme/sync`; the state is `readme` in the project's details for editors.
+Endpoints: `PUT /projects/{id}/readme {source: github|modrinth|pypi|null}`, `POST /projects/{id}/readme/sync`; the state is `readme` in the project's details for editors.
 
 ## Watching and notifications
 

@@ -19,7 +19,7 @@ import {
 import { Eye, Plus, X } from "lucide-react";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
-import { ReadmeSyncRow } from "./ReadmeSyncRow";
+import { README_LABELS, ReadmeSyncRow } from "./ReadmeSyncRow";
 import { errorText, toDraft, toPayload, type Draft } from "./draft";
 
 /** Where the project's page is, up to the slug. A new project starts on its owner's profile. */
@@ -37,7 +37,7 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
   const [error, setError] = useState("");
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const dirty = JSON.stringify(toPayload(draft)) !== JSON.stringify(toPayload(toDraft(project)));
-  const synced = Boolean(project?.readme?.enabled);
+  const synced = project?.readme?.source;
   const slugError = draft.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(draft.slug) ? "Lowercase letters, numbers and single hyphens." : "";
 
   async function submit(event: FormEvent) {
@@ -64,7 +64,7 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
     }
   }
 
-  /** Only the page's text comes from GitHub: what else was typed stays. */
+  /** Only the page's text comes from elsewhere: what else was typed stays. */
   const showSynced = (updated: ProjectDetail) => {
     onSaved?.(updated);
     set("body", updated.body ?? "");
@@ -150,7 +150,7 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
 
       <Card
         title="Project page"
-        description={synced ? "The README of the project's GitHub repository." : "Markdown: headings, lists, links, images, code and tables."}
+        description={synced ? `From ${README_LABELS[synced].site}.` : "Markdown: headings, lists, links, images, code and tables."}
         action={
           synced ? undefined : <SegmentedControl
             aria-label="Editor mode"
@@ -179,7 +179,7 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
             <Markdown text={draft.body} />
           </div>
         ) : (
-          <EmptyState title={synced ? "Nothing from GitHub yet" : "Nothing to preview"} />
+          <EmptyState title={synced ? `Nothing from ${README_LABELS[synced].site} yet` : "Nothing to preview"} />
         )}
         <ListEditor
           label="Highlights"

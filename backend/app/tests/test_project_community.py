@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints import project_community as community
@@ -314,8 +315,11 @@ async def test_live_stats_are_cached_and_keep_old_numbers_on_failure(db, monkeyp
 
     monkeypatch.setattr(project_stats, "fetch_github", github)
     monkeypatch.setattr(project_stats, "fetch_modrinth", modrinth)
+    edited = await db.scalar(select(Project.updated_at).where(Project.id == project.id))
     stats = await community.project_stats("linked", db)
     assert stats.github and stats.github.stars == 42
+    # Looking at a project isn't editing it.
+    assert await db.scalar(select(Project.updated_at).where(Project.id == project.id)) == edited
     assert stats.modrinth and stats.modrinth.downloads == 1000
     assert calls == ["HungerNet/Vigil", "vigil"]
 

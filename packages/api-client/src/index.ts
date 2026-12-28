@@ -468,9 +468,10 @@ export async function fetchCollectionProjects(key: string, signal?: AbortSignal)
 /** @deprecated Use `fetchCollectionProjects`; sites map to collections of the same key. */
 export const fetchSiteProjects = fetchCollectionProjects;
 
-export async function fetchProject(slug: string, signal?: AbortSignal) {
+/** `latest`: not the copy a browser keeps for a minute, for people who may have just changed it. */
+export async function fetchProject(slug: string, signal?: AbortSignal, latest = false) {
   const client = createApiClient({ credentials: "omit" });
-  return client.get<ProjectSummary>(`/projects/${encodeURIComponent(slug)}`, { signal });
+  return client.get<ProjectSummary>(`/projects/${encodeURIComponent(slug)}`, { signal, ...(latest && { cache: "no-store" as const }) });
 }
 
 /** A public project's releases, newest first. */

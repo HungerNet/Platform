@@ -311,38 +311,40 @@ describe("importing releases", () => {
   });
 });
 
-describe("syncing the README", () => {
-  const readme = { enabled: false, available: true, checked_at: null, error: null };
+describe("a page from another site", () => {
+  const readme = { source: null, available: ["github", "modrinth", "pypi"], checked_at: null, error: null };
   const editor = (more: object, routes: Record<string, unknown> = {}) =>
     open("/project/vigil/edit", {
       "GET /projects/meta": { categories: [], tags: [], credits: [], statuses: [], collections: [], total: 1 },
       "GET /projects/vigil/edit": { ...project, readme, ...more },
       ...routes,
     });
-  const on = { ...readme, enabled: true, checked_at: new Date().toISOString() };
+  const on = { ...readme, source: "modrinth", checked_at: new Date().toISOString() };
 
   it("replaces the page after asking, and keeps what else was typed", async () => {
     const api = editor(
       { body: "By hand" },
       {
-        "PUT /projects/p1/readme": { ...project, body: "## From GitHub", readme: on },
+        "PUT /projects/p1/readme": { ...project, body: "## From Modrinth", readme: on },
         "POST /projects/p1/readme/sync": { ...project, body: "## Newer", readme: on },
       },
     );
     await userEvent.type(await screen.findByLabelText(/^Tagline/), "Fast");
-    await userEvent.click(screen.getByRole("switch", { name: /Sync with the GitHub README/ }));
-    await userEvent.click(await screen.findByRole("button", { name: "Use the README" }));
-    expect(await screen.findByRole("heading", { name: "From GitHub" })).toBeInTheDocument();
-    expect(api.sent("PUT /projects/p1/readme")).toEqual([{ enabled: true }]);
+    await userEvent.click(screen.getByRole("combobox", { name: "Text from" }));
+    expect(await screen.findByRole("option", { name: "PyPI description" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("option", { name: "Modrinth description" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Replace page" }));
+    expect(await screen.findByRole("heading", { name: "From Modrinth" })).toBeInTheDocument();
+    expect(api.sent("PUT /projects/p1/readme")).toEqual([{ source: "modrinth" }]);
     expect(screen.queryByRole("textbox", { name: "Page content" })).not.toBeInTheDocument();
     expect(screen.getByLabelText(/^Tagline/)).toHaveValue("Fast");
     await userEvent.click(screen.getByRole("button", { name: "Sync now" }));
     expect(await screen.findByRole("heading", { name: "Newer" })).toBeInTheDocument();
   });
 
-  it("needs a GitHub link, and says what went wrong", async () => {
-    editor({ readme: { ...readme, available: false } });
-    expect(await screen.findByRole("switch", { name: /Sync with the GitHub README/ })).toBeDisabled();
+  it("needs a link, and says what went wrong", async () => {
+    editor({ readme: { ...readme, available: [] } });
+    expect(await screen.findByRole("combobox", { name: "Text from" })).toBeDisabled();
     cleanup();
     editor({ readme: { ...on, error: "The README is empty." } });
     expect(await screen.findByText("The README is empty.")).toBeInTheDocument();

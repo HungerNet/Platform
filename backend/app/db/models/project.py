@@ -62,6 +62,7 @@ PROJECT_CATEGORIES = (
 MEMBER_ROLES = ("owner", "maintainer")
 RELEASE_CHANNELS = ("release", "beta", "alpha")
 RELEASE_SOURCES = ("github", "modrinth")
+README_SOURCES = ("github", "modrinth", "pypi")
 REPORT_REASONS = ("spam", "malware", "copyright", "inappropriate", "impersonation", "other")
 REPORT_STATUSES = ("open", "resolved", "dismissed")
 # How long an ownership offer stays open before it lapses.
@@ -255,9 +256,10 @@ class Project(Base):
     # Imported releases an editor deleted: they stay deleted.
     releases_ignored: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
 
-    # Whether ``body`` is the README of the linked GitHub repository, when that was last looked
-    # at (null: as soon as possible), and what went wrong. See ``readme_sync``.
-    readme_sync: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # Where ``body`` comes from (``github``, ``modrinth`` or ``pypi``, following that link; null:
+    # written here), when that was last looked at (null: as soon as possible), and what went
+    # wrong. See ``readme_sync``.
+    readme_source: Mapped[str | None] = mapped_column(String(16), nullable=True)
     readme_checked_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

@@ -16,6 +16,7 @@ from typing import Any
 import httpx
 from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core.config import settings
 from app.db.models import Project
@@ -31,6 +32,8 @@ _MODRINTH = re.compile(
     r"https?://(?:www\.)?modrinth\.com/"
     r"(?:mod|plugin|datapack|resourcepack|shader|modpack|project)/([\w.-]+)(?:[/?#].*)?$"
 )
+
+_PYPI = re.compile(r"https?://(?:www\.)?pypi\.org/(?:project|p)/([\w.-]+)(?:[/?#].*)?$")
 
 
 def github_repo(url: str | None) -> str | None:
@@ -52,6 +55,20 @@ def github_headers() -> dict[str, str]:
 def modrinth_slug(url: str | None) -> str | None:
     match = _MODRINTH.match(url or "")
     return match.group(1) if match and match.group(1) not in (".", "..") else None
+
+
+def pypi_name(url: str | None) -> str | None:
+    match = _PYPI.match(url or "")
+    return match.group(1) if match and match.group(1) not in (".", "..") else None
+
+
+def readme_target(project: Project, source: str | None) -> str | None:
+    """What the project's ``source`` link points at: a repository, project or package."""
+    if source == "github":
+        return github_repo(project.github_url)
+    if source == "modrinth":
+        return modrinth_slug(project.modrinth_url)
+    return pypi_name(project.pypi_url) if source == "pypi" else None
 
 
 def source_key(project: Project) -> dict[str, str | None]:
@@ -140,5 +157,7 @@ async def refresh_stats(db: AsyncSession, project: Project) -> bool:
         .values(stats=stats, stats_fetched_at=fetched_at, updated_at=Project.updated_at)
         .execution_options(synchronize_session=False)
     )
-    project.stats, project.stats_fetched_at = stats, fetched_at
+    # Not as a change of its own: saving that would make the project look edited.
+    set_committed_value(project, "stats", stats)
+    set_committed_value(project, "stats_fetched_at", fetched_at)
     return True

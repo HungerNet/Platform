@@ -18,7 +18,7 @@ Editors (owner, maintainer, team member, moderator)
   POST   /projects/{id}/releases          · PUT|DELETE /projects/{id}/releases/{release_id}
   GET|PUT /projects/{id}/releases/source  import releases from GitHub or Modrinth
   POST   /projects/{id}/releases/import   · check the source now
-  PUT    /projects/{id}/readme            show the GitHub repository's README on the page, or stop
+  PUT    /projects/{id}/readme            take the page's text from GitHub, Modrinth or PyPI
   POST   /projects/{id}/readme/sync       · look at it now
   POST   /projects/{id}/images            upload a screenshot (raw image body, ?caption=)
   PATCH  /projects/{id}/images/{image_id} caption · DELETE removes
@@ -92,7 +92,7 @@ from app.services.project_service import (
     load_project,
     to_detail,
 )
-from app.services.project_stats import github_repo, refresh_stats
+from app.services.project_stats import readme_target, refresh_stats
 
 router = APIRouter(tags=["projects"])
 mutation = [Depends(require_csrf)]
@@ -605,7 +605,7 @@ async def delete_release(
 
 
 async def _count_sync(project: Project) -> None:
-    """429 when the README was asked for too often."""
+    """429 when the text was asked for too often."""
     if not await throttle.allow("readme-sync", project.id, limit=6, window_seconds=600):
         raise throttle.too_many_attempts(await throttle.retry_after("readme-sync", project.id))
 
@@ -619,27 +619,32 @@ async def set_readme_sync(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ProjectDetailResponse:
-    """Start showing the README (the first sync runs right away), or stop, which keeps the text."""
+    """Take the page's text from a source (the first sync runs right away), or stop (``null``),
+    which keeps the text."""
     viewer = Viewer.of(user)
     assert viewer is not None
     project = await load_project(db, project_id)
     ensure_can_edit(project, viewer)
     project_id = project.id
-    if payload.enabled != project.readme_sync:
-        if payload.enabled:
-            if github_repo(project.github_url) is None:
+    source = payload.source
+    if source != project.readme_source:
+        if source:
+            if readme_target(project, source) is None:
+                name = readme_sync.SOURCE_NAMES[source]
                 raise HTTPException(
-                    status_code=422, detail="Add a link to a GitHub repository to the project first"
+                    status_code=422, detail=f"Add a {name} link to the project first"
                 )
             await _count_sync(project)
-        project.readme_sync = payload.enabled
+        project.readme_source = source
         project.readme_checked_at = project.readme_error = None
         _audit(
             db,
             viewer,
-            "project.readme_sync_changed",
+            "project.readme_source_changed",
             project,
-            "Shows the README from GitHub" if payload.enabled else "Stopped syncing the README",
+            f"Takes the page from {readme_sync.SOURCE_NAMES[source]}"
+            if source
+            else "Stopped syncing the page",
         )
         await db.commit()
         await readme_sync.sync(db, project_id, by=viewer)
@@ -659,8 +664,8 @@ async def sync_readme_now(
     project = await load_project(db, project_id)
     ensure_can_edit(project, viewer)
     project_id = project.id
-    if not project.readme_sync:
-        raise HTTPException(status_code=409, detail="Turn on syncing the README first")
+    if project.readme_source is None:
+        raise HTTPException(status_code=409, detail="Choose where the page comes from first")
     await _count_sync(project)
     await readme_sync.sync(db, project_id, by=viewer)
     return await _detail(db, project_id, viewer)

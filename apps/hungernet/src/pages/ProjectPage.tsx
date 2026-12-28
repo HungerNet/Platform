@@ -47,7 +47,7 @@ export function ProjectPage({ section }: { section: ProjectSection }) {
   const { slug = "", version = "" } = useParams();
   const location = useLocation();
   const { user } = useAuth();
-  const { data: project, error, reload } = useLoader(["project", slug], (signal) => fetchProject(slug, signal));
+  const { data: project, error, reload } = useLoader(["project", slug], (signal) => fetchProject(slug, signal, Boolean(user)));
   const [copied, copy] = useCopy();
   const releases = useReleases(slug);
   const name = project?.title ?? "Project";

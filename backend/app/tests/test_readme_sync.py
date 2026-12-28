@@ -1,4 +1,4 @@
-"""Showing a GitHub repository's README as a project's page."""
+"""Showing a text from GitHub, Modrinth or PyPI as a project's page."""
 
 from __future__ import annotations
 
@@ -39,8 +39,8 @@ class GitHub:
         self.text, self.error, self.asked = "# Hello", "", []
         monkeypatch.setattr(readme_sync, "fetch", self.fetch)
 
-    async def fetch(self, repo: str) -> str:
-        self.asked.append(repo)
+    async def fetch(self, source: str, target: str) -> str:
+        self.asked.append(f"{source}:{target}")
         if self.error:
             raise ImportFailed(self.error)
         return self.text
@@ -153,6 +153,8 @@ def test_no_readme_takes_long(piece: str) -> None:
 
 async def _read(answer: httpx.Response) -> str:
     def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "raw.githubusercontent.com":
+            return httpx.Response(404)
         assert request.url.path == "/repos/HungerNet/HungerLib/readme"
         return answer
 
@@ -194,6 +196,81 @@ async def test_a_readme_that_cannot_be_used_says_why(answer, message: str) -> No
         await _read(answer)
 
 
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("source", "data", "expected"),
+    [
+        (
+            "modrinth",
+            {"slug": "lib", "body": "[a](b) [c](#d)"},
+            "a [c](https://modrinth.com/project/lib#d)",
+        ),
+        (
+            "modrinth",
+            {"body": '<iframe width="1" src="https://www.youtube.com/embed/x"></iframe>'},
+            "[Watch the video](https://www.youtube.com/embed/x)",
+        ),
+        ("modrinth", {"body": ""}, ImportFailed("no description")),
+        ("modrinth", {}, ImportFailed("unexpected")),
+        ("modrinth", None, ImportFailed("no public project")),
+        (
+            "pypi",
+            {
+                "info": {
+                    "description": "# Hi\n![x](y.png)",
+                    "description_content_type": "text/markdown; charset=UTF-8",
+                }
+            },
+            "# Hi\nx",
+        ),
+        (
+            "pypi",
+            {"info": {"description": "Hi\n==", "description_content_type": None}},
+            ImportFailed("Markdown"),
+        ),
+        ("pypi", {"info": {"description": None}}, ImportFailed("no description")),
+        ("pypi", None, ImportFailed("no public project")),
+    ],
+)
+async def test_reading_modrinth_and_pypi(monkeypatch, source, data, expected) -> None:
+    paths = {"modrinth": "/v2/project/lib", "pypi": "/pypi/lib/json"}
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == paths[source] and "authorization" not in request.headers
+        return httpx.Response(404) if data is None else httpx.Response(200, json=data)
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(
+        readme_sync.httpx,
+        "AsyncClient",
+        lambda **options: real(transport=httpx.MockTransport(respond), **options),
+    )
+    if isinstance(expected, ImportFailed):
+        with pytest.raises(ImportFailed, match=str(expected)):
+            await readme_sync.fetch(source, "lib")
+    else:
+        assert await readme_sync.fetch(source, "lib") == expected
+
+
+@pytest.mark.asyncio
+async def test_a_used_up_github_limit_does_not_stop_it() -> None:
+    raw = httpx.Response(200, text="# Hi\n[a](b)")
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.host == "api.github.com":
+            return httpx.Response(403)
+        assert str(request.url) == "https://raw.githubusercontent.com/a/b/HEAD/README.md"
+        assert "authorization" not in request.headers
+        return raw
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        page = await readme_sync.from_github(client, "a/b")
+        assert page == "# Hi\n[a](https://github.com/a/b/blob/HEAD/b)"
+        raw = httpx.Response(404)
+        with pytest.raises(ImportFailed, match="limiting"):
+            await readme_sync.from_github(client, "a/b")
+
+
 # Syncing -------------------------------------------------------------------------------------
 
 
@@ -205,16 +282,20 @@ async def test_a_page_follows_the_readme(client, db, sessions, github) -> None:
     url = f"{API}/projects/{project.id}"
     before = (await client.get(f"{url}/edit")).json()
     assert before["readme"] == {
-        "enabled": False,
-        "available": True,
+        "source": None,
+        "available": ["github"],
         "checked_at": None,
         "error": None,
     }
     assert (await client.post(f"{url}/readme/sync")).status_code == 409
 
-    on = (await client.put(f"{url}/readme", json={"enabled": True})).json()
-    assert on["body"] == "# Hello" and on["readme"]["enabled"] and on["readme"]["checked_at"]
-    assert github.asked == ["HungerNet/HungerLib"]
+    on = (await client.put(f"{url}/readme", json={"source": "github"})).json()
+    assert (
+        on["body"] == "# Hello"
+        and on["readme"]["source"] == "github"
+        and on["readme"]["checked_at"]
+    )
+    assert github.asked == ["github:HungerNet/HungerLib"]
 
     # An older form can't put the old text back; the rest is saved.
     form = {"title": "New", "description": "A library.", "body": "Mine", "links": {"github": REPO}}
@@ -238,8 +319,8 @@ async def test_a_page_follows_the_readme(client, db, sessions, github) -> None:
     assert (await client.post(f"{url}/readme/sync")).json()["body"] == "# Now"
 
     # Stopping keeps the text, to go on writing.
-    off = (await client.put(f"{url}/readme", json={"enabled": False})).json()
-    assert off["body"] == "# Now" and not off["readme"]["enabled"]
+    off = (await client.put(f"{url}/readme", json={"source": None})).json()
+    assert off["body"] == "# Now" and off["readme"]["source"] is None
     assert (await client.put(url, json=form)).json()["body"] == "Mine"
 
 
@@ -252,7 +333,7 @@ async def test_a_failed_sync_keeps_the_page_and_tries_again_soon(
     await sign_in(client, db, owner)
     github.error = "GitHub is limiting requests right now."
     url = f"{API}/projects/{project.id}/readme"
-    failed = (await client.put(url, json={"enabled": True})).json()
+    failed = (await client.put(url, json={"source": "github"})).json()
     assert failed["body"] == "Mine" and failed["readme"]["error"] == github.error
     github.error = ""
     assert await readme_sync.run_due(sessions) == 0
@@ -266,25 +347,25 @@ async def test_a_failed_sync_keeps_the_page_and_tries_again_soon(
 async def test_syncing_follows_the_link(client, db, sessions, github) -> None:
     owner = await make_user(db, "owner")
     project = await _project(
-        db, owner, readme_sync=True, readme_checked_at=datetime.now(UTC), readme_error="Old"
+        db, owner, readme_source="github", readme_checked_at=datetime.now(UTC), readme_error="Old"
     )
-    archived = await _project(db, owner, "archived", readme_sync=True, state="archived")
+    archived = await _project(db, owner, "archived", readme_source="github", state="archived")
     await sign_in(client, db, owner)
     url = f"{API}/projects/{project.id}"
     form = {"title": "T", "description": "D", "links": {"github": "https://github.com/a/b"}}
     assert (await client.put(url, json=form)).json()["readme"]["error"] is None
-    assert await readme_sync.run_due(sessions) == 1 and github.asked == ["a/b"]
+    assert await readme_sync.run_due(sessions) == 1 and github.asked == ["github:a/b"]
     assert (await _row(db, archived)).body == "Mine"
 
     saved = (await client.put(url, json=form | {"links": {}})).json()
     assert saved["body"] == "# Hello"
     assert saved["readme"] == {
-        "enabled": False,
-        "available": False,
+        "source": None,
+        "available": [],
         "checked_at": None,
         "error": None,
     }
-    assert (await client.put(f"{url}/readme", json={"enabled": True})).status_code == 422
+    assert (await client.put(f"{url}/readme", json={"source": "github"})).status_code == 422
 
 
 @pytest.mark.asyncio
@@ -293,7 +374,7 @@ async def test_only_editors_sync(client, db, github) -> None:
     project = await _project(db, owner)
     await sign_in(client, db, stranger)
     url = f"{API}/projects/{project.id}/readme"
-    assert (await client.put(url, json={"enabled": True})).status_code == 403
+    assert (await client.put(url, json={"source": "github"})).status_code == 403
     assert (await client.post(f"{url}/sync")).status_code == 403
     assert github.asked == []
 
@@ -302,9 +383,33 @@ async def test_only_editors_sync(client, db, github) -> None:
 @pytest.mark.parametrize(("nodes", "reports"), [((), 1), (("projects.official",), 0)])
 async def test_moderators_hear_about_new_sites(db, sessions, github, nodes, reports) -> None:
     owner = await make_user(db, "owner", *nodes)
-    await _project(db, owner, listing="official", readme_sync=True)
+    await _project(db, owner, listing="official", readme_source="github")
     github.text = "[Get it](https://elsewhere.test/x)"
     assert await readme_sync.run_due(sessions) == 1
     found = (await db.scalars(select(ProjectReport))).all()
     assert len(found) == reports
     assert all("elsewhere.test" in report.details for report in found)
+
+
+@pytest.mark.asyncio
+async def test_the_source_can_be_switched(client, db, sessions, github) -> None:
+    owner = await make_user(db, "owner")
+    links = {
+        "modrinth_url": "https://modrinth.com/mod/lib",
+        "pypi_url": "https://pypi.org/project/hunger.lib/",
+    }
+    project = await _project(db, owner, readme_source="github", **links)
+    await sign_in(client, db, owner)
+    url = f"{API}/projects/{project.id}"
+    state = (await client.get(f"{url}/edit")).json()["readme"]
+    assert state["available"] == ["github", "modrinth", "pypi"]
+    for source in ("modrinth", "pypi"):
+        switched = (await client.put(f"{url}/readme", json={"source": source})).json()
+        assert switched["readme"]["source"] == source
+    assert github.asked == ["modrinth:lib", "pypi:hunger.lib"]
+    assert (await client.put(f"{url}/readme", json={"source": "gitlab"})).status_code == 422
+
+    # Only the link it reads from matters.
+    form = {"title": "T", "description": "D", "links": {"pypi": links["pypi_url"]}}
+    saved = (await client.put(url, json=form)).json()["readme"]
+    assert saved["source"] == "pypi" and saved["checked_at"]

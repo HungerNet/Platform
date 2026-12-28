@@ -1,8 +1,9 @@
-"""Keeping a project's page the same as the README of its linked GitHub repository.
+"""Keeping a project's page the same as its text on GitHub, Modrinth or PyPI.
 
-An editor turns it on (``projects.readme_sync``). The README then takes the place of the page's
-text (``projects.body``), which can't be written by hand meanwhile. ``run_due`` looks at it once
-a day (``INTERVAL``), or an hour after it didn't work; editors can also ask for it right away.
+An editor picks the source (``projects.readme_source``): the README of the linked repository, or
+the description of the linked Modrinth project or PyPI package. It then takes the place of the
+page's text (``projects.body``), which can't be written by hand meanwhile. ``run_due`` looks at it
+once a day (``INTERVAL``), or an hour after it didn't work; editors can also ask for it right away.
 
 A sync that fails leaves the page as it was, and says why in the editor (``readme_error``).
 """
@@ -25,9 +26,9 @@ from app.db.models import Project, Role, User
 from app.db.session import lock_row
 from app.services import project_review
 from app.services.project_service import Viewer, load_project
-from app.services.project_stats import TIMEOUT, USER_AGENT, github_headers, github_repo
+from app.services.project_stats import TIMEOUT, USER_AGENT, github_headers, readme_target
 from app.services.readme_markdown import to_page
-from app.services.release_import import ImportFailed, read_json
+from app.services.release_import import ImportFailed, Limited, read_json
 
 logger = logging.getLogger("hungernet.api")
 
@@ -35,19 +36,41 @@ INTERVAL = timedelta(days=1)
 RETRY = timedelta(hours=1)
 # Projects per pass (every few minutes, with the release imports).
 BATCH = 20
+SOURCE_NAMES = {"github": "GitHub", "modrinth": "Modrinth", "pypi": "PyPI"}
 _NOT_THERE = "GitHub has no public repository with a README at that link."
+
+
+async def _raw_from_github(client: httpx.AsyncClient, repo: str) -> str | None:
+    """README.md without GitHub's API: no hourly limit, but only by its usual name, and changes
+    show up a few minutes later."""
+    try:
+        response = await client.get(f"https://raw.githubusercontent.com/{repo}/HEAD/README.md")
+    except httpx.HTTPError:
+        return None
+    if response.status_code != 200:
+        return None
+    text = response.content.decode("utf-8", errors="replace")
+    page = f"https://github.com/{repo}/blob/HEAD/README.md"
+    return to_page(text, page=page, path="README.md") or None
 
 
 async def from_github(client: httpx.AsyncClient, repo: str) -> str:
     """The README GitHub shows for ``repo``, as Markdown for the project's page."""
-    data = await read_json(
-        client,
-        f"https://api.github.com/repos/{repo}/readme",
-        "GitHub",
-        kind=dict,
-        missing=_NOT_THERE,
-        headers=github_headers(),
-    )
+    try:
+        data = await read_json(
+            client,
+            f"https://api.github.com/repos/{repo}/readme",
+            "GitHub",
+            kind=dict,
+            missing=_NOT_THERE,
+            headers=github_headers(),
+        )
+    except Limited:
+        # Stats and releases share the API's hourly limit, which is small without GITHUB_TOKEN.
+        body = await _raw_from_github(client, repo)
+        if body is None:
+            raise
+        return body
     # A private repository that GITHUB_TOKEN happens to reach stays private.
     if "token=" in urlsplit(data.get("download_url") or "").query:
         raise ImportFailed(_NOT_THERE)
@@ -64,14 +87,47 @@ async def from_github(client: httpx.AsyncClient, repo: str) -> str:
     return body
 
 
-async def fetch(repo: str) -> str:
+async def from_modrinth(client: httpx.AsyncClient, slug: str) -> str:
+    data = await read_json(
+        client, f"https://api.modrinth.com/v2/project/{slug}", "Modrinth", kind=dict
+    )
+    page = f"https://modrinth.com/project/{data.get('slug') or slug}"
+    body = to_page(data["body"], page=page, site="Modrinth")
+    if not body:
+        raise ImportFailed("The project has no description on Modrinth.")
+    return body
+
+
+async def from_pypi(client: httpx.AsyncClient, name: str) -> str:
+    data = await read_json(client, f"https://pypi.org/pypi/{name}/json", "PyPI", kind=dict)
+    info = data["info"]
+    text = info.get("description") or ""
+    if text.strip() in ("", "UNKNOWN"):
+        raise ImportFailed("The package has no description on PyPI.")
+    # Without a type it's reStructuredText, as on PyPI.
+    kind = (info.get("description_content_type") or "text/x-rst").split(";")[0].strip().lower()
+    if kind not in ("text/markdown", "text/plain"):
+        raise ImportFailed(
+            "The description on PyPI has to be Markdown. "
+            "Set the package's description content type to text/markdown."
+        )
+    body = to_page(text, page=f"https://pypi.org/project/{name}/", site="PyPI")
+    if not body:
+        raise ImportFailed("The package has no description on PyPI.")
+    return body
+
+
+READERS = {"github": from_github, "modrinth": from_modrinth, "pypi": from_pypi}
+
+
+async def fetch(source: str, target: str) -> str:
     async with httpx.AsyncClient(
         timeout=TIMEOUT, headers={"User-Agent": USER_AGENT}, follow_redirects=True
     ) as client:
         try:
-            return await from_github(client, repo)
+            return await READERS[source](client, target)
         except (KeyError, TypeError, ValueError, AttributeError, binascii.Error) as error:
-            raise ImportFailed("GitHub sent something unexpected.") from error
+            raise ImportFailed(f"{SOURCE_NAMES[source]} sent something unexpected.") from error
 
 
 async def _owner(db: AsyncSession, project: Project) -> Viewer | None:
@@ -92,25 +148,29 @@ async def _owner(db: AsyncSession, project: Project) -> Viewer | None:
 async def sync(db: AsyncSession, project_id: str, *, by: Viewer | None = None) -> None:
     """Sync now; commits. ``by`` is who asked for it, else it counts as the owner's change."""
     project = await load_project(db, project_id)
-    if not project.readme_sync:
+    source = project.readme_source
+    if source is None:
         return
-    link, repo = project.github_url, github_repo(project.github_url)
-    # Not while waiting for GitHub.
+    target = readme_target(project, source)
+    # Not while waiting for the source.
     await db.commit()
     body: str | None = None
     problem: str | None = None
     try:
-        if repo is None:
-            raise ImportFailed("The project has no link to a GitHub repository.")
-        body = await fetch(repo)
+        if target is None:
+            raise ImportFailed(f"The project has no {SOURCE_NAMES[source]} link to read from.")
+        body = await fetch(source, target)
     except ImportFailed as error:
         problem = str(error)
-        logger.warning("readme_sync_failed", extra={"project": project.slug, "error": problem})
+        logger.warning(
+            "readme_sync_failed",
+            extra={"project": project.slug, "source": source, "error": problem},
+        )
 
     await lock_row(db, Project, project_id)
     project = await load_project(db, project_id)
-    if not project.readme_sync or project.github_url != link:
-        # Changed meanwhile: this README is no longer the one to show.
+    if project.readme_source != source or readme_target(project, source) != target:
+        # Changed meanwhile: this text is no longer the one to show.
         await db.commit()
         return
     now = datetime.now(UTC)
@@ -136,7 +196,7 @@ async def sync(db: AsyncSession, project_id: str, *, by: Viewer | None = None) -
 
 
 async def run_due(session_factory: Any) -> int:
-    """Sync the projects whose README wasn't looked at for a day. Returns how many."""
+    """Sync the projects whose source wasn't looked at for a day. Returns how many."""
     now = datetime.now(UTC)
     due = or_(
         Project.readme_checked_at.is_(None),
@@ -147,7 +207,7 @@ async def run_due(session_factory: Any) -> int:
         ids = list(
             await db.scalars(
                 select(Project.id)
-                .where(Project.readme_sync.is_(True), Project.state != "archived", due)
+                .where(Project.readme_source.is_not(None), Project.state != "archived", due)
                 .where(Project.taken_down_at.is_(None))
                 .order_by(Project.readme_checked_at.asc().nulls_first())
                 .limit(BATCH)
@@ -155,7 +215,7 @@ async def run_due(session_factory: Any) -> int:
         )
     for project_id in ids:
         async with session_factory() as db:
-            # Claim it, so two API processes don't both ask GitHub.
+            # Claim it, so two API processes don't both ask the source.
             claimed = await db.execute(
                 update(Project)
                 .where(Project.id == project_id, due)

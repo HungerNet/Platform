@@ -1,4 +1,4 @@
-"""Turns a GitHub README into the Markdown project pages show.
+"""Turns a README, or a description from Modrinth or PyPI, into the Markdown project pages show.
 
 The sites' renderer (``packages/ui/src/Markdown.tsx``) shows HTML as text and knows one way to
 write each thing, on purpose. READMEs use more: HTML for centred logos, reference links, badges,
@@ -75,9 +75,9 @@ def _one_line(text: str) -> str:
 class _Reader:
     """One README: where it is, and the pieces nothing may change any more."""
 
-    def __init__(self, page: str, path: str) -> None:
+    def __init__(self, page: str, path: str | None) -> None:
         self.page = page
-        self.root = page.removesuffix(path)
+        self.root = page.removesuffix(path) if path else None
         self.kept: list[str] = []
         self.definitions: dict[str, str] = {}
 
@@ -105,6 +105,9 @@ class _Reader:
             if not target.lower().startswith(("https://", "http://", "mailto:")):
                 return None
             url = target
+        elif self.root is None:
+            # Relative to files that aren't on this site.
+            return None
         else:
             try:
                 url = (
@@ -203,6 +206,9 @@ def _without_html(text: str) -> str:
             values = _attributes(rest)
             alt = re.sub(r"[\[\]]", "", values.get("alt", ""))
             return f"![{_one_line(alt)}](<{values['src'].strip()}>)" if values.get("src") else ""
+        if name == "iframe":
+            source = re.sub(r"[<>\s]", "", _attributes(rest).get("src", ""))
+            return f"\n\n[Watch the video](<{source}>)\n\n" if source and not closing else ""
         if name == "a":
             if closing:
                 target = targets.pop() if targets else None
@@ -262,10 +268,10 @@ def _tidy(text: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(out)).strip()
 
 
-def _shorten(text: str, page: str) -> str:
+def _shorten(text: str, page: str, site: str) -> str:
     if len(text) <= MAX_BODY:
         return text
-    more = f"\n\n[Read the rest on GitHub]({page})"
+    more = f"\n\n[Read the rest on {site}]({page})"
     room = MAX_BODY - len(more) - 60
     cut = text[:room]
     cut = cut[: cut.rfind("\n")] if "\n" in cut else cut
@@ -282,11 +288,12 @@ def _shorten(text: str, page: str) -> str:
     return cut.rstrip() + more
 
 
-def to_page(text: str, *, page: str, path: str) -> str:
+def to_page(text: str, *, page: str, path: str | None = None, site: str = "GitHub") -> str:
     """``text`` as a project page's Markdown.
 
-    ``page`` is the README's address on GitHub (``…/blob/main/docs/README.md``), and ``path``
-    where it is in the repository (``docs/README.md``).
+    ``page`` is the text's address on ``site``. For a README on GitHub
+    (``…/blob/main/docs/README.md``), ``path`` is where it is in the repository
+    (``docs/README.md``); elsewhere there are no files, and links to them are left out.
     """
     text = text[:MAX_SOURCE].replace("\x00", "").removeprefix("\ufeff")
     text = text.replace("\r\n", "\n").replace("\r", "\n")
@@ -303,4 +310,4 @@ def to_page(text: str, *, page: str, path: str) -> str:
     # Images first: a badge is a link with one in it.
     text = _IMAGE.sub(lambda match: reader.link(match, image=True), text)
     text = _LINK.sub(lambda match: reader.link(match, image=False), text)
-    return _shorten(reader.restore(_tidy(text)), page)
+    return _shorten(reader.restore(_tidy(text)), page, site)

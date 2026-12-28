@@ -276,11 +276,13 @@ export interface ProjectDetail extends ProjectSummary {
   readme?: ReadmeSync;
 }
 
-/** Whether a project's page shows the README of its GitHub repository. */
+export type ReadmeSource = "github" | "modrinth" | "pypi";
+
+/** Where the text of a project's page comes from; without a source it's written here. */
 export interface ReadmeSync {
-  enabled: boolean;
-  /** The project links to a GitHub repository. */
-  available: boolean;
+  source: ReadmeSource | null;
+  /** The sources the project's links allow. */
+  available: ReadmeSource[];
   checked_at: string | null;
   error: string | null;
 }

@@ -162,15 +162,15 @@ class ProjectInvitation(ProjectPerson):
 
 
 class ReadmeSyncRequest(BaseModel):
-    enabled: bool
+    source: Literal["github", "modrinth", "pypi"] | None
 
 
 class ReadmeSyncResponse(BaseModel):
-    """Whether the page's text comes from the GitHub repository's README."""
+    """Where the page's text comes from; ``null`` when it's written here."""
 
-    enabled: bool = False
-    # The project links to a GitHub repository.
-    available: bool = False
+    source: str | None = None
+    # The sources the project's links allow.
+    available: list[str] = Field(default_factory=list)
     checked_at: datetime | None = None
     error: str | None = None
 

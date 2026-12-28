@@ -45,6 +45,10 @@ class ImportFailed(Exception):
     """Why an import didn't work, in words for the project's editors."""
 
 
+class Limited(ImportFailed):
+    """We asked too often."""
+
+
 @dataclass(frozen=True)
 class SourceRelease:
     external_id: str
@@ -98,7 +102,7 @@ async def read_json(
     if response.status_code == 404:
         raise ImportFailed(missing or f"{what} has no public project at that link.")
     if response.status_code in (403, 429):
-        raise ImportFailed(f"{what} is limiting requests right now. It'll be tried again.")
+        raise Limited(f"{what} is limiting requests right now. It'll be tried again.")
     if response.status_code != 200:
         raise ImportFailed(f"{what} answered with an error. It'll be tried again.")
     try:
