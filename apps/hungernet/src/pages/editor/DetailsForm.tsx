@@ -19,6 +19,7 @@ import {
 import { Eye, Plus, X } from "lucide-react";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { ReadmeSyncRow } from "./ReadmeSyncRow";
 import { errorText, toDraft, toPayload, type Draft } from "./draft";
 
 /** Where the project's page is, up to the slug. A new project starts on its owner's profile. */
@@ -36,6 +37,7 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
   const [error, setError] = useState("");
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const dirty = JSON.stringify(toPayload(draft)) !== JSON.stringify(toPayload(toDraft(project)));
+  const synced = Boolean(project?.readme?.enabled);
   const slugError = draft.slug && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(draft.slug) ? "Lowercase letters, numbers and single hyphens." : "";
 
   async function submit(event: FormEvent) {
@@ -61,6 +63,12 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
       setSaving(false);
     }
   }
+
+  /** Only the page's text comes from GitHub: what else was typed stays. */
+  const showSynced = (updated: ProjectDetail) => {
+    onSaved?.(updated);
+    set("body", updated.body ?? "");
+  };
 
   return (
     <form className="hub-editor-form" onSubmit={submit}>
@@ -142,9 +150,9 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
 
       <Card
         title="Project page"
-        description="Markdown: headings, lists, links, images, code and tables."
+        description={synced ? "The README of the project's GitHub repository." : "Markdown: headings, lists, links, images, code and tables."}
         action={
-          <SegmentedControl
+          synced ? undefined : <SegmentedControl
             aria-label="Editor mode"
             value={bodyMode}
             onValueChange={setBodyMode}
@@ -155,7 +163,8 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
           />
         }
       >
-        {bodyMode === "write" ? (
+        {project && <ReadmeSyncRow project={project} hasText={Boolean(draft.body.trim())} onChange={showSynced} />}
+        {bodyMode === "write" && !synced ? (
           <Textarea
             aria-label="Page content"
             className="hub-body-editor"
@@ -170,7 +179,7 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
             <Markdown text={draft.body} />
           </div>
         ) : (
-          <EmptyState title="Nothing to preview" />
+          <EmptyState title={synced ? "Nothing from GitHub yet" : "Nothing to preview"} />
         )}
         <ListEditor
           label="Highlights"

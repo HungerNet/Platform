@@ -10,7 +10,7 @@ import { cx } from "./cx";
  * (e.g. `javascript:`) is dropped.
  *
  * Supported: headings (#–####), paragraphs, **bold**, *italic* / _italic_, `code`, fenced
- * code blocks, links, images, unordered and ordered lists (one level of nesting), block
+ * code blocks, links, images (also inside links), unordered and ordered lists (one level of nesting), block
  * quotes, horizontal rules, and pipe tables.
  *
  * A code block that names its language (```python) gets a label, colours and a copy button
@@ -38,7 +38,7 @@ export function safeUrl(raw: string): string | null {
 /** Quotes inside quotes past this many are shown at the last level: each takes a call of its own. */
 const MAX_QUOTES = 8;
 
-const INLINE = /(`[^`]+`)|(!\[[^\]]*\]\([^)\s]+\))|(\[[^\]]+\]\([^)\s]+\))|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*)|(\b_[^_]+_\b)/;
+const INLINE = /(`[^`]+`)|(!\[[^\]]*\]\([^)\s]+\))|(\[(?:!\[[^\]]*\]\([^)\s]+\)|[^\]])+\]\([^)\s]+\))|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*)|(\b_[^_]+_\b)/;
 
 export function renderInline(text: string, keyPrefix = "i"): ReactNode[] {
   const out: ReactNode[] = [];
@@ -57,7 +57,8 @@ export function renderInline(text: string, keyPrefix = "i"): ReactNode[] {
       out.push(<code key={key}>{token.slice(1, -1)}</code>);
     } else if (match[2] || match[3]) {
       const image = Boolean(match[2]);
-      const parts = /^!?\[([^\]]*)\]\(([^)\s]+)\)$/.exec(token);
+      // A link's text can hold an image (a badge), so its address is the last one.
+      const parts = /^!?\[([^]*)\]\(([^)\s]+)\)$/.exec(token);
       const label = parts?.[1] ?? "";
       const href = parts ? safeUrl(parts[2]) : null;
       if (!href) {

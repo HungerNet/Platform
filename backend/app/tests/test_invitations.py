@@ -212,6 +212,27 @@ async def test_one_person_asks_so_many_people_an_hour(db, monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("node", ["invitations.unlimited", "*"])
+async def test_a_permission_lifts_the_limits(client, db, monkeypatch, node: str) -> None:
+    monkeypatch.setattr(invitations, "ASKS_PER_HOUR", 1)
+    await set_up_email(db)
+    owner = await make_user(db, "owner", node)
+    await make_user(db, "alex")
+    await sign_in(client, db, owner, sudo=True)
+    payload = {"title": "Lumen", "description": "Light."}
+    project = (await client.post(f"{API}/projects", json=payload)).json()
+    url = f"{API}/projects/{project['id']}"
+    for _ in range(invitations.EMAILS_PER_HOUR + 1):
+        invited = await client.post(f"{url}/members", json={"username": "alex"})
+        assert invited.status_code == 200, invited.text
+        await client.delete(f"{url}/invitations/alex")
+    offered = await client.post(f"{url}/transfer", json={"username": "alex"})
+    assert offered.status_code == 200, offered.text
+    # Whoever asks, a mailbox is still not flooded.
+    assert (await templates(db)).count("project_invitation") == invitations.EMAILS_PER_HOUR
+
+
+@pytest.mark.asyncio
 async def test_invitation_mail_says_what_to_do(db) -> None:
     mailbox = await set_up_email(db)
     owner = await _person(db, "owner")

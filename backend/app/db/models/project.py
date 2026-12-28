@@ -255,6 +255,14 @@ class Project(Base):
     # Imported releases an editor deleted: they stay deleted.
     releases_ignored: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
 
+    # Whether ``body`` is the README of the linked GitHub repository, when that was last looked
+    # at (null: as soon as possible), and what went wrong. See ``readme_sync``.
+    readme_sync: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    readme_checked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    readme_error: Mapped[str | None] = mapped_column(String(300), nullable=True)
+
     team = relationship("Team", lazy="joined")
     images: Mapped[list[ProjectImage]] = relationship(
         cascade="all, delete-orphan",

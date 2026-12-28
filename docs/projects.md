@@ -77,6 +77,20 @@ An editor can let HungerNet fill in the releases: editor → Releases → **Impo
 
 Endpoints: `GET`/`PUT /projects/{id}/releases/source`, `POST /projects/{id}/releases/import`.
 
+## Syncing the README
+
+An editor can let a project's page (`projects.body`) be the README of its linked GitHub repository: editor → Details → Project page → **Sync with the GitHub README** (`projects.readme_sync`). The summary and tagline stay as written.
+
+- `readme_sync.py` looks at each README once a day, and an hour after one that didn't work, 20 per pass. **Sync now** does it at once (6 times in 10 minutes).
+- Turning it on replaces the page's text. Meanwhile it can't be written by hand; turning it off keeps the last README to go on from.
+- Linking another repository syncs that one within a few minutes. Removing the link turns syncing off.
+- When a sync fails, the page stays as it was and the editor shows why (`readme_error`).
+- `readme_markdown.py` rewrites what the sites' Markdown doesn't have: common HTML, reference links, and addresses relative to the repository. Beyond 50,000 characters a link leads to the rest.
+- New sites linked from an official project's README go to moderators like any [change after the review](#community-features), as the owner's change when nobody pressed Sync now.
+- It shares GitHub's request limit with the release imports (`GITHUB_TOKEN`).
+
+Endpoints: `PUT /projects/{id}/readme {enabled}`, `POST /projects/{id}/readme/sync`; the state is `readme` in the project's details for editors.
+
 ## Watching and notifications
 
 `GET`/`PUT`/`DELETE /projects/{id}/watch` reads, starts and stops watching. When a watched project gets a release, `inbox.announce_releases` puts a notification under the bell in the header of every signed-in site and emails people the way they chose.
@@ -96,7 +110,7 @@ One **owner** and any number of **maintainers** (`project_members`). Maintainers
 
 **Invitations.** Nobody is put on a project or in a team without agreeing to it. The owner (for a team also its admins) invites a username; the person finds it under **Your projects** or **Your teams** and accepts or declines. Until then nothing changes, and only the people who can invite see it. An invitation can be withdrawn and lapses after 14 days (table `invitations`). Endpoints: `GET /invitations`, `POST /invitations/{id}/accept|decline`, `DELETE /teams/{slug}/invitations/{username}`, `DELETE /projects/{id}/invitations/{username}`.
 
-So that nobody can be flooded, inviting people and offering them projects needs a confirmed email address (while the platform can send email) and is limited: 30 people an hour, the same person 3 times a week. Somebody gets at most 10 emails an hour about it; more only show in the bell (`services/invitations.py`).
+So that nobody can be flooded, inviting people and offering them projects needs a confirmed email address (while the platform can send email) and is limited: 30 people an hour, the same person 3 times a week. Somebody gets at most 10 emails an hour about it; more only show in the bell (`services/invitations.py`). The permission `invitations.unlimited` (superusers have it; give it to others with a role) lifts the limits on inviting, but not the one on emails or the confirmed address.
 
 **Ownership transfer** needs no moderator. The owner offers the project to a username (editor → People → Transfer ownership; requires [Sudo Mode](sudo-mode.md)), optionally with a message. The recipient sees it under **Your projects → Ownership offers** and accepts or declines; nothing changes until they accept. On acceptance they become the owner and the previous owner stays on as a maintainer (and can leave). One open offer per project: a new one replaces it, the owner can withdraw it, and it lapses after 14 days. An offer is void if the project changed hands meanwhile, and the usual limit on owned projects applies to the recipient. Moderators can still reassign ownership directly (Admin → Projects), which cancels any open offer. Endpoints: `POST`/`DELETE /projects/{id}/transfer`, `GET /project-transfers`, `POST /project-transfers/{id}/accept|decline` (table `project_transfers`).
 

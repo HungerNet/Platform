@@ -273,6 +273,16 @@ export interface ProjectDetail extends ProjectSummary {
   pending_transfer?: ProjectTransfer | null;
   /** People asked to maintain it who haven't answered (owner and moderators only). */
   invitations?: PendingInvitation[];
+  readme?: ReadmeSync;
+}
+
+/** Whether a project's page shows the README of its GitHub repository. */
+export interface ReadmeSync {
+  enabled: boolean;
+  /** The project links to a GitHub repository. */
+  available: boolean;
+  checked_at: string | null;
+  error: string | null;
 }
 
 /** Someone who was invited to a team or project and hasn't answered yet. */

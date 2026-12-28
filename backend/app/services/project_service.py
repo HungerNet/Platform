@@ -39,9 +39,11 @@ from app.schemas.project import (
     ProjectRef,
     ProjectTransferResponse,
     ProjectWriteRequest,
+    ReadmeSyncResponse,
     TeamRef,
 )
 from app.services.permission_service import PermissionService
+from app.services.project_stats import github_repo
 
 MODERATE = "admin.projects.manage"
 SUBMIT = "projects.submit"
@@ -322,6 +324,12 @@ def to_detail(
         ]
         if role in ("owner", "moderator")
         else [],
+        readme=ReadmeSyncResponse(
+            enabled=project.readme_sync,
+            available=github_repo(project.github_url) is not None,
+            checked_at=project.readme_checked_at,
+            error=project.readme_error,
+        ),
     )
 
 
@@ -491,14 +499,21 @@ async def apply_write(db: AsyncSession, project: Project, payload: ProjectWriteR
     project.title = payload.title
     project.description = payload.description
     project.tagline = payload.tagline
-    project.body = payload.body
+    # A form opened before the last sync has an older text.
+    if not project.readme_sync:
+        project.body = payload.body
     project.category = payload.category
     project.bullets = payload.bullets
     project.extra_links = [link.model_dump() for link in payload.extra_links]
     requested_slug = payload.slug or (project.slug if project.slug else slugify(payload.title))
     project.slug = await unique_slug(db, requested_slug, exclude_id=project.id)
+    previous_repo = github_repo(project.github_url)
     for kind in PROJECT_LINK_TYPES:
         setattr(project, f"{kind}_url", getattr(payload.links, kind))
+    if project.readme_sync and (repo := github_repo(project.github_url)) != previous_repo:
+        # Another repository's README comes with the next pass. Without one, the text stays.
+        project.readme_sync = repo is not None
+        project.readme_checked_at = project.readme_error = None
 
     for field, model in (("creator_id", ProjectCreator), ("status_id", ProjectStatus)):
         value = getattr(payload, field)

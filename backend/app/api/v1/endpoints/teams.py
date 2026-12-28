@@ -246,7 +246,7 @@ async def invite_team_member(
         raise HTTPException(status_code=404, detail="No active account has that username")
     if any(existing.user_id == member.id for existing in team.members):
         raise HTTPException(status_code=409, detail="That person is already in the team")
-    await invitations.invite(db, team, member, by=user, role=payload.role)
+    await invitations.invite(db, team, member, by=user, viewer=viewer, role=payload.role)
     _audit(db, viewer, "team.member_invited", team, f"Invited @{member.username} ({payload.role})")
     await db.commit()
     return _response(await _load(db, slug), viewer)

@@ -21,6 +21,16 @@ it("links to other sites only when the address says so", () => {
   for (const url of refused) expect(safeUrl(url), JSON.stringify(url)).toBeNull();
 });
 
+it("shows images inside links, such as badges", () => {
+  const { container } = render(<Markdown text={"[![Build](https://x.test/b.svg)](https://x.test/ci) [![A](/a.png) and more](/a) ![B](/b.png)"} />);
+  const badge = screen.getByRole("link", { name: "Build" });
+  expect(badge).toHaveAttribute("href", "https://x.test/ci");
+  expect(badge.querySelector("img")).toHaveAttribute("src", "https://x.test/b.svg");
+  expect(screen.getByRole("link", { name: "A and more" })).toHaveAttribute("href", "/a");
+  expect(container.querySelector("p > img")).toHaveAttribute("src", "/b.png");
+  expect(container.textContent?.trim()).toBe("and more");
+});
+
 it("survives quotes inside quotes without end", () => {
   const { container } = render(<Markdown text={`${">".repeat(20_000)} deep\n\n> > two`} />);
   expect(container.querySelectorAll("blockquote").length).toBe(10);

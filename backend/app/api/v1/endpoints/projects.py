@@ -436,7 +436,7 @@ async def invite_project_member(
         raise HTTPException(status_code=404, detail="No active account has that username")
     if any(existing.user_id == member.id for existing in project.members):
         raise HTTPException(status_code=409, detail="That person is already a member")
-    await invitations.invite(db, project, member, by=user, role="maintainer")
+    await invitations.invite(db, project, member, by=user, viewer=viewer, role="maintainer")
     _audit(db, viewer, "project.member_invited", project, f"Invited @{member.username}")
     await db.commit()
     return to_detail(

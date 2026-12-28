@@ -160,7 +160,7 @@ async def offer_transfer(
         raise HTTPException(status_code=404, detail="No active account has that username")
     if recipient.id == viewer.id:
         raise HTTPException(status_code=409, detail="You already own this project")
-    await invitations.ensure_can_ask(db, user, recipient)
+    await invitations.ensure_can_ask(db, user, recipient, viewer=viewer)
     # One open offer per project: a new one replaces the old.
     if project.transfer is not None:
         await db.delete(project.transfer)

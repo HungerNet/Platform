@@ -81,13 +81,22 @@ def _title(name: Any, version: str) -> str | None:
     return None if title == version else title
 
 
-async def _get(client: httpx.AsyncClient, url: str, what: str, **options: Any) -> Any:
+async def read_json(
+    client: httpx.AsyncClient,
+    url: str,
+    what: str,
+    *,
+    kind: type = list,
+    missing: str | None = None,
+    **options: Any,
+) -> Any:
+    """The ``kind`` of answer at ``url``, or ``ImportFailed`` (``missing`` for a 404)."""
     try:
         response = await client.get(url, **options)
     except httpx.HTTPError as error:
         raise ImportFailed(f"{what} didn't answer. It'll be tried again.") from error
     if response.status_code == 404:
-        raise ImportFailed(f"{what} has no public project at that link.")
+        raise ImportFailed(missing or f"{what} has no public project at that link.")
     if response.status_code in (403, 429):
         raise ImportFailed(f"{what} is limiting requests right now. It'll be tried again.")
     if response.status_code != 200:
@@ -96,14 +105,14 @@ async def _get(client: httpx.AsyncClient, url: str, what: str, **options: Any) -
         data = response.json()
     except ValueError as error:
         raise ImportFailed(f"{what} sent something unexpected.") from error
-    if not isinstance(data, list):
+    if not isinstance(data, kind):
         raise ImportFailed(f"{what} sent something unexpected.")
     return data
 
 
 async def from_github(client: httpx.AsyncClient, repo: str) -> list[SourceRelease]:
     releases: list[SourceRelease] = []
-    for item in await _get(
+    for item in await read_json(
         client,
         f"https://api.github.com/repos/{repo}/releases",
         "GitHub",
@@ -129,7 +138,7 @@ async def from_github(client: httpx.AsyncClient, repo: str) -> list[SourceReleas
 
 async def from_modrinth(client: httpx.AsyncClient, slug: str) -> list[SourceRelease]:
     releases: list[SourceRelease] = []
-    for item in await _get(
+    for item in await read_json(
         client, f"https://api.modrinth.com/v2/project/{slug}/version", "Modrinth"
     ):
         if item.get("status") not in (None, "listed", "archived"):
@@ -284,12 +293,12 @@ async def run_due(session_factory: Any) -> int:
 
 
 async def run(session_factory: Any) -> None:
-    """Every few minutes: imports, and the summaries of releases that are due."""
-    from app.services import error_tracking, release_digest
+    """Every few minutes: imports, READMEs, and the summaries of releases that are due."""
+    from app.services import error_tracking, readme_sync, release_digest
 
     while True:
         await asyncio.sleep(PASS_SECONDS)
-        for job in (run_due, release_digest.run_due):
+        for job in (run_due, readme_sync.run_due, release_digest.run_due):
             try:
                 await job(session_factory)
             except asyncio.CancelledError:

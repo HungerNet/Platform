@@ -1,7 +1,8 @@
 """Asking people to join a team, maintain a project or take one over.
 
 ``ensure_can_ask`` and ``ask`` are for everything one person can make us send to another: they
-keep it from becoming a way to flood somebody.
+keep it from becoming a way to flood somebody. ``invitations.unlimited`` lifts the limits for the
+person asking, not the one on emails to the person asked.
 """
 
 from __future__ import annotations
@@ -15,6 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db.models import INVITATION_DAYS, Invitation, Project, Team, User
 from app.services import inbox, notifications, throttle
 from app.services.email import email_available
+from app.services.project_service import Viewer
+
+UNLIMITED = "invitations.unlimited"
 
 ASKS_PER_HOUR = 30
 """By one person."""
@@ -39,8 +43,9 @@ def _refuse(message: str, retry_after: int) -> HTTPException:
     )
 
 
-async def ensure_can_ask(db: AsyncSession, actor: User, recipient: User) -> None:
-    """403 or 429 unless ``actor`` may ask ``recipient`` something now. Counts as asking."""
+async def ensure_can_ask(db: AsyncSession, actor: User, recipient: User, *, viewer: Viewer) -> None:
+    """403 or 429 unless ``actor`` may ask ``recipient`` something now. Counts as asking.
+    ``viewer`` is ``actor`` with their permissions, from before anything was loaded."""
     if await email_available(db) and actor.email_verified_at is None:
         raise HTTPException(
             status_code=403,
@@ -49,6 +54,8 @@ async def ensure_can_ask(db: AsyncSession, actor: User, recipient: User) -> None
                 "message": "Confirm your email address before you invite people",
             },
         )
+    if UNLIMITED in viewer.permissions:
+        return
     pair = f"{actor.id}:{recipient.id}"
     if not await throttle.allow("ask", pair, limit=ASKS_PER_PERSON, window_seconds=7 * 86_400):
         raise _refuse(
@@ -68,14 +75,14 @@ async def email(db: AsyncSession, recipient: User, template: str, **context: Any
 
 
 async def invite(
-    db: AsyncSession, target: Team | Project, user: User, *, by: User, role: str
+    db: AsyncSession, target: Team | Project, user: User, *, by: User, viewer: Viewer, role: str
 ) -> None:
     """Invite ``user``, or renew their invitation (the caller commits)."""
     by_id = by.id
     invitation = next((i for i in target.invitations if i.user_id == user.id), None)
     if invitation is not None and is_open(invitation) and invitation.role == role:
         raise HTTPException(status_code=409, detail="That person is already invited")
-    await ensure_can_ask(db, by, user)
+    await ensure_can_ask(db, by, user, viewer=viewer)
     if invitation is None:
         invitation = Invitation(user_id=user.id)
         target.invitations.append(invitation)

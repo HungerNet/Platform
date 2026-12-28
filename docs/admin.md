@@ -22,6 +22,7 @@ The admin app (and every `/admin/*` API route, via `require_admin_access`) requi
 | `admin.badges.manage` | Badges: make them and choose who gets them ([profiles-and-presence.md](profiles-and-presence.md#badges)) |
 | `admin.projects.manage` | Project moderation, collections, taxonomy ([projects.md](projects.md)) |
 | `projects.submit` / `projects.official` | Not admin nodes: ask for / get a place in the official directory for your own projects (anyone can publish to their profile) |
+| `invitations.unlimited` | Not an admin node: no [limit on inviting people](projects.md#people) to teams and projects, or offering them one |
 
 Registry: `PERMISSIONS` in `backend/app/services/permission_service.py`. Unknown nodes are never granted.
 

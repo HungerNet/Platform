@@ -38,7 +38,7 @@ The backend reads settings from the process environment and, for local developme
 | `EMAIL_ENABLED` | `true` | `false` sends nothing. Everything else is set in Admin → Email ([email.md](email.md)). |
 | `EMAIL_WORKER_ENABLED` | `true` | `false` queues mail without delivering it from this process. |
 | `EMAIL_DEV_DROP_DIR` | empty | Development: write emails to this folder and don't send them. |
-| `GITHUB_TOKEN` | empty | Optional, for [importing releases](projects.md#importing-releases) and project stats: raises GitHub's limit from 60 to 5,000 requests an hour. A token without any permissions is enough. |
+| `GITHUB_TOKEN` | empty | Optional, for [importing releases](projects.md#importing-releases), [READMEs](projects.md#syncing-the-readme) and project stats: raises GitHub's limit from 60 to 5,000 requests an hour. A token without any permissions is enough. |
 | `MINECRAFT_MONITOR_ENABLED` | `true` | `false` stops recording player counts and looking up skins ([minecraft.md](minecraft.md)). |
 | `ERROR_TRACKING_ENABLED` / `CLIENT_ERROR_REPORTS_ENABLED` | `true` / `true` | [error-tracking.md](error-tracking.md) |
 | `RELEASE` | empty | A version shown next to errors. |

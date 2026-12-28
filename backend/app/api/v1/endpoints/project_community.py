@@ -18,6 +18,8 @@ Editors (owner, maintainer, team member, moderator)
   POST   /projects/{id}/releases          · PUT|DELETE /projects/{id}/releases/{release_id}
   GET|PUT /projects/{id}/releases/source  import releases from GitHub or Modrinth
   POST   /projects/{id}/releases/import   · check the source now
+  PUT    /projects/{id}/readme            show the GitHub repository's README on the page, or stop
+  POST   /projects/{id}/readme/sync       · look at it now
   POST   /projects/{id}/images            upload a screenshot (raw image body, ?caption=)
   PATCH  /projects/{id}/images/{image_id} caption · DELETE removes
   PUT    /projects/{id}/images/order      reorder
@@ -59,6 +61,7 @@ from app.schemas.project import (
     ProjectRef,
     ProjectStatsResponse,
     ProjectTeamRequest,
+    ReadmeSyncRequest,
     ReleaseResponse,
     ReleaseSourceRequest,
     ReleaseSourceResponse,
@@ -70,7 +73,7 @@ from app.schemas.project import (
     WatchRequest,
     WatchResponse,
 )
-from app.services import inbox, project_review, release_import, throttle, topics
+from app.services import inbox, project_review, readme_sync, release_import, throttle, topics
 from app.services.media_service import (
     delete_image,
     ensure_can_upload,
@@ -89,7 +92,7 @@ from app.services.project_service import (
     load_project,
     to_detail,
 )
-from app.services.project_stats import refresh_stats
+from app.services.project_stats import github_repo, refresh_stats
 
 router = APIRouter(tags=["projects"])
 mutation = [Depends(require_csrf)]
@@ -596,6 +599,71 @@ async def delete_release(
         project.releases_ignored = [*(project.releases_ignored or []), release.external_id][-500:]
     await db.delete(release)
     await db.commit()
+
+
+# README -----------------------------------------------------------------------------------
+
+
+async def _count_sync(project: Project) -> None:
+    """429 when the README was asked for too often."""
+    if not await throttle.allow("readme-sync", project.id, limit=6, window_seconds=600):
+        raise throttle.too_many_attempts(await throttle.retry_after("readme-sync", project.id))
+
+
+@router.put(
+    "/projects/{project_id}/readme", response_model=ProjectDetailResponse, dependencies=mutation
+)
+async def set_readme_sync(
+    project_id: str,
+    payload: ReadmeSyncRequest,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ProjectDetailResponse:
+    """Start showing the README (the first sync runs right away), or stop, which keeps the text."""
+    viewer = Viewer.of(user)
+    assert viewer is not None
+    project = await load_project(db, project_id)
+    ensure_can_edit(project, viewer)
+    project_id = project.id
+    if payload.enabled != project.readme_sync:
+        if payload.enabled:
+            if github_repo(project.github_url) is None:
+                raise HTTPException(
+                    status_code=422, detail="Add a link to a GitHub repository to the project first"
+                )
+            await _count_sync(project)
+        project.readme_sync = payload.enabled
+        project.readme_checked_at = project.readme_error = None
+        _audit(
+            db,
+            viewer,
+            "project.readme_sync_changed",
+            project,
+            "Shows the README from GitHub" if payload.enabled else "Stopped syncing the README",
+        )
+        await db.commit()
+        await readme_sync.sync(db, project_id, by=viewer)
+    return await _detail(db, project_id, viewer)
+
+
+@router.post(
+    "/projects/{project_id}/readme/sync",
+    response_model=ProjectDetailResponse,
+    dependencies=mutation,
+)
+async def sync_readme_now(
+    project_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> ProjectDetailResponse:
+    viewer = Viewer.of(user)
+    assert viewer is not None
+    project = await load_project(db, project_id)
+    ensure_can_edit(project, viewer)
+    project_id = project.id
+    if not project.readme_sync:
+        raise HTTPException(status_code=409, detail="Turn on syncing the README first")
+    await _count_sync(project)
+    await readme_sync.sync(db, project_id, by=viewer)
+    return await _detail(db, project_id, viewer)
 
 
 # Gallery ----------------------------------------------------------------------------------

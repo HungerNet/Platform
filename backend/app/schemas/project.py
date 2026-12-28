@@ -161,6 +161,20 @@ class ProjectInvitation(ProjectPerson):
     expires_at: datetime
 
 
+class ReadmeSyncRequest(BaseModel):
+    enabled: bool
+
+
+class ReadmeSyncResponse(BaseModel):
+    """Whether the page's text comes from the GitHub repository's README."""
+
+    enabled: bool = False
+    # The project links to a GitHub repository.
+    available: bool = False
+    checked_at: datetime | None = None
+    error: str | None = None
+
+
 class ProjectDetailResponse(ProjectPublicResponse):
     """Project for its editors: everything public plus editable ids and membership."""
 
@@ -182,6 +196,7 @@ class ProjectDetailResponse(ProjectPublicResponse):
     pending_transfer: ProjectTransferResponse | None = None
     # People asked to maintain it, shown to the owner (and moderators) only.
     invitations: list[ProjectInvitation] = Field(default_factory=list)
+    readme: ReadmeSyncResponse = Field(default_factory=ReadmeSyncResponse)
 
 
 class ProjectWriteRequest(BaseModel):

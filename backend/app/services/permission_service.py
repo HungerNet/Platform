@@ -45,6 +45,10 @@ PERMISSIONS: dict[str, str] = {
         "Submit your projects to the official HungerNet directory (a moderator reviews them)"
     ),
     "projects.official": "Add your projects to the official HungerNet directory without review",
+    "invitations.unlimited": (
+        "Invite the same person, and many people, as often as needed: to teams, to projects and "
+        "to take one over"
+    ),
 }
 
 # Display groups for the admin permission matrix (every registered node appears once).
@@ -62,6 +66,7 @@ PERMISSION_GROUPS: dict[str, list[str]] = {
     ],
     "Badges": ["admin.badges.manage"],
     "Projects": ["admin.projects.manage", "projects.submit", "projects.official"],
+    "Invitations": ["invitations.unlimited"],
 }
 PERMISSION_REGISTRY = frozenset(PERMISSIONS)
 ADMIN_ACCESS_PERMISSION = "admin.access"
