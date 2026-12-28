@@ -17,8 +17,13 @@ const FIRST: readonly ProjectCategory[] = [
   { key: "other", name: "Other", icon: "package", heading: "Other projects", description: "Projects from the HungerNet community that fit no other category." },
 ];
 
+type Counted = DirectoryMeta["categories"][number];
+
+/** An API from before they could be changed sends only keys and counts. */
+const known = (meta: Pick<DirectoryMeta, "categories">): Counted[] => meta.categories.map((entry) => ({ ...FIRST.find(({ key }) => key === entry.key), ...entry }));
+
 /** All of them, in order. */
-export const categoriesOf = (meta: Meta): readonly ProjectCategory[] => meta?.categories ?? FIRST;
+export const categoriesOf = (meta: Meta): readonly ProjectCategory[] => (meta ? known(meta) : FIRST);
 
 export const findCategory = (meta: Meta, key: string | null | undefined): ProjectCategory | null => categoriesOf(meta).find((entry) => entry.key === key) ?? null;
 
@@ -35,7 +40,7 @@ export const worthFinding = (meta: Meta, key: string) => (meta?.categories.find(
 /** Draws a link: the app's own kind, or a plain one in the Worker. */
 type DrawLink = (key: string, category: string | null, content: ReactNode) => ReactNode;
 
-const content = ({ name, icon, count }: DirectoryMeta["categories"][number]) => (
+const content = ({ name, icon, count }: Counted) => (
   <>
     <CategoryIcon icon={icon} />
     <span>{name}</span>
@@ -45,7 +50,7 @@ const content = ({ name, icon, count }: DirectoryMeta["categories"][number]) => 
 
 /** The links in the directory's sidebar. */
 export function categoryLinks(meta: DirectoryMeta | null | undefined, current: string | null, link: DrawLink): ReactNode {
-  const shown = meta ? meta.categories.filter(({ key, count }) => count > 0 || key === current) : categoriesOf(meta).filter(({ key }) => key === current).map((entry) => ({ ...entry, count: 0 }));
+  const shown = meta ? known(meta).filter(({ key, count }) => count > 0 || key === current) : categoriesOf(meta).filter(({ key }) => key === current).map((entry) => ({ ...entry, count: 0 }));
   return [
     link(
       "all",
@@ -61,5 +66,5 @@ export function categoryLinks(meta: DirectoryMeta | null | undefined, current: s
 
 /** The links below the search on the home page. */
 export function categoryChips(meta: DirectoryMeta, link: DrawLink): ReactNode {
-  return meta.categories.filter((entry) => entry.count > 0).map((entry) => link(entry.key, entry.key, content(entry)));
+  return known(meta).filter((entry) => entry.count > 0).map((entry) => link(entry.key, entry.key, content(entry)));
 }

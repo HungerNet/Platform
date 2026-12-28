@@ -250,6 +250,13 @@ describe("hub worker", () => {
     expect(await get("/projects?category=tool")).toMatchObject({ status: 200, noindex: false });
   });
 
+  it("names the first categories itself for an API that only counts them", async () => {
+    api({ "/api/v1/projects/meta": { categories: [{ key: "mod", count: 2 }], tags: [], credits: [], statuses: [], collections: [], total: 2 }, "/api/v1/projects?category=mod&sort=updated": [project()] });
+    const mods = await get("/projects?category=mod");
+    expect(mods).toMatchObject({ status: 200, title: "Minecraft mods · HungerNet" });
+    expect(mods.html).toContain("<span>Mod</span>");
+  });
+
   it("lists the projects in llms.txt", async () => {
     api({ "/api/v1/projects?sort=updated": [project({ description: "Sees\n[cheaters]." })] });
     expect(await get("/llms.txt")).toMatchObject({ status: 200, html: "# HungerNet\n\n## Projects\n\n- [Vigil](https://hungernet.dev/project/vigil): Sees cheaters.\n" });
