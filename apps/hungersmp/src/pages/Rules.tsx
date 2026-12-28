@@ -67,6 +67,7 @@ const SECTIONS = [
           "Chunk loading for the purpose of increasing server load",
           "Anything that intentionally crashes the server",
           "Duping any items not in the allowed list",
+          "Combat logging (leaving the server to escape a fight)",
         ])}
       />
     ),
