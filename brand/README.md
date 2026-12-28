@@ -10,6 +10,7 @@ Logos and colours for every HungerNet site and brand, one folder each.
 | `optifineforfabric/` | OptiFine for Fabric | apps/optifineforfabric |
 | `ifamished/` | iFamished | apps/ifamished |
 | `vigil/` | Vigil | apps/vigilclient |
+| `projects/` | Icons for projects without a site of their own | nothing here: they're uploaded in the project editor |
 
 ## Inside each folder
 
@@ -36,6 +37,31 @@ Extras:
   sizes. Labs has the same pair.
 - `vigil/logo/vigil-mark.svg`, `vigil-mark-mono.svg`, `vigil-lockup.svg`: the mark alone, and the mark with the word
   "VIGIL".
+
+## Project icons
+
+`projects/<slug>.png` (512 px) is the file to upload on hungernet.dev. Next to it is the original: `-pixels-<n>.png` at its
+true size, or the SVG. `overview.png` shows them all.
+
+| Icon | Idea |
+|---|---|
+| CalagoAPI | The Calagopus fox in pixels, with a snake for Python |
+| Hunger SMP Link | The Hunger SMP logo with a chain |
+| Sidedoor | A side door left ajar, with the console's light behind it |
+| Audit Manager | A log with one entry blacked out, and the quill that did it |
+| Lectern | A lectern whose book is a log, with its warnings and errors |
+| Server Experiments | A piece of the world, isolated in a flask |
+| Chunk Manager | A piece of terrain with one broken chunk pulled out |
+| C2E | A prompt and its commands, which make an E |
+| Feast & Famine | One drumstick, half plenty and half blight |
+| Discord Component Embeds | An embed with its bar, text, thumbnail and buttons |
+| Oxide | Copper that oxidises around the O, until the restart makes it new. In the middle, the pulse it watches |
+| HungerBridgePy | The HungerBridge icon with the same snake |
+| HungerCore | A core |
+| MapRes | `{x}` marks the spot |
+
+The fox comes from [calagopus/branding](https://github.com/calagopus/branding), which is CC0. The snake is our own: the
+Python logo may not be altered or merged into another logo without the PSF's permission.
 
 ## Rules
 
