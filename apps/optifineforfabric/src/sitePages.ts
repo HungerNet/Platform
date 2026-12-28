@@ -27,7 +27,7 @@ export const PAGES = {
   },
   "/features": {
     title: "Features · OptiFine for Fabric",
-    description: "Everything included in OptiFine for Fabric, and why each piece matters.",
+    description: "What's in OptiFine for Fabric, and what each part does.",
   },
   "/download": {
     title: "Download for every Minecraft version · OptiFine for Fabric",

@@ -29,7 +29,7 @@ function Overview() {
 
   return (
     <>
-      <PageHero eyebrow="Leaderboards" title="The regulars, ranked." description="Counted by the server itself, and updated every few minutes." />
+      <PageHero eyebrow="Leaderboards" title="Top players" description="Counted by the server itself, and updated every few minutes." />
       <div className="hn-container smp-page">
         <div className="smp-board-bar">
           {groups.length > 1 && (

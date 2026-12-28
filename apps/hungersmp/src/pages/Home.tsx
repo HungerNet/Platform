@@ -15,12 +15,12 @@ const HIGHLIGHTS = [
   {
     icon: <Users />,
     title: "Community driven",
-    description: "A long-term anarchy SMP with a focus on community and player-driven content.",
+    description: "What happens on the server is up to the players.",
   },
   {
     icon: <ShieldCheck />,
     title: "Fair play",
-    description: "No pay-to-win, no admin abuse, no griefing by staff. Just pure anarchy SMP.",
+    description: "You can't buy an advantage, and staff don't grief or abuse their powers.",
   },
   {
     icon: <Map />,
@@ -30,7 +30,7 @@ const HIGHLIGHTS = [
   {
     icon: <Sparkles />,
     title: "Vanilla+ enhancements",
-    description: "Light quality-of-life tweaks that keep the game fresh without changing core gameplay.",
+    description: "A few small mods that make things easier. The game itself plays the same.",
   },
 ];
 
@@ -69,7 +69,7 @@ export function Home() {
               <h1 className="smp-title">
                 <span className="hn-text-shimmer smp-title-text">Hunger SMP</span>
               </h1>
-              <p className="smp-lede">A long-term, community-driven anarchy SMP.</p>
+              <p className="smp-lede">An anarchy SMP with very few rules.</p>
               <ul className="smp-tags" aria-label="Server tags">
                 {TAGS.map((tag) => (
                   <li key={tag}>{tag}</li>
@@ -122,8 +122,8 @@ export function Home() {
       <section className="hn-band smp-band">
         <div className="hn-container">
           <div className="hn-band-head hn-band-head--center">
-            <span className="smp-label">Join in seconds</span>
-            <h2>Three steps to spawn.</h2>
+            <span className="smp-label">Join</span>
+            <h2>How to join</h2>
           </div>
           <ol className="hn-steps smp-steps">
             <li>
@@ -157,7 +157,7 @@ export function Home() {
           <div className="hn-band-head">
             <span className="smp-label">Side by side</span>
             <h2>Other servers vs Hunger SMP</h2>
-            <p>What we stand for, next to what you usually get.</p>
+            <p>What's the same here, and what isn't.</p>
             <Button asChild variant="ghost" trailingIcon={<ArrowRight />} className="smp-compare-link">
               <Link to="/info">See the full comparison</Link>
             </Button>
@@ -190,7 +190,7 @@ export function Home() {
           <div className="hn-container smp-compare-teaser">
             <div className="hn-band-head">
               <span className="smp-label">Leaderboards</span>
-              <h2>Meet the regulars.</h2>
+              <h2>Top players</h2>
               <p>Every player has a page with their play time, kills and more.</p>
               <Button asChild variant="ghost" trailingIcon={<ArrowRight />} className="smp-compare-link">
                 <Link to="/leaderboards">See the leaderboards</Link>

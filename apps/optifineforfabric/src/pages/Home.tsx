@@ -168,7 +168,7 @@ export function Home() {
         <div className="hn-container">
           <div className="hn-band-head hn-band-head--center">
             <span className="off-label">Install</span>
-            <h2>Up and running in minutes.</h2>
+            <h2>How to install it</h2>
           </div>
           <ol className="hn-steps off-steps">
             {STEPS.map((step) => (
@@ -192,7 +192,7 @@ export function Home() {
             <Particles count={12} rise={260} minSize={3} maxSize={5} className="off-embers" />
             <div>
               <h2>Ready to get started?</h2>
-              <p>Download the latest release and follow the guide. You'll be up and running in minutes.</p>
+              <p>Pick your version of Minecraft, and open the pack in the Modrinth App.</p>
             </div>
             <div className="hn-cluster">
               <Button asChild size="lg" variant="primary" leadingIcon={<Download />}>

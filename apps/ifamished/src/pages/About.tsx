@@ -2,11 +2,11 @@ import { usePageTitle } from "@hungernet/ui";
 import { PAGES } from "../sitePages";
 
 const TIMELINE = [
-  { year: "Started", title: "Minecraft modding", text: "Began building client-side enhancements, performance patches, and QoL mods for Fabric-based environments." },
-  { year: "Growth", title: "Plugin development", text: "Expanded into server-side tooling with lightweight multiloader bridges, command APIs, and backend utilities." },
-  { year: "Scaling", title: "Server infrastructure", text: "Designed automation pipelines, remote execution endpoints, and monitoring tools for SMP and production servers." },
-  { year: "Automation", title: "Cloudflare automation", text: "Built edge automation, DNS routing systems, and proxy workflows to keep infrastructure fast, secure, and resilient." },
-  { year: "Today", title: "Open-source releases", text: "Maintaining HungerBridge, HungerLib, MapRes, and supporting community-driven SMP hosting and tooling." },
+  { year: "First", title: "Minecraft modding", text: "Client-side Fabric mods: performance patches and small quality-of-life changes." },
+  { year: "Then", title: "Plugin development", text: "The server side of it: plugins that run on several loaders, and a way for other programs to send commands." },
+  { year: "Later", title: "Server infrastructure", text: "Running servers from a distance, and noticing when one breaks before the players do." },
+  { year: "After that", title: "Cloudflare", text: "DNS, proxies and routing for all of it, set up by scripts instead of by hand." },
+  { year: "Now", title: "Open-source releases", text: "Looking after HungerBridge, HungerLib and MapRes, and helping people who host an SMP." },
 ];
 
 export function About() {
@@ -21,19 +21,15 @@ export function About() {
           <p className="if-about-role">Developer · Creator · Minecrafter</p>
           <div className="hn-prose if-bio">
             <p>
-              I build tooling across the Minecraft ecosystem, from client-side enhancements and performance tweaks to server plugins and
-              full backend infrastructure. Most of what I do is about making servers easier to run, automate, and observe, so people can
-              focus on playing instead of fighting their stack.
+              I make Minecraft mods, server plugins, and the backend behind them. Most of it is there to make servers less work to run,
+              so that you can play instead of fixing things.
             </p>
             <p>
-              Recent work includes HungerBridge and HungerLib, which connect Minecraft servers to external tools, dashboards, and
-              automation workflows. I care about clean APIs, predictable behavior, and making it simple to plug Minecraft into the rest
-              of your infrastructure without a ton of boilerplate.
+              HungerBridge and HungerLib let other programs talk to a Minecraft server: send a command, read the log, check whether it's
+              up. I try to keep them simple enough that you don't need much code to use them.
             </p>
             <p>
-              On the infrastructure side, I lean on Cloudflare, Pterodactyl, and custom projects to keep things fast, secure, and
-              resilient: edge routing, remote execution endpoints, log streaming, and status polling, wired together so SMPs and
-              production servers can be monitored, controlled, and scaled with confidence.
+              My own servers run on Pterodactyl, behind Cloudflare. What those two don't do, I write myself.
             </p>
           </div>
         </div>
@@ -41,8 +37,8 @@ export function About() {
 
       <section className="hn-band" aria-labelledby="timeline-title">
         <div className="hn-band-head">
-          <h2 id="timeline-title">Skills &amp; milestones</h2>
-          <p>How the toolkit came together over time.</p>
+          <h2 id="timeline-title">How I got here</h2>
+          <p>In order, from the first mods to now.</p>
         </div>
         <ol className="if-timeline">
           {TIMELINE.map((item) => (

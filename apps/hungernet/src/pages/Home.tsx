@@ -79,9 +79,9 @@ export function Home() {
         <Aurora />
         <div className="hn-container hn-container--wide hn-hero-enter hub-hero-inner">
           <p className="hn-eyebrow">The HungerNet directory</p>
-          <h1 className="hub-hero-title">Mods, clients, servers and tools — built in the open.</h1>
+          <h1 className="hub-hero-title">Minecraft mods, clients, servers and tools</h1>
           <p className="hn-lede">
-            Find projects from the HungerNet community, see who makes them, and jump straight to downloads and source.
+            Made by people in the HungerNet community. Each project has a page with its downloads and source code.
           </p>
           <form className="hub-hero-search" onSubmit={search} role="search">
             <SearchInput
@@ -145,7 +145,7 @@ export function Home() {
           <div className="hub-section-head">
             <div>
               <h2 id="recent-title">Recently updated</h2>
-              <p className="hn-muted">Fresh changes across the directory.</p>
+              <p className="hn-muted">The projects that changed last.</p>
             </div>
           </div>
           <ProjectGrid projects={recentOthers} />
@@ -155,10 +155,10 @@ export function Home() {
       <section className="hn-container hn-container--wide hub-section">
         <div className="hub-publish">
           <div>
-            <h2>Building something?</h2>
+            <h2>Have a project of your own?</h2>
             <p className="hn-muted">
-              Give it a home on HungerNet: a project page on your profile with your links, docs and credits. When it's
-              ready, ask for a place in the official directory.
+              Make a page for it, with your links, docs and credits. It goes on your profile, and once it's ready you can ask us to
+              add it to the directory.
             </p>
           </div>
           <Button asChild variant={canCreateProjects(user) ? "primary" : "secondary"} size="lg">

@@ -15,7 +15,7 @@ const PERSON = {
 export const PAGES = {
   "/": {
     title: "iFamished: Minecraft tools, mods and server infrastructure",
-    description: "iFamished: developer and creator building Minecraft tools, performance mods, and server infrastructure.",
+    description: "iFamished makes Minecraft mods, server plugins, Python libraries and the tools that servers run on.",
     schema: [PERSON],
   },
   "/projects": {

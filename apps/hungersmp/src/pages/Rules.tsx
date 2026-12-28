@@ -121,7 +121,7 @@ export function Rules() {
   usePageTitle(PAGES["/rules"].title);
   return (
     <>
-      <PageHero eyebrow="Rules" title="Few rules, all enforced." description="Open each section to see what's allowed. These rules apply only to the Minecraft server." />
+      <PageHero eyebrow="Rules" title="Server rules" description="Open each section to see what's allowed. These rules apply only to the Minecraft server." />
     <div className="hn-container hn-container--narrow smp-page">
       <FaqAccordion items={SECTIONS} sections />
       <div className="hn-cta" style={{ marginTop: "var(--space-12)" }}>

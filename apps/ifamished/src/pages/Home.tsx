@@ -7,10 +7,10 @@ import { CardSkeleton } from "./Projects";
 import { PAGES } from "../sitePages";
 
 const WORK = [
-  { icon: <Wrench />, title: "Development", text: "Multiloader tooling spanning Fabric, Paper, Purpur, Quilt, and NeoForge, built for reliability." },
+  { icon: <Wrench />, title: "Development", text: "Plugins and mods for Fabric, Quilt, NeoForge, Paper and Purpur, and Python libraries to go with them." },
   { icon: <Puzzle />, title: "Minecraft projects", text: "Mods, datapacks, client enhancements, and OptiFine alternatives." },
-  { icon: <Boxes />, title: "Server infrastructure", text: "Automation, performance tuning, and open-source tooling powering SMP backends." },
-  { icon: <Users />, title: "Community", text: "Anarchy and PvP servers, open-source releases, and projects for the wider scene." },
+  { icon: <Boxes />, title: "Server infrastructure", text: "Tools that watch servers, restart them, and let you run them from somewhere else." },
+  { icon: <Users />, title: "Community", text: "Anarchy and PvP servers, and open-source code that anyone can use." },
 ];
 
 const TECH = ["Python", "Docker", "Cloudflare", "Linux", "Minecraft"];
@@ -33,9 +33,9 @@ export function Home() {
         <div className="if-hero-text hn-hero-enter">
           <span className="if-role">Developer · Creator · Infrastructure engineer</span>
           <h1 className="if-hero-title">
-            Building modern Minecraft tools, performance mods, and server infrastructure.
+            I make Minecraft mods and the tools that servers run on.
           </h1>
-          <p className="hn-hero-lede">Blending engineering discipline with community-driven creativity.</p>
+          <p className="hn-hero-lede">Fabric mods, server plugins, Python libraries, and a few servers to try them on.</p>
           <ul className="if-tech" aria-label="Tools I use">
             {TECH.map((tag) => (
               <li key={tag}>{tag}</li>
@@ -102,7 +102,7 @@ export function Home() {
           <div className="if-section-head">
             <div>
               <span className="hn-eyebrow">What I do</span>
-              <h2>Engineering meets creativity.</h2>
+              <h2>Mostly Minecraft</h2>
             </div>
           </div>
           <div className="if-work">

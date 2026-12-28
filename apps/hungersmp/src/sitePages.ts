@@ -7,7 +7,7 @@ import type { SitePage } from "@hungernet/api-client/pages";
 export const PAGES = {
   "/": {
     title: "Hunger SMP: anarchy Minecraft server for Java and Bedrock",
-    description: "A long-term, community-driven anarchy Minecraft server for Java and Bedrock. Join at mc.hungersmp.com.",
+    description: "An anarchy Minecraft server with very few rules, for Java and Bedrock. Join at mc.hungersmp.com.",
     schema: [
       {
         "@type": "GameServer",

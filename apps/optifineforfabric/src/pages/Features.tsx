@@ -9,7 +9,7 @@ const FEATURES = [
   { icon: <BatteryCharging />, title: "Lithium game logic", description: "Rewrites physics, mob AI, chunk scheduling, and more, speeding up tick rates without changing gameplay." },
   { icon: <Star />, title: "Starlight lighting", description: "A complete rewrite of Minecraft's lighting engine. Eliminates light-update lag and drastically speeds up chunk loading." },
   { icon: <Sparkles />, title: "Iris shader support", description: "Full support for OptiFine shader packs via Iris. Switch shaders in-game without restarting, even with Sodium running." },
-  { icon: <Palette />, title: "Connected textures", description: "Continuity brings connected textures and emissive rendering. Glass panes connect, leaves blend, and custom resource packs shine." },
+  { icon: <Palette />, title: "Connected textures", description: "Continuity joins the textures of glass and other blocks, and lets resource packs make parts of them glow." },
   { icon: <Search />, title: "Smooth zoom", description: "Configurable zoom bound to a key, with adjustable scroll sensitivity and no clunky FOV snapping." },
   { icon: <Lightbulb />, title: "Dynamic lighting", description: "Held torches and glowing items light up the world around you in real time. No shader pack required." },
   { icon: <Puzzle />, title: "Modpack compatible", description: "Every mod is independently removable. Use what you need, skip what you don't, with almost zero hard conflicts." },
@@ -33,7 +33,7 @@ export function Features() {
   usePageTitle(PAGES["/features"].title);
   return (
     <>
-      <PageHero eyebrow="What's inside" title="Features" description="Everything included in OptiFine for Fabric, and why each piece matters." />
+      <PageHero eyebrow="What's inside" title="Features" description="What's in OptiFine for Fabric, and what each part does." />
     <div className="hn-container off-page">
       <div className="hn-features">
         {FEATURES.map((item) => (

@@ -18,7 +18,7 @@ export function Faq() {
   usePageTitle(PAGES["/faq"].title);
   return (
     <>
-      <PageHero eyebrow="FAQ" title="Questions, answered." description="Answers to the most common questions about the Hunger SMP." />
+      <PageHero eyebrow="FAQ" title="Common questions" description="If yours isn't here, ask on the Discord." />
     <div className="hn-container hn-container--narrow smp-page">
       <FaqAccordion items={FAQS} />
       <div className="hn-cta" style={{ marginTop: "var(--space-12)" }}>

@@ -22,7 +22,7 @@ export function Info() {
   usePageTitle(PAGES["/info"].title);
   return (
     <>
-      <PageHero eyebrow="Server info" title="Everything before you join." description="Everything you need to know before joining the Hunger SMP." actions={<LiveStatus />} />
+      <PageHero eyebrow="Server info" title="About the server" description="Version, region, rules, and what playing here is like." actions={<LiveStatus />} />
     <div className="hn-container smp-page">
       <div className="hn-features" style={{ ["--feature-min" as string]: "15rem" } as React.CSSProperties}>
         {FEATURES.map((item) => (
@@ -40,7 +40,7 @@ export function Info() {
         <div className="hn-band-head">
           <span className="smp-label">Side by side</span>
           <h2 id="compare-title">Other servers vs Hunger SMP</h2>
-          <p>A direct comparison of what we stand for and offer.</p>
+          <p>What's the same here, and what isn't.</p>
         </div>
         <div className="smp-compare" role="table" aria-label="Other servers compared with Hunger SMP">
           <div className="smp-compare-row smp-compare-head" role="row">
