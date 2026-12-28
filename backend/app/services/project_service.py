@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from fastapi import HTTPException
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -58,10 +58,12 @@ OFFICIAL = "projects.official"
 # Projects one account may own (moderators are exempt): personal publishing is open to every
 # account, so this bounds what a single account can add.
 MAX_OWNED_PROJECTS = 50
+# Projects that moderators can arrange (``ProjectOrderRequest`` takes no more).
+MAX_ORDERED = 500
 # Projects in one answer of the directory.
 PAGE_SIZE = 100
 # Paths under /projects that a project's address may not take.
-RESERVED_SLUGS = {"mine", "meta", "pins", "new", "edit"}
+RESERVED_SLUGS = {"game-versions", "mine", "meta", "pins", "new", "edit"}
 _ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
 TaxonomyModel = type[ProjectTag] | type[ProjectCreator] | type[ProjectStatus]
@@ -272,8 +274,10 @@ def to_public(project: Project) -> ProjectPublicResponse:
 
 def to_listed(project: Project) -> ProjectPublicResponse:
     """For lists: without what only the project's page shows."""
-    hidden: dict[str, object] = {"body": None, "gallery": [], "compatibility": None}
-    return ProjectPublicResponse(**_public_fields(project) | hidden)
+    listed = ProjectPublicResponse(**_public_fields(project) | {"body": None, "gallery": []})
+    if listed.compatibility:
+        listed.compatibility.game_versions = []
+    return listed
 
 
 def _aware(value: datetime) -> datetime:
@@ -430,15 +434,17 @@ async def search_projects(
     starred_by: str | None = None,
     loader: str | None = None,
     game_version: str | None = None,
-    sort: str = "updated",
+    sort: str | None = None,
     limit: int = PAGE_SIZE,
     offset: int = 0,
 ) -> tuple[list[Project], int]:
     """A page of published projects, and how many there are. The directory lists official
     projects only; an ``owner`` (a profile), ``team`` or ``starred_by`` filter lists personal
-    projects too."""
+    projects too. Without a ``sort``, the directory is in the moderators' order and the others are
+    by last update."""
+    directory = not (owner or team or starred_by)
     query = select(Project).where(Project.state == "published", Project.taken_down_at.is_(None))
-    if not (owner or team or starred_by):
+    if directory:
         query = query.where(Project.listing == "official")
     if team:
         query = query.where(Project.team.has(Team.slug == team.lower()))
@@ -503,6 +509,8 @@ async def search_projects(
             func.coalesce(Project.published_at, Project.created_at).desc(), Project.title
         )
     else:
+        if directory and sort is None:
+            query = query.order_by(Project.directory_position.asc().nulls_last())
         query = query.order_by(Project.updated_at.desc(), Project.title)
     # The id last: pages mustn't overlap when projects tie.
     page = query.order_by(Project.id).limit(limit).offset(offset)
@@ -625,6 +633,27 @@ async def set_collection_order(
         item.position = position
         items.append(item)
     collection.items = items
+
+
+async def directory_order(db: AsyncSession) -> list[Project]:
+    """The whole directory, as people see it before they choose another order."""
+    return (await search_projects(db, limit=MAX_ORDERED))[0]
+
+
+async def set_directory_order(db: AsyncSession, project_ids: list[str]) -> None:
+    """Put the directory in this order; an empty list goes back to the last updated first.
+    Projects that aren't in it come after these."""
+    await db.execute(
+        update(Project)
+        .where(Project.directory_position.is_not(None))
+        .values(directory_position=None, updated_at=Project.updated_at)
+    )
+    for position, project_id in enumerate(dict.fromkeys(project_ids)):
+        await db.execute(
+            update(Project)
+            .where(Project.id == project_id)
+            .values(directory_position=position, updated_at=Project.updated_at)
+        )
 
 
 async def taxonomy_usage(db: AsyncSession, kind: str) -> dict[str, int]:

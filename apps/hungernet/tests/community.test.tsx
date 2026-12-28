@@ -547,6 +547,23 @@ describe("invitations", () => {
   });
 });
 
+describe("the order of the directory", () => {
+  it("is the moderators' until another is chosen", async () => {
+    const api = open("/projects", { "GET /projects": [project] }, false);
+    const sort = await screen.findByRole("combobox", { name: "Sort" });
+    expect(sort).toHaveTextContent("Featured");
+    const asked = () => api.calls.filter((call) => call.path === "/projects").at(-1)?.query.get("sort");
+    expect(asked()).toBeNull();
+    await userEvent.click(sort);
+    await userEvent.click(screen.getByRole("option", { name: "Recently updated" }));
+    await waitFor(() => expect(asked()).toBe("updated"));
+    expect(window.location.search).toBe("?sort=updated");
+    await userEvent.click(screen.getByRole("combobox", { name: "Sort" }));
+    await userEvent.click(screen.getByRole("option", { name: "Featured" }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+  });
+});
+
 describe("what a project works with", () => {
   const loaders = [
     { key: "fabric", name: "Fabric", count: 2 },
@@ -578,14 +595,21 @@ describe("what a project works with", () => {
   });
 
   it("is chosen in the editor", async () => {
+    const releases = ["26.4", ...Array.from({ length: 20 }, (_, index) => `25.${20 - index}`), "1.21.4", "1.8.9"];
     const saved = { ...project, loaders: ["fabric"], game_versions: ["1.21.4"] };
-    const api = open("/project/vigil/edit", { "GET /projects/meta": meta, "GET /projects/vigil/edit": saved, "PUT /projects/p1": saved });
+    const api = open("/project/vigil/edit", { "GET /projects/meta": meta, "GET /projects/vigil/edit": saved, "PUT /projects/p1": saved, "GET /projects/game-versions": releases });
     expect(await screen.findByRole("button", { name: "Fabric" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(screen.getByRole("button", { name: "Forge" }));
-    await userEvent.type(screen.getByRole("textbox", { name: /^Minecraft versions/ }), ", 26.4 ");
+    const versions = within(screen.getByRole("group", { name: "Minecraft versions" }));
+    await userEvent.click(await versions.findByRole("button", { name: "26.4" }));
+    // An old one is there because it was chosen; the others are on request.
+    expect(versions.getByRole("button", { name: "1.21.4" })).toHaveAttribute("aria-pressed", "true");
+    expect(versions.queryByRole("button", { name: "1.8.9" })).not.toBeInTheDocument();
+    await userEvent.click(versions.getByRole("button", { name: /older$/ }));
+    await userEvent.click(versions.getByRole("button", { name: "1.8.9" }));
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(api.sent("PUT /projects/p1")).toHaveLength(1));
-    expect(api.sent("PUT /projects/p1")[0]).toMatchObject({ loaders: ["fabric", "forge"], game_versions: ["1.21.4", "26.4"] });
+    expect(api.sent("PUT /projects/p1")[0]).toMatchObject({ loaders: ["fabric", "forge"], game_versions: ["1.21.4", "26.4", "1.8.9"] });
   });
 });
 

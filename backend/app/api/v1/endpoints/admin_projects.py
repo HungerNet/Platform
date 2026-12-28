@@ -52,6 +52,7 @@ from app.schemas.project import (
     ProjectListingRequest,
     ProjectOrderRequest,
     ProjectOwnerTransferRequest,
+    ProjectPublicResponse,
     ProjectStateRequest,
     ReportProject,
     ReportResolveRequest,
@@ -61,7 +62,7 @@ from app.schemas.project import (
     TaxonomyWriteRequest,
     TeamRef,
 )
-from app.services import inbox
+from app.services import compatibility, inbox
 from app.services.media_service import delete_image
 from app.services.project_service import (
     MODERATE,
@@ -70,11 +71,14 @@ from app.services.project_service import (
     Viewer,
     _owners,
     collection_keys,
+    directory_order,
     get_collection,
     load_project,
     set_collection_order,
+    set_directory_order,
     taxonomy_usage,
     to_detail,
+    to_listed,
 )
 
 router = APIRouter(
@@ -332,6 +336,26 @@ async def set_collection_projects(
     return _collection_response(await get_collection(db, key))
 
 
+@router.get("/directory-order", response_model=list[ProjectPublicResponse])
+async def get_directory_order(db: AsyncSession = Depends(get_db)) -> list[ProjectPublicResponse]:
+    return [to_listed(project) for project in await directory_order(db)]
+
+
+@router.put("/directory-order", response_model=list[ProjectPublicResponse], dependencies=mutation)
+async def order_directory(
+    payload: ProjectOrderRequest,
+    actor: User = Depends(require_permission(MODERATE)),
+    db: AsyncSession = Depends(get_db),
+) -> list[ProjectPublicResponse]:
+    """The order that hungernet.dev/projects has by default. Empty: the last updated first."""
+    actor = Viewer.of(actor)  # type: ignore[assignment]
+    await set_directory_order(db, payload.project_ids)
+    detail = f"{len(payload.project_ids)} projects" if payload.project_ids else "last updated"
+    _audit(db, actor, "directory.reordered", "directory", "order", detail)
+    await db.commit()
+    return await get_directory_order(db)
+
+
 @router.delete("/collections/{key}", status_code=204, dependencies=mutation)
 async def delete_collection(
     key: str,
@@ -352,6 +376,14 @@ def _taxonomy(kind: str) -> tuple[TaxonomyModel, int]:
     if kind not in TAXONOMY_MODELS:
         raise HTTPException(status_code=404, detail="Unknown taxonomy")
     return TAXONOMY_MODELS[kind]
+
+
+def _not_a_loader(kind: str, name: str) -> None:
+    if kind == "tags" and compatibility.loader_named(name):
+        raise HTTPException(
+            status_code=422,
+            detail=f'{name} isn\'t a tag: projects choose it under "Works with"',
+        )
 
 
 async def _taxonomy_item(
@@ -392,6 +424,7 @@ async def create_taxonomy(
         raise HTTPException(
             status_code=422, detail=f"Name must be {max_length} characters or fewer"
         )
+    _not_a_loader(kind, payload.name)
     if await db.scalar(select(model.id).where(func.lower(model.name) == payload.name.lower())):
         raise HTTPException(status_code=409, detail="That name already exists")
     row = model(name=payload.name)
@@ -423,6 +456,7 @@ async def rename_taxonomy(
         raise HTTPException(
             status_code=422, detail=f"Name must be {max_length} characters or fewer"
         )
+    _not_a_loader(kind, payload.name)
     duplicate = await db.scalar(
         select(model.id).where(func.lower(model.name) == payload.name.lower(), model.id != item_id)
     )

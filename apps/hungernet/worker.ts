@@ -26,7 +26,7 @@ const SITEMAP_TIMEOUT_MS = 10_000;
 /** The lists on / and /projects may be this old; the app asks again anyway. */
 const LIST_SECONDS = 60;
 
-const list = (query: string) => askShared<ProjectSummary[]>(`/api/v1/projects?${query}`, LIST_SECONDS);
+const list = (query: string) => askShared<ProjectSummary[]>(`/api/v1/projects${query && `?${query}`}`, LIST_SECONDS);
 const directory = () => askShared<DirectoryMeta>("/api/v1/projects/meta", LIST_SECONDS);
 
 async function sitemap(request: Request): Promise<Response> {
@@ -45,7 +45,7 @@ async function sitemap(request: Request): Promise<Response> {
 
 /** The built llms.txt (its pages), plus the projects. */
 async function llms(request: Request, env: PageEnvironment): Promise<Response> {
-  const [file, projects] = await Promise.all([env.ASSETS.fetch(new Request(new URL("/llms.txt", request.url))), list("sort=updated")]);
+  const [file, projects] = await Promise.all([env.ASSETS.fetch(new Request(new URL("/llms.txt", request.url))), list("")]);
   if (!file.ok) return file;
   const links = (projects ?? []).map((project) => [project.title, SITE.origin + projectPath(project), project.description] as const);
   const body = (await file.text()) + (links.length ? `\n${llmsSection("Projects", links)}` : "");
@@ -56,7 +56,8 @@ async function llms(request: Request, env: PageEnvironment): Promise<Response> {
 
 /** /, /projects and the pages of its categories, with the projects on them. They stay up without the API. */
 async function listPage(path: "/" | "/projects", category: ProjectCategory | null): Promise<Served> {
-  const query: Record<string, string> = { ...(category && { category: category.key }), sort: "updated" };
+  // As the app asks for them: the newest at home, the moderators' order in the directory.
+  const query: Record<string, string> = { ...(category && { category: category.key }), ...(path === "/" && { sort: "updated" }) };
   const [featured, projects, meta] = await Promise.all([path === "/" ? list("collection=hungernet") : null, list(new URLSearchParams(query).toString()), directory()]);
   const about: Served = {
     from: path,

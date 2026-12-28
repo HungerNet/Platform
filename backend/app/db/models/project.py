@@ -72,6 +72,9 @@ LOADERS = {
     "waterfall": "Waterfall",
     "bungeecord": "BungeeCord",
     "datapack": "Data pack",
+    "lunar": "Lunar Client",
+    "legacy-fabric": "Legacy Fabric",
+    "liteloader": "LiteLoader",
 }
 # Releases only: snapshots would bury them.
 GAME_VERSION = re.compile(r"\d{1,3}(?:\.\d{1,3}){1,3}")
@@ -351,6 +354,8 @@ class Project(Base):
     # What it works with, as chosen by its editors. See ``compatibility``.
     loaders: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     game_versions: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    # Its place in the directory, as arranged by moderators. Those without one come last.
+    directory_position: Mapped[int | None] = mapped_column(Integer, nullable=True)
     # A moderator's note to the owner about the directory listing (e.g. why it was declined).
     listing_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     # Moderator takedown: hidden everywhere public, whatever its state, until restored.

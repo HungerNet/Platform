@@ -250,7 +250,7 @@ export interface ProjectSummary {
   /** The team the project belongs to, if any. */
   team?: TeamRef | null;
   star_count?: number;
-  /** What it works with, on its page only (not in lists). */
+  /** What it works with. Lists leave the versions out. */
   compatibility?: Compatibility | null;
   /** Screenshots, in order. */
   gallery?: ProjectImage[];

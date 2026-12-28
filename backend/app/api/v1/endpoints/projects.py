@@ -78,7 +78,7 @@ from app.schemas.project import (
     ProjectWriteRequest,
     TaxonomyResponse,
 )
-from app.services import compatibility, inbox, invitations, project_review
+from app.services import compatibility, inbox, invitations, minecraft_versions, project_review
 from app.services.media_service import (
     delete_image,
     ensure_can_upload,
@@ -144,7 +144,7 @@ async def list_projects(
     loader: Annotated[str | None, Query(max_length=24)] = None,
     game_version: Annotated[str | None, Query(max_length=24)] = None,
     pinned_by: Annotated[str | None, Query(max_length=69)] = None,
-    sort: Literal["updated", "title", "new", "stars"] = "updated",
+    sort: Literal["updated", "title", "new", "stars"] | None = None,
     limit: Annotated[int, Query(ge=1, le=PAGE_SIZE)] = PAGE_SIZE,
     offset: Annotated[int, Query(ge=0, le=100_000)] = 0,
     db: AsyncSession = Depends(get_db),
@@ -212,13 +212,13 @@ async def directory_meta(db: AsyncSession = Depends(get_db)) -> DirectoryMetaRes
     collections = (
         await db.scalars(select(ProjectCollection).order_by(ProjectCollection.key))
     ).all()
-    loader_counts, game_versions = await compatibility.directory_options(db, published)
+    loader_counts, versions = await compatibility.directory_options(db, published)
     return DirectoryMetaResponse(
         loaders=[
             LoaderCount(key=key, name=name, count=loader_counts.get(key, 0))
             for key, name in LOADERS.items()
         ],
-        game_versions=game_versions,
+        game_versions=versions,
         categories=[
             CategoryCount(
                 **CategoryResponse.model_validate(item).model_dump(), count=counts.get(item.key, 0)
@@ -240,6 +240,13 @@ async def directory_meta(db: AsyncSession = Depends(get_db)) -> DirectoryMetaRes
         ],
         total=await db.scalar(select(func.count()).select_from(Project).where(published)) or 0,
     )
+
+
+@router.get("/projects/game-versions", response_model=list[str], dependencies=visitor_cache)
+async def game_versions(db: AsyncSession = Depends(get_db)) -> list[str]:
+    """The Minecraft versions to choose from, newest first. Without Mojang's list, those that
+    projects here work with."""
+    return await minecraft_versions.releases() or await compatibility.known_versions(db)
 
 
 @router.get("/projects/mine", response_model=list[ProjectDetailResponse])

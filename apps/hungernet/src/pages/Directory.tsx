@@ -20,6 +20,8 @@ import { PAGES } from "../sitePages";
 import { CardGridSkeleton, ProjectGrid } from "./Home";
 
 const SORTS = [
+  // The order moderators gave it. The API has it when it isn't asked for another.
+  { value: "featured", label: "Featured" },
   { value: "updated", label: "Recently updated" },
   { value: "new", label: "Newest" },
   { value: "stars", label: "Most starred" },
@@ -34,14 +36,14 @@ export function Directory() {
   const tag = params.get("tag") ?? "all";
   const loader = params.get("loader") ?? "all";
   const version = params.get("version") ?? "all";
-  const sort = (params.get("sort") ?? "updated") as NonNullable<ProjectQuery["sort"]>;
+  const sort = params.get("sort") ?? "featured";
   const filters: ProjectQuery = {
     q: q || undefined,
     category: category === "all" ? undefined : category,
     tag: tag === "all" ? undefined : tag,
     loader: loader === "all" ? undefined : loader,
     game_version: version === "all" ? undefined : version,
-    sort,
+    sort: sort === "featured" ? undefined : (sort as ProjectQuery["sort"]),
   };
   const listing = useLoader(["projects", filters], (signal) => fetchProjects(filters, signal), { keepPrevious: true });
   const search = JSON.stringify(filters);
@@ -62,7 +64,7 @@ export function Directory() {
   const changed = (patch: Record<string, string>) => {
     const next = new URLSearchParams(params);
     for (const [key, value] of Object.entries(patch)) {
-      if (!value || value === "all" || (key === "sort" && value === "updated")) next.delete(key);
+      if (!value || value === "all" || (key === "sort" && value === "featured")) next.delete(key);
       else next.set(key, value);
     }
     return next;

@@ -130,7 +130,7 @@ class ProjectPublicResponse(BaseModel):
     owners: list[ProjectPerson] = Field(default_factory=list)
     team: TeamRef | None = None
     star_count: int = 0
-    # On the project's page only, not in lists.
+    # The versions are on the project's page only, not in lists.
     compatibility: Compatibility | None = None
     gallery: list[ProjectImageResponse] = Field(default_factory=list)
     published_at: datetime | None = None
@@ -237,7 +237,7 @@ class ProjectWriteRequest(BaseModel):
     status_id: str | None = None
     # Mod loaders and Minecraft versions; left as they are when not sent.
     loaders: list[str] | None = Field(default=None, max_length=24)
-    game_versions: list[str] | None = Field(default=None, max_length=60)
+    game_versions: list[str] | None = Field(default=None, max_length=200)
 
     @field_validator("loaders")
     @classmethod

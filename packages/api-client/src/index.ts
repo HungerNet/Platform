@@ -442,6 +442,7 @@ export interface ProjectQuery {
   /** A mod loader's key, and a Minecraft version. With both: that loader on that version. */
   loader?: string;
   game_version?: string;
+  /** Without one, the directory is in the moderators' order. */
   sort?: "updated" | "title" | "new" | "stars";
   /** The API gives at most `PROJECT_PAGE` at once; the next ones start at this. */
   offset?: number;
@@ -547,6 +548,11 @@ export function activityProjectPath(project: NonNullable<ActivityItem["project"]
 export async function fetchDirectoryMeta(signal?: AbortSignal) {
   const client = createApiClient({ credentials: "omit" });
   return client.get<DirectoryMeta>("/projects/meta", { signal });
+}
+
+/** Every Minecraft release, newest first. */
+export async function fetchGameVersions(signal?: AbortSignal) {
+  return createApiClient({ credentials: "omit" }).get<string[]>("/projects/game-versions", { signal });
 }
 
 export async function getCurrentSession<T = unknown>() {

@@ -22,6 +22,14 @@ from app.services import project_stats
 MAX_PAIRS = 2000
 
 
+def loader_named(name: str) -> str | None:
+    """The loader with this name, if there is one: "Data pack" and "datapack" are the same."""
+    plain = name.lower().replace(" ", "").replace("-", "")
+    names = {key.replace("-", ""): key for key in LOADERS}
+    names |= {label.lower().replace(" ", ""): key for key, label in LOADERS.items()}
+    return names.get(plain)
+
+
 def newest_first(versions: Iterable[str]) -> list[str]:
     return sorted(set(versions), key=lambda v: [int(part) for part in v.split(".")], reverse=True)
 
@@ -104,3 +112,12 @@ async def directory_options(db: AsyncSession, listed: Any) -> tuple[dict[str, in
         .distinct()
     )
     return counts, newest_first(versions)
+
+
+async def known_versions(db: AsyncSession) -> list[str]:
+    versions = await db.scalars(
+        select(ProjectCompatibility.game_version)
+        .where(ProjectCompatibility.game_version != "")
+        .distinct()
+    )
+    return newest_first(versions)

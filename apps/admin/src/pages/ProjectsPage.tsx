@@ -3,6 +3,7 @@ import { Button, PageHeader, Tabs, usePageTitle } from "@hungernet/ui";
 import { ArrowUpRight } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { CollectionsTab } from "./projects/CollectionsTab";
+import { DirectoryTab } from "./projects/DirectoryTab";
 import { ProjectsTab } from "./projects/ProjectsTab";
 import { ReportsTab } from "./projects/ReportsTab";
 import { TaxonomyTab } from "./projects/TaxonomyTab";
@@ -33,6 +34,7 @@ export function ProjectsPage() {
         items={[
           { value: "projects", label: "All projects", content: <ProjectsTab /> },
           { value: "reports", label: "Reports", content: <ReportsTab /> },
+          { value: "directory", label: "Directory order", content: <DirectoryTab /> },
           { value: "collections", label: "Featured collections", content: <CollectionsTab /> },
           { value: "taxonomy", label: "Tags & labels", content: <TaxonomyTab /> },
         ]}

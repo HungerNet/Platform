@@ -210,17 +210,20 @@ describe("hub worker", () => {
     api({ "/api/v1/projects/vigil": project({ tags: null }), "/api/v1/projects/vigil/releases": {} });
     expect((await get("/project/vigil")).status).toBe(503);
     expect(log).toHaveBeenCalled();
-    api({ "/api/v1/projects?sort=updated": [{}] });
+    api({ "/api/v1/projects": [{}] });
     expect(await get("/projects")).toMatchObject({ status: 200, html: FILES["/projects"] });
   });
 
   it("puts the projects on / and /projects", async () => {
-    api({ "/api/v1/projects?collection=hungernet": [project()], "/api/v1/projects?sort=updated": [project({ title: "Newer" })] });
+    api({ "/api/v1/projects?collection=hungernet": [project()], "/api/v1/projects?sort=updated": [project({ title: "Newer" })], "/api/v1/projects": [project({ title: "Placed" })] });
     const home = await get("/");
     expect(home.html).toMatch(/Vigil[\s\S]*Newer/);
     expect(home.html).not.toContain("data-slot");
     expect(home.html).not.toContain("data-prerendered");
-    expect((await get("/projects")).html).not.toContain("Loading");
+    const directory = (await get("/projects")).html;
+    expect(directory).not.toContain("Loading");
+    // In the moderators' order.
+    expect(directory).toContain("Placed");
     // A filtered list is the app's work.
     expect((await get("/projects?q=x")).html).toBe(FILES["/projects"]);
   });
@@ -232,7 +235,7 @@ describe("hub worker", () => {
         { key: "tool", name: "Tool", icon: "wrench", heading: null, description: null, count: 1 },
         { key: "discord-bot", name: "Discord bots", icon: "bot", heading: null, description: null, count: 2 },
       ], tags: [], credits: [], statuses: [], collections: [], total: 3 };
-    api({ "/api/v1/projects/meta": meta, "/api/v1/projects?category=mod&sort=updated": [project()], "/api/v1/projects?category=tool&sort=updated": [project()], "/api/v1/projects?category=discord-bot&sort=updated": [project()] });
+    api({ "/api/v1/projects/meta": meta, "/api/v1/projects?category=mod": [project()], "/api/v1/projects?category=tool": [project()], "/api/v1/projects?category=discord-bot": [project()] });
     const mods = await get("/projects?category=mod");
     expect(mods).toMatchObject({ status: 200, title: "Minecraft mods · HungerNet", noindex: false });
     expect(mods.html).toContain('<link rel="canonical" href="https://hungernet.dev/projects?category=mod" />');
@@ -251,14 +254,14 @@ describe("hub worker", () => {
   });
 
   it("names the first categories itself for an API that only counts them", async () => {
-    api({ "/api/v1/projects/meta": { categories: [{ key: "mod", count: 2 }], tags: [], credits: [], statuses: [], collections: [], total: 2 }, "/api/v1/projects?category=mod&sort=updated": [project()] });
+    api({ "/api/v1/projects/meta": { categories: [{ key: "mod", count: 2 }], tags: [], credits: [], statuses: [], collections: [], total: 2 }, "/api/v1/projects?category=mod": [project()] });
     const mods = await get("/projects?category=mod");
     expect(mods).toMatchObject({ status: 200, title: "Minecraft mods · HungerNet" });
     expect(mods.html).toContain("<span>Mod</span>");
   });
 
   it("lists the projects in llms.txt", async () => {
-    api({ "/api/v1/projects?sort=updated": [project({ description: "Sees\n[cheaters]." })] });
+    api({ "/api/v1/projects": [project({ description: "Sees\n[cheaters]." })] });
     expect(await get("/llms.txt")).toMatchObject({ status: 200, html: "# HungerNet\n\n## Projects\n\n- [Vigil](https://hungernet.dev/project/vigil): Sees cheaters.\n" });
   });
 

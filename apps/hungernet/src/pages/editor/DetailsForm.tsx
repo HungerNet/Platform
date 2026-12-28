@@ -21,6 +21,7 @@ import { useNavigate } from "react-router-dom";
 import { categoriesOf } from "../../categories";
 import { LinkInput } from "./LinkInput";
 import { README_LABELS, ReadmeSyncRow } from "./ReadmeSyncRow";
+import { VersionPicker } from "./VersionPicker";
 import { errorText, toDraft, toPayload, type Draft } from "./draft";
 
 const LINKS = [
@@ -200,7 +201,7 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
       </Card>
 
       {meta?.loaders && (
-        <Card title="Works with" description="For Minecraft projects: people can find them by these in the directory.">
+        <Card title="Works with" description={`For Minecraft projects. People can filter the directory by these.${draft.links.modrinth ? " What you've published on Modrinth is added automatically, so only choose what isn't there." : ""}`}>
           <div className="hn-field">
             <span className="hn-label">Mod loaders and server software</span>
             <div className="hub-tag-picker" role="group" aria-label="Mod loaders and server software">
@@ -220,13 +221,7 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
               })}
             </div>
           </div>
-          <Field
-            label="Minecraft versions"
-            optional
-            hint={`Separated by commas.${draft.links.modrinth ? " What's published on Modrinth is added by itself, so you only need what isn't there." : ""}`}
-          >
-            <Input value={draft.game_versions} placeholder="1.21.11, 26.4" autoComplete="off" onChange={(e) => set("game_versions", e.target.value)} />
-          </Field>
+          <VersionPicker value={draft.game_versions} known={meta.game_versions ?? []} onChange={(value) => set("game_versions", value)} />
         </Card>
       )}
 

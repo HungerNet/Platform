@@ -9,8 +9,8 @@ from pydantic import ValidationError
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.v1.endpoints import admin_projects, teams
 from app.api.v1.endpoints import project_community as community
-from app.api.v1.endpoints import teams
 from app.api.v1.endpoints.admin_projects import (
     delete_project as admin_delete_project,
 )
@@ -28,6 +28,7 @@ from app.api.v1.endpoints.projects import (
     delete_project,
     directory_meta,
     edit_project,
+    game_versions,
     get_project,
     my_projects,
     update_project,
@@ -40,12 +41,14 @@ from app.schemas.project import (
     PinsRequest,
     ProjectLinks,
     ProjectListingRequest,
+    ProjectOrderRequest,
     ProjectStateRequest,
     ProjectTeamRequest,
     ReleaseWriteRequest,
     ReportRequest,
     ReportResolveRequest,
     TakedownRequest,
+    TaxonomyWriteRequest,
 )
 from app.schemas.team import TeamMemberRequest, TeamOwnerRequest, TeamRoleRequest, TeamWriteRequest
 from app.services import project_stats
@@ -391,8 +394,84 @@ async def test_stars_elsewhere_count_for_official_projects(db, sessions, monkeyp
 
 
 @pytest.mark.asyncio
-async def test_what_projects_work_with(db, monkeypatch) -> None:
+async def test_minecraft_versions_to_choose_from(db, monkeypatch) -> None:
+    from app.services import minecraft_versions
+
+    monkeypatch.setattr(minecraft_versions, "_versions", [])
+    monkeypatch.setattr(minecraft_versions, "_ask_again_at", None)
+    manifest = {
+        "versions": [
+            {"id": "26w50a", "type": "snapshot"},
+            {"id": "26.4.1", "type": "release"},
+            {"id": "1.0", "type": "release"},
+            {"id": "b1.7.3", "type": "old_beta"},
+        ]
+    }
+    status, asked = 503, []
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        asked.append(request.url)
+        return httpx.Response(status, json=manifest)
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(
+        minecraft_versions.httpx,
+        "AsyncClient",
+        lambda **options: client(transport=httpx.MockTransport(answer), **options),
+    )
     _, trusted, _, _ = await _people(db)
+    await _published(db, trusted, "Known", game_versions=["1.8.9"])
+    # An outage: what projects here have, without asking for every visitor.
+    assert await game_versions(db) == ["1.8.9"]
+    assert await game_versions(db) == ["1.8.9"]
+    assert len(asked) == 1
+    status = 200
+    monkeypatch.setattr(minecraft_versions, "_ask_again_at", None)
+    assert await game_versions(db) == ["26.4.1", "1.0"]
+
+
+@pytest.mark.asyncio
+async def test_moderators_arrange_the_directory(db) -> None:
+    _, trusted, _, moderator = await _people(db)
+    ids = {}
+    # Each is newer than the one before.
+    for day, title in enumerate(("Alpha", "Beta", "Gamma", "Own"), start=1):
+        project = await _published(db, trusted, title)
+        if title != "Own":
+            await change_project_listing(
+                project.id, ProjectListingRequest(listing="official"), trusted, db
+            )
+        await db.execute(
+            update(Project)
+            .where(Project.id == project.id)
+            .values(updated_at=datetime(2026, 1, day, tzinfo=UTC))
+        )
+        ids[project.slug] = project.id
+    await db.commit()
+
+    async def slugs(**filters) -> list[str]:
+        return [p.slug for p in await listed(db, **filters)]
+
+    assert await slugs() == ["gamma", "beta", "alpha"]
+
+    async def arrange(*names: str) -> list[str]:
+        order = ProjectOrderRequest(project_ids=[ids[name] for name in names])
+        return [p.slug for p in await admin_projects.order_directory(order, moderator, db)]
+
+    # What nobody placed (it's new, say) comes last.
+    assert await arrange("alpha", "gamma") == ["alpha", "gamma", "beta"]
+    assert await slugs() == ["alpha", "gamma", "beta"]
+    assert await slugs(limit=1, offset=1) == ["gamma"]
+    # Only where nothing else was asked for, and only in the directory. Nothing was updated.
+    assert await slugs(sort="updated") == ["gamma", "beta", "alpha"]
+    assert await slugs(owner="trusted") == ["own", "gamma", "beta", "alpha"]
+    assert await arrange("beta") == ["beta", "gamma", "alpha"]
+    assert await arrange() == ["gamma", "beta", "alpha"]
+
+
+@pytest.mark.asyncio
+async def test_what_projects_work_with(db, monkeypatch) -> None:
+    _, trusted, _, moderator = await _people(db)
     modrinth_versions = [
         {"loaders": ["fabric"], "game_versions": ["1.20.1", "1.9"], "version_number": "2"},
         {"loaders": ["paper", "iris"], "game_versions": ["1.21.4", "25w14a"]},
@@ -465,6 +544,19 @@ async def test_what_projects_work_with(db, monkeypatch) -> None:
     assert saved.loaders == [] and saved.compatibility is None
     await update_project(linked.id, _write("Linked"), trusted, db)
     assert await slugs(loader="fabric") == []
+
+    # Lists have the loaders for the cards; the versions would make them long.
+    await update_project(chosen.id, _write("Chosen", loaders=["quilt"]), trusted, db)
+    card = next(p for p in await listed(db, owner="trusted") if p.slug == "chosen")
+    assert card.compatibility.loaders[0].name == "Quilt"
+
+    # Loaders aren't tags.
+    for name in ("Fabric", "data pack", "neoforge"):
+        with pytest.raises(HTTPException) as refused:
+            await admin_projects.create_taxonomy(
+                "tags", TaxonomyWriteRequest(name=name), moderator, db
+            )
+        assert refused.value.status_code == 422
 
     for wrong in ({"loaders": ["minecraft"]}, {"game_versions": ["latest"]}):
         with pytest.raises(ValidationError):

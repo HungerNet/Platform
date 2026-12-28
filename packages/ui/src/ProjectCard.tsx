@@ -1,6 +1,6 @@
 import { getDomainConfig } from "@hungernet/api-client";
 import type { ProjectSummary } from "@hungernet/types";
-import { ExternalLink, Star } from "lucide-react";
+import { Blocks, ExternalLink, Star } from "lucide-react";
 import { GithubIcon } from "./BrandIcons";
 import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -56,6 +56,9 @@ export interface ProjectCardProps {
   className?: string;
 }
 
+/** Mod loaders on a card, before "+4". */
+const LOADERS_SHOWN = 2;
+
 /**
  * Directory card. The title link stretches over the whole card; secondary links (GitHub,
  * website) sit above it so they stay independently clickable.
@@ -65,6 +68,7 @@ export function ProjectCard({ project, to, href, hideCreator, footer, className 
   const meta = [project.category_name, hideCreator ? null : project.creator]
     .filter(Boolean)
     .join(" · ");
+  const loaders = project.compatibility?.loaders.map((loader) => loader.name) ?? [];
   return (
     <article className={cx("hn-project-card", className)}>
       <div className="hn-project-card-head">
@@ -77,7 +81,14 @@ export function ProjectCard({ project, to, href, hideCreator, footer, className 
       <p className="hn-project-card-body">{project.tagline || project.description}</p>
       <div className="hn-project-card-foot">
         {project.status && <Badge tone="accent">{project.status}</Badge>}
-        {project.tags.slice(0, 3).map((tag) => (
+        {loaders.length > 0 && (
+          <Badge title={`Works with ${loaders.join(", ")}`}>
+            <Blocks aria-hidden="true" />
+            {loaders.slice(0, LOADERS_SHOWN).join(", ")}
+            {loaders.length > LOADERS_SHOWN && ` +${loaders.length - LOADERS_SHOWN}`}
+          </Badge>
+        )}
+        {project.tags.slice(0, loaders.length ? 2 : 3).map((tag) => (
           <Badge key={tag}>{tag}</Badge>
         ))}
         {footer}
