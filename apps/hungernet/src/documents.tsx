@@ -216,6 +216,13 @@ export function projectDocument(project: ProjectSummary, releases: readonly Proj
               <a href={`${path}/releases/${encodeURIComponent(releaseKey(latest, releases))}`}>{latest.version}</a> <When at={latest.published_at} />
             </section>
           )}
+          {project.compatibility && (
+            <section>
+              <h2 className="hn-eyebrow">Works with</h2>
+              {project.compatibility.loaders.length > 0 && <p>{project.compatibility.loaders.map(({ name }) => name).join(", ")}</p>}
+              {project.compatibility.game_versions.length > 0 && <p>Minecraft {project.compatibility.game_versions.join(", ")}</p>}
+            </section>
+          )}
           {links.length > 0 && (
             <section>
               <h2 className="hn-eyebrow">Links</h2>

@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import httpx
 import pytest
 from fastapi import HTTPException
-from sqlalchemy import select
+from pydantic import ValidationError
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v1.endpoints import project_community as community
@@ -386,6 +388,87 @@ async def test_stars_elsewhere_count_for_official_projects(db, sessions, monkeyp
     assert (await get_project("linked", None, db)).star_count == 0
     await community.project_stats("linked", db)
     assert (await get_project("linked", None, db)).star_count == 40
+
+
+@pytest.mark.asyncio
+async def test_what_projects_work_with(db, monkeypatch) -> None:
+    _, trusted, _, _ = await _people(db)
+    modrinth_versions = [
+        {"loaders": ["fabric"], "game_versions": ["1.20.1", "1.9"], "version_number": "2"},
+        {"loaders": ["paper", "iris"], "game_versions": ["1.21.4", "25w14a"]},
+    ]
+
+    def answer(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/version"):
+            return httpx.Response(200 if modrinth_versions else 503, json=modrinth_versions)
+        return httpx.Response(200, json={"slug": "linked", "downloads": 1, "followers": 0})
+
+    client = httpx.AsyncClient
+    monkeypatch.setattr(
+        project_stats.httpx,
+        "AsyncClient",
+        lambda **options: client(transport=httpx.MockTransport(answer), **options),
+    )
+    links = ProjectLinks(modrinth="https://modrinth.com/mod/linked")
+    linked = await _published(db, trusted, "Linked", links=links)
+    chosen = await _published(
+        db, trusted, "Chosen", loaders=["quilt", "fabric"], game_versions=["1.21.4", "26.1"]
+    )
+    await _published(db, trusted, "Neither")
+    await _published(db, trusted, "Personal", loaders=["forge"], game_versions=["1.8.9"])
+    for project in (linked, chosen):
+        await change_project_listing(
+            project.id, ProjectListingRequest(listing="official"), trusted, db
+        )
+    await community.project_stats("linked", db)
+
+    async def slugs(**filters) -> list[str]:
+        return [p.slug for p in await listed(db, sort="title", **filters)]
+
+    assert await slugs(loader="fabric") == ["chosen", "linked"]
+    assert await slugs(game_version="1.21.4") == ["chosen", "linked"]
+    # Linked has Fabric, and 1.21.4, but not Fabric for 1.21.4.
+    assert await slugs(loader="fabric", game_version="1.21.4") == ["chosen"]
+    assert await slugs(loader="paper", game_version="1.21.4") == ["linked"]
+    assert await slugs(loader="forge") == []
+    assert await slugs(loader="forge", owner="trusted") == ["personal"]
+
+    meta = await directory_meta(db)
+    assert {item.key: item.count for item in meta.loaders if item.count} == {
+        "fabric": 2,
+        "quilt": 1,
+        "paper": 1,
+    }
+    # Newest first by number, and no snapshots.
+    assert meta.game_versions == ["26.1", "1.21.4", "1.20.1", "1.9"]
+
+    page = (await get_project("linked", None, db)).compatibility
+    assert page is not None
+    assert [loader.name for loader in page.loaders] == ["Fabric", "Paper"]
+    assert page.game_versions == ["1.21.4", "1.20.1", "1.9"]
+    assert (await get_project("neither", None, db)).compatibility is None
+
+    # Modrinth gave no versions this time: keep them.
+    kept, modrinth_versions[:] = list(modrinth_versions), []
+    await db.execute(update(Project).values(stats_fetched_at=None))
+    await community.project_stats("linked", db)
+    assert await slugs(loader="paper") == ["linked"]
+    modrinth_versions[:] = kept
+
+    # An older site doesn't send them; an empty list clears them. A link that is gone takes its
+    # versions along.
+    await update_project(chosen.id, _write("Chosen"), trusted, db)
+    assert await slugs(loader="quilt") == ["chosen"]
+    saved = await update_project(
+        chosen.id, _write("Chosen", loaders=[], game_versions=[]), trusted, db
+    )
+    assert saved.loaders == [] and saved.compatibility is None
+    await update_project(linked.id, _write("Linked"), trusted, db)
+    assert await slugs(loader="fabric") == []
+
+    for wrong in ({"loaders": ["minecraft"]}, {"game_versions": ["latest"]}):
+        with pytest.raises(ValidationError):
+            _write("Wrong", **wrong)
 
 
 @pytest.mark.asyncio

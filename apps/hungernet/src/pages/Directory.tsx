@@ -32,11 +32,15 @@ export function Directory() {
   const q = params.get("q") ?? "";
   const category = params.get("category") ?? "all";
   const tag = params.get("tag") ?? "all";
+  const loader = params.get("loader") ?? "all";
+  const version = params.get("version") ?? "all";
   const sort = (params.get("sort") ?? "updated") as NonNullable<ProjectQuery["sort"]>;
   const filters: ProjectQuery = {
     q: q || undefined,
     category: category === "all" ? undefined : category,
     tag: tag === "all" ? undefined : tag,
+    loader: loader === "all" ? undefined : loader,
+    game_version: version === "all" ? undefined : version,
     sort,
   };
   const listing = useLoader(["projects", filters], (signal) => fetchProjects(filters, signal), { keepPrevious: true });
@@ -85,7 +89,10 @@ export function Directory() {
     }
   };
 
-  const filtered = Boolean(q) || category !== "all" || tag !== "all";
+  // One that is chosen stays on the list, even if nothing has it any more.
+  const loaders = (meta?.loaders ?? []).filter((item) => item.count > 0 || item.key === loader);
+  const versions = [...new Set([...(version === "all" ? [] : [version]), ...(meta?.game_versions ?? [])])].sort((a, b) => b.localeCompare(a, "en", { numeric: true }));
+  const filtered = Boolean(q) || category !== "all" || tag !== "all" || loader !== "all" || version !== "all";
 
   return (
     <div className="hn-container hn-container--wide hub-page">
@@ -93,7 +100,7 @@ export function Directory() {
         <PageHeader
           title={page ? page.heading : "Projects"}
           description={
-            page && !q && tag === "all"
+            page && !q && tag === "all" && loader === "all" && version === "all"
               ? page.description
               : projects
               ? `${projects.length}${hasMore ? "+" : ""} ${projects.length === 1 ? "project" : "projects"}${filtered ? " match" : " in the directory"}`
@@ -133,6 +140,24 @@ export function Directory() {
                 ...categoriesOf(meta).map(({ key, name }) => ({ value: key, label: name })),
               ]}
             />
+            {loaders.length > 0 && (
+              <Select
+                aria-label="Mod loader"
+                className="hub-filter-select"
+                value={loader}
+                onValueChange={(value) => update({ loader: value })}
+                options={[{ value: "all", label: "Any loader" }, ...loaders.map(({ key, name }) => ({ value: key, label: name }))]}
+              />
+            )}
+            {versions.length > 0 && (
+              <Select
+                aria-label="Minecraft version"
+                className="hub-filter-select"
+                value={version}
+                onValueChange={(value) => update({ version: value })}
+                options={[{ value: "all", label: "Any version" }, ...versions.map((value) => ({ value, label: `Minecraft ${value}` }))]}
+              />
+            )}
             {meta && meta.tags.length > 0 && (
               <Select
                 aria-label="Tag"
@@ -159,7 +184,7 @@ export function Directory() {
               bordered
               icon={<SearchX />}
               title={filtered ? "No projects match" : "No projects yet"}
-              description={filtered ? "Try another search, category or tag." : undefined}
+              description={filtered ? "Try another search or fewer filters." : undefined}
               actions={
                 filtered && (
                   <Button

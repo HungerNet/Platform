@@ -199,6 +199,37 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
         />
       </Card>
 
+      {meta?.loaders && (
+        <Card title="Works with" description="For Minecraft projects: people can find them by these in the directory.">
+          <div className="hn-field">
+            <span className="hn-label">Mod loaders and server software</span>
+            <div className="hub-tag-picker" role="group" aria-label="Mod loaders and server software">
+              {meta.loaders.map(({ key, name }) => {
+                const on = draft.loaders.includes(key);
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={on}
+                    className="hub-tag-toggle"
+                    onClick={() => set("loaders", on ? draft.loaders.filter((item) => item !== key) : [...draft.loaders, key])}
+                  >
+                    {name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <Field
+            label="Minecraft versions"
+            optional
+            hint={`Separated by commas.${draft.links.modrinth ? " What's published on Modrinth is added by itself, so you only need what isn't there." : ""}`}
+          >
+            <Input value={draft.game_versions} placeholder="1.21.11, 26.4" autoComplete="off" onChange={(e) => set("game_versions", e.target.value)} />
+          </Field>
+        </Card>
+      )}
+
       <Card title="Links">
         <div className="hn-grid" style={{ ["--grid-min" as string]: "16rem" } as CSSProperties}>
           {LINKS.map(({ key, label, ...input }) => (

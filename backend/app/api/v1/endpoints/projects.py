@@ -48,6 +48,7 @@ from app.core.deps import (
     require_sudo,
 )
 from app.db.models import (
+    LOADERS,
     PUBLIC_STATES,
     AuditEvent,
     Project,
@@ -68,6 +69,7 @@ from app.schemas.project import (
     CollectionPublicResponse,
     CollectionResponse,
     DirectoryMetaResponse,
+    LoaderCount,
     ProjectDetailResponse,
     ProjectListingRequest,
     ProjectMemberRequest,
@@ -76,7 +78,7 @@ from app.schemas.project import (
     ProjectWriteRequest,
     TaxonomyResponse,
 )
-from app.services import inbox, invitations, project_review
+from app.services import compatibility, inbox, invitations, project_review
 from app.services.media_service import (
     delete_image,
     ensure_can_upload,
@@ -139,6 +141,8 @@ async def list_projects(
     credit: Annotated[str | None, Query(max_length=80)] = None,
     team: Annotated[str | None, Query(max_length=48)] = None,
     starred_by: Annotated[str | None, Query(max_length=69)] = None,
+    loader: Annotated[str | None, Query(max_length=24)] = None,
+    game_version: Annotated[str | None, Query(max_length=24)] = None,
     pinned_by: Annotated[str | None, Query(max_length=69)] = None,
     sort: Literal["updated", "title", "new", "stars"] = "updated",
     limit: Annotated[int, Query(ge=1, le=PAGE_SIZE)] = PAGE_SIZE,
@@ -172,6 +176,8 @@ async def list_projects(
         credit=credit,
         team=team,
         starred_by=starred_by,
+        loader=loader,
+        game_version=game_version,
         sort=sort,
         limit=limit,
         offset=offset,
@@ -206,7 +212,13 @@ async def directory_meta(db: AsyncSession = Depends(get_db)) -> DirectoryMetaRes
     collections = (
         await db.scalars(select(ProjectCollection).order_by(ProjectCollection.key))
     ).all()
+    loader_counts, game_versions = await compatibility.directory_options(db, published)
     return DirectoryMetaResponse(
+        loaders=[
+            LoaderCount(key=key, name=name, count=loader_counts.get(key, 0))
+            for key, name in LOADERS.items()
+        ],
+        game_versions=game_versions,
         categories=[
             CategoryCount(
                 **CategoryResponse.model_validate(item).model_dump(), count=counts.get(item.key, 0)
@@ -279,6 +291,7 @@ async def create_project(
     project.members = [ProjectMember(user_id=user.id, role="owner")]
     db.add(project)
     await db.flush()
+    await compatibility.index(db, project)
     _audit(db, user, "project.created", project, f"Created {project.title} (draft)")
     await db.commit()
     return to_detail(await load_project(db, project.id), user)
@@ -308,6 +321,8 @@ async def update_project(
     ensure_can_edit(project, user)
     before = Snapshot.of(project)
     await apply_write(db, project, payload)
+    await db.flush()
+    await compatibility.index(db, project)
     await project_review.flag(db, project, before.changes_to(Snapshot.of(project)), by=user)
     _audit(db, user, "project.updated", project, f"Updated {project.title}")
     await db.commit()

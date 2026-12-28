@@ -12,6 +12,10 @@ export interface Draft {
   category: string;
   tag_ids: string[];
   bullets: string[];
+  /** Mod loaders, by key. */
+  loaders: string[];
+  /** Minecraft versions, as typed. */
+  game_versions: string;
   links: { website: string; github: string; modrinth: string; pypi: string };
   extra_links: ProjectExtraLink[];
   creator_id: string;
@@ -28,6 +32,8 @@ export function toDraft(project?: ProjectDetail): Draft {
     category: project?.category ?? "none",
     tag_ids: project?.tag_ids ?? [],
     bullets: project?.bullets ?? [],
+    loaders: project?.loaders ?? [],
+    game_versions: project?.game_versions?.join(", ") ?? "",
     links: {
       website: project?.links.website ?? "",
       github: project?.links.github ?? "",
@@ -50,6 +56,8 @@ export function toPayload(draft: Draft) {
     category: draft.category === "none" ? null : draft.category,
     tag_ids: draft.tag_ids,
     bullets: draft.bullets.map((item) => item.trim()).filter(Boolean),
+    loaders: draft.loaders,
+    game_versions: draft.game_versions.split(/[\s,]+/).filter(Boolean),
     links: Object.fromEntries(Object.entries(draft.links).map(([key, value]) => [key, value.trim() || null])),
     extra_links: draft.extra_links.filter((link) => link.label.trim() && link.url.trim()),
     creator_id: draft.creator_id === "none" ? null : draft.creator_id,

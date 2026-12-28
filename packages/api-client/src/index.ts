@@ -439,6 +439,9 @@ export interface ProjectQuery {
   starred_by?: string;
   /** Projects a person pinned to their profile, in their order. */
   pinned_by?: string;
+  /** A mod loader's key, and a Minecraft version. With both: that loader on that version. */
+  loader?: string;
+  game_version?: string;
   sort?: "updated" | "title" | "new" | "stars";
   /** The API gives at most `PROJECT_PAGE` at once; the next ones start at this. */
   offset?: number;

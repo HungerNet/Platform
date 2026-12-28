@@ -547,6 +547,48 @@ describe("invitations", () => {
   });
 });
 
+describe("what a project works with", () => {
+  const loaders = [
+    { key: "fabric", name: "Fabric", count: 2 },
+    { key: "forge", name: "Forge", count: 0 },
+  ];
+  const meta = { categories: [], tags: [], credits: [], statuses: [], collections: [], total: 1, loaders, game_versions: ["26.4", "1.21.4"] };
+
+  it("filters the directory", async () => {
+    const api = open("/projects?version=1.8.9", { "GET /projects/meta": meta, "GET /projects": [project] }, false);
+    await userEvent.click(await screen.findByRole("combobox", { name: "Mod loader" }));
+    // Nothing works with Forge.
+    expect(screen.queryByRole("option", { name: "Forge" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("option", { name: "Fabric" }));
+    await waitFor(() => expect(api.calls.at(-1)?.query.get("loader")).toBe("fabric"));
+    expect(api.calls.at(-1)?.query.get("game_version")).toBe("1.8.9");
+    expect(window.location.search).toBe("?version=1.8.9&loader=fabric");
+    await userEvent.click(screen.getByRole("combobox", { name: "Minecraft version" }));
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Any version", "Minecraft 26.4", "Minecraft 1.21.4", "Minecraft 1.8.9"]);
+  });
+
+  it("is on its page, with the older versions on request", async () => {
+    const versions = Array.from({ length: 10 }, (_, index) => `1.${21 - index}`);
+    open("/project/vigil", { "GET /projects/vigil": { ...project, compatibility: { loaders: [{ key: "fabric", name: "Fabric" }], game_versions: versions } } });
+    const section = await screen.findByRole("region", { name: "Works with" });
+    expect(within(section).getByRole("link", { name: "Fabric" })).toHaveAttribute("href", "/projects?loader=fabric");
+    expect(within(section).queryByRole("link", { name: "Minecraft 1.12" })).not.toBeInTheDocument();
+    await userEvent.click(within(section).getByRole("button", { name: "2 older" }));
+    expect(within(section).getByRole("link", { name: "Minecraft 1.12" })).toHaveAttribute("href", "/projects?version=1.12");
+  });
+
+  it("is chosen in the editor", async () => {
+    const saved = { ...project, loaders: ["fabric"], game_versions: ["1.21.4"] };
+    const api = open("/project/vigil/edit", { "GET /projects/meta": meta, "GET /projects/vigil/edit": saved, "PUT /projects/p1": saved });
+    expect(await screen.findByRole("button", { name: "Fabric" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Forge" }));
+    await userEvent.type(screen.getByRole("textbox", { name: /^Minecraft versions/ }), ", 26.4 ");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(api.sent("PUT /projects/p1")).toHaveLength(1));
+    expect(api.sent("PUT /projects/p1")[0]).toMatchObject({ loaders: ["fabric", "forge"], game_versions: ["1.21.4", "26.4"] });
+  });
+});
+
 describe("the directory", () => {
   it("loads the next page when asked, and says there is more", async () => {
     const page = (from: number, count: number) => Array.from({ length: count }, (_, index) => ({ ...project, id: `x${from + index}`, slug: `x${from + index}`, title: `Tool ${from + index}` }));

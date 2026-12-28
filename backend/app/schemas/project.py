@@ -7,6 +7,8 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.db.models.project import (
+    GAME_VERSION,
+    LOADERS,
     MEMBER_ROLES,
     PROJECT_STATES,
     RELEASE_CHANNELS,
@@ -84,6 +86,19 @@ class ProjectImageResponse(BaseModel):
     caption: str | None = None
 
 
+class LoaderRef(BaseModel):
+    key: str
+    name: str
+
+
+class Compatibility(BaseModel):
+    """What a project works with, from its editors and from Modrinth."""
+
+    loaders: list[LoaderRef] = Field(default_factory=list)
+    # Newest first.
+    game_versions: list[str] = Field(default_factory=list)
+
+
 class ProjectPublicResponse(BaseModel):
     """Public project shape (directory, project pages, product and creator sites).
 
@@ -115,6 +130,8 @@ class ProjectPublicResponse(BaseModel):
     owners: list[ProjectPerson] = Field(default_factory=list)
     team: TeamRef | None = None
     star_count: int = 0
+    # On the project's page only, not in lists.
+    compatibility: Compatibility | None = None
     gallery: list[ProjectImageResponse] = Field(default_factory=list)
     published_at: datetime | None = None
     updated_at: datetime | None = None
@@ -179,6 +196,9 @@ class ProjectDetailResponse(ProjectPublicResponse):
     """Project for its editors: everything public plus editable ids and membership."""
 
     tag_ids: list[str] = Field(default_factory=list)
+    # What the editors chose; ``compatibility`` has Modrinth's too.
+    loaders: list[str] = Field(default_factory=list)
+    game_versions: list[str] = Field(default_factory=list)
     credit_id: str | None = None
     status_id: str | None = None
     collections: list[str] = Field(default_factory=list)
@@ -215,6 +235,24 @@ class ProjectWriteRequest(BaseModel):
     # Credit and status labels are moderator-curated; owners may pick existing ones.
     creator_id: str | None = None
     status_id: str | None = None
+    # Mod loaders and Minecraft versions; left as they are when not sent.
+    loaders: list[str] | None = Field(default=None, max_length=24)
+    game_versions: list[str] | None = Field(default=None, max_length=60)
+
+    @field_validator("loaders")
+    @classmethod
+    def validate_loaders(cls, value: list[str] | None) -> list[str] | None:
+        if value and any(key not in LOADERS for key in value):
+            raise ValueError("Unknown mod loader")
+        return value
+
+    @field_validator("game_versions")
+    @classmethod
+    def validate_game_versions(cls, value: list[str] | None) -> list[str] | None:
+        for version in value or []:
+            if not GAME_VERSION.fullmatch(version):
+                raise ValueError(f"{version[:24]} isn't a Minecraft version like 1.21.4")
+        return value
 
     @field_validator("title", "description")
     @classmethod
@@ -586,7 +624,15 @@ class CategoryCount(CategoryResponse):
     count: int = 0
 
 
+class LoaderCount(LoaderRef):
+    count: int = 0
+
+
 class DirectoryMetaResponse(BaseModel):
+    # Every loader, with how many projects in the directory work with it.
+    loaders: list[LoaderCount] = Field(default_factory=list)
+    # The Minecraft versions those projects work with, newest first.
+    game_versions: list[str] = Field(default_factory=list)
     categories: list[CategoryCount] = Field(default_factory=list)
     tags: list[TaxonomyResponse] = Field(default_factory=list)
     credits: list[TaxonomyResponse] = Field(default_factory=list)

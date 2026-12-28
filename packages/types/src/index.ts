@@ -250,16 +250,28 @@ export interface ProjectSummary {
   /** The team the project belongs to, if any. */
   team?: TeamRef | null;
   star_count?: number;
+  /** What it works with, on its page only (not in lists). */
+  compatibility?: Compatibility | null;
   /** Screenshots, in order. */
   gallery?: ProjectImage[];
   published_at?: string | null;
   updated_at?: string | null;
 }
 
+export interface Compatibility {
+  /** Mod loaders and server software. */
+  loaders: Array<{ key: string; name: string }>;
+  /** Minecraft versions, newest first. */
+  game_versions: string[];
+}
+
 /** `GET /projects/{id}/edit` and owner/moderator mutations. */
 export interface ProjectDetail extends ProjectSummary {
   state: ProjectState;
   tag_ids: string[];
+  /** What the editors chose; `compatibility` has Modrinth's too. */
+  loaders?: string[];
+  game_versions?: string[];
   credit_id: string | null;
   status_id: string | null;
   collections: string[];
@@ -501,6 +513,10 @@ export interface DirectoryMeta {
   tags: TaxonomyItem[];
   credits: TaxonomyItem[];
   statuses: TaxonomyItem[];
+  /** Every mod loader, with how many projects work with it. */
+  loaders?: Array<{ key: string; name: string; count: number }>;
+  /** The Minecraft versions projects work with, newest first. */
+  game_versions?: string[];
   collections: ProjectCollection[];
   total: number;
 }

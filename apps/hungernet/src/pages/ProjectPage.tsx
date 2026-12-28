@@ -23,6 +23,7 @@ import { canEditProject, formatDate, LINK_LABELS } from "../lib";
 import { Gallery, ReportButton, StarButton, StatsPanel } from "./ProjectExtras";
 import { LatestRelease, ReleasePage, ReleasesPage, useReleases } from "./ProjectReleases";
 import { WatchButton } from "./WatchButton";
+import { WorksWith } from "./WorksWith";
 
 const LINK_ICONS: Record<string, ReactNode> = {
   website: <Globe />,
@@ -179,6 +180,7 @@ export function ProjectPage({ section }: { section: ProjectSection }) {
         </div>
         <aside className="hub-project-side">
           {!onReleases && <LatestRelease path={path} releases={released} />}
+          <WorksWith compatibility={project.compatibility} />
           <StatsPanel project={project} />
           {(links.length > 0 || (project.extra_links?.length ?? 0) > 0) && (
             <section>

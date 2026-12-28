@@ -22,6 +22,7 @@ alias for the collection of the same key.
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import uuid4
@@ -33,6 +34,7 @@ from sqlalchemy import (
     Connection,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Table,
@@ -54,6 +56,25 @@ PROJECT_LINK_TYPES = ("website", "github", "modrinth", "pypi")
 PROJECT_STATES = ("draft", "published", "unlisted", "archived")
 # States visible to the public by slug; only ``published`` is listed (profile, directory).
 PUBLIC_STATES = ("published", "unlisted")
+# Mod loaders and server software. In the order they're shown.
+LOADERS = {
+    "fabric": "Fabric",
+    "neoforge": "NeoForge",
+    "forge": "Forge",
+    "quilt": "Quilt",
+    "paper": "Paper",
+    "purpur": "Purpur",
+    "folia": "Folia",
+    "spigot": "Spigot",
+    "bukkit": "Bukkit",
+    "sponge": "Sponge",
+    "velocity": "Velocity",
+    "waterfall": "Waterfall",
+    "bungeecord": "BungeeCord",
+    "datapack": "Data pack",
+}
+# Releases only: snapshots would bury them.
+GAME_VERSION = re.compile(r"\d{1,3}(?:\.\d{1,3}){1,3}")
 PROJECT_LISTINGS = ("personal", "requested", "official")
 # What a new database starts with; moderators change them in Admin. The migration has its own copy.
 DEFAULT_CATEGORIES = [
@@ -327,6 +348,9 @@ class Project(Base):
     # the last ``stats``. Shown and sorted by together, as ``total_stars``.
     star_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     external_stars: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    # What it works with, as chosen by its editors. See ``compatibility``.
+    loaders: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    game_versions: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     # A moderator's note to the owner about the directory listing (e.g. why it was declined).
     listing_note: Mapped[str | None] = mapped_column(String(1000), nullable=True)
     # Moderator takedown: hidden everywhere public, whatever its state, until restored.
@@ -442,6 +466,20 @@ class ProjectRelease(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, onupdate=_now, nullable=False
     )
+
+
+class ProjectCompatibility(Base):
+    """A mod loader and Minecraft version a project works with (``""``: not known), for the
+    directory's filters. Made from the project by ``compatibility.index``."""
+
+    __tablename__ = "project_compatibility"
+    __table_args__ = (Index("ix_project_compatibility_filter", "loader", "game_version"),)
+
+    project_id: Mapped[str] = mapped_column(
+        ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    loader: Mapped[str] = mapped_column(String(24), primary_key=True)
+    game_version: Mapped[str] = mapped_column(String(24), primary_key=True)
 
 
 class ProjectStar(Base):

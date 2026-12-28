@@ -43,6 +43,8 @@ from app.db.models.operations import BACKUP_STATUSES, ERROR_STATUSES, BackupRun,
 from app.db.models.passkey import Passkey
 from app.db.models.permission import Permission, Role, RolePermission, UserPermission, UserRole
 from app.db.models.project import (
+    GAME_VERSION,
+    LOADERS,
     MEMBER_ROLES,
     PROJECT_LINK_TYPES,
     PROJECT_LISTINGS,
@@ -58,6 +60,7 @@ from app.db.models.project import (
     ProjectCategory,
     ProjectCollection,
     ProjectCollectionItem,
+    ProjectCompatibility,
     ProjectCreator,
     ProjectImage,
     ProjectMember,
@@ -143,6 +146,9 @@ __all__ = [
     "ProjectStar",
     "ProjectCollection",
     "ProjectCollectionItem",
+    "GAME_VERSION",
+    "LOADERS",
+    "ProjectCompatibility",
     "ProjectMember",
     "Identity",
     "OAuthTransaction",

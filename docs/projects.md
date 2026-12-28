@@ -49,7 +49,8 @@ Slugs stay globally unique, so a project keeps its slug when its listing changes
 | **Changes after the review** | When someone without `projects.official` changes an official project's title or links, adds links to new places to its text, or publishes a download from elsewhere, it goes to Admin → Projects → Reports as "Changed since review" (`services/project_review.py`). Nothing is held back. |
 | **Takedown** | `projects.taken_down_at` / `takedown_reason`: hides a project from every public surface whatever its state, and resolves its open reports. Editors see the reason in the editor. |
 | **Listing notes** | `projects.listing_note`: a moderator's note when declining or removing a directory listing; shown to editors, cleared when they ask again. |
-| **Live stats** | `GET /projects/{slug}/stats` reads `github.com/<owner>/<repo>` and `modrinth.com/<type>/<slug>` links and caches GitHub stars/forks/latest release and Modrinth downloads/followers/latest version on the project for an hour (`project_stats.py`). A failed fetch keeps the previous numbers. Official projects nobody looks at are refreshed once a day, for their stars. |
+| **Works with** | Mod loaders and Minecraft versions, shown on the project's page and offered as filters in the directory (`?loader=` and `?version=` there, `loader` and `game_version` in the API). What editors choose in the Details tab (`projects.loaders`, `projects.game_versions`) and what the linked Modrinth project has published are added together (`compatibility.py`). `project_compatibility` has every pair: with both filters, the loader has to work on that version. Snapshots are left out. |
+| **Live stats** | `GET /projects/{slug}/stats` reads `github.com/<owner>/<repo>` and `modrinth.com/<type>/<slug>` links and caches GitHub stars/forks/latest release and Modrinth downloads/followers/latest version on the project for an hour (`project_stats.py`). A failed fetch keeps the previous numbers. Official projects nobody looks at are refreshed once a day, for their stars and what they work with. |
 
 Endpoints are listed at the top of `backend/app/api/v1/endpoints/project_community.py` and `teams.py`; moderation (`/admin/projects/{id}/takedown`, `/admin/project-reports`) is in `admin_projects.py`.
 
@@ -127,6 +128,7 @@ So that nobody can be flooded, inviting people and offering them projects needs 
 | `projects` | slug, title, description, tagline, body (Markdown), category, state, listing, icon/banner URLs, bullets, fixed links (website, GitHub, Modrinth, PyPI), `extra_links`, credit (`creator_id`), status label, `published_at` |
 | `project_members(project_id, user_id, role)` | owner / maintainers |
 | `project_categories(key, name, icon, heading, description, position)` | the kinds of projects, changed in Admin → Projects → Tags & labels. `projects.category` is a key (never changes: it is in links); deleting one leaves its projects without a category. Without a heading or description the sites make one from the name |
+| `project_compatibility(project_id, loader, game_version)` | what a project works with, for the filters; made from the project |
 | `project_tags` + `project_tag_links(position)` | curated tags |
 | `project_creators` | credit labels (team or studio shown as the author) |
 | `project_statuses` | status badges (NEW, INDEV, …) |
@@ -140,7 +142,7 @@ Public (anonymous). Visitors may reuse an answer for a minute; someone signed in
 
 | Request | Returns |
 | --- | --- |
-| `GET /projects?q&category&tag&credit&sort=updated\|title\|new&limit&offset` | published official projects, 100 at most; `X-Total-Count` has how many there are |
+| `GET /projects?q&category&tag&credit&loader&game_version&sort=updated\|title\|new&limit&offset` | published official projects, 100 at most; `X-Total-Count` has how many there are |
 | `GET /projects?owner=<username>` | every published project that person owns or maintains (profiles) |
 | `GET /projects?collection=<key>` (alias `?site=<key>`, kept for compatibility) | a collection in its order (published + unlisted) |
 | `GET /projects/meta` | categories in order, with their page texts and counts, tags, credits, statuses, collections, total |

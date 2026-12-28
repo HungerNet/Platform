@@ -12,6 +12,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
+    LOADERS,
     PROJECT_LINK_TYPES,
     PUBLIC_STATES,
     README_SOURCES,
@@ -19,6 +20,7 @@ from app.db.models import (
     ProjectCategory,
     ProjectCollection,
     ProjectCollectionItem,
+    ProjectCompatibility,
     ProjectCreator,
     ProjectMember,
     ProjectStar,
@@ -31,7 +33,9 @@ from app.db.models import (
 )
 from app.db.session import lock_row
 from app.schemas.project import (
+    Compatibility,
     ExtraLink,
+    LoaderRef,
     ProjectDetailResponse,
     ProjectImageResponse,
     ProjectInvitation,
@@ -44,6 +48,7 @@ from app.schemas.project import (
     ReadmeSyncResponse,
     TeamRef,
 )
+from app.services import compatibility
 from app.services.permission_service import PermissionService
 from app.services.project_stats import readme_target, source_key
 
@@ -215,6 +220,16 @@ def attribution(project: Project) -> str | None:
     return owner.user.display_name if owner else None
 
 
+def _compatibility(project: Project) -> Compatibility | None:
+    loaders, versions = compatibility.summary(project)
+    if not loaders and not versions:
+        return None
+    return Compatibility(
+        loaders=[LoaderRef(key=key, name=LOADERS[key]) for key in loaders],
+        game_versions=versions,
+    )
+
+
 def _public_fields(project: Project) -> dict[str, object]:
     return {
         "id": project.id,
@@ -241,6 +256,7 @@ def _public_fields(project: Project) -> dict[str, object]:
         "owners": _owners(project),
         "team": TeamRef(slug=project.team.slug, name=project.team.name) if project.team else None,
         "star_count": project.total_stars,
+        "compatibility": _compatibility(project),
         "gallery": [
             ProjectImageResponse(id=image.id, url=image.url, caption=image.caption)
             for image in project.images
@@ -255,8 +271,9 @@ def to_public(project: Project) -> ProjectPublicResponse:
 
 
 def to_listed(project: Project) -> ProjectPublicResponse:
-    """For lists: without the page's text and gallery, which only the project's page shows."""
-    return ProjectPublicResponse(**_public_fields(project) | {"body": None, "gallery": []})
+    """For lists: without what only the project's page shows."""
+    hidden: dict[str, object] = {"body": None, "gallery": [], "compatibility": None}
+    return ProjectPublicResponse(**_public_fields(project) | hidden)
 
 
 def _aware(value: datetime) -> datetime:
@@ -306,6 +323,8 @@ def to_detail(
         tag_ids=[link.tag_id for link in project.tag_links],
         credit_id=project.creator_id,
         status_id=project.status_id,
+        loaders=list(project.loaders or []),
+        game_versions=list(project.game_versions or []),
         collections=collections or [],
         directory_access=directory_access(viewer),
         viewer_role=role,
@@ -409,6 +428,8 @@ async def search_projects(
     credit: str | None = None,
     team: str | None = None,
     starred_by: str | None = None,
+    loader: str | None = None,
+    game_version: str | None = None,
     sort: str = "updated",
     limit: int = PAGE_SIZE,
     offset: int = 0,
@@ -460,6 +481,14 @@ async def search_projects(
         query = query.where(
             Project.members.any(ProjectMember.user.has(User.username == owner.lower()))
         )
+    if loader or game_version:
+        # Both in one row: the loader has to work on that version.
+        works = select(ProjectCompatibility.project_id)
+        if loader:
+            works = works.where(ProjectCompatibility.loader == loader.lower())
+        if game_version:
+            works = works.where(ProjectCompatibility.game_version == game_version)
+        query = query.where(Project.id.in_(works))
     if credit:
         query = query.where(Project.creator.has(func.lower(ProjectCreator.name) == credit.lower()))
     total = await db.scalar(
@@ -509,6 +538,11 @@ async def apply_write(db: AsyncSession, project: Project, payload: ProjectWriteR
         raise HTTPException(status_code=422, detail="Unknown category")
     project.category = payload.category
     project.bullets = payload.bullets
+    # Not sent by a site that is older than these.
+    if payload.loaders is not None:
+        project.loaders = [key for key in LOADERS if key in payload.loaders]
+    if payload.game_versions is not None:
+        project.game_versions = compatibility.newest_first(payload.game_versions)
     project.extra_links = [link.model_dump() for link in payload.extra_links]
     requested_slug = payload.slug or (project.slug if project.slug else slugify(payload.title))
     project.slug = await unique_slug(db, requested_slug, exclude_id=project.id)

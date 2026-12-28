@@ -22,6 +22,7 @@ from sqlalchemy.orm.attributes import set_committed_value
 
 from app.core.config import settings
 from app.db.models import PUBLIC_STATES, Project
+from app.services import compatibility
 
 logger = logging.getLogger("hungernet.api")
 
@@ -113,10 +114,11 @@ async def fetch_modrinth(client: httpx.AsyncClient, slug: str) -> dict[str, Any]
         "followers": data.get("followers"),
     }
     versions = await client.get(f"https://api.modrinth.com/v2/project/{slug}/version")
-    if versions.status_code == 200 and isinstance(versions.json(), list) and versions.json():
-        latest = versions.json()[0]
-        stats["latest_version"] = latest.get("version_number")
-        stats["latest_published_at"] = latest.get("date_published")
+    if versions.status_code == 200 and isinstance(published := versions.json(), list):
+        stats["works_with"] = compatibility.from_modrinth(published)
+        if published:
+            stats["latest_version"] = published[0].get("version_number")
+            stats["latest_published_at"] = published[0].get("date_published")
     return stats
 
 
@@ -164,6 +166,9 @@ async def refresh_stats(db: AsyncSession, project: Project) -> bool:
                 logger.warning("project_stats_failed", extra={"source": name, "error": str(error)})
                 if same_source and previous.get(name):
                     stats[name] = previous[name]
+    modrinth, before = stats.get("modrinth"), previous.get("modrinth") or {}
+    if modrinth and "works_with" not in modrinth and same_source and "works_with" in before:
+        modrinth["works_with"] = before["works_with"]
     fetched_at = datetime.now(UTC)
     stars = external_stars(stats)
     await db.execute(
@@ -181,6 +186,7 @@ async def refresh_stats(db: AsyncSession, project: Project) -> bool:
     set_committed_value(project, "stats", stats)
     set_committed_value(project, "stats_fetched_at", fetched_at)
     set_committed_value(project, "external_stars", stars)
+    await compatibility.index(db, project)
     return True
 
 
