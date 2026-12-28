@@ -1,7 +1,8 @@
-import { fetchCollectionProjects } from "@hungernet/api-client";
+import { fetchCollectionProjects, fetchPublicProfile } from "@hungernet/api-client";
 import { useLoader } from "@hungernet/auth";
 
 export const MODRINTH_USER = "iFamished";
+const HUNGERNET_USER = "ifamished";
 
 export const SOCIALS = {
   github: "https://github.com/iFamished",
@@ -14,6 +15,12 @@ export const SOCIALS = {
 export function usePortfolioProjects() {
   const { data, error, reload } = useLoader(["collection", "ifamished"], (signal) => fetchCollectionProjects("ifamished", signal));
   return { data, error, retry: () => void reload() };
+}
+
+/** How many published projects iFamished owns or maintains (live). `null` on failure. */
+export function useProjectCount(): number | null | undefined {
+  const profile = useLoader(["profile", HUNGERNET_USER], (signal) => fetchPublicProfile(HUNGERNET_USER, signal), { staleTime: 5 * 60_000 });
+  return profile.data?.stats?.projects ?? (profile.error ? null : undefined);
 }
 
 async function fetchModrinthDownloads(signal: AbortSignal): Promise<number> {

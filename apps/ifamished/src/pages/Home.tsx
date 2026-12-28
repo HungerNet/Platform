@@ -2,7 +2,7 @@ import { projectUrl } from "@hungernet/api-client";
 import { Button, Carousel, CountUp, ErrorState, ProjectCard, usePageTitle } from "@hungernet/ui";
 import { ArrowRight, Boxes, Mail, Puzzle, Users, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
-import { formatCount, useModrinthDownloads, usePortfolioProjects } from "../data";
+import { formatCount, useModrinthDownloads, usePortfolioProjects, useProjectCount } from "../data";
 import { CardSkeleton } from "./Projects";
 import { PAGES } from "../sitePages";
 
@@ -19,10 +19,11 @@ export function Home() {
   usePageTitle(PAGES["/"].title);
   const projects = usePortfolioProjects();
   const downloads = useModrinthDownloads();
+  const projectCount = useProjectCount();
   const stats = [
     { value: "5+ yrs", label: "Experience" },
     { value: downloads ? formatCount(downloads) : downloads === null ? "750K+" : "…", label: downloads ? "Modrinth downloads" : "Downloads" },
-    { value: "30+", label: "Projects" },
+    { value: projectCount === undefined ? "…" : projectCount === null ? "—" : String(projectCount), label: "Projects" },
     { value: "∞", label: "Ideas" },
   ];
 
