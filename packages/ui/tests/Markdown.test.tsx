@@ -85,3 +85,15 @@ describe("code blocks", () => {
     expect(performance.now() - started).toBeLessThan(5000);
   });
 });
+
+it("goes on with a list's item on the indented line below", () => {
+  const { container } = render(<Markdown text={"* one\n  and more\n  * inner\n    too\n* two\n\nAfter"} />);
+  expect([...container.querySelectorAll("li")].map((item) => item.textContent)).toEqual(["one and moreinner too", "inner too", "two"]);
+  expect(container.querySelectorAll("p")).toHaveLength(1);
+});
+
+it("gives headings an address only when asked", () => {
+  const text = "## Step 1: the `file`\n\n### Vigil's files";
+  expect([...render(<Markdown text={text} anchors />).container.querySelectorAll("[id]")].map(({ id }) => id)).toEqual(["step-1-the-file", "vigils-files"]);
+  expect(render(<Markdown text={text} />).container.querySelector("[id]")).toBeNull();
+});

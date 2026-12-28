@@ -78,7 +78,10 @@ export function Download() {
         <section className="hn-band" aria-labelledby="verify-title">
           <div className="hn-band-head">
             <h2 id="verify-title">Verify your download</h2>
-            <p>Compare the output with the line for your file in SHA256SUMS.</p>
+            <p>
+              Compare the output with the line for your file in SHA256SUMS. Does your browser or antivirus warn you?{" "}
+              <Link to="/antivirus">See what to do</Link>.
+            </p>
           </div>
           <div className="vg-verify">
             <Tabs

@@ -1,7 +1,7 @@
 import { Badge, Button, Skeleton } from "@hungernet/ui";
 import { Download as DownloadIcon, Plug, Puzzle } from "lucide-react";
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useCoverage } from "./compatibility/load";
 import { joinWords } from "./compatibility/model";
 import { useReleases } from "./releases";
@@ -115,4 +115,14 @@ export function Screenshot({ src, alt, caption, eager }: { src: string; alt: str
       {caption && <figcaption>{caption}</figcaption>}
     </figure>
   );
+}
+
+/** Goes to the part of the page after # in the address, and opens it if it's a question. */
+export function useLinkedPart() {
+  const { hash, key } = useLocation();
+  useEffect(() => {
+    const target = hash.length > 1 ? document.getElementById(hash.slice(1)) : null;
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    target?.scrollIntoView();
+  }, [hash, key]);
 }

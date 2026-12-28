@@ -45,6 +45,10 @@ export const PAGES = {
     title: "Install Vigil",
     description: "How to install, verify, update and remove Vigil Inject and Vigil Mod on Windows, Linux and macOS.",
   },
+  "/antivirus": {
+    title: "Antivirus and download warnings · Vigil",
+    description: "What to do when your browser, Windows or your antivirus warns about Vigil or removes it, and how to check that you have the real file.",
+  },
   "/help": {
     title: "Help · Vigil",
     description: "Answers about choosing, installing and using Vigil, antivirus warnings, privacy, and how to report a problem.",

@@ -16,6 +16,9 @@ import { cx } from "./cx";
  * A code block that names its language (```python) gets a label, colours and a copy button
  * (highlight.ts has the languages); ```python title="bot.py" shows the file's name instead. A
  * block fenced with more backticks can have ``` in it.
+ *
+ * With `anchors`, each heading gets the id that GitHub would give it, so that links such as
+ * [Step 2](#step-2-check-the-file) work. Only for our own texts: people's headings could take ids of the page.
  */
 
 /** Stands for the page's own address, to see where a link would lead. */
@@ -89,6 +92,14 @@ function isBlockStart(line: string) {
   return /^(#{1,4}\s|```|>|\s*([-*+]|\d+[.)])\s+|(-{3,}|\*{3,})\s*$)/.test(line);
 }
 
+/** What GitHub makes of a heading in a link to it. */
+function headingId(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/\s/g, "-");
+}
+
 function splitRow(line: string) {
   return line
     .trim()
@@ -104,7 +115,7 @@ function codeInfo(info: string): { language?: string; title?: string } {
   return { language, title };
 }
 
-export function parseMarkdown(text: string, quotes = 0): ReactNode[] {
+export function parseMarkdown(text: string, quotes = 0, anchors = false): ReactNode[] {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const blocks: ReactNode[] = [];
   let i = 0;
@@ -143,7 +154,11 @@ export function parseMarkdown(text: string, quotes = 0): ReactNode[] {
     if (heading) {
       const level = heading[1].length;
       const Tag = (["h2", "h2", "h3", "h4"] as const)[level - 1];
-      blocks.push(<Tag key={key()}>{renderInline(heading[2], key())}</Tag>);
+      blocks.push(
+        <Tag key={key()} id={anchors ? headingId(heading[2]) : undefined}>
+          {renderInline(heading[2], key())}
+        </Tag>,
+      );
       i++;
       continue;
     }
@@ -160,7 +175,7 @@ export function parseMarkdown(text: string, quotes = 0): ReactNode[] {
         quote.push(lines[i].trim().replace(quotes + 1 < MAX_QUOTES ? /^>\s?/ : /^[>\s]+/, ""));
         i++;
       }
-      blocks.push(<blockquote key={key()}>{parseMarkdown(quote.join("\n"), quotes + 1)}</blockquote>);
+      blocks.push(<blockquote key={key()}>{parseMarkdown(quote.join("\n"), quotes + 1, anchors)}</blockquote>);
       continue;
     }
 
@@ -168,10 +183,13 @@ export function parseMarkdown(text: string, quotes = 0): ReactNode[] {
       const ordered = /^\s*\d/.test(line);
       const items: Array<{ text: string; children: string[] }> = [];
       while (i < lines.length && LIST_ITEM.test(lines[i])) {
-        const [, indent, , content] = LIST_ITEM.exec(lines[i])!;
+        const [, indent, , first] = LIST_ITEM.exec(lines[i])!;
+        i++;
+        let content = first;
+        // An indented line below goes on with the item.
+        while (i < lines.length && /^\s+\S/.test(lines[i]) && !isBlockStart(lines[i].trim())) content += ` ${lines[i++].trim()}`;
         if (indent.length > 0 && items.length > 0) items[items.length - 1].children.push(content);
         else items.push({ text: content, children: [] });
-        i++;
       }
       const ListTag = ordered ? "ol" : "ul";
       const blockKey = key();
@@ -239,10 +257,12 @@ export function parseMarkdown(text: string, quotes = 0): ReactNode[] {
 export interface MarkdownProps {
   text: string;
   className?: string;
+  /** Lets links go to the headings. Only for texts of our own. */
+  anchors?: boolean;
 }
 
-export function Markdown({ text, className }: MarkdownProps) {
-  return <div className={cx("hn-prose", className)}>{parseMarkdown(text)}</div>;
+export function Markdown({ text, className, anchors }: MarkdownProps) {
+  return <div className={cx("hn-prose", className)}>{parseMarkdown(text, 0, anchors)}</div>;
 }
 
 /** @deprecated Use `Markdown`. Kept for existing imports. */

@@ -140,7 +140,7 @@ export function Home() {
         <div className="hn-container hn-container--wide">
           <div className="hn-cta">
             <div>
-              <h2>Ready when you are.</h2>
+              <h2>Get Vigil</h2>
               <p>One download, as a program or a mod. The install guide covers the rest.</p>
             </div>
             <div className="hn-cluster">

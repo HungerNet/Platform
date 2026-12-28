@@ -35,9 +35,9 @@ export const EDITIONS: Record<Edition, { name: string; what: string; pick: strin
     what: "A program that connects to the game while it runs.",
     pick: "For playing without mods, or with any mod loader. Nothing changes in your game's folder.",
     files: {
-      windows: "Vigil-<version>.exe",
+      windows: "Vigil-Inject-<version>-windows.exe",
       linux: "Vigil-Inject-<version>-linux",
-      macos: "Vigil-Inject-<version>-macos.zip",
+      macos: "Vigil-Inject-<version>-macos.dmg",
     },
   },
   mod: {
@@ -47,6 +47,15 @@ export const EDITIONS: Record<Edition, { name: string; what: string; pick: strin
     files: { windows: MOD_FILE, linux: MOD_FILE, macos: MOD_FILE },
   },
 };
+
+/** What earlier releases called Vigil Inject's files. */
+const EARLIER_FILES: Partial<Record<System, string>> = { windows: "Vigil-<version>.exe", macos: "Vigil-Inject-<version>-macos.zip" };
+
+/** The names that an edition's file for a system can have, the one of today first. */
+export function fileNames(edition: Edition, system: System): string[] {
+  const earlier = edition === "inject" ? EARLIER_FILES[system] : undefined;
+  return [EDITIONS[edition].files[system], ...(earlier ? [earlier] : [])];
+}
 
 export const EDITION_IDS = Object.keys(EDITIONS) as Edition[];
 
@@ -74,8 +83,10 @@ export function downloadPath(edition: Edition, system: System = "windows", versi
 
 /** A file in a release. Early releases have only Vigil Inject for Windows. */
 export function fileOf(release: GithubRelease, edition: Edition, system: System = "windows"): GithubReleaseAsset | undefined {
-  const ending = EDITIONS[edition].files[system].split("<version>")[1];
-  return release.assets.find((asset) => asset.name.toLowerCase().endsWith(ending));
+  return fileNames(edition, system)
+    .map((name) => name.split("<version>")[1])
+    .map((ending) => release.assets.find((asset) => asset.name.toLowerCase().endsWith(ending)))
+    .find((asset) => asset !== undefined);
 }
 
 /** The newest file of an edition for a system, or the one of a certain version. */

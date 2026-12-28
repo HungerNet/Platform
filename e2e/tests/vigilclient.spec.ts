@@ -18,7 +18,7 @@ const release = (id: number, version: string, names: string[]) => ({
   assets: names.map(asset),
 });
 const RELEASES = [
-  release(3, "1.2", ["Vigil-1.2.exe", "Vigil-Inject-1.2-linux", "Vigil-Inject-1.2-macos.zip", "Vigil-Mod-1.2.jar", "SHA256SUMS"]),
+  release(3, "1.2", ["Vigil-1.2.exe", "Vigil-Inject-1.2-windows.exe", "Vigil-Inject-1.2-linux", "Vigil-Inject-1.2-macos.dmg", "Vigil-Mod-1.2.jar", "SHA256SUMS"]),
   release(2, "1.1", ["Vigil-1.1.exe", "SHA256SUMS"]),
 ];
 

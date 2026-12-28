@@ -2,6 +2,7 @@ import { lazy, type ComponentType } from "react";
 
 /** Pages besides the home page come as files of their own. vite.config.ts lets a direct visit fetch its page's file right away. */
 const LOADERS = {
+  Antivirus: () => import("./Antivirus").then((module) => module.Antivirus),
   Changelog: () => import("./Changelog").then((module) => module.Changelog),
   Compatibility: () => import("./Compatibility").then((module) => module.Compatibility),
   Download: () => import("./Download").then((module) => module.Download),
@@ -29,6 +30,7 @@ function reloadOnce(error: unknown): Promise<never> {
 
 const page = (load: () => Promise<ComponentType>) => lazy(() => load().then((component) => ({ default: component }), reloadOnce));
 
+export const Antivirus = page(LOADERS.Antivirus);
 export const Changelog = page(LOADERS.Changelog);
 export const Compatibility = page(LOADERS.Compatibility);
 export const Download = page(LOADERS.Download);

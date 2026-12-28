@@ -142,8 +142,8 @@ function InjectOnWindows() {
           replace itself. To remove Vigil, use Windows' list of apps or the icon beside the clock.
         </Callout>
         <Callout tone="warning" title="If your antivirus warns">
-          Vigil Inject loads itself into the game process, which some antivirus products flag. Read <Link to="/privacy">Privacy &amp; trust</Link> for
-          exactly what it does, and verify your download with SHA256SUMS.
+          Vigil Inject loads itself into the game process, which some antivirus products flag. See{" "}
+          <Link to="/antivirus">what to do about each warning</Link>, and <Link to="/privacy">Privacy &amp; trust</Link> for exactly what Vigil does.
         </Callout>
         <Callout title="Self-check">
           <code className="hn-kbd">{EDITIONS.inject.files.windows} --self-check report.json</code> checks that the file and the runtime inside it belong
@@ -167,7 +167,7 @@ function InjectOnUnix({ system }: { system: "linux" | "macos" }) {
         <DownloadInject system={system}>
           {linux
             ? "It's the only file you need, for computers with an x64 processor."
-            : "It works on Macs with Apple's processors and with Intel's. Open it, and leave the two files in it together."}
+            : "It works on Macs with Apple's processors and with Intel's."}
         </DownloadInject>
         <VerifyStep edition="inject" systems={[system]} />
         {linux ? (
@@ -180,7 +180,7 @@ function InjectOnUnix({ system }: { system: "linux" | "macos" }) {
           <li>
             <h3>Allow it to run</h3>
             <p>
-              Open <code className="hn-kbd">vigil-inject</code>. macOS refuses the first time, because Vigil is not registered with Apple: open System
+              Open the file, and then <strong>Vigil</strong> in it. macOS refuses the first time, because Vigil is not registered with Apple: open System
               Settings → Privacy &amp; Security and choose <strong>Open Anyway</strong>.
             </p>
           </li>

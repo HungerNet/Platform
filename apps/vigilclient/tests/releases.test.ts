@@ -31,3 +31,9 @@ it("names a system only where the files differ", () => {
 it("has no mod in releases from before it", () => {
   expect(fileOf(release("Vigil-1.0-dev.43.exe", "SHA256SUMS"), "mod")).toBeUndefined();
 });
+
+it("takes the file with today's name when a release has both", () => {
+  const files = release("Vigil-1.0-alpha.6.exe", "Vigil-Inject-1.0-alpha.6-windows.exe", "Vigil-Inject-1.0-alpha.6-macos.dmg");
+  expect(fileOf(files, "inject", "windows")?.name).toBe("Vigil-Inject-1.0-alpha.6-windows.exe");
+  expect(fileOf(files, "inject", "macos")?.name).toBe("Vigil-Inject-1.0-alpha.6-macos.dmg");
+});

@@ -1,8 +1,8 @@
 import { Button, Callout, FAQ_ANSWER, FAQ_PAGE, FAQ_QUESTION, PageHeader, usePageTitle } from "@hungernet/ui";
 import { Bug, Link2, Plus } from "lucide-react";
-import { useEffect, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { DataFolder } from "../components";
+import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { DataFolder, useLinkedPart } from "../components";
 import { PROBLEM_URL } from "../report";
 import { EDITIONS, REPO_URL } from "../vigil";
 import { PAGES } from "../sitePages";
@@ -65,7 +65,7 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         answer: (
           <p>
             Because Vigil's files carry no Windows signature. Compare your download with the release's <code className="hn-kbd">SHA256SUMS</code> to know that
-            it's the real file; the <Link to="/download">download page</Link> has the command.
+            it's the real file. <Link to="/antivirus#step-3-the-first-start">What to click, and how to check the file</Link>.
           </p>
         ),
       },
@@ -75,7 +75,7 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         answer: (
           <p>
             It refuses the first time, because Vigil is not registered with Apple. Open System Settings → Privacy &amp; Security, choose{" "}
-            <strong>Open Anyway</strong>, and open <code className="hn-kbd">vigil-inject</code> again. Compare your download with{" "}
+            <strong>Open Anyway</strong>, and open Vigil again. Compare your download with{" "}
             <code className="hn-kbd">SHA256SUMS</code> before you do.
           </p>
         ),
@@ -87,8 +87,8 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
           <p>
             It can happen with Vigil Inject, because it loads itself into the game's process, and some products flag any program that does. First make sure
             that your file came from <Link to="/download">this site</Link> or Vigil's GitHub releases, and compare it with{" "}
-            <code className="hn-kbd">SHA256SUMS</code>. <Link to="/privacy">Privacy &amp; trust</Link> lists everything it does on your computer. If you'd rather
-            not inject anything, take Vigil Mod.
+            <code className="hn-kbd">SHA256SUMS</code>. <Link to="/antivirus">Antivirus and download warnings</Link> says what to do, screen by screen,
+            and <Link to="/privacy">Privacy &amp; trust</Link> lists everything it does on your computer. If you'd rather not inject anything, take Vigil Mod.
           </p>
         ),
       },
@@ -230,19 +230,9 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
   },
 ];
 
-/** A link to one question opens it, also when the question is on this page already. */
-function useLinkedQuestion() {
-  const { hash, key } = useLocation();
-  useEffect(() => {
-    const target = hash.length > 1 ? document.getElementById(hash.slice(1)) : null;
-    if (target instanceof HTMLDetailsElement) target.open = true;
-    target?.scrollIntoView();
-  }, [hash, key]);
-}
-
 export function Help() {
   usePageTitle(PAGES["/help"].title);
-  useLinkedQuestion();
+  useLinkedPart();
   return (
     <div className="hn-container hn-container--narrow vg-page" {...FAQ_PAGE}>
       <PageHeader

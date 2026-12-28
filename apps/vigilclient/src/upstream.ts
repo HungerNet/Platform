@@ -4,7 +4,7 @@
  */
 import type { GithubRelease } from "@hungernet/api-client";
 import { compareVigil, isVigilVersion } from "./compatibility/model";
-import { EDITIONS, findFile, RELEASES_URL, REPO_URL, REPOSITORY, type Edition, type System } from "./vigil";
+import { fileNames, findFile, RELEASES_URL, REPO_URL, REPOSITORY, type Edition, type System } from "./vigil";
 
 export interface Environment {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -126,10 +126,12 @@ const VERSIONS_TRIED = 5;
 async function guessFile(edition: Edition, system: System, version: string | undefined): Promise<string> {
   const versions = version ? [version] : [...(await refs()).matchAll(/ refs\/tags\/(\S+)$/gm)].map((match) => match[1]).filter(isVigilVersion);
   for (const tag of versions.sort((a, b) => compareVigil(b, a)).slice(0, VERSIONS_TRIED)) {
-    const url = `${RELEASES_URL}/download/${encodeURIComponent(tag)}/${EDITIONS[edition].files[system].replace("<version>", encodeURIComponent(tag))}`;
-    const answer = await fetch(url, { method: "HEAD", redirect: "manual", headers: { "User-Agent": "vigilclient.com" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
-    // A file that exists is handed on to GitHub's storage.
-    if (answer.status === 302) return url;
+    for (const name of fileNames(edition, system)) {
+      const url = `${RELEASES_URL}/download/${encodeURIComponent(tag)}/${name.replace("<version>", encodeURIComponent(tag))}`;
+      const answer = await fetch(url, { method: "HEAD", redirect: "manual", headers: { "User-Agent": "vigilclient.com" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+      // A file that exists is handed on to GitHub's storage.
+      if (answer.status === 302) return url;
+    }
   }
   throw new Error("no such file");
 }

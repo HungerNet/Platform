@@ -1,6 +1,7 @@
 import { Callout, PageHeader, usePageTitle } from "@hungernet/ui";
 import { hubUrl } from "@hungernet/api-client";
 import { Check } from "lucide-react";
+import { Link } from "react-router-dom";
 import { DataFolder } from "../components";
 import { EDITIONS, REPO_URL } from "../vigil";
 import { PAGES } from "../sitePages";
@@ -126,7 +127,7 @@ export function Privacy() {
         <p className="hn-muted">
           Vigil Inject loads itself into the game, so some antivirus products may warn about it. Vigil Mod is loaded by the game's own
           mod loader. Neither hides or obfuscates anything or asks for administrator rights, and each release publishes{" "}
-          <code className="hn-kbd">SHA256SUMS</code> so you can verify your download.
+          <code className="hn-kbd">SHA256SUMS</code> so you can verify your download. <Link to="/antivirus">What to do about a warning</Link>
         </p>
         <div className="hn-table-wrap">
           <table className="hn-table">
