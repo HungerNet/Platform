@@ -27,7 +27,7 @@ export const PAGES = {
   },
   "/features": {
     title: "Features · Vigil",
-    description: "Fifteen checks backed by evidence and six more for newer versions of Minecraft, player profiles, records, utilities, themes and shortcuts: what's inside Vigil.",
+    description: "Fifteen checks backed by evidence and twelve more for newer versions of Minecraft, player profiles, records, utilities, themes and shortcuts: what's inside Vigil.",
   },
   "/compatibility": {
     title: "Compatibility · Vigil",

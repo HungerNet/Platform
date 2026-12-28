@@ -49,8 +49,8 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         answer: (
           <p>
             Hypixel decides that, not we: Vigil isn't affiliated with Hypixel or approved by it. Read <a href="https://hypixel.net/rules">its rules</a>{" "}
-            before you use any modification there. Auto Who and Fast Buy act in the game for you, by sending a command or a click; both are off until you turn
-            them on.
+            before you use any modification there. Auto GLHF, Auto GG, Auto Who and Fast Buy act in the game for you, by sending a message, a command or a
+            click; all are off until you turn them on.
           </p>
         ),
       },
@@ -102,9 +102,9 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         question: "How do I update?",
         answer: (
           <p>
-            Vigil Inject: download the new version and run it. On Windows it offers to replace the installed one; if your launcher starts Vigil on Linux or
-            macOS, run the new one once with <code className="hn-kbd">--install</code>. Vigil Mod: replace the file in your mods folder. Then restart the game if
-            it was running.
+            Vigil Inject on Windows: choose <strong>Update</strong> when it tells you about a new version. On Linux and macOS, download the new version and run
+            it; if your launcher starts Vigil, run it once with <code className="hn-kbd">--install</code>. Vigil Mod: Settings → About gets the new version. In
+            each case it starts with your next game.
           </p>
         ),
       },
@@ -118,7 +118,7 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
             </li>
             <li>
               Vigil Inject on Linux and macOS: if you wrote Vigil's line into your launcher, <strong>take that out first</strong>, or the game no longer starts.
-              Then delete the program and <Link to="#folder">Vigil's folder</Link>, on macOS also <code className="hn-kbd">~/Library/Vigil</code>.
+              Then use the menu of Vigil's icon, or on Linux a right click on Vigil in the applications menu.
             </li>
             <li>Vigil Mod: delete its file from the mods folder, and Vigil's folder if you want nothing left.</li>
           </ul>
@@ -149,11 +149,12 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
             </li>
             <li>“Restart the game” means that another Vigil is or was in this game. Close Minecraft and start it again.</li>
             <li>
-              On Windows, an installed Vigil waits beside the clock. If its icon isn't there, start Vigil from the Start menu. A game that it already tried is only tried
+              An installed Vigil waits beside the clock, on macOS in the menu bar. If its icon isn't there, start Vigil from the Start menu or your
+              applications. (GNOME shows the icon only with an extension, <Link to="/install?system=linux">AppIndicator</Link>.) A game that it already tried is only tried
               again when you open its window.
             </li>
             <li>
-              On Linux and macOS, start it in a terminal to see what it says. Lunar Client lets Vigil in only through its launcher:{" "}
+              On Linux and macOS, Lunar Client lets Vigil in only through its launcher:{" "}
               <Link to="/install?system=linux">how to set that up</Link>.
             </li>
           </ul>

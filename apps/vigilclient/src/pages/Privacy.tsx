@@ -17,7 +17,18 @@ const REQUESTS = [
     "Nothing about you: it fetches one public file",
     "GitHub",
   ],
-  ["Look for a new version", "Every few hours or when you ask for it. Only with a Vigil Inject installed on Windows, and only if you agreed when installing", "Nothing about you", "GitHub"],
+  [
+    `Look for a new version, ${EDITIONS.inject.name}`,
+    "Every few hours or when you ask for it. Only a Vigil that you installed, and only if you agreed when installing. The menu of its icon turns it off",
+    "Nothing about you: it fetches a small file, and on Windows the new version once you choose Update",
+    "GitHub",
+  ],
+  [
+    `Look for a new version, ${EDITIONS.mod.name}`,
+    "Every few hours while the game runs, after the introduction. On until you turn it off, there or under Settings → Data",
+    "Nothing about you: it fetches a small file, and the new version once you choose Update, or by itself if you switched that on",
+    "GitHub",
+  ],
 ];
 
 const INJECT_WINDOWS = `${EDITIONS.inject.name}, Windows`;
@@ -30,6 +41,9 @@ const BEHAVIORS = [
   ["Loads its DLL with CreateRemoteThread(LoadLibraryW)", INJECT_WINDOWS, "The documented, least exotic way to load a DLL into another process."],
   ["Writes one DLL to disk from the executable", INJECT_WINDOWS, "Single-file distribution. Always %LOCALAPPDATA%\\Vigil\\runtime\\Vigil-<version>.dll, never a temporary or random path."],
   ["Copies its program to %LOCALAPPDATA%\\Programs\\Vigil", INJECT_WINDOWS, "Only if you install it, for the Start menu and Windows' list of apps."],
+  ["Copies its program to ~/.local/lib/vigil or, on macOS, your applications", INJECT_UNIX, "Only if you install it, so that it can wait for the game."],
+  ["Replaces its program with a newer one", INJECT_WINDOWS, "Updates, each time only after you choose it. The new version has to be signed with Vigil's own key."],
+  ["Fetches a newer version of itself into Vigil's data folder", MOD, "Updates, when you choose it or if you switched that on. The new version has to be signed with Vigil's own key."],
   ["Starts with Windows", INJECT_WINDOWS, "To connect when the game starts, if that box is ticked when you install it. A switch in its menu and in Task Manager turns it off."],
   [
     "Asks Windows how a Java program was started, if a mod renamed the game's window",
@@ -75,7 +89,7 @@ export function Privacy() {
           <li>
             <Check aria-hidden="true" />
             <span>
-              Vigil asks the internet for four things only, listed below, and you can switch each of them off.
+              Vigil asks the internet only for what is listed below, and you can switch each of them off.
             </span>
           </li>
           <li>

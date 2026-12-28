@@ -16,8 +16,8 @@ const FEATURES = [
   },
   {
     icon: <Crosshair />,
-    title: "Six more for newer versions",
-    text: "Fly, AutoTotem, AutoMace, ShieldBreaker, CrystalAura and Criticals, from Minecraft 1.21.11 on. Vigil finds out itself which checks fit a server's combat, 1.8's or modern, or you choose.",
+    title: "Twelve more for newer versions",
+    text: "Fly, AutoTotem, AutoMace, LungeSwap, AutoPearlCatch, TriggerBot, HitBoxes, BreachSwap, ShieldBreaker, CrystalAura, AutoAnchor and Criticals, from Minecraft 1.21.11 on. Vigil finds out itself which checks fit a server's combat, 1.8's or modern, or you choose.",
   },
   {
     icon: <FlaskConical />,
@@ -31,8 +31,8 @@ const FEATURES = [
   },
   {
     icon: <Globe />,
-    title: "Other servers, if you want",
-    text: "Vigil is made for Hypixel. With “Run outside Hypixel” on, the checks run elsewhere too; in 1.21.11 and later they begin there with the first hit between two players.",
+    title: "SMPs and PvP servers",
+    text: "Add a server to the list in Settings, or make a profile for it, and Vigil observes there by itself. A profile also says how a player is reported there. PvP Club is known already. With “Run outside Hypixel” on, the checks run on every other server too; in 1.21.11 and later they begin there with the first hit between two players.",
   },
   {
     icon: <CircleGauge />,
@@ -52,7 +52,7 @@ const FEATURES = [
   {
     icon: <Wrench />,
     title: "Utilities",
-    text: "Auto Who, Fast Buy, Party Detector, Party Queue Detector and the identity tools (skin and number denickers). All off until you turn them on.",
+    text: "Auto GLHF, Auto GG, a match summary, a reminder of players you confirmed but have not reported, Auto Who, Fast Buy, Party Detector, Party Queue Detector and two denickers (skin and number). All off until you turn them on.",
   },
   {
     icon: <Activity />,
@@ -62,17 +62,17 @@ const FEATURES = [
   {
     icon: <Video />,
     title: "Recordings, if you want",
-    text: "Record a session or, in 1.21.11 and later, every match. The files stay on your computer. To help improve the checks, “Make a copy to send” writes one without names and chat; Vigil sends nothing itself.",
+    text: "Record a session or, in 1.21.11 and later, every match. The files stay on your computer, and the oldest go first when they take too much room. To help improve the checks, “Make a copy to send” writes one without chat, and without names unless you switch them on; Vigil sends nothing itself.",
   },
   {
     icon: <Palette />,
     title: "Yours",
-    text: "Nine themes plus a theme editor, rebindable shortcuts, full keyboard navigation, higher-contrast text, motion settings and optional quiet interface sounds.",
+    text: "Nine themes plus an editor for your own, with a code to share it. Rebindable shortcuts, full keyboard navigation, an interface from half to twice the size, higher-contrast text, motion settings, and optional sounds in five packs.",
   },
 ];
 
 const SHORTCUTS = [
-  ["Right Shift", "Open Vigil. While a detection notification is on screen, opens that player."],
+  ["Right Shift", "Open Vigil, in a world or over the title screen, the pause menu, the settings and the server list. While a detection notification is on screen, opens that player."],
   ["/vigil <player>", "Investigate a player (searches if they weren't observed this session)."],
   ["/vigil search <text>", "Search players, checks, settings and evidence."],
   ["/vigil status · records · reset", "Open Status, open Records, or start a new session."],

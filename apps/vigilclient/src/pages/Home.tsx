@@ -17,7 +17,7 @@ const PILLARS = [
   {
     icon: <Gauge />,
     title: "Fifteen checks, one framework",
-    text: "From KillAura, Reach and Velocity to Scaffold and Nuker, each with a confidence model and an evidence gate. Newer versions of Minecraft have six more, such as Fly and CrystalAura.",
+    text: "From KillAura, Reach and Velocity to Scaffold and Nuker, each with a confidence model and an evidence gate. Newer versions of Minecraft have twelve more, such as Fly and CrystalAura.",
   },
   {
     icon: <ShieldCheck />,
