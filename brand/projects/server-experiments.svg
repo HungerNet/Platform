@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Server Experiments">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#241d3f"/><stop offset="1" stop-color="#120f20"/></linearGradient>
+    <clipPath id="inside"><path d="M226 100 H286 V212 L385.500 384 A14 14 0 0 1 373 405 H139 A14 14 0 0 1 126.500 384 L226 212 Z"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- A copy of a server, tried out in a flask. -->
+  <g clip-path="url(#inside)">
+    <rect x="100" y="256" width="312" height="66" fill="#a184ff"/>
+    <rect x="100" y="338" width="312" height="70" fill="#7a57f0"/>
+  </g>
+  <path d="M208 92 V207 L103 389 A30 30 0 0 0 129 434 H383 A30 30 0 0 0 409 389 L304 207 V92" fill="none" stroke="#f0edfb" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M180 84 H332" stroke="#f0edfb" stroke-width="34" stroke-linecap="round"/>
+  <g fill="#1a152c">
+    <circle cx="222" cy="289" r="12"/><rect x="252" y="279" width="52" height="20" rx="10"/>
+    <circle cx="176" cy="372" r="12"/><circle cx="212" cy="372" r="12"/><rect x="252" y="362" width="94" height="20" rx="10"/>
+  </g>
+</svg>

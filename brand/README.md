@@ -41,27 +41,27 @@ Extras:
 ## Project icons
 
 `projects/<slug>.png` (512 px) is the file to upload on hungernet.dev. Next to it is the original: `-pixels-<n>.png` at its
-true size, or the SVG. `overview.png` shows them all.
+true size, the SVG, or the render at 1024 px. `overview.png` shows them all.
 
 | Icon | Idea |
 |---|---|
-| CalagoAPI | The Calagopus fox in pixels, with a snake for Python |
+| CalagoAPI | The Calagopus icon with the Python logo |
 | Hunger SMP Link | The Hunger SMP logo with a chain |
-| Sidedoor | A side door left ajar, with the console's light behind it |
+| Sidedoor | A side door with a console for a window |
 | Audit Manager | A log with one entry blacked out, and the quill that did it |
 | Lectern | A lectern whose book is a log, with its warnings and errors |
-| Server Experiments | A piece of the world, isolated in a flask |
-| Chunk Manager | A piece of terrain with one broken chunk pulled out |
+| Server Experiments | A server in a flask. Nothing of Minecraft, as it works with any server |
+| Chunk Manager | A chunk with the damaged part marked |
 | C2E | A prompt and its commands, which make an E |
-| Feast & Famine | One drumstick, half plenty and half blight |
+| Feast & Famine | A full drumstick and a bare bone, going round each other |
 | Discord Component Embeds | An embed with its bar, text, thumbnail and buttons |
 | Oxide | Copper that oxidises around the O, until the restart makes it new. In the middle, the pulse it watches |
-| HungerBridgePy | The HungerBridge icon with the same snake |
-| HungerCore | A core |
+| HungerBridgePy | The HungerBridge icon with the Python logo |
+| HungerCore | An apple core |
 | MapRes | `{x}` marks the spot |
 
-The fox comes from [calagopus/branding](https://github.com/calagopus/branding), which is CC0. The snake is our own: the
-Python logo may not be altered or merged into another logo without the PSF's permission.
+The Calagopus icon comes from [calagopus/branding](https://github.com/calagopus/branding), which is CC0. The Python logo
+is a trademark of the Python Software Foundation: keep it exactly as it is (colours, shape, not pixelated).
 
 ## Rules
 
