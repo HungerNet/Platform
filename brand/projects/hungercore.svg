@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="HungerCore">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#23382b"/><stop offset="1" stop-color="#111c16"/></linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a4d"/><stop offset=".55" stop-color="#e02b2b"/><stop offset="1" stop-color="#b3161f"/></linearGradient>
+    <linearGradient id="flesh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#f3dfa6"/></linearGradient>
+    <clipPath id="apple"><path d="M256 150 C226 118 170 112 130 142 C84 178 82 256 104 326 C124 390 164 440 206 440 C228 440 238 430 256 430 C274 430 284 440 306 440 C348 440 388 390 408 326 C430 256 428 178 382 142 C342 112 286 118 256 150 Z"/></clipPath>
+    <mask id="bitten"><rect width="512" height="512" fill="#fff"/><circle cx="72" cy="206" r="74" fill="#000"/><circle cx="104" cy="284" r="72" fill="#000"/><circle cx="76" cy="352" r="64" fill="#000"/><circle cx="440" cy="206" r="74" fill="#000"/><circle cx="408" cy="284" r="72" fill="#000"/><circle cx="436" cy="352" r="64" fill="#000"/></mask>
+    <mask id="eaten"><rect width="512" height="512" fill="#000"/><circle cx="72" cy="206" r="96" fill="#fff"/><circle cx="104" cy="284" r="94" fill="#fff"/><circle cx="76" cy="352" r="86" fill="#fff"/><circle cx="440" cy="206" r="96" fill="#fff"/><circle cx="408" cy="284" r="94" fill="#fff"/><circle cx="436" cy="352" r="86" fill="#fff"/><path d="M150 226 C200 196 312 196 362 226 V336 C312 366 200 366 150 336 Z" fill="#fff"/></mask>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <g transform="translate(0 6)">
+    <g mask="url(#bitten)">
+      <path d="M256 150 C226 118 170 112 130 142 C84 178 82 256 104 326 C124 390 164 440 206 440 C228 440 238 430 256 430 C274 430 284 440 306 440 C348 440 388 390 408 326 C430 256 428 178 382 142 C342 112 286 118 256 150 Z" fill="url(#skin)"/>
+      <g clip-path="url(#apple)"><rect width="512" height="512" fill="url(#flesh)" mask="url(#eaten)"/></g>
+      <path d="M150 158 C168 142 190 138 208 142" fill="none" stroke="#ffb3a6" stroke-width="13" stroke-linecap="round"/>
+    </g>
+    <path d="M256 158 C254 126 260 100 276 74" fill="none" stroke="#7a4a26" stroke-width="17" stroke-linecap="round"/>
+    <path d="M272 112 C286 70 330 54 376 66 C362 110 316 130 272 112 Z" fill="#6cc343"/>
+    <path d="M272 112 C304 104 338 88 376 66 C362 110 316 130 272 112 Z" fill="#4c9a31"/>
+    <path d="M238 252 C224 268 222 288 234 300 C246 288 248 268 238 252 Z M274 252 C288 268 290 288 278 300 C266 288 264 268 274 252 Z" fill="#5a2d14"/>
+  </g>
+</svg>

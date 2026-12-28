@@ -46,16 +46,16 @@ true size, the SVG, or the render at 1024 px. `overview.png` shows them all.
 | Icon | Idea |
 |---|---|
 | CalagoAPI | The Calagopus icon with the Python logo |
-| Hunger SMP Link | The Hunger SMP logo with a chain |
+| Hunger SMP Link | The Hunger SMP icon with two links of a chain, one white, one in HungerNet's orange |
 | Sidedoor | A side door with a console for a window |
 | Audit Manager | A log with one entry blacked out, and the quill that did it |
 | Lectern | A lectern whose book is a log, with its warnings and errors |
 | Server Experiments | A server in a flask. Nothing of Minecraft, as it works with any server |
 | Chunk Manager | A chunk with the damaged part marked |
 | C2E | A prompt and its commands, which make an E |
-| Feast & Famine | A full drumstick and a bare bone, going round each other |
+| Feast & Famine | An ear of wheat, ripe on one side and dead on the other |
 | Discord Component Embeds | An embed with its bar, text, thumbnail and buttons |
-| Oxide | Copper that oxidises around the O, until the restart makes it new. In the middle, the pulse it watches |
+| Oxide | Copper that turns green on its way round, with a heartbeat |
 | HungerBridgePy | The HungerBridge icon with the Python logo |
 | HungerCore | An apple core |
 | MapRes | `{x}` marks the spot |

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Feast &amp; Famine">
+  <defs>
+    <linearGradient id="feast" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f9a4c"/><stop offset="1" stop-color="#1f6a3b"/></linearGradient>
+    <linearGradient id="famine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3345"/><stop offset="1" stop-color="#1d1824"/></linearGradient>
+    <clipPath id="l"><rect width="256" height="512"/></clipPath><clipPath id="r"><rect x="256" width="256" height="512"/></clipPath>
+  </defs>
+  <rect width="256" height="512" fill="url(#feast)"/><rect x="256" width="256" height="512" fill="url(#famine)"/>
+  <!-- An ear of wheat: ripe on one side, dead on the other. -->
+  <g clip-path="url(#l)"><path d="M256 512 V200" stroke="#e09a17" stroke-width="24"/><g transform="translate(240 404) rotate(-50)"><path d="M0 0 C-43 -32.6 -43 -97.7 0 -148 C43 -97.7 43 -32.6 0 0Z" fill="#ffcf4a"/><path d="M0 -35.5 V-97.7" stroke="#e09a17" stroke-width="9" stroke-linecap="round"/></g><g transform="translate(240 318) rotate(-50)"><path d="M0 0 C-43 -32.6 -43 -97.7 0 -148 C43 -97.7 43 -32.6 0 0Z" fill="#ffcf4a"/><path d="M0 -35.5 V-97.7" stroke="#e09a17" stroke-width="9" stroke-linecap="round"/></g><g transform="translate(240 232) rotate(-50)"><path d="M0 0 C-43 -32.6 -43 -97.7 0 -148 C43 -97.7 43 -32.6 0 0Z" fill="#ffcf4a"/><path d="M0 -35.5 V-97.7" stroke="#e09a17" stroke-width="9" stroke-linecap="round"/></g><g transform="translate(256 176) rotate(0)"><path d="M0 0 C-50 -30.8 -50 -92.4 0 -140 C50 -92.4 50 -30.8 0 0Z" fill="#ffcf4a"/></g></g>
+  <g clip-path="url(#r)"><path d="M256 512 V200" stroke="#7d748a" stroke-width="24"/><g transform="translate(268 404) rotate(68)"><path d="M0 0 C-21 -25.5 -21 -76.6 0 -116 C21 -76.6 21 -25.5 0 0Z" fill="#7d748a"/></g><g transform="translate(268 318) rotate(44)"><path d="M0 0 C-23 -30.4 -23 -91.1 0 -138 C23 -91.1 23 -30.4 0 0Z" fill="#a79eb3"/></g><g transform="translate(268 232) rotate(32)"><path d="M0 0 C-21 -25.5 -21 -76.6 0 -116 C21 -76.6 21 -25.5 0 0Z" fill="#7d748a"/></g><g transform="translate(256 176) rotate(0)"><path d="M0 0 C-50 -30.8 -50 -92.4 0 -140 C50 -92.4 50 -30.8 0 0Z" fill="#a79eb3"/></g></g>
+  <g transform="translate(376 474) rotate(76)"><path d="M0 0 C-20 -20.2 -20 -60.7 0 -92 C20 -60.7 20 -20.2 0 0Z" fill="#7d748a"/></g>
+</svg>
