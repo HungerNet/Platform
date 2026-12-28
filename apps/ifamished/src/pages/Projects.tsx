@@ -15,16 +15,22 @@ export function ProjectList({ projects }: { projects: ProjectSummary[] }) {
   );
 }
 
-export function ProjectListSkeleton({ count = 6 }: { count?: number }) {
+export function CardSkeleton() {
+  return (
+    <div className="hn-project-card" aria-hidden="true">
+      <Skeleton width={40} height={40} radius={8} />
+      <Skeleton width="60%" />
+      <Skeleton width="90%" />
+    </div>
+  );
+}
+
+function ProjectListSkeleton() {
   return (
     // The Worker puts the projects here for readers without JavaScript (worker.ts).
     <div className="if-grid" aria-busy="true" data-slot="projects">
-      {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="hn-project-card" aria-hidden="true">
-          <Skeleton width={40} height={40} radius={8} />
-          <Skeleton width="60%" />
-          <Skeleton width="90%" />
-        </div>
+      {Array.from({ length: 6 }, (_, index) => (
+        <CardSkeleton key={index} />
       ))}
     </div>
   );

@@ -14,7 +14,7 @@ import type { Schema } from "../../packages/api-client/src/schema";
 import { sitemapResponse, sitemapXml } from "../../packages/api-client/src/sitemap";
 import { API_ORIGIN, redirect } from "../../packages/api-client/src/worker";
 import { categoryPage, categoryPath, findCategory, worthFinding } from "./src/categories";
-import { categoryHeading, directoryCategories, homeCategories, profileDocument, projectDocument, projectGrid, teamDocument } from "./src/documents";
+import { categoryHeading, directoryCategories, homeCategories, profileDocument, projectCarousel, projectDocument, projectGrid, teamDocument } from "./src/documents";
 import { canonicalPath, isAppPath, metaFor, previewApiPath, previewRoute, type PreviewRoute } from "./src/preview";
 import { findRelease } from "./src/releases";
 import { SITE } from "./src/sitePages";
@@ -73,7 +73,7 @@ async function listPage(path: "/" | "/projects", category: ProjectCategory | nul
       slots: {
         ...heading,
         ...(meta && { categories: path === "/" ? homeCategories(meta) : directoryCategories(meta, category?.key ?? null) }),
-        ...(featured && { featured: projectGrid(featured) }),
+        ...(featured && { featured: projectCarousel(featured) }),
         ...(projects && { projects: projectGrid(projects) }),
       },
       data: [

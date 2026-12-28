@@ -85,7 +85,8 @@ Revealed automatically: `.hn-band-head`, `.hn-features > *`, `.hn-steps > li`, `
 Utility classes: `.hn-hero-enter` (children arrive in reading order on load, in the site's entrance style), `.hn-float`,
 `.hn-glow-pulse`, `.hn-ping`, `.hn-text-shimmer`, `.hn-shine`, `.hn-twinkle`, `.hn-scroll-row` (chips that scroll sideways
 instead of wrapping). Components: `Aurora` (drifting colour fields, `--aurora-a/b/c`), `Particles` (rising sparks;
-`--particle-color`, `--particle-radius`), `Marquee`, and `CountUp` (counts the first number in a string up from zero when
+`--particle-color`, `--particle-radius`), `Marquee`, `Carousel` (three or
+more cards drifting by; eases to a stop under the pointer or keyboard focus, can be dragged), and `CountUp` (counts the first number in a string up from zero when
 visible).
 
 Easing: `--ease-out-expo` for arrivals, `--ease-spring` for lifts and presses. Everything is static when the visitor prefers

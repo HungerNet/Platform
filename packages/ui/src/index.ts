@@ -57,6 +57,7 @@ export { formatStat, prettyId } from "./minecraft";
 export { PlayerHead } from "./PlayerHead";
 export type { PlayerHeadProps } from "./PlayerHead";
 export { BADGE_ICONS, BadgeIcon, ProfileBadgeChip } from "./ProfileBadge";
+export { Carousel } from "./Carousel";
 export { CATEGORY_ICONS, CategoryIcon } from "./CategoryIcon";
 export { ProjectCard, ProjectIcon, resolveProjectIconUrl } from "./ProjectCard";
 export type { ProjectCardProps } from "./ProjectCard";

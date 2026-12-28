@@ -1,8 +1,9 @@
-import { Button, CountUp, ErrorState, usePageTitle } from "@hungernet/ui";
+import { projectUrl } from "@hungernet/api-client";
+import { Button, Carousel, CountUp, ErrorState, ProjectCard, usePageTitle } from "@hungernet/ui";
 import { ArrowRight, Boxes, Mail, Puzzle, Users, Wrench } from "lucide-react";
 import { Link } from "react-router-dom";
 import { formatCount, useModrinthDownloads, usePortfolioProjects } from "../data";
-import { ProjectList, ProjectListSkeleton } from "./Projects";
+import { CardSkeleton } from "./Projects";
 import { PAGES } from "../sitePages";
 
 const WORK = [
@@ -77,9 +78,20 @@ export function Home() {
           {projects.error && !projects.data ? (
             <ErrorState bordered error={projects.error} onRetry={projects.retry} title="Couldn't load projects" />
           ) : !projects.data ? (
-            <ProjectListSkeleton count={3} />
+            // The Worker puts the projects here (worker.ts).
+            <div aria-busy="true" data-slot="projects">
+              <Carousel label="Featured projects" still>
+                {[0, 1, 2].map((index) => (
+                  <CardSkeleton key={index} />
+                ))}
+              </Carousel>
+            </div>
           ) : (
-            <ProjectList projects={projects.data.slice(0, 6)} />
+            <Carousel label="Featured projects">
+              {projects.data.slice(0, 6).map((project) => (
+                <ProjectCard key={project.id} project={project} href={projectUrl(project)} hideCreator />
+              ))}
+            </Carousel>
           )}
         </div>
       </section>

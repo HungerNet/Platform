@@ -4,6 +4,7 @@ import type { ProjectSummary } from "@hungernet/types";
 import {
   Aurora,
   Button,
+  Carousel,
   EmptyState,
   ErrorState,
   ProjectCard,
@@ -18,22 +19,28 @@ import { categoryChips, categoryPath } from "../categories";
 import { canCreateProjects, useDirectoryMeta } from "../lib";
 import { PAGES } from "../sitePages";
 
+function CardSkeleton() {
+  return (
+    <div className="hn-project-card" aria-hidden="true">
+      <div className="hn-project-card-head">
+        <Skeleton width={40} height={40} radius={8} />
+        <div className="hn-stack" style={{ gap: 6, flex: 1 }}>
+          <Skeleton width="55%" />
+          <Skeleton width="35%" height={10} />
+        </div>
+      </div>
+      <Skeleton width="95%" />
+      <Skeleton width="70%" />
+    </div>
+  );
+}
+
 /** `slot`: where the Worker puts the projects for readers without JavaScript (worker.ts). */
 export function CardGridSkeleton({ count = 6, slot }: { count?: number; slot?: string }) {
   return (
     <div className="hub-grid" data-slot={slot}>
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="hn-project-card" aria-hidden="true">
-          <div className="hn-project-card-head">
-            <Skeleton width={40} height={40} radius={8} />
-            <div className="hn-stack" style={{ gap: 6, flex: 1 }}>
-              <Skeleton width="55%" />
-              <Skeleton width="35%" height={10} />
-            </div>
-          </div>
-          <Skeleton width="95%" />
-          <Skeleton width="70%" />
-        </div>
+        <CardSkeleton key={index} />
       ))}
     </div>
   );
@@ -115,11 +122,21 @@ export function Home() {
         {featured.error && !featured.data ? (
           <ErrorState bordered error={featured.error} onRetry={() => void featured.reload()} title="Couldn't load featured projects" />
         ) : !featured.data ? (
-          <CardGridSkeleton slot="featured" />
+          <div data-slot="featured">
+            <Carousel label="Featured projects" still>
+              {[0, 1, 2].map((index) => (
+                <CardSkeleton key={index} />
+              ))}
+            </Carousel>
+          </div>
         ) : featured.data.length === 0 ? (
           <EmptyState bordered title="Nothing featured yet" description="Browse every project in the directory instead." />
         ) : (
-          <ProjectGrid projects={featured.data} />
+          <Carousel label="Featured projects">
+            {featured.data.map((project) => (
+              <ProjectCard key={project.id} project={project} to={projectPath(project)} />
+            ))}
+          </Carousel>
         )}
       </section>
 

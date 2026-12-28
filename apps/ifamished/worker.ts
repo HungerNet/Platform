@@ -4,7 +4,7 @@
  */
 import { askShared, cleanPath, isRead, servePage, serveSite, type PageEnvironment } from "../../packages/api-client/src/pages";
 import type { ProjectSummary } from "../../packages/types/src/index";
-import { projectGrid } from "./src/documents";
+import { projectCarousel, projectGrid } from "./src/documents";
 import { SITE } from "./src/sitePages";
 
 const isAppPath = (path: string) => path === "/auth/callback";
@@ -21,7 +21,7 @@ export default {
     if (!projects) return servePage(request, env, SITE, { from: path });
     return servePage(request, env, SITE, {
       from: path,
-      slots: { projects: projectGrid(path === "/" ? projects.slice(0, FEATURED) : projects) },
+      slots: { projects: path === "/" ? projectCarousel(projects.slice(0, FEATURED)) : projectGrid(projects) },
       data: [[["collection", "ifamished"], projects]],
     });
   },

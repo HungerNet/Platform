@@ -11,6 +11,13 @@
  * to <html> and sets [data-revealed] + --reveal-i on elements as they come into view. Without
  * JavaScript nothing is hidden.
  */
+/* How far the carousel's edges fade; registered so that it can change smoothly. */
+@property --carousel-fade {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @layer components {
   :root {
     --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -655,6 +662,77 @@
     }
     .hn-marquee-set[aria-hidden] {
       display: none;
+    }
+  }
+
+  /* ── Carousel (Carousel.tsx). `data-moving`: it drifts; before that it's a row to scroll by hand. ── */
+  .hn-carousel {
+    --carousel-gap: var(--space-4);
+    container-type: inline-size;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Room for cards that lift, and for their shadows. */
+    padding-block: var(--space-5) var(--space-12);
+    margin-block: calc(var(--space-5) * -1) calc(var(--space-12) * -1);
+  }
+  .hn-carousel-track,
+  .hn-carousel-set {
+    display: flex;
+    width: max-content;
+  }
+  .hn-carousel-track {
+    position: relative;
+  }
+  /* The gap after the last card too, so the copies follow on without a seam. */
+  .hn-carousel-set {
+    gap: var(--carousel-gap);
+    padding-right: var(--carousel-gap);
+  }
+  .hn-carousel-set > * {
+    flex: none;
+    width: max(min(19rem, 84cqw), (100cqw - 2 * var(--carousel-gap)) / 3);
+  }
+  .hn-carousel[data-moving] {
+    --carousel-fade: 3.5rem;
+    overflow: clip;
+    touch-action: pan-y;
+    mask-image: linear-gradient(90deg, transparent, #000 var(--carousel-fade), #000 calc(100% - var(--carousel-fade)), transparent);
+    transition: --carousel-fade 900ms var(--ease-out);
+  }
+  .hn-carousel[data-moving]:has(:focus-visible) {
+    --carousel-fade: 0px;
+  }
+  .hn-carousel[data-moving] .hn-carousel-track {
+    will-change: transform;
+  }
+  .hn-carousel[data-dragging] {
+    cursor: grabbing;
+    user-select: none;
+  }
+  .hn-carousel[data-dragging] a {
+    cursor: inherit;
+  }
+  @media (max-width: 640px) {
+    .hn-carousel[data-moving] {
+      --carousel-fade: 1.25rem;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hn-carousel {
+      overflow: visible;
+    }
+    .hn-carousel-track {
+      display: block;
+      width: auto;
+    }
+    .hn-carousel-set {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+      width: auto;
+      padding-right: 0;
+    }
+    .hn-carousel-set > * {
+      width: auto;
     }
   }
 

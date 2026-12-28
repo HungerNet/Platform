@@ -5,7 +5,7 @@
  */
 import { projectPath } from "@hungernet/api-client";
 import type { DirectoryMeta, ProjectCategory, ProjectRelease, ProjectSummary, PublicProfile, Team } from "@hungernet/types";
-import { Badge, Markdown, ProjectCard, ProjectIcon } from "@hungernet/ui/document";
+import { Badge, Carousel, Markdown, ProjectCard, ProjectIcon } from "@hungernet/ui/document";
 import type { ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { categoryChips, categoryLinks, categoryPage, categoryPath } from "./categories";
@@ -39,6 +39,16 @@ function Projects({ projects }: { projects: readonly ProjectSummary[] }) {
 }
 
 export const projectGrid = (projects: readonly ProjectSummary[]): string => renderToStaticMarkup(<Projects projects={projects} />);
+
+/** Home's featured projects. */
+export const projectCarousel = (projects: readonly ProjectSummary[]): string =>
+  renderToStaticMarkup(
+    <Carousel label="Featured projects">
+      {projects.map((project) => (
+        <ProjectCard key={project.id} project={project} href={projectPath(project)} />
+      ))}
+    </Carousel>,
+  );
 
 /** The parts of / and /projects that depend on the categories: Home's chips and Directory's sidebar and heading. */
 export const homeCategories = (meta: DirectoryMeta): string =>
