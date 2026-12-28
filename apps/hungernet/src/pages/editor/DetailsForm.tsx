@@ -19,8 +19,16 @@ import { Eye, Plus, X } from "lucide-react";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { categoriesOf } from "../../categories";
+import { LinkInput } from "./LinkInput";
 import { README_LABELS, ReadmeSyncRow } from "./ReadmeSyncRow";
 import { errorText, toDraft, toPayload, type Draft } from "./draft";
+
+const LINKS = [
+  { key: "website", label: "Website", placeholder: "example.com" },
+  { key: "github", label: "GitHub", site: "github.com/", placeholder: "owner/repository" },
+  { key: "modrinth", label: "Modrinth", site: "modrinth.com/", placeholder: "mod/name" },
+  { key: "pypi", label: "PyPI", site: "pypi.org/project/", placeholder: "package" },
+] as const;
 
 /** Where the project's page is, up to the slug. A new project starts on its owner's profile. */
 function pathBeforeSlug(project: ProjectDetail | undefined, username = "") {
@@ -191,17 +199,11 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
         />
       </Card>
 
-      <Card title="Links" description="Absolute https:// links.">
+      <Card title="Links">
         <div className="hn-grid" style={{ ["--grid-min" as string]: "16rem" } as CSSProperties}>
-          {(["website", "github", "modrinth", "pypi"] as const).map((key) => (
-            <Field key={key} label={{ website: "Website", github: "GitHub", modrinth: "Modrinth", pypi: "PyPI" }[key]} optional>
-              <Input
-                type="url"
-                inputMode="url"
-                placeholder="https://"
-                value={draft.links[key]}
-                onChange={(e) => set("links", { ...draft.links, [key]: e.target.value })}
-              />
+          {LINKS.map(({ key, label, ...input }) => (
+            <Field key={key} label={label} optional>
+              <LinkInput {...input} value={draft.links[key]} onChange={(url) => set("links", { ...draft.links, [key]: url })} />
             </Field>
           ))}
         </div>
@@ -216,12 +218,11 @@ export function DetailsForm({ project, meta, onSaved }: { project?: ProjectDetai
                 value={link.label}
                 onChange={(e) => set("extra_links", draft.extra_links.map((item, i) => (i === index ? { ...item, label: e.target.value } : item)))}
               />
-              <Input
+              <LinkInput
                 aria-label="URL"
-                type="url"
-                placeholder="https://"
+                placeholder="example.com"
                 value={link.url}
-                onChange={(e) => set("extra_links", draft.extra_links.map((item, i) => (i === index ? { ...item, url: e.target.value } : item)))}
+                onChange={(url) => set("extra_links", draft.extra_links.map((item, i) => (i === index ? { ...item, url } : item)))}
               />
               <IconButton label="Remove link" icon={<X />} onClick={() => set("extra_links", draft.extra_links.filter((_, i) => i !== index))} />
             </div>

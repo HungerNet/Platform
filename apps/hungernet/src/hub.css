@@ -391,6 +391,35 @@ a.hn-badge:hover {
   border-radius: var(--radius-md);
   background: var(--bg);
 }
+.hub-link-input {
+  display: flex;
+  align-items: center;
+}
+.hub-link-input:focus-within {
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 25%, transparent);
+}
+.hub-link-input > span {
+  flex: none;
+  color: var(--text-subtle);
+  cursor: text;
+  user-select: none;
+}
+.hub-link-input > input {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.hub-link-input > input::placeholder {
+  color: var(--text-subtle);
+  opacity: 0.6;
+}
 .hub-extra-link {
   display: grid;
   grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto;

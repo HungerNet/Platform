@@ -311,6 +311,49 @@ describe("importing releases", () => {
   });
 });
 
+describe("a project's links", () => {
+  it("are typed without the scheme and the site, and sent whole", async () => {
+    const links = { github: "https://github.com/HungerNet/Vigil", modrinth: "https://example.com/vigil" };
+    const api = open("/project/vigil/edit", { "GET /projects/vigil/edit": { ...project, links }, "PUT /projects/p1": { ...project, links } });
+    const github = await screen.findByRole("textbox", { name: /^GitHub/ });
+    expect(github).toHaveValue("HungerNet/Vigil");
+    expect(github).toHaveAccessibleDescription("github.com/");
+    // One that leads elsewhere is shown whole.
+    const modrinth = screen.getByRole("textbox", { name: /^Modrinth/ });
+    expect(modrinth).toHaveValue("example.com/vigil");
+    expect(modrinth).not.toHaveAccessibleDescription();
+
+    await userEvent.type(screen.getByRole("textbox", { name: /^Website/ }), "vigilclient.com");
+    await userEvent.clear(modrinth);
+    await userEvent.type(modrinth, "mod/vigil");
+    await userEvent.type(screen.getByRole("textbox", { name: /^PyPI/ }), "https://pypi.org/project/vigil/");
+    await userEvent.clear(github);
+    await userEvent.click(github);
+    await userEvent.paste("https://www.github.com/HungerNet/Other ");
+    expect(github).toHaveValue("HungerNet/Other");
+    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(api.sent("PUT /projects/p1")).toHaveLength(1));
+    expect(api.sent("PUT /projects/p1")[0]).toMatchObject({
+      links: {
+        website: "https://vigilclient.com",
+        github: "https://github.com/HungerNet/Other",
+        modrinth: "https://modrinth.com/mod/vigil",
+        pypi: "https://pypi.org/project/vigil/",
+      },
+    });
+  });
+
+  it("can lead to another site when typed with the scheme", async () => {
+    open("/project/vigil/edit", { "GET /projects/vigil/edit": { ...project, links: {} } });
+    const github = await screen.findByRole("textbox", { name: /^GitHub/ });
+    await userEvent.type(github, "https://gitlab.com/a/b");
+    expect(github).toHaveValue("gitlab.com/a/b");
+    expect(github).toHaveFocus();
+    await userEvent.clear(github);
+    expect(github).toHaveAccessibleDescription("github.com/");
+  });
+});
+
 describe("a page from another site", () => {
   const readme = { source: null, available: ["github", "modrinth", "pypi"], checked_at: null, error: null };
   const editor = (more: object, routes: Record<string, unknown> = {}) =>
