@@ -23,7 +23,7 @@ export const PAGES = {
   "/feast-and-famine": {
     title: "Feast & Famine: timings and drops · Hunger SMP",
     name: "Feast & Famine",
-    description: "How long plenty, famine and Blight last on Hunger SMP, what monsters and champions drop, and how the world is doing right now.",
+    description: "How long plenty, famine and Blight last on Hunger SMP, its champions and Blighted Creatures, what they drop, and the world right now.",
   },
   "/players": {
     title: "Players · Hunger SMP",

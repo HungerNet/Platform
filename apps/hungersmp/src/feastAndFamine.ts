@@ -1,5 +1,5 @@
 /** Feast & Famine in words: what never changes about its states, and the server's numbers made readable. */
-import type { FafChampion, FafItem, FafPoolEntry, FafRange, FafStateId } from "@hungernet/types";
+import type { FafAbility, FafChampion, FafItem, FafPoolEntry, FafRange, FafStateId } from "@hungernet/types";
 import { prettyId } from "@hungernet/ui/minecraft";
 
 interface StateInfo {
@@ -99,4 +99,45 @@ export function itemNotes(item: FafItem): string {
   if (item.reach) notes.push(`${item.reach > 0 ? "+" : ""}${item.reach} reach`);
   if (item.worn) notes.push("Worn");
   return notes.join(", ");
+}
+
+/** What a Blighted Creature's trait does. The mod fixes these. */
+export const TRAITS: Record<string, string> = {
+  ravenous: "Its hits make you hungry.",
+  ashen: "Fire doesn't hurt it, and whoever strikes it burns.",
+  swift: "Another 25% faster.",
+  bulwark: "Can't be knocked back, but is 20% slower.",
+};
+
+const ABILITY_NAMES: Record<string, string> = { on_hit_effect: "Cursed hits", blink_strike: "Blink strike", swap_places: "Swap places" };
+
+export const abilityName = (type: string): string => ABILITY_NAMES[type] ?? prettyId(type);
+
+/** What an ability does with these settings, and how to see it coming. Empty for one this page doesn't know. */
+export function abilityText({ type, settings }: FafAbility): string {
+  const number = (key: string) => Number(settings[key] ?? 0);
+  const time = (key: string) => (number(key) < 10 && number(key) % 1 ? `${number(key)} s` : duration(number(key)));
+  const blocks = (key: string) => `${number(key)} ${number(key) === 1 ? "block" : "blocks"}`;
+  const effect = () => `${prettyId(String(settings.effect ?? ""))}${number("level") > 1 ? ` ${ROMAN[number("level")] ?? number("level")}` : ""} for ${time("duration")}`;
+  const water = settings.in_water ? " in water" : "";
+  const what: Record<string, () => string> = {
+    on_hit_effect: () => `Its hits, also from afar, give you ${effect()}.`,
+    devour: () => `Heals ${number("heals")} when it hits someone with ${number("food_at_most")} hunger or less.`,
+    leap: () => `Jumps at you from ${number("min_range")}–${blocks("max_range")} away.`,
+    volley: () => `Shoots ${number("arrows")} arrows at once, up to ${blocks("range")} far.`,
+    backstep: () => `Jumps away when you're within ${blocks("range")}.`,
+    blink_strike: () => `Appears behind you and strikes, from up to ${blocks("range")} away. Move when you hear it.`,
+    swap_places: () => `Trades places with you once, below ${percent(number("below_health"))} health.`,
+    pull: () => `Draws everyone${water} within ${blocks("range")} in for ${time("duration")}${settings.burst ? ", then throws them out" : ""}.`,
+    dash: () => `Rushes at you${water} from up to ${blocks("range")} away.`,
+    updraft: () => `Throws everyone within ${blocks("range")} into the air, ${blocks("height")} high.`,
+    curse: () => `Everyone within ${blocks("range")} gets ${effect()}. You can walk out of it in time.`,
+    invisibility: () => `Is invisible for ${time("duration")}, then visible for ${time("cooldown")}.`,
+    decoys: () => `Makes ${number("count")} copies of itself and trades places with one every ${time("swap_every")}.`,
+  };
+  const text = what[type]?.();
+  if (!text) return "";
+  const rests = number("cooldown") > 0 && type !== "invisibility";
+  const timing = [rests && `rests ${time("cooldown")}`, number("warning") > 0 && `${time("warning")} of warning`].filter(Boolean).join(", ");
+  return timing ? `${text} ${timing.charAt(0).toUpperCase()}${timing.slice(1)}.` : text;
 }

@@ -35,7 +35,7 @@ export interface MinecraftServer {
     mod_version: string | null;
     minecraft_version: string | null;
     platform: string | null;
-    /** Of "timings", "drops" and "world". */
+    /** Of "timings", "drops", "creatures" and "world". */
     shares: string[];
   } | null;
 }

@@ -6,7 +6,7 @@ import { failure, relativeTime } from "../../lib";
 import { SERVERS_PATH, type MinecraftServer } from "./types";
 
 const WHY = "A linked server decides what its site says about Feast & Famine.";
-const PARTS: Record<string, string> = { timings: "Timings", drops: "Drops", world: "The world right now" };
+const PARTS: Record<string, string> = { timings: "Timings", drops: "Drops", creatures: "Blighted Creatures and champions", world: "The world right now" };
 
 function connection({ feast_and_famine: link }: MinecraftServer) {
   if (!link) return { tone: "neutral" as const, label: "Not linked" };
@@ -20,7 +20,7 @@ export function FeastAndFamineTab() {
   return (
     <>
       <div className="admin-tab-intro">
-        <p>Link a server that runs Feast &amp; Famine, and its site shows the timings and drops it is using. They follow every /faf reload.</p>
+        <p>Link a server that runs Feast &amp; Famine, and its site shows the timings, drops, Blighted Creatures and champions it is using. They follow every /faf reload.</p>
       </div>
       {servers.error && !servers.data ? (
         <ErrorState bordered error={servers.error} onRetry={() => void servers.reload()} />
@@ -81,7 +81,7 @@ function LinkCard({ server, reload }: { server: MinecraftServer; reload: () => P
   const unlink = async () => {
     const ok = await confirm({
       title: `Unlink ${server.name}?`,
-      description: "Its token stops working, and the site no longer shows its timings, drops and world. The game isn't affected.",
+      description: "Its token stops working, and the site no longer shows its numbers. The game isn't affected.",
       confirmLabel: "Unlink",
       tone: "danger",
     });

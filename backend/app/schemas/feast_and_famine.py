@@ -27,6 +27,7 @@ Share = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
 Factor = Annotated[float, Field(ge=0, le=1_000_000, allow_inf_nan=False)]
 Amount = Annotated[int, Field(ge=0, le=1_000_000)]
 MinecraftId = Annotated[str, Field(max_length=120, pattern=r"^[a-z0-9_.-]+:[a-z0-9_./-]+$")]
+Color = Literal["pink", "blue", "red", "green", "yellow", "purple", "white"]
 
 
 class FafRange(BaseModel):
@@ -123,7 +124,7 @@ class FafSurgeDrops(BaseModel):
 class FafChampion(BaseModel):
     id: Annotated[str, Field(max_length=80, pattern=r"^[a-z0-9_]+$")]
     name: Name
-    color: Literal["pink", "blue", "red", "green", "yellow", "purple", "white"] = "white"
+    color: Color = "white"
     # How often it's the one that comes, relative to the others.
     weight: Factor = 1
     weapon: FafItem | None = None
@@ -162,6 +163,66 @@ class FafDrops(BaseModel):
     farming: FafFarming | None = None
 
 
+class FafBlightedMob(BaseModel):
+    """How much stronger than its species it is."""
+
+    id: MinecraftId
+    health: Factor = 1
+    damage: Factor = 1
+    speed: Factor = 1
+    # It has one of these. The mod's own names, so a newer mod can have more.
+    traits: list[Annotated[str, Field(max_length=40, pattern=r"^[a-z0-9_]+$")]] = Field(
+        default_factory=list, max_length=20
+    )
+
+
+class FafBlighted(BaseModel):
+    scale: Factor = 1
+    follow_range: Factor = 0
+    mobs: list[FafBlightedMob] = Field(default_factory=list, max_length=200)
+
+
+class FafAbility(BaseModel):
+    type: Annotated[str, Field(max_length=40, pattern=r"^[a-z0-9_]+$")]
+    # Durations in seconds, chances from 0 to 1, distances in blocks.
+    settings: dict[
+        Annotated[str, Field(max_length=40)],
+        bool | Annotated[float, Field(allow_inf_nan=False)] | Name,
+    ] = Field(default_factory=dict, max_length=30)
+
+
+class FafPhase(BaseModel):
+    """From this share of its health on, it has these besides its own; the last phase's end."""
+
+    below: Share
+    abilities: list[FafAbility] = Field(default_factory=list, max_length=30)
+
+
+class FafChampionStats(BaseModel):
+    id: Annotated[str, Field(max_length=80, pattern=r"^[a-z0-9_]+$")]
+    name: Name
+    color: Color = "white"
+    mob: MinecraftId
+    health: Factor
+    # What each further player nearby adds, as a share of it.
+    health_per_player: Factor = 0
+    damage: Factor = 0
+    ranged_damage: Factor = 0
+    speed: Factor = 1
+    knockback_resistance: Share = 0
+    scale: Factor = 1
+    follow_range: Factor = 0
+    totems: Amount = 0
+    abilities: list[FafAbility] = Field(default_factory=list, max_length=30)
+    phases: list[FafPhase] = Field(default_factory=list, max_length=20)
+
+
+class FafCreatures(BaseModel):
+    # ``None`` when there are none.
+    blighted: FafBlighted | None = None
+    champions: list[FafChampionStats] = Field(default_factory=list, max_length=100)
+
+
 class FafWorld(BaseModel):
     """What players are told in the game."""
 
@@ -184,6 +245,7 @@ class FafSnapshot(BaseModel):
     states: list[FafState] = Field(default_factory=list, max_length=6)
     timings: FafTimings | None = None
     drops: FafDrops | None = None
+    creatures: FafCreatures | None = None
     world: FafWorld | None = None
 
     @field_validator("format", mode="before")
@@ -209,6 +271,7 @@ class FeastAndFamineResponse(BaseModel):
     states: list[FafState] = Field(default_factory=list)
     timings: FafTimings | None = None
     drops: FafDrops | None = None
+    creatures: FafCreatures | None = None
     # ``None`` too when the server isn't live: nobody knows.
     world: FafWorld | None = None
 
@@ -222,5 +285,5 @@ class FeastAndFamineLinkInfo(BaseModel):
     mod_version: str | None = None
     minecraft_version: str | None = None
     platform: str | None = None
-    # Which of ``timings``, ``drops`` and ``world`` the server's link.yaml shares.
+    # Which of ``timings``, ``drops``, ``creatures`` and ``world`` the server's link.yaml shares.
     shares: list[str] = Field(default_factory=list)

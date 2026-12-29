@@ -103,6 +103,45 @@ def _snapshot(**changes) -> dict:
             "bounties": [],
             "farming": {"window_seconds": 600, "full_kills": 25, "no_kills": 60},
         },
+        "creatures": {
+            "blighted": {
+                "scale": 1.1,
+                "follow_range": 64,
+                "mobs": [
+                    {
+                        "id": "minecraft:witch",
+                        "health": 1.5,
+                        "damage": 1.4,
+                        "speed": 1.1,
+                        "traits": ["swift", "bulwark"],
+                    }
+                ],
+            },
+            "champions": [
+                {
+                    "id": "starved",
+                    "name": "The Starved",
+                    "color": "red",
+                    "mob": "minecraft:zombie",
+                    "health": 80,
+                    "health_per_player": 0.3,
+                    "damage": 7,
+                    "ranged_damage": 7,
+                    "speed": 1.15,
+                    "knockback_resistance": 0.5,
+                    "scale": 1,
+                    "follow_range": 64,
+                    "totems": 1,
+                    "abilities": [
+                        {
+                            "type": "pull",
+                            "settings": {"range": 12, "burst": False, "effect": "minecraft:hunger"},
+                        }
+                    ],
+                    "phases": [{"below": 0.5, "abilities": []}],
+                }
+            ],
+        },
         "world": {
             "state": "balance",
             "tier": "Settled",
@@ -160,6 +199,9 @@ async def test_the_site_shows_what_the_server_sent_last(client, token) -> None:
     assert shown["live"] is True and shown["mod_version"] == "1.0-dev.10"
     assert shown["timings"] == sent["timings"]
     assert shown["world"] == sent["world"]
+    assert shown["creatures"] == sent["creatures"]
+    pull = shown["creatures"]["champions"][0]["abilities"][0]
+    assert pull["settings"]["burst"] is False
     assert shown["drops"]["pool"] == sent["drops"]["pool"]
     assert shown["drops"]["champions"][0]["weapon"]["name"] == "Famine's Fang"
     assert "platform" not in shown
@@ -208,6 +250,7 @@ async def test_what_does_not_fit_is_refused(client, token) -> None:
         {"format": 2},
         {"world": {"state": "winter"}},
         {"drops": {"golden_apple_chance": 1.5}},
+        {"creatures": {"blighted": {"mobs": [{"id": "x"}]}}},
         {"drops": {"pool": [{"item": {"id": "<b>"}, "weight": 1, "from_state": "blight"}]}},
         {"timings": {"warning": {"min": -1, "typical": 1, "max": 1}}},
     ):
@@ -226,7 +269,7 @@ async def test_admins_link_replace_and_unlink(client, db, server, token) -> None
     [listed] = (await client.get(ADMIN)).json()
     link = listed["feast_and_famine"]
     assert link["live"] is True and link["platform"] == "paper"
-    assert link["shares"] == ["timings", "drops", "world"]
+    assert link["shares"] == ["timings", "drops", "creatures", "world"]
     assert token not in json.dumps(listed)
 
     url = f"{ADMIN}/{server.id}/feast-and-famine"

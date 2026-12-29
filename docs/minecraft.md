@@ -43,7 +43,7 @@ It also lists players to send again (`resend`), though nothing about them change
 
 ## Feast & Famine
 
-The [Feast & Famine](https://github.com/HungerNet/Feast-and-Famine) mod (1.0-dev.10 and later) can tell the API how it's configured, so hungersmp.com always shows the timings and drops the server really uses. It has a link of its own: a server can have it without HungerSMPLink, and the other way around.
+The [Feast & Famine](https://github.com/HungerNet/Feast-and-Famine) mod (1.0-dev.10 and later) can tell the API how it's configured, so hungersmp.com always shows the timings, drops, Blighted Creatures and champions the server really uses. It has a link of its own: a server can have it without HungerSMPLink, and the other way around.
 
 1. Admin → Hunger SMP → Feast & Famine → the server → **Link the server** makes a token (`hnff_…`), shown once.
 2. In the server console: `faf link setup <token>`.
@@ -55,9 +55,9 @@ The [Feast & Famine](https://github.com/HungerNet/Feast-and-Famine) mod (1.0-dev
 | `POST /minecraft/bridge/feast-and-famine` | From the mod: when it starts, after a change or `/faf reload`, and every minute |
 | `GET /minecraft/servers/{key}/feast-and-famine` | Public: the last configuration, whether it's live, and the world right now |
 
-Only the last report is kept (`feast_and_famine_links`). A server that hasn't reported for 3 minutes isn't live: the page then keeps its timings and drops, says how old they are, and shows no state of the world. Without a link, the page describes the mod without numbers.
+Only the last report is kept (`feast_and_famine_links`). A server that hasn't reported for 3 minutes isn't live: the page then keeps its numbers, says how old they are, and shows no state of the world. Without a link, the page describes the mod without numbers.
 
-The server's `link.yaml` decides what is shared: `timings`, `drops` and `world`. The mod never sends what comes next (the chance of a change, where it leads, a champion that isn't announced yet), or anything about players.
+The server's `link.yaml` decides what is shared: `timings`, `drops`, `creatures` (Blighted Creatures and champions) and `world`. The mod never sends what comes next (the chance of a change, where it leads, a champion that isn't announced yet), or anything about players.
 
 The report has a `format`. `backend/app/schemas/feast_and_famine.py` and the mod's `LinkSnapshot` describe format 1; unknown fields are ignored, so adding one needs no new format. `apps/hungersmp/tests/feast-and-famine.json` is a real report with the mod's own defaults.
 

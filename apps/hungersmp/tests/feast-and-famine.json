@@ -823,5 +823,429 @@
   "change_coming": false,
   "surge": false,
   "champions": []
+ },
+ "creatures": {
+  "blighted": {
+   "scale": 1.1,
+   "follow_range": 64,
+   "mobs": [
+    {
+     "id": "minecraft:zombie",
+     "health": 2,
+     "damage": 1.4,
+     "speed": 1.1,
+     "traits": [
+      "ravenous",
+      "ashen",
+      "swift",
+      "bulwark"
+     ]
+    },
+    {
+     "id": "minecraft:husk",
+     "health": 2,
+     "damage": 1.4,
+     "speed": 1.1,
+     "traits": [
+      "ravenous",
+      "ashen",
+      "swift",
+      "bulwark"
+     ]
+    },
+    {
+     "id": "minecraft:zombie_villager",
+     "health": 2,
+     "damage": 1.4,
+     "speed": 1.1,
+     "traits": [
+      "ravenous",
+      "ashen",
+      "swift",
+      "bulwark"
+     ]
+    },
+    {
+     "id": "minecraft:drowned",
+     "health": 2,
+     "damage": 1.4,
+     "speed": 1.1,
+     "traits": [
+      "ravenous",
+      "ashen",
+      "swift",
+      "bulwark"
+     ]
+    },
+    {
+     "id": "minecraft:skeleton",
+     "health": 2,
+     "damage": 1.4,
+     "speed": 1.1,
+     "traits": [
+      "ashen",
+      "swift",
+      "bulwark"
+     ]
+    },
+    {
+     "id": "minecraft:stray",
+     "health": 2,
+     "damage": 1.4,
+     "speed": 1.1,
+     "traits": [
+      "ashen",
+      "swift",
+      "bulwark"
+     ]
+    },
+    {
+     "id": "minecraft:bogged",
+     "health": 2,
+     "damage": 1.4,
+     "speed": 1.1,
+     "traits": [
+      "ashen",
+      "swift",
+      "bulwark"
+     ]
+    },
+    {
+     "id": "minecraft:spider",
+     "health": 2,
+     "damage": 1.4,
+     "speed": 1.1,
+     "traits": [
+      "ravenous",
+      "swift"
+     ]
+    },
+    {
+     "id": "minecraft:witch",
+     "health": 1.5,
+     "damage": 1.4,
+     "speed": 1.1,
+     "traits": [
+      "swift",
+      "bulwark"
+     ]
+    },
+    {
+     "id": "minecraft:enderman",
+     "health": 2,
+     "damage": 1.2,
+     "speed": 1.1,
+     "traits": [
+      "ravenous",
+      "bulwark"
+     ]
+    }
+   ]
+  },
+  "champions": [
+   {
+    "id": "starved",
+    "name": "The Starved",
+    "color": "red",
+    "mob": "minecraft:zombie",
+    "health": 80,
+    "health_per_player": 0.3,
+    "damage": 7,
+    "ranged_damage": 7,
+    "speed": 1.15,
+    "knockback_resistance": 0.5,
+    "scale": 1,
+    "follow_range": 64,
+    "totems": 1,
+    "abilities": [
+     {
+      "type": "on_hit_effect",
+      "settings": {
+       "effect": "minecraft:hunger",
+       "level": 2,
+       "duration": 8
+      }
+     },
+     {
+      "type": "leap",
+      "settings": {
+       "cooldown": 8,
+       "warning": 0.5,
+       "min_range": 5,
+       "max_range": 12
+      }
+     },
+     {
+      "type": "devour",
+      "settings": {
+       "food_at_most": 6,
+       "heals": 6
+      }
+     }
+    ],
+    "phases": []
+   },
+   {
+    "id": "withered_archer",
+    "name": "The Withered Archer",
+    "color": "white",
+    "mob": "minecraft:skeleton",
+    "health": 60,
+    "health_per_player": 0.3,
+    "damage": 4,
+    "ranged_damage": 6,
+    "speed": 1,
+    "knockback_resistance": 0.5,
+    "scale": 1,
+    "follow_range": 64,
+    "totems": 1,
+    "abilities": [
+     {
+      "type": "on_hit_effect",
+      "settings": {
+       "effect": "minecraft:wither",
+       "level": 2,
+       "duration": 5
+      }
+     },
+     {
+      "type": "volley",
+      "settings": {
+       "cooldown": 9,
+       "warning": 1,
+       "arrows": 3,
+       "spread": 9,
+       "range": 24
+      }
+     },
+     {
+      "type": "backstep",
+      "settings": {
+       "cooldown": 6,
+       "range": 4
+      }
+     }
+    ],
+    "phases": []
+   },
+   {
+    "id": "hollow",
+    "name": "The Hollow",
+    "color": "purple",
+    "mob": "minecraft:enderman",
+    "health": 100,
+    "health_per_player": 0.3,
+    "damage": 9,
+    "ranged_damage": 9,
+    "speed": 1,
+    "knockback_resistance": 0.5,
+    "scale": 1,
+    "follow_range": 64,
+    "totems": 1,
+    "abilities": [
+     {
+      "type": "on_hit_effect",
+      "settings": {
+       "effect": "minecraft:weakness",
+       "level": 2,
+       "duration": 4
+      }
+     },
+     {
+      "type": "blink_strike",
+      "settings": {
+       "cooldown": 10,
+       "warning": 0.75,
+       "range": 16
+      }
+     },
+     {
+      "type": "swap_places",
+      "settings": {
+       "below_health": 0.5,
+       "warning": 0.5,
+       "range": 24
+      }
+     }
+    ],
+    "phases": []
+   },
+   {
+    "id": "drowned_king",
+    "name": "The Drowned King",
+    "color": "blue",
+    "mob": "minecraft:drowned",
+    "health": 100,
+    "health_per_player": 0.3,
+    "damage": 8,
+    "ranged_damage": 9,
+    "speed": 1,
+    "knockback_resistance": 0.5,
+    "scale": 1,
+    "follow_range": 64,
+    "totems": 1,
+    "abilities": [
+     {
+      "type": "pull",
+      "settings": {
+       "cooldown": 14,
+       "warning": 0.75,
+       "duration": 2,
+       "range": 12,
+       "strength": 1.2,
+       "burst": false,
+       "in_water": false
+      }
+     },
+     {
+      "type": "dash",
+      "settings": {
+       "cooldown": 7,
+       "warning": 0.5,
+       "range": 14,
+       "strength": 1.2,
+       "in_water": false
+      }
+     }
+    ],
+    "phases": []
+   },
+   {
+    "id": "barren_gale",
+    "name": "The Barren Gale",
+    "color": "yellow",
+    "mob": "minecraft:breeze",
+    "health": 90,
+    "health_per_player": 0.3,
+    "damage": 6,
+    "ranged_damage": 6,
+    "speed": 1,
+    "knockback_resistance": 0.5,
+    "scale": 1,
+    "follow_range": 64,
+    "totems": 1,
+    "abilities": [
+     {
+      "type": "updraft",
+      "settings": {
+       "cooldown": 14,
+       "warning": 1,
+       "height": 8,
+       "range": 5
+      }
+     },
+     {
+      "type": "pull",
+      "settings": {
+       "cooldown": 20,
+       "warning": 0.75,
+       "duration": 3,
+       "range": 8,
+       "strength": 1,
+       "burst": true,
+       "in_water": false
+      }
+     }
+    ],
+    "phases": []
+   },
+   {
+    "id": "mirage",
+    "name": "The Mirage",
+    "color": "pink",
+    "mob": "minecraft:illusioner",
+    "health": 250,
+    "health_per_player": 0.3,
+    "damage": 5,
+    "ranged_damage": 6,
+    "speed": 1.1,
+    "knockback_resistance": 0.5,
+    "scale": 1,
+    "follow_range": 64,
+    "totems": 1,
+    "abilities": [],
+    "phases": [
+     {
+      "below": 1,
+      "abilities": [
+       {
+        "type": "invisibility",
+        "settings": {
+         "duration": 12,
+         "cooldown": 4
+        }
+       },
+       {
+        "type": "volley",
+        "settings": {
+         "cooldown": 8,
+         "warning": 1,
+         "arrows": 3,
+         "spread": 9,
+         "range": 28
+        }
+       }
+      ]
+     },
+     {
+      "below": 0.66,
+      "abilities": [
+       {
+        "type": "decoys",
+        "settings": {
+         "count": 3,
+         "swap_every": 12,
+         "cooldown": 25
+        }
+       },
+       {
+        "type": "volley",
+        "settings": {
+         "cooldown": 8,
+         "warning": 1,
+         "arrows": 3,
+         "spread": 9,
+         "range": 28
+        }
+       }
+      ]
+     },
+     {
+      "below": 0.33,
+      "abilities": [
+       {
+        "type": "decoys",
+        "settings": {
+         "count": 4,
+         "swap_every": 9,
+         "cooldown": 20
+        }
+       },
+       {
+        "type": "volley",
+        "settings": {
+         "cooldown": 5,
+         "warning": 0.75,
+         "arrows": 5,
+         "spread": 8,
+         "range": 28
+        }
+       },
+       {
+        "type": "curse",
+        "settings": {
+         "effect": "minecraft:blindness",
+         "level": 1,
+         "duration": 3,
+         "cooldown": 18,
+         "warning": 1.5,
+         "range": 14
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
  }
 }
