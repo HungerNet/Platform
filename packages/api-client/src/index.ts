@@ -586,6 +586,7 @@ export { apiDocsUrl, fetchHungerApi, lifetimeLabel, limitLabel, tryHungerApi, us
 export { RELEASE_EMAIL_LABELS, RELEASE_VERSION_LABELS } from "./notifications";
 export type { ErrorReportDetails } from "./errors";
 export {
+  fetchFeastAndFamine,
   fetchLeaderboard,
   fetchLeaders,
   fetchMinecraftPlayer,

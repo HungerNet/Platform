@@ -1,5 +1,6 @@
 /** Public statistics of the platform's Minecraft servers. */
 import type {
+  FeastAndFamine,
   HistoryRange,
   Leaderboard,
   LeaderboardPeriod,
@@ -17,6 +18,9 @@ const get = <T>(server: string, path: string, signal?: AbortSignal) =>
   createApiClient({ credentials: "omit" }).get<T>(`/minecraft/servers/${encodeURIComponent(server)}${path}`, { signal });
 
 export const fetchMinecraftServer = (server: string, signal?: AbortSignal) => get<MinecraftServerStatus>(server, "", signal);
+
+/** The server's Feast & Famine: its timings and drops, and the world right now. */
+export const fetchFeastAndFamine = (server: string, signal?: AbortSignal) => get<FeastAndFamine>(server, "/feast-and-famine", signal);
 
 export const fetchPlayerCounts = (server: string, range: HistoryRange, signal?: AbortSignal) =>
   get<PlayerCountHistory>(server, `/history?range=${range}`, signal);

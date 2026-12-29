@@ -154,6 +154,42 @@ test("connect a Minecraft server, then link a player with the code from the game
   await player.close();
 });
 
+test("link Feast & Famine, and its settings are there for the server's site", async ({ request }) => {
+  await page.goto(`${ADMIN}/hungersmp`);
+  await page.getByRole("navigation", { name: "Sections", exact: true }).getByRole("link", { name: "Feast & Famine" }).click();
+  await expect(page).toHaveURL(`${ADMIN}/hungersmp/feast-and-famine`);
+  // The server the test before this one added.
+  const card = page.locator(".hn-card", { hasText: "Test Realm" });
+  await expect(card.getByText("Not linked")).toBeVisible();
+  await card.getByRole("button", { name: "Link the server" }).click();
+  const shown = page.locator(".hn-copy-value", { hasText: "faf link setup" });
+  // Sudo may still be on from before.
+  const confirm = page.getByRole("dialog", { name: "Confirm it's you" });
+  await shown.or(confirm).first().waitFor();
+  if (await confirm.isVisible()) await confirmIdentity(1);
+  const token = (await shown.innerText()).replace("faf link setup ", "");
+  await page.getByRole("button", { name: "Done" }).click();
+
+  // What Feast & Famine sends.
+  const report = await request.post(`${API}/api/v1/minecraft/bridge/feast-and-famine`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      format: 1,
+      mod_version: "1.0-dev.10",
+      minecraft_version: "26.4.1",
+      platform: "paper",
+      states: [{ id: "balance", name: "Balance" }],
+      timings: { states: [{ id: "balance", average_seconds: 10_800, reconsiders: { min: 900, typical: 1200, max: 1500 }, tiers: [] }], endless_night: true },
+      drops: null,
+      world: { state: "balance", tier: "Settled", age_seconds: 90, change_coming: false, surge: false, champions: [] },
+    },
+  });
+  expect(await report.json()).toEqual({ server: "Test Realm" });
+  await expect(card.getByText("Timings, The world right now")).toBeVisible({ timeout: 30_000 });
+  const site = await request.get(`${API}/api/v1/minecraft/servers/test-realm/feast-and-famine`);
+  expect(await site.json()).toMatchObject({ linked: true, live: true, drops: null, world: { state: "balance", tier: "Settled" } });
+});
+
 test("make a badge, give it to someone, change a built-in one, and find both on their profile", async ({ browser }) => {
   await page.goto(`${ADMIN}/badges`);
   await page.getByRole("button", { name: "New badge" }).click();

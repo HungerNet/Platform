@@ -1,0 +1,226 @@
+"""What a server linked through the Feast & Famine mod says about itself (format 1).
+
+The mod builds it in ``LinkSnapshot``. It holds the configuration in use and the state of the
+world now, and nothing about what comes next or about players. Fields it doesn't know are ignored,
+so a newer mod keeps working.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated, Any, Literal
+
+from pydantic import BaseModel, BeforeValidator, Field, field_validator
+
+StateId = Literal["plenty", "balance", "famine_1", "famine_2", "famine_3", "blight"]
+
+
+def _clip(length: int) -> BeforeValidator:
+    return BeforeValidator(lambda value: value[:length] if isinstance(value, str) else value)
+
+
+Name = Annotated[str, _clip(120)]
+Text = Annotated[str, _clip(500)]
+Version = Annotated[str, _clip(32)]
+Seconds = Annotated[float, Field(ge=0, le=366 * 86_400, allow_inf_nan=False)]
+Share = Annotated[float, Field(ge=0, le=1, allow_inf_nan=False)]
+Factor = Annotated[float, Field(ge=0, le=1_000_000, allow_inf_nan=False)]
+Amount = Annotated[int, Field(ge=0, le=1_000_000)]
+MinecraftId = Annotated[str, Field(max_length=120, pattern=r"^[a-z0-9_.-]+:[a-z0-9_./-]+$")]
+
+
+class FafRange(BaseModel):
+    """A wait between ``min`` and ``max`` seconds, usually close to ``typical``."""
+
+    min: Seconds
+    typical: Seconds
+    max: Seconds
+
+
+class FafState(BaseModel):
+    id: StateId
+    name: Name
+
+
+class FafTier(BaseModel):
+    name: Name
+    from_seconds: Seconds
+
+
+class FafStateTimings(BaseModel):
+    id: StateId
+    # ``None`` when the state never ends on its own.
+    average_seconds: Seconds | None = None
+    reconsiders: FafRange | None = None
+    tiers: list[FafTier] = Field(default_factory=list, max_length=8)
+
+
+class FafChampionTimings(BaseModel):
+    appears_after: FafRange
+    warning_seconds: Seconds
+
+
+class FafSurgeTimings(BaseModel):
+    states: list[StateId] = Field(default_factory=list, max_length=6)
+    quiet_seconds: Seconds
+    duration: FafRange
+    cooldown_seconds: Seconds
+
+
+class FafTimings(BaseModel):
+    """In active server time: a stopped or paused server doesn't move the world."""
+
+    states: list[FafStateTimings] = Field(default_factory=list, max_length=6)
+    blights_per_day: Factor | None = None
+    warning: FafRange | None = None
+    champion: FafChampionTimings | None = None
+    surge: FafSurgeTimings | None = None
+    endless_night: bool = False
+
+
+class FafItem(BaseModel):
+    id: MinecraftId
+    min: Amount = 1
+    max: Amount = 1
+    # Its own name, for the mod's special items.
+    name: Name | None = None
+    enchantments: dict[str, Amount] = Field(default_factory=dict, max_length=64)
+    # Enchanted at random, as at a table with this many levels. 0 for not.
+    min_levels: Amount = 0
+    max_levels: Amount = 0
+    worn: bool = False
+    # Extra attack reach in blocks.
+    reach: Annotated[float, Field(ge=-100, le=100, allow_inf_nan=False)] = 0
+
+
+class FafPoolEntry(BaseModel):
+    item: FafItem
+    # How often, relative to the others that the state can drop.
+    weight: Factor
+    # The mildest state that can drop it.
+    from_state: StateId
+
+
+class FafStateDrops(BaseModel):
+    id: StateId
+    # Of the drops that are rare in Minecraft itself.
+    rare_multiplier: Factor = 1
+    # Per kill, of one item from the pool.
+    bonus_chance: Share = 0
+    # Shares of natural monster spawns.
+    blighted: Share = 0
+    illusioners: Share = 0
+
+
+class FafSurgeDrops(BaseModel):
+    """On top of the state's own values."""
+
+    rare_multiplier: Factor = 1
+    bonus_multiplier: Factor = 1
+    blighted_multiplier: Factor = 1
+
+
+class FafChampion(BaseModel):
+    id: Annotated[str, Field(max_length=80, pattern=r"^[a-z0-9_]+$")]
+    name: Name
+    color: Literal["pink", "blue", "red", "green", "yellow", "purple", "white"] = "white"
+    # How often it's the one that comes, relative to the others.
+    weight: Factor = 1
+    weapon: FafItem | None = None
+    weapon_chance: Share = 0
+
+
+class FafBounty(BaseModel):
+    id: Annotated[str, _clip(80)]
+    name: Name
+    description: Text = ""
+    rewards: list[FafItem] = Field(default_factory=list, max_length=50)
+
+
+class FafFarming(BaseModel):
+    """A player's kills in one area count up to ``full_kills``, then less, then not at all."""
+
+    window_seconds: Seconds
+    full_kills: Amount
+    no_kills: Amount
+
+
+class FafDrops(BaseModel):
+    states: list[FafStateDrops] = Field(default_factory=list, max_length=6)
+    surge: FafSurgeDrops | None = None
+    # How much more often a Blighted Creature gives a bonus drop.
+    blighted_bonus_multiplier: Factor = 1
+    pool: list[FafPoolEntry] = Field(default_factory=list, max_length=300)
+    # Of the apples that fall from leaves in Plenty. ``None`` when that's off.
+    golden_apple_chance: Share | None = None
+    # That a Blight brings one. ``None`` when none come.
+    champion_chance: Share | None = None
+    champions: list[FafChampion] = Field(default_factory=list, max_length=100)
+    champion_rolls: Amount = 0
+    champion_pool: list[FafPoolEntry] = Field(default_factory=list, max_length=300)
+    bounties: list[FafBounty] = Field(default_factory=list, max_length=200)
+    farming: FafFarming | None = None
+
+
+class FafWorld(BaseModel):
+    """What players are told in the game."""
+
+    state: StateId
+    tier: Name | None = None
+    age_seconds: Annotated[int, Field(ge=0, le=2**40)] = 0
+    # Players were warned; where it leads isn't said.
+    change_coming: bool = False
+    surge: bool = False
+    champions: list[Name] = Field(default_factory=list, max_length=100)
+
+
+class FafSnapshot(BaseModel):
+    """Sent when something changes and every minute. A part the owner doesn't share is ``None``."""
+
+    format: Literal[1]
+    mod_version: Version | None = None
+    minecraft_version: Version | None = None
+    platform: Version | None = None
+    states: list[FafState] = Field(default_factory=list, max_length=6)
+    timings: FafTimings | None = None
+    drops: FafDrops | None = None
+    world: FafWorld | None = None
+
+    @field_validator("format", mode="before")
+    @classmethod
+    def known_format(cls, value: Any) -> Any:
+        if isinstance(value, int) and value > 1:
+            raise ValueError("this version of Feast & Famine is newer than the website")
+        return value
+
+
+class FafSnapshotResponse(BaseModel):
+    server: str
+
+
+class FeastAndFamineResponse(BaseModel):
+    """For the server's site. Everything is empty when the server isn't linked."""
+
+    linked: bool = False
+    # The server reported in the last minutes. The configuration stays when it stops.
+    live: bool = False
+    reported_at: datetime | None = None
+    mod_version: str | None = None
+    states: list[FafState] = Field(default_factory=list)
+    timings: FafTimings | None = None
+    drops: FafDrops | None = None
+    # ``None`` too when the server isn't live: nobody knows.
+    world: FafWorld | None = None
+
+
+class FeastAndFamineLinkInfo(BaseModel):
+    """For the admin app."""
+
+    token_created_at: datetime
+    reported_at: datetime | None = None
+    live: bool = False
+    mod_version: str | None = None
+    minecraft_version: str | None = None
+    platform: str | None = None
+    # Which of ``timings``, ``drops`` and ``world`` the server's link.yaml shares.
+    shares: list[str] = Field(default_factory=list)

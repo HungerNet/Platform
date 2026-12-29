@@ -1,6 +1,6 @@
 import { Button, usePageTitle } from "@hungernet/ui";
 import { PageHero } from "../components/PageHero";
-import { Check, CircleHelp, Cpu, Gamepad2, Globe, Info as InfoIcon, ShieldCheck, ShoppingBag, Sparkles, Users, X } from "lucide-react";
+import { ArrowRight, Check, CircleHelp, Cpu, Gamepad2, Globe, Info as InfoIcon, ShieldCheck, ShoppingBag, Sparkles, Users, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { JoinActions } from "../components/JoinActions";
 import { LiveStatus } from "../components/LiveStatus";
@@ -14,7 +14,7 @@ const FEATURES = [
   { icon: <ShieldCheck />, title: "Playstyle", description: "A unique anarchy experience with very few rules. Players are free to build, destroy, fight, and explore as they wish." },
   { icon: <Users />, title: "No whitelist", description: "Anyone can join and play. No application or verification required." },
   { icon: <InfoIcon />, title: "Rules", description: "Due to the anarchy nature of the server, the main rules are no hacking or exploiting. See the full list on the Rules page." },
-  { icon: <Sparkles />, title: "Gameplay", description: "A small selection of mods improves performance, adds quality-of-life features, and makes the game more enjoyable." },
+  { icon: <Sparkles />, title: "Gameplay", description: "Our own mod, Feast & Famine, gives the server one living world of plenty, famine and Blight. A few small mods improve performance and add quality-of-life features." },
   { icon: <ShoppingBag />, title: "Store", description: "There's no store or paid features. The server is free to play and doesn't sell in-game items or advantages." },
 ];
 
@@ -35,6 +35,20 @@ export function Info() {
           </article>
         ))}
       </div>
+
+      <section className="hn-band" aria-labelledby="faf-title">
+        <div className="hn-band-head">
+          <span className="smp-label">Our own mod</span>
+          <h2 id="faf-title">Feast &amp; Famine</h2>
+          <p>
+            The world moves between six states that change how hunger works, how dangerous monsters are and what they drop. It's the same for everyone on the
+            server, and you don't have to install anything.
+          </p>
+          <Button asChild variant="ghost" trailingIcon={<ArrowRight />} className="smp-compare-link">
+            <Link to="/feast-and-famine">See timings and drops</Link>
+          </Button>
+        </div>
+      </section>
 
       <section className="hn-band" aria-labelledby="compare-title">
         <div className="hn-band-head">

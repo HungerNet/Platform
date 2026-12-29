@@ -594,6 +594,110 @@ export interface MinecraftServerStatus {
   boards: MinecraftBoard[];
 }
 
+export type FafStateId = "plenty" | "balance" | "famine_1" | "famine_2" | "famine_3" | "blight";
+
+/** A wait between `min` and `max` seconds, usually close to `typical`. */
+export interface FafRange {
+  min: number;
+  typical: number;
+  max: number;
+}
+
+/** In time the server is active: a stopped or paused server doesn't move the world. */
+export interface FafTimings {
+  states: {
+    id: FafStateId;
+    /** `null`: it never ends on its own. */
+    average_seconds: number | null;
+    reconsiders: FafRange | null;
+    tiers: { name: string; from_seconds: number }[];
+  }[];
+  blights_per_day: number | null;
+  warning: FafRange | null;
+  champion: { appears_after: FafRange; warning_seconds: number } | null;
+  surge: { states: FafStateId[]; quiet_seconds: number; duration: FafRange; cooldown_seconds: number } | null;
+  endless_night: boolean;
+}
+
+export interface FafItem {
+  id: string;
+  min: number;
+  max: number;
+  name: string | null;
+  enchantments: Record<string, number>;
+  /** Enchanted at random, as at a table with this many levels; 0 for not. */
+  min_levels: number;
+  max_levels: number;
+  worn: boolean;
+  /** Extra attack reach in blocks. */
+  reach: number;
+}
+
+export interface FafPoolEntry {
+  item: FafItem;
+  weight: number;
+  /** The mildest state that can drop it. */
+  from_state: FafStateId;
+}
+
+export interface FafStateDrops {
+  id: FafStateId;
+  rare_multiplier: number;
+  /** Per kill, 0 to 1. */
+  bonus_chance: number;
+  /** Shares of natural monster spawns, 0 to 1. */
+  blighted: number;
+  illusioners: number;
+}
+
+export interface FafChampion {
+  id: string;
+  name: string;
+  color: "pink" | "blue" | "red" | "green" | "yellow" | "purple" | "white";
+  weight: number;
+  weapon: FafItem | null;
+  weapon_chance: number;
+}
+
+export interface FafDrops {
+  states: FafStateDrops[];
+  /** On top of the state's own values. */
+  surge: { rare_multiplier: number; bonus_multiplier: number; blighted_multiplier: number } | null;
+  blighted_bonus_multiplier: number;
+  pool: FafPoolEntry[];
+  golden_apple_chance: number | null;
+  champion_chance: number | null;
+  champions: FafChampion[];
+  champion_rolls: number;
+  champion_pool: FafPoolEntry[];
+  bounties: { id: string; name: string; description: string; rewards: FafItem[] }[];
+  farming: { window_seconds: number; full_kills: number; no_kills: number } | null;
+}
+
+/** What players are told in the game about the world right now. */
+export interface FafWorld {
+  state: FafStateId;
+  tier: string | null;
+  age_seconds: number;
+  change_coming: boolean;
+  surge: boolean;
+  champions: string[];
+}
+
+/** `GET /minecraft/servers/{key}/feast-and-famine`. A part the owner doesn't share is `null`. */
+export interface FeastAndFamine {
+  linked: boolean;
+  /** Reported in the last minutes. The settings stay when it stops. */
+  live: boolean;
+  reported_at: string | null;
+  mod_version: string | null;
+  states: { id: FafStateId; name: string }[];
+  timings: FafTimings | null;
+  drops: FafDrops | null;
+  /** `null` too when the server isn't live. */
+  world: FafWorld | null;
+}
+
 export type HistoryRange = "24h" | "7d" | "30d" | "90d" | "1y";
 
 export interface PlayerCountPoint {

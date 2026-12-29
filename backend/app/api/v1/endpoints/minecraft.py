@@ -7,6 +7,7 @@ Public
   GET /minecraft/servers/{key}/leaderboards/{board} highest first; ?period=week|month&date=
   GET /minecraft/servers/{key}/winners/{board}      who won each ?period=week|month
   GET /minecraft/servers/{key}/milestones           what players reached lately
+  GET /minecraft/servers/{key}/feast-and-famine     its Feast & Famine configuration and world
   GET /minecraft/servers/{key}/players?q=           find a player by the start of their name,
                                                     or of their HungerNet username
   GET /minecraft/servers/{key}/players/{player}     one player, by name or UUID
@@ -24,6 +25,9 @@ The server's mod (``Authorization: Bearer hnmc_…``)
   GET    /minecraft/bridge/players/{uuid}           linked? hidden?
   PUT    /minecraft/bridge/players/{uuid}/privacy   hide or show
   DELETE /minecraft/bridge/players/{uuid}/link      unlink
+
+The server's Feast & Famine mod (``Authorization: Bearer hnff_…``)
+  POST   /minecraft/bridge/feast-and-famine         its configuration, and the world's state
 
 HungerNet Bot (``Authorization: Bearer hnmb_…``)
   GET    /minecraft/bot/links                       Discord accounts with a linked player
@@ -51,6 +55,11 @@ from app.db.models import (
     User,
 )
 from app.db.session import lock_row
+from app.schemas.feast_and_famine import (
+    FafSnapshot,
+    FafSnapshotResponse,
+    FeastAndFamineResponse,
+)
 from app.schemas.minecraft import (
     BoardInfo,
     BoardLeaders,
@@ -86,7 +95,7 @@ from app.schemas.minecraft import (
 )
 from app.services import inbox, throttle
 from app.services.hungerapi import privacy
-from app.services.minecraft import milestones, monitor, players, rankings, winners
+from app.services.minecraft import feast_and_famine, milestones, monitor, players, rankings, winners
 from app.services.profile_service import person
 
 router = APIRouter(tags=["minecraft"])
@@ -311,6 +320,16 @@ async def recent_milestones(
         )
         for player, milestone, at in await milestones.latest(db, server.id, limit)
     ]
+
+
+@router.get("/minecraft/servers/{key}/feast-and-famine", response_model=FeastAndFamineResponse)
+async def server_feast_and_famine(
+    key: str, response: Response, db: AsyncSession = Depends(get_db)
+) -> FeastAndFamineResponse:
+    """What the server's Feast & Famine is configured to do, and the state of its world."""
+    result = await feast_and_famine.shown(db, await _server(db, key))
+    response.headers["Cache-Control"] = "public, max-age=15"
+    return result
 
 
 @router.get("/minecraft/servers/{key}/players", response_model=list[PlayerSummary])
@@ -614,6 +633,25 @@ async def report(
         ],
         resend=resend,
     )
+
+
+@bridge.post("/feast-and-famine", response_model=FafSnapshotResponse)
+async def report_feast_and_famine(
+    payload: FafSnapshot,
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> FafSnapshotResponse:
+    token = credentials.credentials if credentials else ""
+    link = await feast_and_famine.link_for_token(db, token)
+    if link is None:
+        raise HTTPException(status_code=401, detail="Unknown or replaced Feast & Famine token")
+    server = await db.get_one(MinecraftServer, link.server_id)
+    link.reported_at = datetime.now(UTC)
+    snapshot = payload.model_dump(mode="json")
+    if link.snapshot != snapshot:
+        link.snapshot = snapshot
+    await db.commit()
+    return FafSnapshotResponse(server=server.name)
 
 
 @bridge.post("/link-codes", response_model=BridgeLinkResponse)

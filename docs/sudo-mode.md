@@ -56,7 +56,7 @@ Cancelling rejects with `SudoCancelledError`.
 | Change email connections, domains, senders or settings | `/admin/email/*` (changes) |
 | Download your data · make new recovery codes · set a first password | `POST /users/me/export`, `POST /users/me/mfa/recovery-codes`, `POST /users/me/password/setup` |
 | Add / remove a passkey | `POST /auth/passkeys/options`, `POST /auth/passkeys`, `DELETE /auth/passkeys/{id}` |
-| Add, change or delete a Minecraft server · make or remove a token for its mod or the Discord bot | `/admin/minecraft/*` (changes) |
+| Add, change or delete a Minecraft server · make or remove a token for its mod, the Discord bot or Feast & Famine | `/admin/minecraft/*` (changes) |
 | Answer a HungerAPI request · revoke someone's token · change its settings, tiers or issuers | `/admin/hungerapi/*` (changes) |
 | Make, change or delete a badge · give or take one | `/admin/badges/*` (changes) |
 | Delete your project · hand on or delete your team | `DELETE /projects/{id}`, `POST /teams/{slug}/owner`, `DELETE /teams/{slug}` |

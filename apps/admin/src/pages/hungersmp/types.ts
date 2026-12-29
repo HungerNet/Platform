@@ -4,7 +4,41 @@ import type { BadgeTone } from "@hungernet/ui";
 export const HUNGERAPI = "/admin/hungerapi";
 export const REVIEW = "admin.hungerapi.review";
 export const MANAGE = "admin.hungerapi.manage";
+export const SERVERS_PATH = "/admin/minecraft/servers";
 export const WHY = "HungerAPI decides who can read the Hunger SMP server.";
+
+/** `GET /admin/minecraft/servers`. */
+export interface MinecraftServer {
+  id: string;
+  key: string;
+  name: string;
+  address: string | null;
+  website_url: string | null;
+  monitored: boolean;
+  has_token: boolean;
+  token_created_at: string | null;
+  reported_at: string | null;
+  platform: string | null;
+  minecraft_version: string | null;
+  mod_version: string | null;
+  known_players: number;
+  linked_players: number;
+  /** HungerNet Bot, which gives linked players a role on Discord. */
+  has_bot_token: boolean;
+  bot_token_created_at: string | null;
+  bot_seen_at: string | null;
+  /** Null when its Feast & Famine isn't linked. */
+  feast_and_famine: {
+    token_created_at: string;
+    reported_at: string | null;
+    live: boolean;
+    mod_version: string | null;
+    minecraft_version: string | null;
+    platform: string | null;
+    /** Of "timings", "drops" and "world". */
+    shares: string[];
+  } | null;
+}
 
 export interface AdminScope extends ApiScope {
   default_description: string;

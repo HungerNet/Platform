@@ -37,6 +37,7 @@ Tests run against in-memory SQLite with foreign keys on; `conftest.py` provides 
 | Terms acceptance · profiles · teams, releases and reports · ownership offers | `test_legal_acceptance.py`, `test_profiles.py`, `test_project_community.py`, `test_project_transfers.py` |
 | Importing releases, watching, the notification inbox | `test_releases.py` |
 | Minecraft: the mod's API, linking, leaderboards by week and month, past winners, milestones, what the bot reads, pinging, player count history | `test_minecraft.py` |
+| Feast & Famine: linking, what a server reports, what its site gets when it is live, silent or shares less | `test_feast_and_famine.py` |
 | HungerAPI: asking, deciding, collecting, ending tokens on a made-up HungerBridge | `test_hungerapi.py` |
 | Whole requests through the middleware · health · request schemas | `test_http.py`, `test_health.py`, `test_user_schemas.py` |
 
@@ -59,7 +60,7 @@ pnpm e2e                                   # everything
 pnpm --filter @hungernet/e2e exec playwright test account --ui
 ```
 
-Starts a real API on port 8100 with an empty database and the Account, Admin and hub dev servers, then goes through whole journeys: sign-up and confirming an address, resetting a password, two-factor and recovery codes, downloading your data, passkeys (with Chrome's virtual authenticator), setting up email in Admin, errors, backups, connecting a Minecraft server and linking a player, publishing a project, and hearing about a watched project's release. Vigil's download and compatibility pages are tested with made-up data. Emails are read from the folder the API writes them to.
+Starts a real API on port 8100 with an empty database and the Account, Admin and hub dev servers, then goes through whole journeys: sign-up and confirming an address, resetting a password, two-factor and recovery codes, downloading your data, passkeys (with Chrome's virtual authenticator), setting up email in Admin, errors, backups, connecting a Minecraft server and linking a player, linking Feast & Famine, publishing a project, and hearing about a watched project's release. Vigil's download and compatibility pages are tested with made-up data. Emails are read from the folder the API writes them to.
 
 - Uses the Chrome on your computer (`E2E_BROWSER=msedge` for Edge); CI installs Chromium.
 - The database is SQLite, or the empty PostgreSQL database in `E2E_DATABASE_URL`, as in CI.
