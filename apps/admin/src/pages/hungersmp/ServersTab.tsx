@@ -20,33 +20,12 @@ import {
 import { Gamepad2, KeyRound, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { failure, relativeTime } from "../../lib";
-
-interface MinecraftServer {
-  id: string;
-  key: string;
-  name: string;
-  address: string | null;
-  website_url: string | null;
-  monitored: boolean;
-  has_token: boolean;
-  token_created_at: string | null;
-  reported_at: string | null;
-  platform: string | null;
-  minecraft_version: string | null;
-  mod_version: string | null;
-  known_players: number;
-  linked_players: number;
-  /** HungerNet Bot, which gives linked players a role on Discord. */
-  has_bot_token: boolean;
-  bot_token_created_at: string | null;
-  bot_seen_at: string | null;
-}
+import { SERVERS_PATH, type MinecraftServer } from "./types";
 
 /** The two programs that sign in with a token of their own. */
 type Program = "mod" | "bot";
 const TOKEN_PATH = { mod: "token", bot: "bot-token" } as const;
 
-const PATH = "/admin/minecraft/servers";
 const WHY = "Minecraft servers decide whose statistics are shown and which players get linked.";
 /** The mod reports every minute; a few may get lost. */
 const SILENT_AFTER_MS = 5 * 60_000;
@@ -69,7 +48,7 @@ function connection(server: MinecraftServer) {
 
 /** Servers whose players are counted, and the mod and bot that report to HungerNet. */
 export function ServersTab() {
-  const servers = useApiQuery<MinecraftServer[]>(PATH, { refetchInterval: 30_000 });
+  const servers = useApiQuery<MinecraftServer[]>(SERVERS_PATH, { refetchInterval: 30_000 });
   const [editing, setEditing] = useState<MinecraftServer | "new" | null>(null);
 
   return (
@@ -135,7 +114,7 @@ function ServerCard({ server, onEdit, reload }: { server: MinecraftServer; onEdi
       if (!ok) return;
     }
     await run("Couldn't create a token", async () => {
-      const made = await client.post<{ token: string }>(`${PATH}/${server.id}/${TOKEN_PATH[program]}`);
+      const made = await client.post<{ token: string }>(`${SERVERS_PATH}/${server.id}/${TOKEN_PATH[program]}`);
       setToken({ program, value: made.token });
     });
   };
@@ -148,7 +127,7 @@ function ServerCard({ server, onEdit, reload }: { server: MinecraftServer; onEdi
       confirmLabel: "Disconnect",
       tone: "danger",
     });
-    if (ok && (await run("Couldn't disconnect it", () => client.delete(`${PATH}/${server.id}/${TOKEN_PATH[program]}`)))) toast.success(program === "mod" ? "Mod disconnected" : "Bot disconnected");
+    if (ok && (await run("Couldn't disconnect it", () => client.delete(`${SERVERS_PATH}/${server.id}/${TOKEN_PATH[program]}`)))) toast.success(program === "mod" ? "Mod disconnected" : "Bot disconnected");
   };
 
   const remove = async () => {
@@ -158,7 +137,7 @@ function ServerCard({ server, onEdit, reload }: { server: MinecraftServer; onEdi
       confirmLabel: "Delete server",
       tone: "danger",
     });
-    if (ok && (await run("Couldn't delete the server", () => client.delete(`${PATH}/${server.id}`)))) toast.success(`${server.name} deleted`);
+    if (ok && (await run("Couldn't delete the server", () => client.delete(`${SERVERS_PATH}/${server.id}`)))) toast.success(`${server.name} deleted`);
   };
 
   return (
@@ -279,7 +258,7 @@ function ServerDialog({ server, onClose, onSaved }: { server: MinecraftServer | 
     const body = { ...rest, address: rest.address.trim() || null, website_url: rest.website_url.trim() || null };
     try {
       await withSudo(
-        () => (server ? client.request(`${PATH}/${server.id}`, { method: "PUT", body: JSON.stringify(body) }) : client.post(PATH, { ...body, key: key.trim() })),
+        () => (server ? client.request(`${SERVERS_PATH}/${server.id}`, { method: "PUT", body: JSON.stringify(body) }) : client.post(SERVERS_PATH, { ...body, key: key.trim() })),
         WHY,
       );
       toast.success(server ? "Server saved" : `${draft.name} added`);

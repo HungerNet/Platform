@@ -7,6 +7,7 @@ the API measures whether the server is up and how many people are on it.
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
+from typing import Any
 from uuid import uuid4
 
 from sqlalchemy import (
@@ -69,6 +70,21 @@ class MinecraftServer(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_now, nullable=False
     )
+
+
+class FeastAndFamineLink(Base):
+    """A server whose Feast & Famine mod reports its configuration. No row means it isn't linked."""
+
+    __tablename__ = "feast_and_famine_links"
+
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_servers.id", ondelete="CASCADE"), primary_key=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    token_created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The last report, a ``FafSnapshot``.
+    snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
 
 
 class MinecraftSample(Base):

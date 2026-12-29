@@ -7,6 +7,7 @@ export const COMPARISON = [
   { label: "Basic anti-cheat protection", other: true },
   { label: "Strong anti-cheat enforcement", other: false },
   { label: "Anarchy freedom", other: false },
+  { label: "Its own custom mod", other: false },
   { label: "Active development & frequent updates", other: false },
   { label: "No pay-to-win or paid advantages", other: false },
   { label: "Transparent moderation", other: false },

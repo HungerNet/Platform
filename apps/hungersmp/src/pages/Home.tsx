@@ -2,6 +2,7 @@ import { Aurora, Button, CountUp, DiscordIcon, Particles, usePageTitle } from "@
 import { ArrowRight, Check, Info as InfoIcon, Map, ShieldCheck, Sparkles, Users, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { CopyIpButton } from "../components/CopyIp";
+import { FeastAndFamineTeaser } from "../components/FeastAndFamineTeaser";
 import { JoinActions } from "../components/JoinActions";
 import { LiveStatusView } from "../components/LiveStatus";
 import { ServerCard } from "../components/ServerCard";
@@ -29,8 +30,8 @@ const HIGHLIGHTS = [
   },
   {
     icon: <Sparkles />,
-    title: "Vanilla+ enhancements",
-    description: "A few small mods that make things easier. The game itself plays the same.",
+    title: "A world that changes",
+    description: "Feast & Famine, our own mod, moves the whole server between plenty, famine and Blight.",
   },
 ];
 
@@ -117,6 +118,10 @@ export function Home() {
             ))}
           </div>
         </div>
+      </section>
+
+      <section className="hn-band smp-band">
+        <FeastAndFamineTeaser />
       </section>
 
       <section className="hn-band smp-band">

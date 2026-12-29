@@ -1,0 +1,355 @@
+import { Badge, ErrorState, relativeTime, SegmentedControl, Skeleton, usePageTitle } from "@hungernet/ui";
+import type { FafDrops, FafItem, FafStateId, FafTimings, FeastAndFamine as Data } from "@hungernet/types";
+import { useState, type ReactNode } from "react";
+import { PageHero } from "../components/PageHero";
+import { stateName, WorldNow } from "../components/WorldNow";
+import { amount, between, championShares, dropsIn, duration, itemName, itemNotes, percent, STATES, times } from "../feastAndFamine";
+import { PAGES } from "../sitePages";
+import { useFeastAndFamine } from "../stats";
+
+export function FeastAndFamine() {
+  usePageTitle(PAGES["/feast-and-famine"].title);
+  const { data, error, reload } = useFeastAndFamine();
+  const name = (id: FafStateId) => stateName(data, id);
+  const missing = data && !data.timings && !data.drops;
+
+  return (
+    <>
+      <PageHero
+        eyebrow="Our own mod"
+        title="Feast & Famine"
+        description="The whole server shares one living world. It drifts between good harvests, famine and Blight, and everyone feels it."
+        actions={(data?.world || !data) && !error ? <WorldNow data={data} /> : undefined}
+      />
+      <div className="hn-container smp-page smp-stack">
+        <section aria-labelledby="states-title">
+          <div className="smp-section-head">
+            <h2 id="states-title">Six states of the world</h2>
+          </div>
+          <p className="smp-intro">
+            Every so often the world decides whether to stay as it is or to change. The longer a state lasts, the likelier a change. You're warned before it
+            happens, but nobody is told what comes next.
+          </p>
+          <ul className="smp-states">
+            {STATES.map((state) => (
+              <li key={state.id} data-state={state.id} data-now={data?.world?.state === state.id || undefined}>
+                <h3>
+                  {name(state.id)}
+                  {data?.world?.state === state.id && <Badge tone="success">Now</Badge>}
+                </h3>
+                <p>{state.description}</p>
+                <p className="smp-states-next">Leads to {state.next.map(name).join(" or ")}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        {error && !data ? (
+          <ErrorState error={error} onRetry={() => void reload()} title="Couldn't load the server's settings" />
+        ) : !data ? (
+          <div className="smp-stack" aria-busy="true">
+            <Skeleton height={320} />
+            <Skeleton height={320} />
+          </div>
+        ) : missing ? (
+          <p className="smp-panel">The server isn't sharing its timings and drops at the moment.</p>
+        ) : (
+          <>
+            {data.timings && <Timings timings={data.timings} name={name} />}
+            {data.drops && <Drops drops={data.drops} now={data.world?.state} name={name} />}
+            <Source data={data} />
+          </>
+        )}
+
+        <div className="hn-cta">
+          <div>
+            <h2>No client mod needed</h2>
+            <p>
+              Feast &amp; Famine runs on the server. In the game, <code>/faf state</code> shows how the world is doing, and <code>/faf bounties</code> your
+              bounties.
+            </p>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+type Name = (id: FafStateId) => string;
+
+/** Where the numbers come from, and how old they are. */
+function Source({ data }: { data: Data }) {
+  return (
+    <p className="smp-note">
+      {data.live
+        ? "These are the settings the server is using right now. They change here when they change there."
+        : `The server last reported ${relativeTime(data.reported_at)}. These are the settings it had then.`}
+      {data.mod_version && ` Feast & Famine ${data.mod_version}.`}
+    </p>
+  );
+}
+
+function Facts({ items }: { items: Array<{ label: string; value: string; note?: string } | null | false> }) {
+  return (
+    <dl className="smp-facts">
+      {items.map(
+        (item) =>
+          item && (
+            <div key={item.label}>
+              <dt>{item.label}</dt>
+              <dd>
+                <strong>{item.value}</strong>
+                {item.note && <span>{item.note}</span>}
+              </dd>
+            </div>
+          ),
+      )}
+    </dl>
+  );
+}
+
+/** A state's name in its color. */
+const StateCell = ({ id, name }: { id: FafStateId; name: Name }) => (
+  <th scope="row" className="smp-state-name" data-state={id}>
+    {name(id)}
+  </th>
+);
+
+/** Tables are wider than a phone, so they scroll, with the keyboard too. */
+const Table = ({ label, children }: { label: string; children: ReactNode }) => (
+  <div className="hn-table-wrap smp-table" role="region" aria-label={label} tabIndex={0}>
+    <table className="hn-table">{children}</table>
+  </div>
+);
+
+const list = (names: string[]) => (names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : (names[0] ?? ""));
+
+function Timings({ timings, name }: { timings: FafTimings; name: Name }) {
+  const { champion, surge, warning, blights_per_day: blights } = timings;
+  const stages = timings.states.filter((state) => state.tiers.length > 0);
+  return (
+    <section aria-labelledby="timings-title">
+      <div className="smp-section-head">
+        <h2 id="timings-title">Timings</h2>
+      </div>
+      <p className="smp-intro">Time only counts while the server is running. How long a state really lasts is different every time.</p>
+      <Table label="How long states last">
+        <thead>
+          <tr>
+            <th scope="col">State</th>
+            <th scope="col">Lasts on average</th>
+            <th scope="col">May change every</th>
+          </tr>
+        </thead>
+        <tbody>
+          {timings.states.map((state) => (
+            <tr key={state.id}>
+              <StateCell id={state.id} name={name} />
+              <td>{state.average_seconds === null ? "Until staff change it" : duration(state.average_seconds)}</td>
+              <td>{state.reconsiders ? between(state.reconsiders) : "–"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+      <Facts
+        items={[
+          blights !== null && { label: "Blights a day", value: blights.toLocaleString(undefined, { maximumFractionDigits: 2 }), note: "On average" },
+          warning && { label: "Warning before a change", value: between(warning) },
+          champion && {
+            label: "A champion appears",
+            value: `${between(champion.appears_after)} into a Blight`,
+            note: champion.warning_seconds > 0 ? `Announced ${duration(champion.warning_seconds)} before` : undefined,
+          },
+          surge && {
+            label: "Blight Surges last",
+            value: between(surge.duration),
+            note: `During ${list(surge.states.map(name))}. Not in its first ${duration(surge.quiet_seconds)}, and at least ${duration(surge.cooldown_seconds)} apart`,
+          },
+          timings.endless_night && { label: "Night during a Blight", value: "Endless", note: "Morning comes when it passes" },
+          ...stages.map((state) => ({
+            label: `${name(state.id)} grows older`,
+            value: state.tiers.map((tier) => tier.name).join(" → "),
+            note: state.tiers
+              .filter((tier) => tier.from_seconds > 0)
+              .map((tier) => `${tier.name} after ${duration(tier.from_seconds)}`)
+              .join(", "),
+          })),
+        ]}
+      />
+    </section>
+  );
+}
+
+function Drops({ drops, now, name }: { drops: FafDrops; now: FafStateId | undefined; name: Name }) {
+  const { surge, farming } = drops;
+  return (
+    <section aria-labelledby="drops-title">
+      <div className="smp-section-head">
+        <h2 id="drops-title">Drops</h2>
+      </div>
+      <p className="smp-intro">The worse the world is, the more its monsters are worth.</p>
+      <Table label="What each state changes about drops">
+        <thead>
+          <tr>
+            <th scope="col">State</th>
+            <th scope="col">Rare drops</th>
+            <th scope="col">Bonus drop per kill</th>
+            <th scope="col">Blighted monsters</th>
+            <th scope="col">Illusioners</th>
+          </tr>
+        </thead>
+        <tbody>
+          {drops.states.map((state) => (
+            <tr key={state.id}>
+              <StateCell id={state.id} name={name} />
+              <td>{state.rare_multiplier === 1 ? "As usual" : times(state.rare_multiplier)}</td>
+              <td>{state.bonus_chance ? percent(state.bonus_chance) : "–"}</td>
+              <td>{state.blighted ? percent(state.blighted) : "–"}</td>
+              <td>{state.illusioners ? percent(state.illusioners) : "–"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+      <Facts
+        items={[
+          drops.blighted_bonus_multiplier !== 1 && {
+            label: "Blighted Creatures",
+            value: `${times(drops.blighted_bonus_multiplier)} bonus drops`,
+            note: "Stronger versions of ordinary monsters",
+          },
+          surge && {
+            label: "During a Blight Surge",
+            value: `${times(surge.rare_multiplier)} rare, ${times(surge.bonus_multiplier)} bonus drops`,
+            note: `On top of the state's own, with ${times(surge.blighted_multiplier)} Blighted Creatures`,
+          },
+          drops.golden_apple_chance !== null && {
+            label: `Golden apples in ${name("plenty")}`,
+            value: percent(drops.golden_apple_chance),
+            note: "Of the apples that fall from leaves",
+          },
+          farming && {
+            label: "Farming one spot",
+            value: `${farming.full_kills} kills count in full`,
+            note: `In ${duration(farming.window_seconds)}. After ${farming.no_kills} nothing extra drops`,
+          },
+        ]}
+      />
+      <BonusPool drops={drops} now={now} name={name} />
+      {drops.champions.length > 0 && <Champions drops={drops} name={name} />}
+      {drops.bounties.length > 0 && (
+        <>
+          <h3 className="smp-subhead">Bounties</h3>
+          <ul className="smp-loot-cards">
+            {drops.bounties.map((bounty) => (
+              <li key={bounty.id}>
+                <h4>{bounty.name}</h4>
+                {bounty.description && <p>{bounty.description}</p>}
+                <ItemList items={bounty.rewards} />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
+  );
+}
+
+const ItemName = ({ item }: { item: FafItem }) => (
+  <>
+    {amount(item) && `${amount(item)} × `}
+    {itemName(item)}
+    {itemNotes(item) && <small>{itemNotes(item)}</small>}
+  </>
+);
+
+const ItemList = ({ items }: { items: FafItem[] }) => (
+  <ul className="smp-items">
+    {items.map((item, index) => (
+      <li key={index}>
+        <ItemName item={item} />
+      </li>
+    ))}
+  </ul>
+);
+
+/** A pool's items with how likely each is, as a bar too. */
+function Pool({ pool, state, label }: { pool: FafDrops["pool"]; state: FafStateId; label: string }) {
+  const entries = dropsIn(pool, state);
+  const most = entries[0]?.share || 1;
+  return (
+    <ul className="smp-pool" aria-label={label}>
+      {entries.map((entry, index) => (
+        <li key={index}>
+          <span className="smp-pool-item">
+            <ItemName item={entry.item} />
+          </span>
+          <span className="smp-pool-share">{percent(entry.share)}</span>
+          <span className="smp-pool-bar" aria-hidden="true">
+            <span style={{ width: `${(entry.share / most) * 100}%` }} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function BonusPool({ drops, now, name }: { drops: FafDrops; now: FafStateId | undefined; name: Name }) {
+  const [chosen, setChosen] = useState<FafStateId | null>(null);
+  const states = drops.states.filter((state) => state.bonus_chance > 0 && dropsIn(drops.pool, state.id).length > 0);
+  const last = states[states.length - 1];
+  if (!last) return null;
+  // What's going on now first, or else the state with everything in it.
+  const state = states.find(({ id }) => id === (chosen ?? now)) ?? last;
+  return (
+    <>
+      <div className="smp-section-head smp-subhead">
+        <h3>What a bonus drop can be</h3>
+        <SegmentedControl
+          aria-label="State"
+          value={state.id}
+          onValueChange={setChosen}
+          options={states.map(({ id }) => ({ value: id, label: name(id) }))}
+        />
+      </div>
+      <p className="smp-intro">
+        In {name(state.id)}, a kill has a {percent(state.bonus_chance)} chance of a bonus drop. When there is one, this is how likely each item is.
+      </p>
+      <Pool pool={drops.pool} state={state.id} label={`Bonus drops in ${name(state.id)}`} />
+    </>
+  );
+}
+
+function Champions({ drops, name }: { drops: FafDrops; name: Name }) {
+  return (
+    <>
+      <h3 className="smp-subhead">Champions</h3>
+      <p className="smp-intro">
+        {drops.champion_chance === null
+          ? "Champions don't come on their own at the moment."
+          : `A ${name("blight")} has a ${percent(drops.champion_chance)} chance to bring one champion to the world's spawn. Each has a weapon you can't get anywhere else.`}
+      </p>
+      <ul className="smp-loot-cards">
+        {championShares(drops.champions).map((champion) => (
+          <li key={champion.id} data-color={champion.color}>
+            <h4>{champion.name}</h4>
+            {drops.champion_chance !== null && <p>{percent(champion.share)} of champions</p>}
+            {champion.weapon && (
+              <>
+                <ItemList items={[champion.weapon]} />
+                <p>Drops {percent(champion.weapon_chance)} of the time</p>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+      {drops.champion_rolls > 0 && drops.champion_pool.length > 0 && (
+        <>
+          <p className="smp-intro smp-champion-loot">
+            In a {name("blight")}, every champion also drops {drops.champion_rolls === 1 ? "one of these" : `${drops.champion_rolls} times from this list`}:
+          </p>
+          <Pool pool={drops.champion_pool} state="blight" label="Champion loot" />
+        </>
+      )}
+    </>
+  );
+}

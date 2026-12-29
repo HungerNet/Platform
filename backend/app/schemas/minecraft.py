@@ -8,6 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from app.schemas.feast_and_famine import FeastAndFamineLinkInfo
 from app.schemas.public import ProfilePerson
 
 logger = logging.getLogger("hungernet.api")
@@ -377,6 +378,8 @@ class ServerAdminResponse(BaseModel):
     has_bot_token: bool = False
     bot_token_created_at: datetime | None = None
     bot_seen_at: datetime | None = None
+    # ``None`` when its Feast & Famine isn't linked.
+    feast_and_famine: FeastAndFamineLinkInfo | None = None
 
 
 class ServerWriteRequest(BaseModel):

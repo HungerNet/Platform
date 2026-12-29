@@ -48,7 +48,7 @@ Safeguards:
 - **Badges:** make badges (name, description, colour, icon), search for people and give or take them. The automatic ones can look different or be reset, but not be given, taken or deleted.
 - **Projects:** moderation (state, owner transfer, delete), featured collections (drag to order), tags/credits/statuses. Editing happens on hungernet.dev.
 - **Email:** delivery at a glance, connections and their domains, senders, outbox, blocked addresses, template previews, compose, settings.
-- **Hunger SMP:** servers, whether their mod and the Discord bot are connected, and a token for each; and [HungerAPI](hungerapi.md): requests, tokens, what people can ask for, and the connection to HungerBridge. `/minecraft`, where the servers were, leads there.
+- **Hunger SMP:** servers, whether their mod and the Discord bot are connected, and a token for each; Feast & Famine: which server's timings and drops hungersmp.com shows ([minecraft.md](minecraft.md#feast--famine)); and [HungerAPI](hungerapi.md): requests, tokens, what people can ask for, and the connection to HungerBridge. `/minecraft`, where the servers were, leads there.
 - **Errors:** failures in the API and in browsers, grouped.
 - **Backups:** past runs and "Back up now". Restoring is a command on the server.
 - **Audit:** search, actor, action, target and date-range filters.

@@ -18,7 +18,7 @@ Start here. Each topic has exactly one page; other files link to these instead o
 | See errors from the API and the sites | [error-tracking.md](error-tracking.md) |
 | Work on profiles, backgrounds, presence and status | [profiles-and-presence.md](profiles-and-presence.md) |
 | Manage or render projects, watch them, import their releases | [projects.md](projects.md) |
-| Connect a Minecraft server, link players, leaderboards, player counts | [minecraft.md](minecraft.md) |
+| Connect a Minecraft server, link players, leaderboards, player counts, Feast & Famine | [minecraft.md](minecraft.md) |
 | Let people read the Minecraft server from their own programs, and answer their requests | [hungerapi.md](hungerapi.md) |
 | Change what the status page checks | [status.md](status.md) |
 | Use or extend the admin app and permission nodes | [admin.md](admin.md) |

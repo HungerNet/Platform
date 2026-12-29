@@ -1,0 +1,96 @@
+import { AppProviders } from "@hungernet/auth";
+import { fakeApi, refuse } from "@hungernet/testing";
+import type { FeastAndFamine } from "@hungernet/types";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import { App } from "../src/App";
+import { between, dropsIn, duration, itemNotes, percent } from "../src/feastAndFamine";
+/** What the mod sends with the settings it ships with, in Famine II. */
+import snapshot from "./feast-and-famine.json";
+
+const faf = snapshot as unknown as FeastAndFamine;
+const UNLINKED: FeastAndFamine = { linked: false, live: false, reported_at: null, mod_version: null, states: [], timings: null, drops: null, world: null };
+
+function open(answer: unknown, path = "/feast-and-famine") {
+  fakeApi({ "GET /minecraft/servers/hungersmp": refuse(404, "not_found", "Server not found"), "GET /minecraft/servers/hungersmp/feast-and-famine": answer });
+  window.history.replaceState(null, "", path);
+  render(
+    <AppProviders app="hungersmp">
+      <App />
+    </AppProviders>,
+  );
+}
+
+const row = (table: HTMLElement, name: string) => within(within(table).getByRole("rowheader", { name }).closest("tr")!);
+
+describe("the Feast & Famine page", () => {
+  it("shows the world right now and the server's timings", async () => {
+    open(faf);
+    expect(await screen.findByText("For 1 h 23 min")).toBeInTheDocument();
+    const timings = screen.getByRole("region", { name: "How long states last" });
+    expect(row(timings, "Balance").getByText("3 h")).toBeInTheDocument();
+    expect(row(timings, "Famine II").getByText("8–15 min")).toBeInTheDocument();
+    expect(screen.getByText("Restless after 1 h 4 min, Crossroads after 2 h 33 min")).toBeInTheDocument();
+    expect(screen.getByText(/settings the server is using right now/)).toBeInTheDocument();
+  });
+
+  it("shows what can drop, starting with the state it is in", async () => {
+    open(faf);
+    const pool = await screen.findByRole("list", { name: "Bonus drops in Famine II" });
+    expect(within(pool).getByText(/Diamond$/)).toBeInTheDocument();
+    expect(within(pool).queryByText("Totem of undying")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "Blight" }));
+    expect(within(screen.getByRole("list", { name: "Bonus drops in Blight" })).getByText("Totem of undying")).toBeInTheDocument();
+    expect(screen.getByText("Voidrender")).toBeInTheDocument();
+    expect(screen.getByText("Shatter the Mirage")).toBeInTheDocument();
+  });
+
+  it("follows what the owner shares and calls states", async () => {
+    open({ ...faf, drops: null, states: [{ id: "blight", name: "The Rot" }] });
+    expect(await screen.findByRole("heading", { name: "The Rot" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Timings" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Drops" })).not.toBeInTheDocument();
+  });
+
+  it("says how old the settings are when the server stopped reporting", async () => {
+    open({ ...faf, live: false, world: null });
+    expect(await screen.findByText(/The server last reported/)).toBeInTheDocument();
+    expect(screen.queryByText("The world right now")).not.toBeInTheDocument();
+  });
+
+  it("explains the mod without a linked server", async () => {
+    open(UNLINKED);
+    expect(await screen.findByText(/isn't sharing its timings and drops/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Famine III" })).toBeInTheDocument();
+  });
+
+  it("is on the home page, with the world right now", async () => {
+    open({ ...faf, world: { ...faf.world, change_coming: true } }, "/");
+    expect(await screen.findByText("Something is about to change")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See timings and drops" })).toHaveAttribute("href", "/feast-and-famine");
+  });
+});
+
+describe("numbers in words", () => {
+  it("durations", () => {
+    expect([45, 90, 300, 3601, 5403.1, 86_400 + 60].map(duration)).toEqual(["45 s", "1 min 30 s", "5 min", "1 h", "1 h 30 min", "1 d"]);
+    expect(between({ min: 900, typical: 1200, max: 1500 })).toBe("15–25 min");
+    expect(between({ min: 45, typical: 60, max: 90 })).toBe("45 s – 1 min 30 s");
+    expect(between({ min: 60, typical: 60, max: 60 })).toBe("1 min");
+  });
+
+  it("chances", () => {
+    expect([0, 0.00001, 0.004, 0.015, 0.75, 1].map(percent)).toEqual(["0%", "<0.01%", "0.4%", "1.5%", "75%", "100%"]);
+    for (const state of ["famine_1", "blight"] as const) {
+      expect(dropsIn(faf.drops!.pool, state).reduce((sum, entry) => sum + entry.share, 0)).toBeCloseTo(1);
+    }
+    expect(dropsIn(faf.drops!.pool, "plenty")).toEqual([]);
+  });
+
+  it("items", () => {
+    const hollow = faf.drops!.champions.find((champion) => champion.id === "hollow")!;
+    expect(itemNotes(hollow.weapon!)).toContain("Sharpness VI");
+    expect(itemNotes(hollow.weapon!)).toContain("+1 reach");
+  });
+});

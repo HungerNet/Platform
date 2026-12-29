@@ -27,6 +27,7 @@ from app.db.models.identity import Identity
 from app.db.models.invitation import INVITATION_DAYS, Invitation
 from app.db.models.minecraft import (
     MINECRAFT_EDITIONS,
+    FeastAndFamineLink,
     MinecraftDay,
     MinecraftLinkCode,
     MinecraftMilestone,
@@ -79,6 +80,7 @@ from app.db.models.team import TEAM_ROLES, Team, TeamMember
 from app.db.models.user import PRESENCE_STATUSES, User
 
 __all__ = [
+    "FeastAndFamineLink",
     "HUNGERAPI_REQUEST_STATUSES",
     "HungerApiIssuer",
     "HungerApiRequest",

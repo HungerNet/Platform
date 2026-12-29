@@ -1,6 +1,7 @@
 /** The server's statistics from HungerNet, which HungerSMPLink on the server reports. */
 import {
   ApiClientError,
+  fetchFeastAndFamine,
   fetchLeaderboard,
   fetchLeaders,
   fetchMinecraftPlayer,
@@ -19,6 +20,9 @@ const SERVER = "hungersmp";
 export const PAGE = 25;
 
 export const useServer = () => useLoader(["mc-server"], (signal) => fetchMinecraftServer(SERVER, signal), { refetchInterval: 60_000 });
+
+/** Asked again every half minute: the server reports changes at once. */
+export const useFeastAndFamine = () => useLoader(["mc-faf"], (signal) => fetchFeastAndFamine(SERVER, signal), { refetchInterval: 30_000 });
 
 export const useHistory = (range: HistoryRange) =>
   useLoader(["mc-history", range], (signal) => fetchPlayerCounts(SERVER, range, signal), { keepPrevious: true, refetchInterval: 5 * 60_000 });

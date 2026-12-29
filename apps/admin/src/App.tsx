@@ -18,7 +18,6 @@ import {
   DatabaseBackup,
   Flag,
   FolderKanban,
-  Gamepad2,
   KeyRound,
   LayoutDashboard,
   LogIn,
@@ -35,7 +34,7 @@ import { BackupsPage } from "./pages/BackupsPage";
 import { BadgesPage } from "./pages/BadgesPage";
 import { EmailPage } from "./pages/email/EmailPage";
 import { ErrorDetailPage, ErrorsPage } from "./pages/ErrorsPage";
-import { HungerSmpPage, HUNGERSMP_PERMISSIONS } from "./pages/hungersmp/HungerSmpPage";
+import { HungerSmpPage, hungerSmpLinks, HUNGERSMP_PERMISSIONS } from "./pages/hungersmp/HungerSmpPage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { ProjectsPage } from "./pages/ProjectsPage";
 import { RolesPage } from "./pages/RolesPage";
@@ -46,6 +45,7 @@ import { UsersPage } from "./pages/UsersPage";
 
 function AdminShell() {
   const can = useHasPermission();
+  const { pathname } = useLocation();
   const sections: SidebarSection[] = [
     { items: [{ to: "/", end: true, label: "Overview", icon: <LayoutDashboard /> }] },
     {
@@ -61,9 +61,9 @@ function AdminShell() {
       label: "Content",
       items: [
         ...(can("admin.projects.manage") ? [{ to: "/projects", label: "Projects", icon: <FolderKanban /> }] : []),
-        ...(HUNGERSMP_PERMISSIONS.some(can) ? [{ to: "/hungersmp", label: "Hunger SMP", icon: <Gamepad2 /> }] : []),
       ],
     },
+    { label: "Hunger SMP", items: hungerSmpLinks(can, pathname) },
     {
       label: "Platform",
       items: [

@@ -7,6 +7,7 @@ import { DISCORD_URL } from "./server";
 import { Api } from "./pages/api/Api";
 import { Guide } from "./pages/api/Guide";
 import { Faq } from "./pages/Faq";
+import { FeastAndFamine } from "./pages/FeastAndFamine";
 import { Home } from "./pages/Home";
 import { Info } from "./pages/Info";
 import { Leaderboards } from "./pages/Leaderboards";
@@ -15,9 +16,10 @@ import { Players } from "./pages/Players";
 import { Rules } from "./pages/Rules";
 import { UserPlayer } from "./pages/UserPlayer";
 
+/** What the server is, who plays there, then help and tools. The logo leads home. */
 const NAV = [
-  { to: "/", label: "Home", end: true },
   { to: "/info", label: "Info" },
+  { to: "/feast-and-famine", label: "Feast & Famine" },
   { to: "/players", label: "Players", also: "/player/:name" },
   { to: "/leaderboards", label: "Leaderboards" },
   { to: "/rules", label: "Rules" },
@@ -69,6 +71,7 @@ export function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/info" element={<Info />} />
+            <Route path="/feast-and-famine" element={<FeastAndFamine />} />
             <Route path="/players" element={<Players />} />
             <Route path="/player/:name" element={<Player />} />
             <Route path="/players/:name" element={<Moved from="/players" to="/player" />} />
