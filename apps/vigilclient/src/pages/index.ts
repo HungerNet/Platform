@@ -4,6 +4,7 @@ import { lazy, type ComponentType } from "react";
 const LOADERS = {
   Antivirus: () => import("./Antivirus").then((module) => module.Antivirus),
   Changelog: () => import("./Changelog").then((module) => module.Changelog),
+  Checks: () => import("./Checks").then((module) => module.Checks),
   Compatibility: () => import("./Compatibility").then((module) => module.Compatibility),
   Download: () => import("./Download").then((module) => module.Download),
   Features: () => import("./Features").then((module) => module.Features),
@@ -32,6 +33,7 @@ const page = (load: () => Promise<ComponentType>) => lazy(() => load().then((com
 
 export const Antivirus = page(LOADERS.Antivirus);
 export const Changelog = page(LOADERS.Changelog);
+export const Checks = page(LOADERS.Checks);
 export const Compatibility = page(LOADERS.Compatibility);
 export const Download = page(LOADERS.Download);
 export const Features = page(LOADERS.Features);

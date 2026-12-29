@@ -2,7 +2,7 @@ import { Callout, PageHeader, usePageTitle } from "@hungernet/ui";
 import { hubUrl } from "@hungernet/api-client";
 import { Check } from "lucide-react";
 import { Link } from "react-router-dom";
-import { DataFolder } from "../components";
+import { DataFolder, useLinkedPart } from "../components";
 import { EDITIONS, REPO_URL } from "../vigil";
 import { PAGES } from "../sitePages";
 
@@ -29,6 +29,33 @@ const REQUESTS = [
     "Nothing about you: it fetches a small file, and the new version once you choose Update, or by itself if you switched that on",
     "GitHub",
   ],
+];
+
+const DISCORD = [
+  ["Show Vigil on Discord", "Off until you turn it on", "That you play with Vigil, the version of Minecraft and since when, and a button “Get Vigil” for others"],
+  [
+    "Server and game",
+    "On, but without the first it does nothing",
+    "“Hypixel” and which of its games, or the name of another server that Vigil knows by itself; and whether you are in a lobby, a match, a world of your own or the menus. Any other server is only “a server”: never its address, nor the name you gave it",
+  ],
+  ["Numbers of the match", "Off until you turn it on", "How many players Vigil watches in your match, and how many of them it has flagged"],
+];
+
+/** Folder or file, what it holds, and how to have none of it. Everything here is in docs/PRIVACY.md. */
+const STORED = [
+  ["config.json", "Your settings, and your Bordic key if you entered one", "—"],
+  ["history", "Players with something against them: names, sessions, detections; and whom you marked, with your notes", "Settings → Data → Player history (not your marks)"],
+  ["history/matches.json, matches", "Your past matches and what Vigil had on the players it flagged. At most 500 matches, with the players of the latest 100", "Settings → Data → Match history"],
+  ["sessions", "Every detection and its evidence, with player names", "Settings → Data → Session journal"],
+  ["profiles, exports, imports", "Player records that you saved, exported or were given. With “Evidence replays” on, also where the players near a piece of evidence stood and looked", "Only when you save one; Settings → Data → Evidence replays"],
+  ["cards", "Evidence cards that you saved", "Only when you save one"],
+  [
+    "traces, tapes",
+    "Recordings, with player names, chat and the server's address, but never your Bordic key or how you sign in. “Make a copy to send” leaves names, chat and addresses out",
+    "Only when you start one, or for each match with Settings → Data → Record my matches (off at first)",
+  ],
+  ["logs", "What Vigil did, with the names in its alerts. A file starts again at 4 MB", "—"],
+  ["diagnostics", "Reports that you saved. They hold no player names", "Only when you save one"],
 ];
 
 const INJECT_WINDOWS = `${EDITIONS.inject.name}, Windows`;
@@ -67,12 +94,46 @@ const BEHAVIORS = [
   ],
   ["Writes its library to Vigil's data folder and has Java load it", MOD, "The game's own mod loader starts Vigil. Nothing is injected and no other program is touched."],
   ["Patches SwapBuffers import-table slots in the game", BOTH, "To draw its interface inside the game's frame on Windows."],
+  [
+    "Tells the Discord app what to show on your profile",
+    BOTH,
+    "Only if you switch it on. It's Discord's documented way for games, on your own computer: no sign-in, and no request over the internet by Vigil.",
+  ],
   ["Subclasses the game window", BOTH, "To route keyboard and mouse to the menu on Windows."],
   ["Defines small Java classes in the game", BOTH, "To host the menu screen and schedule work on the game thread."],
 ];
 
+function Table({ head, rows }: { head: string[]; rows: string[][] }) {
+  return (
+    <div className="hn-table-wrap">
+      <table className="hn-table">
+        <thead>
+          <tr>
+            {head.map((title) => (
+              <th key={title}>{title}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([what, ...cells]) => (
+            <tr key={what}>
+              <td>{what}</td>
+              {cells.map((cell, index) => (
+                <td key={index} className="hn-muted">
+                  {cell}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function Privacy() {
   usePageTitle(PAGES["/privacy"].title);
+  useLinkedPart();
   return (
     <div className="hn-container vg-page">
       <PageHeader title="Privacy & trust" description="What Vigil does on your computer, what it never does, and how to check for yourself." />
@@ -106,33 +167,36 @@ export function Privacy() {
             </span>
           </li>
         </ul>
-        <div className="hn-table-wrap">
-          <table className="hn-table">
-            <thead>
-              <tr>
-                <th>Request</th>
-                <th>When</th>
-                <th>What is sent</th>
-                <th>To</th>
-              </tr>
-            </thead>
-            <tbody>
-              {REQUESTS.map(([what, ...cells]) => (
-                <tr key={what}>
-                  <td>{what}</td>
-                  {cells.map((cell) => (
-                    <td key={cell} className="hn-muted">
-                      {cell}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <Table head={["Request", "When", "What is sent", "To"]} rows={REQUESTS} />
         <p className="hn-muted">
-          This page is about the Vigil app; <a href={POLICY_URL}>its full privacy policy</a> also says what is stored where and how to delete it. The{" "}
+          Every request goes over HTTPS and carries no cookies. As with every request on the internet, the other side sees your internet address.
+        </p>
+        <p className="hn-muted">
+          This page is about the Vigil app and sums up <a href={POLICY_URL}>its full privacy policy</a>. The{" "}
           <a href={hubUrl("/privacy")}>HungerNet privacy policy</a> covers this website and HungerNet accounts.
+        </p>
+      </section>
+
+      <section id="discord" className="vg-prose-section">
+        <h2>Vigil on Discord</h2>
+        <p className="hn-muted">
+          Your Discord profile can show that you play with Vigil. It's off until you switch it on, in the introduction or under Settings → Data. Vigil tells only
+          the Discord app on the same computer, which shows it to whoever can see your activity there. It never has a player's name, yours included. Switched
+          off, or with the game closed, it is gone from your profile.
+        </p>
+        <Table head={["Switch", "At first", "What Discord is told"]} rows={DISCORD} />
+      </section>
+
+      <section id="stored" className="vg-prose-section">
+        <h2>What stays on your computer</h2>
+        <p className="hn-muted">
+          Everything is in <DataFolder />, as files you can open. Nobody but you gets them, unless you send them to someone.
+        </p>
+        <Table head={["Folder or file", "What is in it", "How to have none"]} rows={STORED} />
+        <p className="hn-muted">
+          To delete it all, close the game and delete the folder. If you installed Vigil, you can also remove it and tick{" "}
+          <strong>Delete settings, records and history too</strong>. On Linux and macOS, if you wrote Vigil's line into your launcher,{" "}
+          <Link to="/help#remove">take that out first</Link>.
         </p>
       </section>
 

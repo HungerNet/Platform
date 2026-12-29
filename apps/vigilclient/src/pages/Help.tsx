@@ -49,7 +49,7 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
         answer: (
           <p>
             Hypixel decides that, not we: Vigil isn't affiliated with Hypixel or approved by it. Read <a href="https://hypixel.net/rules">its rules</a>{" "}
-            before you use any modification there. Auto GLHF, Auto GG, Auto Who and Fast Buy act in the game for you, by sending a message, a command or a
+            before you use any modification there. Auto GLHF, Auto GG, Auto Who and, in 1.8.9, Fast Buy act in the game for you, by sending a message, a command or a
             click; all are off until you turn them on.
           </p>
         ),
@@ -104,7 +104,8 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
           <p>
             Vigil Inject on Windows: choose <strong>Update</strong> when it tells you about a new version. On Linux and macOS, download the new version and run
             it; if your launcher starts Vigil, run it once with <code className="hn-kbd">--install</code>. Vigil Mod: Settings → About gets the new version. In
-            each case it starts with your next game.
+            each case it starts with your next game. From 1.0-dev.66 or older, <Link to="/download">download the new version</Link> yourself once: those versions
+            take an alpha for older than themselves and don't offer it.
           </p>
         ),
       },
@@ -184,7 +185,7 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
           <p>
             Vigil speaks up only when it has enough evidence, so a quiet match is normal. Checks in beta collect evidence, but alert
             only while “Beta checks” is on, in the side bar of Vigil's menu. In Minecraft 1.8.9 these are LegitScaff, FakeLag, Nuker, SafeWalk and Throwpot; in
-            1.21.11 and later, all of them.
+            1.21.11 and later, all of them. <Link to="/checks">What each check looks for</Link>.
           </p>
         ),
       },
@@ -203,6 +204,17 @@ const TOPICS: Array<{ title: string; questions: Question[] }> = [
   {
     title: "Privacy",
     questions: [
+      {
+        id: "discord",
+        question: "Can my Discord profile show Vigil, and why doesn't it?",
+        answer: (
+          <p>
+            Yes, if you switch on <strong>Settings → Data → Show Vigil on Discord</strong> and the Discord app runs on the same computer. A launcher or another
+            mod that shows itself there can hide Vigil. The button “Get Vigil” is only shown to others, not on your own profile.{" "}
+            <Link to="/privacy#discord">What Discord is told</Link>.
+          </p>
+        ),
+      },
       {
         id: "data",
         question: "What does Vigil send, and to whom?",
@@ -269,6 +281,9 @@ export function Help() {
         <p className="hn-muted">
           Open an issue on GitHub; the form already asks for what helps. The most useful part is the diagnostics report: in Vigil, open Status → Diagnostics →
           Copy report. It holds no player names.
+        </p>
+        <p className="hn-muted">
+          Found a security problem? Please <a href={`${REPO_URL}/security/advisories/new`}>report it privately</a> instead, so that it can be fixed first.
         </p>
         <Callout tone="warning" title="Issues are public">
           Vigil's logs, traces and tapes hold player names, and tapes also chat and server addresses. Look into a file before you attach it.

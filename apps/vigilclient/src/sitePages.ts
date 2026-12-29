@@ -27,7 +27,11 @@ export const PAGES = {
   },
   "/features": {
     title: "Features · Vigil",
-    description: "Fifteen checks backed by evidence and twelve more for newer versions of Minecraft, player profiles, records, utilities, themes and shortcuts: what's inside Vigil.",
+    description: "Fifteen checks backed by evidence and twelve more for newer versions of Minecraft, player profiles, evidence replays, match history, utilities and themes: what's inside Vigil.",
+  },
+  "/checks": {
+    title: "Checks · Vigil",
+    description: "Every check in Vigil, from KillAura and Reach to CrystalAura: what gives a cheat away, which checks are in beta, and how evidence becomes an alert.",
   },
   "/compatibility": {
     title: "Compatibility · Vigil",

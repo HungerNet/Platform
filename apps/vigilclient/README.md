@@ -1,8 +1,8 @@
 # Vigil site (@hungernet/vigilclient)
 
-Public site for [Vigil](https://github.com/HungerNet/Vigil) at vigilclient.com: home, features, compatibility, privacy & trust, download, install guide, help and changelog. Signing in with a HungerNet account is optional and only on this website; the Vigil app itself has no accounts and never asks for one.
+Public site for [Vigil](https://github.com/HungerNet/Vigil) at vigilclient.com: home, features, checks, compatibility, privacy & trust, download, install guide, antivirus guide, help and changelog. Signing in with a HungerNet account is optional and only on this website; the Vigil app itself has no accounts and never asks for one.
 
-Vigil comes in two editions with the same version number: **Vigil Inject** (Windows: `Vigil-<version>.exe`, Linux: `Vigil-Inject-<version>-linux`, macOS: `Vigil-Inject-<version>-macos.zip`) and **Vigil Mod** (`Vigil-Mod-<version>.jar` everywhere). Use exactly these names.
+Vigil comes in two editions with the same version number: **Vigil Inject** (Windows: `Vigil-Inject-<version>-windows.exe`, Linux: `Vigil-Inject-<version>-linux`, macOS: `Vigil-Inject-<version>-macos.dmg`) and **Vigil Mod** (`Vigil-Mod-<version>.jar` everywhere). Use exactly these names.
 
 ## Live data
 
@@ -22,6 +22,6 @@ The rules of compatibility.json are in Vigil's `docs/COMPATIBILITY.md` and imple
 
 ## Content
 
-Content is limited to what the Vigil repository documents (README, docs/PRIVACY.md, docs/TRUST_AUDIT.md, docs/BRAND.md). Brand assets in `public/brand/` and the screenshots are copied from the Vigil repository (`assets/brand/`, `docs/images/`); `src/images/` has the screenshots as lossless WebP. Vigil's licensing is managed in its own repository; this site does not state or change it.
+Content is limited to what the Vigil repository documents (README, docs/PRIVACY.md, docs/TRUST_AUDIT.md, docs/BRAND.md). `src/pages/antivirus.md` is docs/ANTIVIRUS.md without its title and first paragraph, with full addresses for links to other files; copy it again when that file changes. `src/checks.ts` has the checks in the words of Vigil's own Checks page. Brand assets in `public/brand/` and the screenshots are copied from the Vigil repository (`assets/brand/`, `docs/images/`); `src/images/` has the screenshots as lossless WebP. Vigil's licensing is managed in its own repository; this site does not state or change it.
 
 Local dev: `corepack pnpm --filter @hungernet/vigilclient dev` (port 4184); it answers the addresses above with the real Worker. Browser tests: `e2e/tests/vigilclient.spec.ts`. Deployment: [docs/deployment](../../docs/deployment/README.md).

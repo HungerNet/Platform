@@ -24,16 +24,13 @@ code,
 .vg-header-download {
   display: inline-flex;
 }
-/* Room for the navigation until it folds into the menu. */
-@media (max-width: 960px) {
-  .vg-header-github,
-  .vg-header-download svg {
+/* This bar has more in it than other sites', so its links move into the menu sooner. */
+@media (max-width: 1080px) {
+  .vg-site .hn-header-nav {
     display: none;
   }
-}
-@media (max-width: 900px) {
-  .vg-site .hn-header-bar .hn-nav-link {
-    padding-inline: var(--space-2);
+  .vg-site .hn-header-menu-button {
+    display: inline-flex;
   }
 }
 @media (max-width: 820px) {
