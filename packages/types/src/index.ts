@@ -674,6 +674,46 @@ export interface FafDrops {
   farming: { window_seconds: number; full_kills: number; no_kills: number } | null;
 }
 
+/** Its health, damage and speed are multipliers of its species' own. It has one of the traits. */
+export interface FafBlightedMob {
+  id: string;
+  health: number;
+  damage: number;
+  speed: number;
+  traits: string[];
+}
+
+/** Settings are in seconds, blocks, or shares from 0 to 1. A newer mod may have types and settings this doesn't know. */
+export interface FafAbility {
+  type: string;
+  settings: Record<string, number | boolean | string>;
+}
+
+export interface FafChampionStats {
+  id: string;
+  name: string;
+  color: FafChampion["color"];
+  mob: string;
+  health: number;
+  /** What each further player nearby adds, as a share of it. */
+  health_per_player: number;
+  damage: number;
+  ranged_damage: number;
+  speed: number;
+  knockback_resistance: number;
+  scale: number;
+  follow_range: number;
+  totems: number;
+  abilities: FafAbility[];
+  /** From this share of its health on, it has these besides `abilities`, instead of the last phase's. */
+  phases: { below: number; abilities: FafAbility[] }[];
+}
+
+export interface FafCreatures {
+  blighted: { scale: number; follow_range: number; mobs: FafBlightedMob[] } | null;
+  champions: FafChampionStats[];
+}
+
 /** What players are told in the game about the world right now. */
 export interface FafWorld {
   state: FafStateId;
@@ -694,6 +734,7 @@ export interface FeastAndFamine {
   states: { id: FafStateId; name: string }[];
   timings: FafTimings | null;
   drops: FafDrops | null;
+  creatures: FafCreatures | null;
   /** `null` too when the server isn't live. */
   world: FafWorld | null;
 }

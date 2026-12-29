@@ -5,12 +5,12 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "../src/App";
-import { between, dropsIn, duration, itemNotes, percent } from "../src/feastAndFamine";
+import { abilityText, between, dropsIn, duration, itemNotes, percent } from "../src/feastAndFamine";
 /** What the mod sends with the settings it ships with, in Famine II. */
 import snapshot from "./feast-and-famine.json";
 
 const faf = snapshot as unknown as FeastAndFamine;
-const UNLINKED: FeastAndFamine = { linked: false, live: false, reported_at: null, mod_version: null, states: [], timings: null, drops: null, world: null };
+const UNLINKED: FeastAndFamine = { linked: false, live: false, reported_at: null, mod_version: null, states: [], timings: null, drops: null, creatures: null, world: null };
 
 function open(answer: unknown, path = "/feast-and-famine") {
   fakeApi({ "GET /minecraft/servers/hungersmp": refuse(404, "not_found", "Server not found"), "GET /minecraft/servers/hungersmp/feast-and-famine": answer });
@@ -46,6 +46,24 @@ describe("the Feast & Famine page", () => {
     expect(screen.getByText("Shatter the Mirage")).toBeInTheDocument();
   });
 
+  it("shows how strong Blighted Creatures and champions are, and what they can do", async () => {
+    open(faf);
+    const blighted = await screen.findByRole("region", { name: "How strong Blighted Creatures are" });
+    expect(row(blighted, "Witch").getByText("×1.5")).toBeInTheDocument();
+    expect(row(blighted, "Witch").getByText("Swift, Bulwark")).toBeInTheDocument();
+    const mirage = within(screen.getByRole("heading", { name: "The Mirage" }).closest("li")!);
+    expect(mirage.getByText("250")).toBeInTheDocument();
+    expect(mirage.getByText("Illusioner · 28.6% of champions")).toBeInTheDocument();
+    expect(mirage.getByRole("heading", { name: "Below 66% health" })).toBeInTheDocument();
+    expect(mirage.getByText("Mirage Bow")).toBeInTheDocument();
+  });
+
+  it("shows champions with only what is shared about them", async () => {
+    open({ ...faf, drops: null });
+    expect(await screen.findByRole("heading", { name: "The Hollow" })).toBeInTheDocument();
+    expect(screen.queryByText("Voidrender")).not.toBeInTheDocument();
+  });
+
   it("follows what the owner shares and calls states", async () => {
     open({ ...faf, drops: null, states: [{ id: "blight", name: "The Rot" }] });
     expect(await screen.findByRole("heading", { name: "The Rot" })).toBeInTheDocument();
@@ -61,7 +79,7 @@ describe("the Feast & Famine page", () => {
 
   it("explains the mod without a linked server", async () => {
     open(UNLINKED);
-    expect(await screen.findByText(/isn't sharing its timings and drops/)).toBeInTheDocument();
+    expect(await screen.findByText(/isn't sharing its numbers/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Famine III" })).toBeInTheDocument();
   });
 
@@ -86,6 +104,18 @@ describe("numbers in words", () => {
       expect(dropsIn(faf.drops!.pool, state).reduce((sum, entry) => sum + entry.share, 0)).toBeCloseTo(1);
     }
     expect(dropsIn(faf.drops!.pool, "plenty")).toEqual([]);
+  });
+
+  it("abilities, all that the mod has", () => {
+    for (const champion of faf.creatures!.champions) {
+      for (const ability of [...champion.abilities, ...champion.phases.flatMap((phase) => phase.abilities)]) {
+        expect(abilityText(ability)).not.toMatch(/^$|NaN|undefined|\b0 (s|blocks)/);
+      }
+    }
+    expect(abilityText({ type: "curse", settings: { effect: "minecraft:blindness", level: 1, duration: 3, cooldown: 18, warning: 1.5, range: 14 } })).toBe(
+      "Everyone within 14 blocks gets Blindness for 3 s. You can walk out of it in time. Rests 18 s, 1.5 s of warning.",
+    );
+    expect(abilityText({ type: "from_the_future", settings: {} })).toBe("");
   });
 
   it("items", () => {

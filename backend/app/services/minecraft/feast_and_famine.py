@@ -23,7 +23,7 @@ from app.services.minecraft.players import aware
 logger = logging.getLogger("hungernet.api")
 
 TOKEN_PREFIX = "hnff_"
-PARTS = ("timings", "drops", "world")
+PARTS = ("timings", "drops", "creatures", "world")
 
 
 async def replace_token(db: AsyncSession, server: MinecraftServer) -> str:
@@ -79,6 +79,7 @@ async def shown(db: AsyncSession, server: MinecraftServer) -> FeastAndFamineResp
         states=snapshot.states,
         timings=snapshot.timings,
         drops=snapshot.drops,
+        creatures=snapshot.creatures,
         world=snapshot.world if live else None,
     )
 

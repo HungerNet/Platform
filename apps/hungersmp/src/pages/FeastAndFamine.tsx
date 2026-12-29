@@ -1,9 +1,9 @@
-import { Badge, ErrorState, relativeTime, SegmentedControl, Skeleton, usePageTitle } from "@hungernet/ui";
-import type { FafDrops, FafItem, FafStateId, FafTimings, FeastAndFamine as Data } from "@hungernet/types";
+import { Badge, ErrorState, prettyId, relativeTime, SegmentedControl, Skeleton, usePageTitle } from "@hungernet/ui";
+import type { FafAbility, FafChampionStats, FafCreatures, FafDrops, FafItem, FafStateId, FafTimings, FeastAndFamine as Data } from "@hungernet/types";
 import { useState, type ReactNode } from "react";
 import { PageHero } from "../components/PageHero";
 import { stateName, WorldNow } from "../components/WorldNow";
-import { amount, between, championShares, dropsIn, duration, itemName, itemNotes, percent, STATES, times } from "../feastAndFamine";
+import { abilityName, abilityText, amount, between, championShares, dropsIn, duration, itemName, itemNotes, percent, STATES, times, TRAITS } from "../feastAndFamine";
 import { PAGES } from "../sitePages";
 import { useFeastAndFamine } from "../stats";
 
@@ -11,7 +11,7 @@ export function FeastAndFamine() {
   usePageTitle(PAGES["/feast-and-famine"].title);
   const { data, error, reload } = useFeastAndFamine();
   const name = (id: FafStateId) => stateName(data, id);
-  const missing = data && !data.timings && !data.drops;
+  const missing = data && !data.timings && !data.drops && !data.creatures;
 
   return (
     <>
@@ -52,10 +52,12 @@ export function FeastAndFamine() {
             <Skeleton height={320} />
           </div>
         ) : missing ? (
-          <p className="smp-panel">The server isn't sharing its timings and drops at the moment.</p>
+          <p className="smp-panel">The server isn't sharing its numbers at the moment.</p>
         ) : (
           <>
             {data.timings && <Timings timings={data.timings} name={name} />}
+            {data.creatures?.blighted && <Blighted blighted={data.creatures.blighted} />}
+            <Champions creatures={data.creatures} drops={data.drops} name={name} />
             {data.drops && <Drops drops={data.drops} now={data.world?.state} name={name} />}
             <Source data={data} />
           </>
@@ -95,7 +97,7 @@ function Facts({ items }: { items: Array<{ label: string; value: string; note?: 
       {items.map(
         (item) =>
           item && (
-            <div key={item.label}>
+            <div key={item.label + item.value}>
               <dt>{item.label}</dt>
               <dd>
                 <strong>{item.value}</strong>
@@ -235,7 +237,6 @@ function Drops({ drops, now, name }: { drops: FafDrops; now: FafStateId | undefi
         ]}
       />
       <BonusPool drops={drops} now={now} name={name} />
-      {drops.champions.length > 0 && <Champions drops={drops} name={name} />}
       {drops.bounties.length > 0 && (
         <>
           <h3 className="smp-subhead">Bounties</h3>
@@ -319,30 +320,132 @@ function BonusPool({ drops, now, name }: { drops: FafDrops; now: FafStateId | un
   );
 }
 
-function Champions({ drops, name }: { drops: FafDrops; name: Name }) {
+/** How strong Blighted Creatures are. */
+function Blighted({ blighted }: { blighted: NonNullable<FafCreatures["blighted"]> }) {
+  const traits = [...new Set(blighted.mobs.flatMap((mob) => mob.traits))];
   return (
-    <>
-      <h3 className="smp-subhead">Champions</h3>
+    <section aria-labelledby="blighted-title">
+      <div className="smp-section-head">
+        <h2 id="blighted-title">Blighted Creatures</h2>
+      </div>
       <p className="smp-intro">
-        {drops.champion_chance === null
-          ? "Champions don't come on their own at the moment."
-          : `A ${name("blight")} has a ${percent(drops.champion_chance)} chance to bring one champion to the world's spawn. Each has a weapon you can't get anywhere else.`}
+        In a famine or a Blight, some monsters are stronger than usual{blighted.scale !== 1 && `, ${times(blighted.scale)} the size`} and hunt you from{" "}
+        {blighted.follow_range} blocks away. Each has one trait.
       </p>
-      <ul className="smp-loot-cards">
-        {championShares(drops.champions).map((champion) => (
-          <li key={champion.id} data-color={champion.color}>
-            <h4>{champion.name}</h4>
-            {drops.champion_chance !== null && <p>{percent(champion.share)} of champions</p>}
-            {champion.weapon && (
-              <>
-                <ItemList items={[champion.weapon]} />
-                <p>Drops {percent(champion.weapon_chance)} of the time</p>
-              </>
-            )}
-          </li>
-        ))}
+      <Table label="How strong Blighted Creatures are">
+        <thead>
+          <tr>
+            <th scope="col">Monster</th>
+            <th scope="col">Health</th>
+            <th scope="col">Damage</th>
+            <th scope="col">Speed</th>
+            <th scope="col">Can be</th>
+          </tr>
+        </thead>
+        <tbody>
+          {blighted.mobs.map((mob) => (
+            <tr key={mob.id}>
+              <th scope="row" className="smp-state-name">
+                {prettyId(mob.id)}
+              </th>
+              <td>{times(mob.health)}</td>
+              <td>{times(mob.damage)}</td>
+              <td>{times(mob.speed)}</td>
+              <td>{mob.traits.map(prettyId).join(", ") || "–"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+      <Facts items={traits.map((trait) => ({ label: "Trait", value: prettyId(trait), note: TRAITS[trait] }))} />
+    </section>
+  );
+}
+
+const Abilities = ({ abilities }: { abilities: FafAbility[] }) => (
+  <ul className="smp-abilities">
+    {abilities.map((ability, index) => (
+      <li key={index}>
+        <strong>{abilityName(ability.type)}</strong> {abilityText(ability)}
+      </li>
+    ))}
+  </ul>
+);
+
+function Stats({ champion }: { champion: FafChampionStats }) {
+  const { damage, ranged_damage: ranged } = champion;
+  const stats = [
+    ["Health", champion.health.toLocaleString()],
+    ["Damage", ranged === damage ? damage : `${damage} close, ${ranged} from afar`],
+    champion.speed !== 1 && ["Speed", times(champion.speed)],
+    champion.scale !== 1 && ["Size", times(champion.scale)],
+    champion.knockback_resistance > 0 && ["Knockback", `${percent(champion.knockback_resistance)} less`],
+    ["Hunts from", `${champion.follow_range} blocks`],
+    champion.totems > 0 && ["Totems of Undying", champion.totems],
+  ].filter((stat) => stat !== false) as Array<[string, string | number]>;
+  return (
+    <dl className="smp-champion-stats">
+      {stats.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** Each champion with what the server shares about it: how it fights, what it drops, or both. */
+function Champions({ creatures, drops, name }: { creatures: FafCreatures | null; drops: FafDrops | null; name: Name }) {
+  const loot = new Map(championShares(drops?.champions ?? []).map((champion) => [champion.id, champion]));
+  const fights = new Map((creatures?.champions ?? []).map((champion) => [champion.id, champion]));
+  const champions = creatures?.champions.length ? creatures.champions : (drops?.champions ?? []);
+  if (champions.length === 0) return null;
+  const perPlayer = creatures?.champions[0]?.health_per_player ?? 0;
+  return (
+    <section aria-labelledby="champions-title">
+      <div className="smp-section-head">
+        <h2 id="champions-title">Champions</h2>
+      </div>
+      <p className="smp-intro">
+        {!drops
+          ? `A ${name("blight")} can bring one champion to the world's spawn.`
+          : drops.champion_chance === null
+            ? "Champions don't come on their own at the moment."
+            : `A ${name("blight")} has a ${percent(drops.champion_chance)} chance to bring one champion to the world's spawn.`}
+        {perPlayer > 0 && ` It has ${percent(perPlayer)} more health for each further player nearby. Two points of health or damage are one heart.`}
+      </p>
+      <ul className="smp-champions">
+        {champions.map(({ id, name: title, color }) => {
+          const fight = fights.get(id);
+          const drop = loot.get(id);
+          const comes = drop && drops?.champion_chance !== null && `${percent(drop.share)} of champions`;
+          return (
+            <li key={id} data-color={color}>
+              <h3>{title}</h3>
+              <p>{[fight && prettyId(fight.mob), comes].filter(Boolean).join(" · ")}</p>
+              {fight && (
+                <>
+                  <Stats champion={fight} />
+                  {fight.abilities.length > 0 && <Abilities abilities={fight.abilities} />}
+                  {fight.phases.map((phase) => (
+                    <div key={phase.below}>
+                      <h4>{phase.below >= 1 ? "At first" : `Below ${percent(phase.below)} health`}</h4>
+                      <Abilities abilities={phase.abilities} />
+                    </div>
+                  ))}
+                </>
+              )}
+              {drop?.weapon && (
+                <div className="smp-champion-weapon">
+                  <h4>Drops {percent(drop.weapon_chance)} of the time</h4>
+                  <ItemList items={[drop.weapon]} />
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      {drops.champion_rolls > 0 && drops.champion_pool.length > 0 && (
+      {drops && drops.champion_rolls > 0 && drops.champion_pool.length > 0 && (
         <>
           <p className="smp-intro smp-champion-loot">
             In a {name("blight")}, every champion also drops {drops.champion_rolls === 1 ? "one of these" : `${drops.champion_rolls} times from this list`}:
@@ -350,6 +453,6 @@ function Champions({ drops, name }: { drops: FafDrops; name: Name }) {
           <Pool pool={drops.champion_pool} state="blight" label="Champion loot" />
         </>
       )}
-    </>
+    </section>
   );
 }

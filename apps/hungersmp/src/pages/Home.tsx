@@ -70,7 +70,7 @@ export function Home() {
               <h1 className="smp-title">
                 <span className="hn-text-shimmer smp-title-text">Hunger SMP</span>
               </h1>
-              <p className="smp-lede">An anarchy SMP with very few rules.</p>
+              <p className="smp-lede">A semi-anarchy SMP with few rules, no pay-to-win, and one living world that swings between feast and famine.</p>
               <ul className="smp-tags" aria-label="Server tags">
                 {TAGS.map((tag) => (
                   <li key={tag}>{tag}</li>
