@@ -25,6 +25,11 @@ export const PAGES = {
     name: "Feast & Famine",
     description: "How long plenty, famine and Blight last on Hunger SMP, its champions and Blighted Creatures, what they drop, and the world right now.",
   },
+  "/feast-and-famine/dev": {
+    title: "F&F (Dev): the mod's defaults · Hunger SMP",
+    name: "F&F (Dev)",
+    description: "Feast & Famine with the settings the mod ships with: how long its states last, its champions and Blighted Creatures, and what they drop.",
+  },
   "/players": {
     title: "Players · Hunger SMP",
     description: "Look up a player on Hunger SMP, and see how busy the server is and was.",

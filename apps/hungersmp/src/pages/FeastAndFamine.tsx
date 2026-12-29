@@ -4,12 +4,33 @@ import { useState, type ReactNode } from "react";
 import { PageHero } from "../components/PageHero";
 import { stateName, WorldNow } from "../components/WorldNow";
 import { abilityName, abilityText, amount, between, championShares, dropsIn, duration, itemName, itemNotes, percent, STATES, times, TRAITS } from "../feastAndFamine";
+import defaults from "../feastAndFamineDefaults.json";
 import { PAGES } from "../sitePages";
 import { useFeastAndFamine } from "../stats";
 
+/** What the mod reports with the settings it ships with. */
+const DEFAULTS = defaults as unknown as Data;
+
+/** With the settings of the linked server, live. */
 export function FeastAndFamine() {
   usePageTitle(PAGES["/feast-and-famine"].title);
-  const { data, error, reload } = useFeastAndFamine();
+  return <Page {...useFeastAndFamine()} />;
+}
+
+/** The same page with the mod's defaults. It asks no server. */
+export function FeastAndFamineDev() {
+  usePageTitle(PAGES["/feast-and-famine/dev"].title);
+  return <Page data={DEFAULTS} isDefault />;
+}
+
+interface PageProps {
+  data: Data | undefined;
+  error?: ReturnType<typeof useFeastAndFamine>["error"];
+  reload?: () => unknown;
+  isDefault?: boolean;
+}
+
+function Page({ data, error, reload, isDefault }: PageProps) {
   const name = (id: FafStateId) => stateName(data, id);
   const missing = data && !data.timings && !data.drops && !data.creatures;
 
@@ -17,7 +38,7 @@ export function FeastAndFamine() {
     <>
       <PageHero
         eyebrow="Our own mod"
-        title="Feast & Famine"
+        title={isDefault ? "Feast & Famine (Dev)" : "Feast & Famine"}
         description="The whole server shares one living world. It drifts between good harvests, famine and Blight, and everyone feels it."
         actions={(data?.world || !data) && !error ? <WorldNow data={data} /> : undefined}
       />
@@ -45,7 +66,7 @@ export function FeastAndFamine() {
         </section>
 
         {error && !data ? (
-          <ErrorState error={error} onRetry={() => void reload()} title="Couldn't load the server's settings" />
+          <ErrorState error={error} onRetry={() => void reload?.()} title="Couldn't load the server's settings" />
         ) : !data ? (
           <div className="smp-stack" aria-busy="true">
             <Skeleton height={320} />
@@ -59,7 +80,7 @@ export function FeastAndFamine() {
             {data.creatures?.blighted && <Blighted blighted={data.creatures.blighted} />}
             <Champions creatures={data.creatures} drops={data.drops} name={name} />
             {data.drops && <Drops drops={data.drops} now={data.world?.state} name={name} />}
-            <Source data={data} />
+            <Source data={data} isDefault={isDefault} />
           </>
         )}
 
@@ -80,12 +101,14 @@ export function FeastAndFamine() {
 type Name = (id: FafStateId) => string;
 
 /** Where the numbers come from, and how old they are. */
-function Source({ data }: { data: Data }) {
+function Source({ data, isDefault }: { data: Data; isDefault?: boolean }) {
   return (
     <p className="smp-note">
-      {data.live
-        ? "These are the settings the server is using right now. They change here when they change there."
-        : `The server last reported ${relativeTime(data.reported_at)}. These are the settings it had then.`}
+      {isDefault
+        ? "These are the mod's default settings. Hunger SMP may use others."
+        : data.live
+          ? "These are the settings the server is using right now. They change here when they change there."
+          : `The server last reported ${relativeTime(data.reported_at)}. These are the settings it had then.`}
       {data.mod_version && ` Feast & Famine ${data.mod_version}.`}
     </p>
   );

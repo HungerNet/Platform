@@ -35,7 +35,7 @@
   display: inline-flex;
 }
 /* This bar has more in it than other sites', so its links move into the menu sooner. */
-@media (max-width: 1000px) {
+@media (max-width: 1120px) {
   .smp-site .hn-header-nav {
     display: none;
   }

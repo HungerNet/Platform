@@ -6,20 +6,27 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "../src/App";
 import { abilityText, between, dropsIn, duration, itemNotes, percent } from "../src/feastAndFamine";
-/** What the mod sends with the settings it ships with, in Famine II. */
-import snapshot from "./feast-and-famine.json";
+import defaults from "../src/feastAndFamineDefaults.json";
 
-const faf = snapshot as unknown as FeastAndFamine;
+/** What the mod sends with the settings it ships with, in Famine II. */
+const faf = {
+  ...defaults,
+  linked: true,
+  live: true,
+  reported_at: "2026-12-20T10:00:00Z",
+  world: { state: "famine_2", tier: null, age_seconds: 4980, change_coming: false, surge: false, champions: [] },
+} as unknown as FeastAndFamine;
 const UNLINKED: FeastAndFamine = { linked: false, live: false, reported_at: null, mod_version: null, states: [], timings: null, drops: null, creatures: null, world: null };
 
 function open(answer: unknown, path = "/feast-and-famine") {
-  fakeApi({ "GET /minecraft/servers/hungersmp": refuse(404, "not_found", "Server not found"), "GET /minecraft/servers/hungersmp/feast-and-famine": answer });
+  const api = fakeApi({ "GET /minecraft/servers/hungersmp": refuse(404, "not_found", "Server not found"), "GET /minecraft/servers/hungersmp/feast-and-famine": answer });
   window.history.replaceState(null, "", path);
   render(
     <AppProviders app="hungersmp">
       <App />
     </AppProviders>,
   );
+  return api;
 }
 
 const row = (table: HTMLElement, name: string) => within(within(table).getByRole("rowheader", { name }).closest("tr")!);
@@ -33,6 +40,16 @@ describe("the Feast & Famine page", () => {
     expect(row(timings, "Famine II").getByText("8–15 min")).toBeInTheDocument();
     expect(screen.getByText("Restless after 1 h 4 min, Crossroads after 2 h 33 min")).toBeInTheDocument();
     expect(screen.getByText(/settings the server is using right now/)).toBeInTheDocument();
+  });
+
+  it("has a dev page with the mod's defaults, whatever the server uses", async () => {
+    const api = open({ ...faf, timings: null, drops: null, creatures: null }, "/feast-and-famine/dev");
+    expect(await screen.findByRole("heading", { level: 1, name: "Feast & Famine (Dev)" })).toBeInTheDocument();
+    expect(row(screen.getByRole("region", { name: "How long states last" }), "Balance").getByText("3 h")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "The Mirage" })).toBeInTheDocument();
+    expect(screen.getByText(/the mod's default settings/)).toBeInTheDocument();
+    expect(screen.queryByText("The world right now")).not.toBeInTheDocument();
+    expect(api.calls.filter((call) => call.path.includes("feast-and-famine"))).toEqual([]);
   });
 
   it("shows what can drop, starting with the state it is in", async () => {

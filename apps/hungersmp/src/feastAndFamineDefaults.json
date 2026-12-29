@@ -1,7 +1,7 @@
 {
- "linked": true,
- "live": true,
- "reported_at": "2026-12-20T10:00:00Z",
+ "linked": false,
+ "live": false,
+ "reported_at": null,
  "mod_version": "1.0-dev.10",
  "states": [
   {
@@ -816,14 +816,7 @@
    "no_kills": 60
   }
  },
- "world": {
-  "state": "famine_2",
-  "tier": null,
-  "age_seconds": 4980,
-  "change_coming": false,
-  "surge": false,
-  "champions": []
- },
+ "world": null,
  "creatures": {
   "blighted": {
    "scale": 1.1,
