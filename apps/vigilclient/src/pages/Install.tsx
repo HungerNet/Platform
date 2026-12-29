@@ -1,4 +1,4 @@
-import { Callout, CopyField, PageHeader, Tabs, usePageTitle } from "@hungernet/ui";
+import { Callout, CopyField, FaqAccordion, PageHeader, Tabs, usePageTitle, type FaqItem } from "@hungernet/ui";
 import { Fragment, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { DataFolder, EditionCoverage, LatestDownload } from "../components";
@@ -6,7 +6,10 @@ import { useSystem } from "../suggestion";
 import { EDITION_IDS, EDITIONS, hashCommand, isSystem, SYSTEM_IDS, SYSTEMS, type Edition, type System } from "../vigil";
 import { PAGES } from "../sitePages";
 
-const GUIDES: Record<Edition, () => ReactNode> = { inject: InjectGuide, mod: ModGuide };
+const GUIDES: Record<Edition, () => ReactNode> = {
+  inject: InjectGuide,
+  mod: ModGuide,
+};
 
 export function Install() {
   const [params, setParams] = useSearchParams();
@@ -38,15 +41,18 @@ export function Install() {
   );
 }
 
-const SHELLS: Record<System, string> = { windows: "In PowerShell", linux: "In a terminal", macos: "In Terminal" };
+const SHELLS: Record<System, string> = {
+  windows: "In PowerShell",
+  linux: "In a terminal",
+  macos: "In Terminal",
+};
 
 function VerifyStep({ edition, systems }: { edition: Edition; systems: System[] }) {
   return (
     <li>
       <h3>Verify it (optional)</h3>
       <p>
-        Compare the file's hash with the <code className="hn-kbd">SHA256SUMS</code> published next to it on the{" "}
-        <Link to="/download">download page</Link>.
+        Compare the file's hash with the <code className="hn-kbd">SHA256SUMS</code> published next to it on the <Link to="/download">download page</Link>.
       </p>
       {systems.map((system) => (
         <Fragment key={system}>
@@ -116,40 +122,64 @@ function DownloadInject({ system, children }: { system: System; children: ReactN
 function InjectOnWindows() {
   return (
     <>
+      <div className="vg-install-note">
+        <Callout tone="warning" title="If your antivirus warns">
+          Vigil Inject loads itself into the game process, which some antivirus products flag. See <Link to="/antivirus">what to do about each warning</Link>,
+          and <Link to="/privacy">Privacy &amp; trust</Link> for exactly what Vigil does.
+        </Callout>
+      </div>
       <ol className="hn-steps">
         <DownloadInject system="windows">It's the only file you need.</DownloadInject>
         <VerifyStep edition="inject" systems={["windows"]} />
         <li>
           <h3>Run it</h3>
           <p>
-            Vigil asks whether to install itself. Installed, it waits beside the clock and connects by itself whenever a supported Minecraft starts. Or
-            choose <strong>Only this time</strong>: Vigil waits in its window for the game and leaves nothing installed.
+            Vigil asks whether to install itself. Installed, it waits beside the clock and connects by itself whenever a supported Minecraft starts. Or choose{" "}
+            <strong>Only this time</strong>: Vigil waits in its window for the game and leaves nothing installed.
           </p>
           <p>If an older Vigil is already running in the game, it asks you to restart the game instead of loading a second one.</p>
         </li>
         <OpenStep />
       </ol>
-      <Notes>
-        <Callout title="Where Vigil keeps things">
-          Installing copies the one file to <code className="hn-kbd">%LOCALAPPDATA%\Programs\Vigil</code> and needs no administrator rights. Settings
-          and data live in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code> (Settings → Data opens it).
-        </Callout>
-        <Callout title="Other programs in the game">
-          If others have to be in the game first, switch on <strong>Ask before connecting</strong> in the menu of Vigil's icon. Then Vigil asks each time.
-        </Callout>
-        <Callout title="Updating and removing">
-          An installed Vigil can look for a new version every few hours, if you agree. Choose <strong>Update</strong> and it takes the new one from GitHub, but
-          only if it is signed with Vigil's own key. To remove Vigil, use Windows' list of apps or the icon beside the clock.
-        </Callout>
-        <Callout tone="warning" title="If your antivirus warns">
-          Vigil Inject loads itself into the game process, which some antivirus products flag. See{" "}
-          <Link to="/antivirus">what to do about each warning</Link>, and <Link to="/privacy">Privacy &amp; trust</Link> for exactly what Vigil does.
-        </Callout>
-        <Callout title="Self-check">
-          <code className="hn-kbd">{EDITIONS.inject.files.windows} --self-check report.json</code> checks that the file and the runtime inside it belong
-          together, without starting anything.
-        </Callout>
-      </Notes>
+      <Notes
+        items={[
+          {
+            question: "Where Vigil keeps things",
+            answer: (
+              <>
+                Installing copies the one file to <code className="hn-kbd">%LOCALAPPDATA%\Programs\Vigil</code> and needs no administrator rights. Settings and
+                data live in <code className="hn-kbd">%LOCALAPPDATA%\Vigil</code> (Settings → Data opens it).
+              </>
+            ),
+          },
+          {
+            question: "Other programs in the game",
+            answer: (
+              <>
+                If others have to be in the game first, switch on <strong>Ask before connecting</strong> in the menu of Vigil's icon. Then Vigil asks each time.
+              </>
+            ),
+          },
+          {
+            question: "Updating and removing",
+            answer: (
+              <>
+                An installed Vigil can look for a new version every few hours, if you agree. Choose <strong>Update</strong> and it takes the new one from
+                GitHub, but only if it is signed with Vigil's own key. To remove Vigil, use Windows' list of apps or the icon beside the clock.
+              </>
+            ),
+          },
+          {
+            question: "Self-check",
+            answer: (
+              <>
+                <code className="hn-kbd">{EDITIONS.inject.files.windows} --self-check report.json</code> checks that the file and the runtime inside it belong
+                together, without starting anything.
+              </>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }
@@ -168,11 +198,15 @@ function InjectOnUnix({ system }: { system: "linux" | "macos" }) {
   const linux = system === "linux";
   return (
     <>
+      <div className="vg-install-note">
+        <Callout title="New on this system">
+          Vigil Inject for {SYSTEMS[system]} was tried by GitHub's computers in the real game, but hardly by people yet.{" "}
+          <Link to={`/compatibility?edition=inject&system=${system}`}>See what was tested</Link>, and <Link to="/help#report">tell us how it goes</Link>.
+        </Callout>
+      </div>
       <ol className="hn-steps">
         <DownloadInject system={system}>
-          {linux
-            ? "It's the only file you need, for computers with an x64 processor."
-            : "It works on Macs with Apple's processors and with Intel's."}
+          {linux ? "It's the only file you need, for computers with an x64 processor." : "It works on Macs with Apple's processors and with Intel's."}
         </DownloadInject>
         <VerifyStep edition="inject" systems={[system]} />
         {linux ? (
@@ -197,63 +231,86 @@ function InjectOnUnix({ system }: { system: "linux" | "macos" }) {
             {linux ? "in your applications menu, waits in the background" : "among your applications, waits in the menu bar"} and connects by itself whenever
             Minecraft starts. Or choose <strong>Only this time</strong>: Vigil waits in its window for the game and leaves nothing installed.
           </p>
-          <p>Lunar Client lets Vigil in only through its launcher, as described below.</p>
+          <p>Lunar Client lets Vigil in only through its launcher, as described under Good to know.</p>
         </li>
         <OpenStep />
       </ol>
-      <Notes>
-        <Callout title="You have a mod loader?">
-          Then you can take <Link to="/install?edition=mod">Vigil Mod</Link> instead: one file in your mods folder, which does the same in the game.
-        </Callout>
-        <Callout title={linux ? "Vigil's icon" : "Vigil's icon in the menu bar"}>
-          {linux && (
-            <>
-              While Vigil waits, its icon is beside the clock. GNOME shows such icons only with the extension{" "}
-              <a href="https://extensions.gnome.org/extension/615/appindicator-support/">AppIndicator</a>; Vigil works without it too.{" "}
-            </>
-          )}
-          If other programs have to be in the game first, switch on <strong>Ask before connecting</strong> in the icon's menu. Then Vigil asks each time.
-        </Callout>
-        <Callout title="Lunar Client, and other games that let nothing in">
-          <p>
-            Java can start Vigil together with the game. Nobody has tried this with Lunar Client yet. Run{" "}
-            <code className="hn-kbd">{UNIX_PROGRAM[system]} --install</code> once in a terminal. It puts Vigil's file where it stays and shows a line such as{" "}
-            <code className="hn-kbd">{JAVA_LINE[system]}</code>. Write the line it shows into your launcher's JVM arguments, behind what is there already and
-            with a space before it.
-          </p>
-        </Callout>
-        <Callout title="Updating">
-          An installed Vigil can look for a new version every few hours, if you agree. It tells you about it and opens the download page. Then run the new version.
-          If your launcher starts Vigil, run it with <code className="hn-kbd">--install</code>; the line stays the same.
-        </Callout>
-        <Callout tone="warning" title="Removing">
-          {linux
-            ? "Right click Vigil in your applications menu, or use the menu of its icon."
-            : "Choose Remove Vigil… in the menu of its icon."}{" "}
-          If you wrote Vigil's line into your launcher, <strong>take that out first</strong>: Java doesn't start a game whose file is missing.
-        </Callout>
-        <Callout title="Where Vigil keeps things">
-          {linux ? (
-            <>
-              The program is one file in <code className="hn-kbd">~/.local/lib/vigil</code> and needs no password. Settings and data are in{" "}
-              <code className="hn-kbd">~/.local/share/Vigil</code>.
-            </>
-          ) : (
-            <>
-              Settings and data live in <code className="hn-kbd">~/Library/Application Support/Vigil</code>, the file that the game loads in{" "}
-              <code className="hn-kbd">~/Library/Vigil</code>.
-            </>
-          )}
-        </Callout>
-        <Callout title="Several games at once">
-          In a terminal, <code className="hn-kbd">--list</code> shows the games that are open, and <code className="hn-kbd">--pid NUMBER</code> connects to one of
-          them without a window.
-        </Callout>
-        <Callout title="New on this system">
-          Vigil Inject for {SYSTEMS[system]} was tried by GitHub's computers in the real game, but hardly by people yet.{" "}
-          <Link to={`/compatibility?edition=inject&system=${system}`}>See what was tested</Link>, and <Link to="/help#report">tell us how it goes</Link>.
-        </Callout>
-      </Notes>
+      <Notes
+        items={[
+          {
+            question: linux ? "Vigil's icon" : "Vigil's icon in the menu bar",
+            answer: (
+              <>
+                {linux && (
+                  <>
+                    While Vigil waits, its icon is beside the clock. GNOME shows such icons only with the extension{" "}
+                    <a href="https://extensions.gnome.org/extension/615/appindicator-support/">AppIndicator</a>; Vigil works without it too.{" "}
+                  </>
+                )}
+                If other programs have to be in the game first, switch on <strong>Ask before connecting</strong> in the icon's menu. Then Vigil asks each time.
+              </>
+            ),
+          },
+          {
+            question: "Lunar Client, and other games that let nothing in",
+            answer: (
+              <>
+                <p>
+                  Java can start Vigil together with the game. Nobody has tried this with Lunar Client yet. Run{" "}
+                  <code className="hn-kbd">{UNIX_PROGRAM[system]} --install</code> once in a terminal. It puts Vigil's file where it stays and shows a line such
+                  as <code className="hn-kbd">{JAVA_LINE[system]}</code>. Write the line it shows into your launcher's JVM arguments, behind what is there
+                  already and with a space before it.
+                </p>
+              </>
+            ),
+          },
+          {
+            question: "Updating",
+            answer: (
+              <>
+                An installed Vigil can look for a new version every few hours, if you agree. It tells you about it and opens the download page. Then run the new
+                version. If your launcher starts Vigil, run it with <code className="hn-kbd">--install</code>; the line stays the same.
+              </>
+            ),
+          },
+          {
+            question: "Removing",
+            answer: (
+              <>
+                {linux ? "Right click Vigil in your applications menu, or use the menu of its icon." : "Choose Remove Vigil… in the menu of its icon."} If you
+                wrote Vigil's line into your launcher, <strong>take that out first</strong>: Java doesn't start a game whose file is missing.
+              </>
+            ),
+          },
+          {
+            question: "Where Vigil keeps things",
+            answer: (
+              <>
+                {linux ? (
+                  <>
+                    The program is one file in <code className="hn-kbd">~/.local/lib/vigil</code> and needs no password. Settings and data are in{" "}
+                    <code className="hn-kbd">~/.local/share/Vigil</code>.
+                  </>
+                ) : (
+                  <>
+                    Settings and data live in <code className="hn-kbd">~/Library/Application Support/Vigil</code>, the file that the game loads in{" "}
+                    <code className="hn-kbd">~/Library/Vigil</code>.
+                  </>
+                )}
+              </>
+            ),
+          },
+          {
+            question: "Several games at once",
+            answer: (
+              <>
+                In a terminal, <code className="hn-kbd">--list</code> shows the games that are open, and <code className="hn-kbd">--pid NUMBER</code> connects
+                to one of them without a window.
+              </>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }
@@ -289,37 +346,62 @@ function ModGuide() {
         </li>
         <OpenStep />
       </ol>
-      <Notes>
-        <Callout title="Where Vigil keeps things">
-          Settings and data live in <DataFolder />. Vigil Inject uses the same folder.
-        </Callout>
-        <Callout title="Updating">
-          Vigil says in the chat when there is a new version. Settings → About gets it, and it starts with your next game. The file in your mods folder stays as it
-          is, unless you switch on <strong>Replace the file in mods, too</strong>. Now and then a version needs a new file; then Vigil opens its download page.
-        </Callout>
-        <Callout title="Removing">Delete the file from your mods folder.</Callout>
-        <Callout title="Other programs in the game">
-          If others have to be in the game first, switch on <strong>Settings → General → Wait for the key that opens Vigil</strong>. From the next start on, Vigil
-          leaves the game alone until you press that key.
-        </Callout>
-        <Callout title="If Vigil doesn't appear">
-          The game starts without Vigil if something is wrong, and its log says why in a line that begins with{" "}
-          <code className="hn-kbd">[Vigil]</code>. Check first that your setup is under <Link to="/compatibility?edition=mod">Compatibility</Link>.
-        </Callout>
-      </Notes>
+      <Notes
+        items={[
+          {
+            question: "Where Vigil keeps things",
+            answer: (
+              <>
+                Settings and data live in <DataFolder />. Vigil Inject uses the same folder.
+              </>
+            ),
+          },
+          {
+            question: "Updating",
+            answer: (
+              <>
+                Vigil says in the chat when there is a new version. Settings → About gets it, and it starts with your next game. The file in your mods folder
+                stays as it is, unless you switch on <strong>Replace the file in mods, too</strong>. Now and then a version needs a new file; then Vigil opens
+                its download page.
+              </>
+            ),
+          },
+          {
+            question: "Removing",
+            answer: <>Delete the file from your mods folder.</>,
+          },
+          {
+            question: "Other programs in the game",
+            answer: (
+              <>
+                If others have to be in the game first, switch on <strong>Settings → General → Wait for the key that opens Vigil</strong>. From the next start
+                on, Vigil leaves the game alone until you press that key.
+              </>
+            ),
+          },
+          {
+            question: "If Vigil doesn't appear",
+            answer: (
+              <>
+                The game starts without Vigil if something is wrong, and its log says why in a line that begins with <code className="hn-kbd">[Vigil]</code>.
+                Check first that your setup is under <Link to="/compatibility?edition=mod">Compatibility</Link>.
+              </>
+            ),
+          },
+        ]}
+      />
     </>
   );
 }
 
-function Notes({ children }: { children: ReactNode }) {
+/** What only some people need, closed until they look for it. */
+function Notes({ items }: { items: FaqItem[] }) {
   return (
     <section className="hn-band" aria-label="Good to know">
       <div className="hn-band-head">
         <h2>Good to know</h2>
       </div>
-      <div className="hn-stack" style={{ gap: "var(--space-4)" }}>
-        {children}
-      </div>
+      <FaqAccordion items={items} sections />
     </section>
   );
 }

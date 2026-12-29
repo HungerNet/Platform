@@ -828,3 +828,8 @@ code,
   width: 0.9rem;
   height: 0.9rem;
 }
+
+/* The one thing to know before an install guide's first step. */
+.vg-install-note {
+  margin-bottom: var(--space-6);
+}
