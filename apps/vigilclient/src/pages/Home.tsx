@@ -113,9 +113,14 @@ export function Home() {
             <p className="hn-muted">
               Press <kbd className="hn-kbd">Right Shift</kbd> or type <code className="hn-kbd">/vigil</code> to open it.
             </p>
-            <Button asChild variant="ghost" trailingIcon={<ArrowRight />}>
-              <Link to="/features">All features</Link>
-            </Button>
+            <div className="hn-cluster">
+              <Button asChild variant="ghost" trailingIcon={<ArrowRight />}>
+                <Link to="/features">All features</Link>
+              </Button>
+              <Button asChild variant="ghost" trailingIcon={<ArrowRight />}>
+                <Link to="/checks">All checks</Link>
+              </Button>
+            </div>
           </div>
           <Screenshot src={hudBriefing} alt="An in-game match briefing and detection notifications" />
         </div>
@@ -129,6 +134,9 @@ export function Home() {
             <p className="hn-muted">
               Confirm, watch or exempt anyone. Exempt friends so Vigil never judges them. Vigil never does any of this on its own, and your
               records never change its confidence.
+            </p>
+            <p className="hn-muted">
+              Watch the seconds around a piece of evidence again, look through your past matches, or make a card with the strongest evidence to send to others.
             </p>
           </div>
           <Screenshot src={records} alt="Vigil's Records page with confirmed players, reasons and notes" />

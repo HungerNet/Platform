@@ -5,13 +5,14 @@ import { Suspense, useEffect } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import { VigilLockup } from "./Brand";
 import { Home } from "./pages/Home";
-import { Antivirus, Changelog, Compatibility, Download, Features, Help, Install, preloadPages, Privacy } from "./pages";
+import { Antivirus, Changelog, Checks, Compatibility, Download, Features, Help, Install, preloadPages, Privacy } from "./pages";
 import { REPO_URL } from "./vigil";
 
 const NAV = [
   { to: "/features", label: "Features" },
   { to: "/compatibility", label: "Compatibility" },
   { to: "/install", label: "Install" },
+  { to: "/antivirus", label: "Antivirus" },
   { to: "/privacy", label: "Privacy" },
   { to: "/changelog", label: "Changelog" },
   { to: "/help", label: "Help" },
@@ -61,6 +62,7 @@ export function App() {
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/features" element={<Features />} />
+              <Route path="/checks" element={<Checks />} />
               <Route path="/compatibility" element={<Compatibility />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/download" element={<Download />} />

@@ -1,5 +1,6 @@
-import { PageHeader, usePageTitle } from "@hungernet/ui";
-import { Activity, CircleGauge, Crosshair, FileSearch, FlaskConical, Globe, ListChecks, Palette, UserSearch, Video, Wrench } from "lucide-react";
+import { Button, PageHeader, usePageTitle } from "@hungernet/ui";
+import { Activity, ArrowRight, CirclePlay, CircleGauge, Crosshair, FileSearch, FlaskConical, Globe, History, ListChecks, MessageCircle, Palette, UserSearch, Video, Wrench } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Screenshot } from "../components";
 import checksVesper from "../images/checks-vesper.webp";
 import confirm from "../images/confirm.webp";
@@ -45,6 +46,16 @@ const FEATURES = [
     text: "Confidence over the session, what drives it and how it evolved; an evidence timeline with an inspector that shows what vanilla play would have produced, what was observed and why the difference is suspicious. Save, export and import profiles.",
   },
   {
+    icon: <CirclePlay />,
+    title: "Evidence to watch",
+    text: "“Watch replay” shows the seconds around a piece of evidence, from above or from the side: where both players stood and looked, and each hit. One click makes an evidence card, a picture with the name, Vigil's confidence and the strongest evidence, to send to others.",
+  },
+  {
+    icon: <History />,
+    title: "Your past matches",
+    text: "How long they were, whom Vigil flagged and whom you reported, with the evidence as it was, and how often that happens on each server. They stay on your computer, and Settings → Data switches the history off.",
+  },
+  {
     icon: <UserSearch />,
     title: "Records",
     text: "Confirm, watch or exempt anyone, in your game or by username. Search and review confirmations with reasons and notes. Vigil never does this on its own, and your records never change its confidence.",
@@ -52,7 +63,7 @@ const FEATURES = [
   {
     icon: <Wrench />,
     title: "Utilities",
-    text: "Auto GLHF, Auto GG, a match summary, a reminder of players you confirmed but have not reported, Auto Who, Fast Buy, Party Detector, Party Queue Detector and two denickers (skin and number). All off until you turn them on.",
+    text: "Auto GLHF, Auto GG, a match summary, a reminder of players you confirmed but have not reported, Auto Who, Fast Buy (Minecraft 1.8.9), Party Detector, Party Queue Detector and two denickers (skin and number). All off until you turn them on.",
   },
   {
     icon: <Activity />,
@@ -65,9 +76,14 @@ const FEATURES = [
     text: "Record a session or, in 1.21.11 and later, every match. The files stay on your computer, and the oldest go first when they take too much room. To help improve the checks, “Make a copy to send” writes one without chat, and without names unless you switch them on; Vigil sends nothing itself.",
   },
   {
+    icon: <MessageCircle />,
+    title: "On your Discord profile",
+    text: "If you switch it on, Discord shows that you play with Vigil, and on which server and in which game. You choose how much it says. It never has a player's name or a server's address.",
+  },
+  {
     icon: <Palette />,
     title: "Yours",
-    text: "Nine themes plus an editor for your own, with a code to share it. Rebindable shortcuts, full keyboard navigation, an interface from half to twice the size, higher-contrast text, motion settings, and optional sounds in five packs.",
+    text: "Nine themes plus an editor for your own, with a code to share it. Rebindable shortcuts, full keyboard navigation, notifications and cards wherever you drag them, an interface from half to twice the size, higher-contrast text, motion settings, and optional sounds in five packs.",
   },
 ];
 
@@ -96,6 +112,11 @@ export function Features() {
           </article>
         ))}
       </div>
+      <p className="vg-editions-note">
+        <Button asChild variant="ghost" trailingIcon={<ArrowRight />}>
+          <Link to="/checks">What each check looks for</Link>
+        </Button>
+      </p>
 
       <section className="hn-band" aria-labelledby="gallery-title">
         <div className="hn-band-head">
