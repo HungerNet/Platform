@@ -2,7 +2,7 @@
  "linked": false,
  "live": false,
  "reported_at": null,
- "mod_version": "1.0-dev.10",
+ "mod_version": "1.0-dev.11",
  "states": [
   {
    "id": "plenty",
@@ -417,142 +417,192 @@
     "name": "The Starved",
     "color": "red",
     "weight": 1,
-    "weapon": {
-     "id": "minecraft:netherite_sword",
-     "min": 1,
-     "max": 1,
-     "name": "Famine's Fang",
-     "enchantments": {
-      "minecraft:looting": 4,
-      "minecraft:mending": 1,
-      "minecraft:sharpness": 7,
-      "minecraft:unbreaking": 5
-     },
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weapon_chance": 0.5
+    "weapon_chance": 0.5,
+    "weapons": [
+     {
+      "id": "minecraft:iron_sword",
+      "min": 1,
+      "max": 1,
+      "name": "Famine's Fang",
+      "enchantments": {
+       "minecraft:looting": 5,
+       "minecraft:sharpness": 6,
+       "minecraft:unbreaking": 5
+      },
+      "min_levels": 0,
+      "max_levels": 0,
+      "worn": false,
+      "reach": 0.0,
+      "weight": 1.0,
+      "locked": false,
+      "merges": {},
+      "lightning": false
+     }
+    ]
    },
    {
     "id": "withered_archer",
     "name": "The Withered Archer",
     "color": "white",
     "weight": 1,
-    "weapon": {
-     "id": "minecraft:bow",
-     "min": 1,
-     "max": 1,
-     "name": "Bow of Decay",
-     "enchantments": {
-      "minecraft:infinity": 1,
-      "minecraft:mending": 1,
-      "minecraft:power": 7,
-      "minecraft:punch": 3,
-      "minecraft:unbreaking": 5
-     },
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weapon_chance": 0.5
+    "weapon_chance": 0.5,
+    "weapons": [
+     {
+      "id": "minecraft:bow",
+      "min": 1,
+      "max": 1,
+      "name": "Bow of Decay",
+      "enchantments": {
+       "minecraft:infinity": 1,
+       "minecraft:power": 5,
+       "minecraft:punch": 3,
+       "minecraft:unbreaking": 5
+      },
+      "min_levels": 0,
+      "max_levels": 0,
+      "worn": false,
+      "reach": 0.0,
+      "weight": 1.0,
+      "locked": false,
+      "merges": {},
+      "lightning": false
+     }
+    ]
    },
    {
     "id": "hollow",
     "name": "The Hollow",
     "color": "purple",
     "weight": 1,
-    "weapon": {
-     "id": "minecraft:netherite_sword",
-     "min": 1,
-     "max": 1,
-     "name": "Voidrender",
-     "enchantments": {
-      "minecraft:knockback": 2,
-      "minecraft:mending": 1,
-      "minecraft:sharpness": 6,
-      "minecraft:sweeping_edge": 5,
-      "minecraft:unbreaking": 5
-     },
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 1
-    },
-    "weapon_chance": 0.5
+    "weapon_chance": 0.5,
+    "weapons": [
+     {
+      "id": "minecraft:netherite_sword",
+      "min": 1,
+      "max": 1,
+      "name": "Voidrender",
+      "enchantments": {
+       "minecraft:sharpness": 7,
+       "minecraft:sweeping_edge": 3
+      },
+      "min_levels": 0,
+      "max_levels": 0,
+      "worn": false,
+      "reach": 0.0,
+      "weight": 1.0,
+      "locked": true,
+      "merges": {},
+      "lightning": false
+     }
+    ]
    },
    {
     "id": "drowned_king",
     "name": "The Drowned King",
     "color": "blue",
     "weight": 1,
-    "weapon": {
-     "id": "minecraft:trident",
-     "min": 1,
-     "max": 1,
-     "name": "Tidebreaker",
-     "enchantments": {
-      "minecraft:impaling": 7,
-      "minecraft:mending": 1,
-      "minecraft:riptide": 5,
-      "minecraft:unbreaking": 5
+    "weapon_chance": 0.5,
+    "weapons": [
+     {
+      "id": "minecraft:trident",
+      "min": 1,
+      "max": 1,
+      "name": "Tidebreaker",
+      "enchantments": {
+       "minecraft:mending": 1,
+       "minecraft:riptide": 5,
+       "minecraft:unbreaking": 5
+      },
+      "min_levels": 0,
+      "max_levels": 0,
+      "worn": false,
+      "reach": 0.0,
+      "weight": 1.0,
+      "locked": false,
+      "merges": {},
+      "lightning": false
      },
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weapon_chance": 0.5
+     {
+      "id": "minecraft:trident",
+      "min": 1,
+      "max": 1,
+      "name": "Stormcaller",
+      "enchantments": {
+       "minecraft:channeling": 2,
+       "minecraft:loyalty": 5,
+       "minecraft:mending": 1,
+       "minecraft:unbreaking": 5
+      },
+      "min_levels": 0,
+      "max_levels": 0,
+      "worn": false,
+      "reach": 0.0,
+      "weight": 1.0,
+      "locked": false,
+      "merges": {
+       "minecraft:channeling": 3
+      },
+      "lightning": true
+     }
+    ]
    },
    {
     "id": "barren_gale",
     "name": "The Barren Gale",
     "color": "yellow",
     "weight": 1,
-    "weapon": {
-     "id": "minecraft:mace",
-     "min": 1,
-     "max": 1,
-     "name": "Windfall",
-     "enchantments": {
-      "minecraft:density": 5,
-      "minecraft:mending": 1,
-      "minecraft:unbreaking": 5,
-      "minecraft:wind_burst": 5
-     },
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weapon_chance": 0.5
+    "weapon_chance": 0.5,
+    "weapons": [
+     {
+      "id": "minecraft:mace",
+      "min": 1,
+      "max": 1,
+      "name": "Windfall",
+      "enchantments": {
+       "minecraft:mending": 1,
+       "minecraft:unbreaking": 5,
+       "minecraft:wind_burst": 5
+      },
+      "min_levels": 0,
+      "max_levels": 0,
+      "worn": false,
+      "reach": 0.0,
+      "weight": 1.0,
+      "locked": false,
+      "merges": {},
+      "lightning": false
+     }
+    ]
    },
    {
     "id": "mirage",
     "name": "The Mirage",
     "color": "pink",
     "weight": 2,
-    "weapon": {
-     "id": "minecraft:bow",
-     "min": 1,
-     "max": 1,
-     "name": "Mirage Bow",
-     "enchantments": {
-      "minecraft:infinity": 1,
-      "minecraft:mending": 1,
-      "minecraft:multishot": 1,
-      "minecraft:piercing": 2,
-      "minecraft:power": 6,
-      "minecraft:unbreaking": 5
-     },
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weapon_chance": 0.5
+    "weapon_chance": 0.5,
+    "weapons": [
+     {
+      "id": "minecraft:crossbow",
+      "min": 1,
+      "max": 1,
+      "name": "Shatterglass",
+      "enchantments": {
+       "minecraft:multishot": 3,
+       "minecraft:piercing": 4,
+       "minecraft:unbreaking": 5
+      },
+      "min_levels": 0,
+      "max_levels": 0,
+      "worn": false,
+      "reach": 0.0,
+      "weight": 1.0,
+      "locked": true,
+      "merges": {
+       "minecraft:multishot": 10
+      },
+      "lightning": false
+     }
+    ]
    }
   ],
   "champion_rolls": 4,
@@ -696,7 +746,7 @@
    {
     "id": "named_prey",
     "name": "Named Prey",
-    "description": "Defeat a champion",
+    "description": "Defeat a Scourge",
     "rewards": [
      {
       "id": "minecraft:diamond",
@@ -754,7 +804,7 @@
    {
     "id": "three_crowns",
     "name": "Three Crowns",
-    "description": "Defeat 3 different champions",
+    "description": "Defeat 3 different Scourges",
     "rewards": [
      {
       "id": "minecraft:netherite_scrap",
@@ -1164,8 +1214,8 @@
        {
         "type": "invisibility",
         "settings": {
-         "duration": 12,
-         "cooldown": 4
+         "duration": 6,
+         "cooldown": 6
         }
        },
        {

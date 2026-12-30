@@ -1,9 +1,9 @@
 import { Badge, ErrorState, prettyId, relativeTime, SegmentedControl, Skeleton, usePageTitle } from "@hungernet/ui";
-import type { FafAbility, FafChampionStats, FafCreatures, FafDrops, FafItem, FafStateId, FafTimings, FeastAndFamine as Data } from "@hungernet/types";
+import type { FafAbility, FafChampionStats, FafCreatures, FafDrops, FafItem, FafStateId, FafTimings, FafWeapon, FeastAndFamine as Data } from "@hungernet/types";
 import { useState, type ReactNode } from "react";
 import { PageHero } from "../components/PageHero";
 import { stateName, WorldNow } from "../components/WorldNow";
-import { abilityName, abilityText, amount, between, championShares, dropsIn, duration, itemName, itemNotes, percent, STATES, times, TRAITS } from "../feastAndFamine";
+import { abilityName, abilityText, amount, between, dropsIn, duration, itemName, itemNotes, percent, shares, STATES, times, TRAITS, weaponRules } from "../feastAndFamine";
 import defaults from "../feastAndFamineDefaults.json";
 import { PAGES } from "../sitePages";
 import { useFeastAndFamine } from "../stats";
@@ -78,7 +78,7 @@ function Page({ data, error, reload, isDefault }: PageProps) {
           <>
             {data.timings && <Timings timings={data.timings} name={name} />}
             {data.creatures?.blighted && <Blighted blighted={data.creatures.blighted} />}
-            <Champions creatures={data.creatures} drops={data.drops} name={name} />
+            <Scourges creatures={data.creatures} drops={data.drops} name={name} />
             {data.drops && <Drops drops={data.drops} now={data.world?.state} name={name} />}
             <Source data={data} isDefault={isDefault} />
           </>
@@ -181,7 +181,7 @@ function Timings({ timings, name }: { timings: FafTimings; name: Name }) {
           blights !== null && { label: "Blights a day", value: blights.toLocaleString(undefined, { maximumFractionDigits: 2 }), note: "On average" },
           warning && { label: "Warning before a change", value: between(warning) },
           champion && {
-            label: "A champion appears",
+            label: "A Scourge appears",
             value: `${between(champion.appears_after)} into a Blight`,
             note: champion.warning_seconds > 0 ? `Announced ${duration(champion.warning_seconds)} before` : undefined,
           },
@@ -417,9 +417,32 @@ function Stats({ champion }: { champion: FafChampionStats }) {
   );
 }
 
-/** Each champion with what the server shares about it: how it fights, what it drops, or both. */
-function Champions({ creatures, drops, name }: { creatures: FafCreatures | null; drops: FafDrops | null; name: Name }) {
-  const loot = new Map(championShares(drops?.champions ?? []).map((champion) => [champion.id, champion]));
+/** What it can leave. With several weapons, how likely each of them is. */
+function Weapons({ weapons, chance }: { weapons: FafWeapon[]; chance: number }) {
+  return (
+    <div className="smp-champion-weapon">
+      <h4>
+        Drops {weapons.length > 1 && "one of these "}
+        {percent(chance)} of the time
+      </h4>
+      <ul className="smp-items">
+        {shares(weapons).map((weapon, index) => (
+          <li key={index}>
+            <ItemName item={weapon} />
+            {weapons.length > 1 && <small>{percent(weapon.share)} of its weapons</small>}
+            {weaponRules(weapon).map((rule) => (
+              <small key={rule} className="smp-weapon-rule">{rule}</small>
+            ))}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Each Scourge ("champion" in the mod's settings) with what the server shares about it: how it fights, what it drops, or both. */
+function Scourges({ creatures, drops, name }: { creatures: FafCreatures | null; drops: FafDrops | null; name: Name }) {
+  const loot = new Map(shares(drops?.champions ?? []).map((champion) => [champion.id, champion]));
   const fights = new Map((creatures?.champions ?? []).map((champion) => [champion.id, champion]));
   const champions = creatures?.champions.length ? creatures.champions : (drops?.champions ?? []);
   if (champions.length === 0) return null;
@@ -427,21 +450,21 @@ function Champions({ creatures, drops, name }: { creatures: FafCreatures | null;
   return (
     <section aria-labelledby="champions-title">
       <div className="smp-section-head">
-        <h2 id="champions-title">Champions</h2>
+        <h2 id="champions-title">Scourges</h2>
       </div>
       <p className="smp-intro">
         {!drops
-          ? `A ${name("blight")} can bring one champion to the world's spawn.`
+          ? `A ${name("blight")} can bring one Scourge to the world's spawn.`
           : drops.champion_chance === null
-            ? "Champions don't come on their own at the moment."
-            : `A ${name("blight")} has a ${percent(drops.champion_chance)} chance to bring one champion to the world's spawn.`}
+            ? "Scourges don't come on their own at the moment."
+            : `A ${name("blight")} has a ${percent(drops.champion_chance)} chance to bring one Scourge to the world's spawn.`}
         {perPlayer > 0 && ` It has ${percent(perPlayer)} more health for each further player nearby. Two points of health or damage are one heart.`}
       </p>
       <ul className="smp-champions">
         {champions.map(({ id, name: title, color }) => {
           const fight = fights.get(id);
           const drop = loot.get(id);
-          const comes = drop && drops?.champion_chance !== null && `${percent(drop.share)} of champions`;
+          const comes = drop && drops?.champion_chance !== null && `${percent(drop.share)} of Scourges`;
           return (
             <li key={id} data-color={color}>
               <h3>{title}</h3>
@@ -458,12 +481,7 @@ function Champions({ creatures, drops, name }: { creatures: FafCreatures | null;
                   ))}
                 </>
               )}
-              {drop?.weapon && (
-                <div className="smp-champion-weapon">
-                  <h4>Drops {percent(drop.weapon_chance)} of the time</h4>
-                  <ItemList items={[drop.weapon]} />
-                </div>
-              )}
+              {drop && drop.weapons.length > 0 && <Weapons weapons={drop.weapons} chance={drop.weapon_chance} />}
             </li>
           );
         })}
@@ -471,9 +489,9 @@ function Champions({ creatures, drops, name }: { creatures: FafCreatures | null;
       {drops && drops.champion_rolls > 0 && drops.champion_pool.length > 0 && (
         <>
           <p className="smp-intro smp-champion-loot">
-            In a {name("blight")}, every champion also drops {drops.champion_rolls === 1 ? "one of these" : `${drops.champion_rolls} times from this list`}:
+            In a {name("blight")}, every Scourge also drops {drops.champion_rolls === 1 ? "one of these" : `${drops.champion_rolls} times from this list`}:
           </p>
-          <Pool pool={drops.champion_pool} state="blight" label="Champion loot" />
+          <Pool pool={drops.champion_pool} state="blight" label="Scourge loot" />
         </>
       )}
     </section>

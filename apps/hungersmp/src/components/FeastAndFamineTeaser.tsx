@@ -13,7 +13,7 @@ export function FeastAndFamineTeaser() {
       <div className="hn-band-head">
         <span className="smp-label">Our own mod</span>
         <h2>Feast &amp; Famine</h2>
-        <p>One living world for the whole server: good harvests, famines, and Blights with champions worth hunting. No client mod needed.</p>
+        <p>One living world for the whole server: good harvests, famines, and Blights with Scourges worth hunting. No client mod needed.</p>
         <Button asChild variant="ghost" trailingIcon={<ArrowRight />} className="smp-compare-link">
           <Link to="/feast-and-famine">See timings and drops</Link>
         </Button>
