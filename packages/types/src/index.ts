@@ -650,12 +650,24 @@ export interface FafStateDrops {
   illusioners: number;
 }
 
+export interface FafWeapon extends FafItem {
+  /** How often it's the one that drops, relative to the champion's others. */
+  weight: number;
+  /** Takes no other enchantments. */
+  locked: boolean;
+  /** What two of it in an anvil raise by a level, and up to which one. */
+  merges: Record<string, number>;
+  /** Calls lightning where it lands in rain and thunderstorms. */
+  lightning: boolean;
+}
+
 export interface FafChampion {
   id: string;
   name: string;
   color: "pink" | "blue" | "red" | "green" | "yellow" | "purple" | "white";
   weight: number;
-  weapon: FafItem | null;
+  /** At most one of them drops. */
+  weapons: FafWeapon[];
   weapon_chance: number;
 }
 

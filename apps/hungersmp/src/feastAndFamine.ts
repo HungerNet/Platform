@@ -1,5 +1,5 @@
 /** Feast & Famine in words: what never changes about its states, and the server's numbers made readable. */
-import type { FafAbility, FafChampion, FafItem, FafPoolEntry, FafRange, FafStateId } from "@hungernet/types";
+import type { FafAbility, FafItem, FafPoolEntry, FafRange, FafStateId, FafWeapon } from "@hungernet/types";
 import { prettyId } from "@hungernet/ui/minecraft";
 
 interface StateInfo {
@@ -30,10 +30,10 @@ export function dropsIn(pool: FafPoolEntry[], state: FafStateId): Array<FafPoolE
   return open.map((entry) => ({ ...entry, share: total ? entry.weight / total : 0 })).sort((a, b) => b.share - a.share);
 }
 
-/** How likely each champion is, when one comes. */
-export function championShares(champions: FafChampion[]): Array<FafChampion & { share: number }> {
-  const total = champions.reduce((sum, champion) => sum + champion.weight, 0);
-  return champions.map((champion) => ({ ...champion, share: total ? champion.weight / total : 0 }));
+/** How likely each Scourge is when one comes, or each of its weapons when it drops one. The mod calls Scourges champions. */
+export function shares<T extends { weight: number }>(options: T[]): Array<T & { share: number }> {
+  const total = options.reduce((sum, option) => sum + option.weight, 0);
+  return options.map((option) => ({ ...option, share: total ? option.weight / total : 0 }));
 }
 
 const UNITS = [
@@ -99,6 +99,26 @@ export function itemNotes(item: FafItem): string {
   if (item.reach) notes.push(`${item.reach > 0 ? "+" : ""}${item.reach} reach`);
   if (item.worn) notes.push("Worn");
   return notes.join(", ");
+}
+
+const enchantment = (id: string, level: number) => `${prettyId(id)} ${ROMAN[level] ?? level}`;
+
+/** What only this weapon does, a sentence each. */
+export function weaponRules(weapon: FafWeapon): string[] {
+  const rules: string[] = [];
+  const level = (id: string) => weapon.enchantments[id] ?? weapon.enchantments[`minecraft:${id}`] ?? 0;
+  if (weapon.lightning) {
+    rules.push("In rain and thunderstorms, lightning strikes wherever it lands under the open sky. It starts no fires and never hurts you.");
+    const chains = "real lightning jumps from target to target, up to five of them, a little weaker each time";
+    const most = Math.max(level("channeling"), weapon.merges["minecraft:channeling"] ?? 0);
+    if (level("channeling") === 2) rules.push("In a thunderstorm, sparks jump to two more monsters or players within 6 blocks.");
+    if (most >= 3) rules.push(level("channeling") >= 3 ? `In a thunderstorm, ${chains}.` : `With Channeling III, ${chains}.`);
+  }
+  for (const [id, cap] of Object.entries(weapon.merges)) {
+    rules.push(`Combine two in an anvil for one more level of ${prettyId(id)}, up to ${enchantment(id, cap)}.`);
+  }
+  if (weapon.locked) rules.push("Takes no other enchantments.");
+  return rules;
 }
 
 /** What a Blighted Creature's trait does. The mod fixes these. */

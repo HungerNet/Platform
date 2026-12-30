@@ -90,11 +90,17 @@ def _snapshot(**changes) -> dict:
                     "name": "The Starved",
                     "color": "red",
                     "weight": 1,
-                    "weapon": {
-                        "id": "minecraft:netherite_sword",
-                        "name": "Famine's Fang",
-                        "enchantments": {"sharpness": 7},
-                    },
+                    "weapons": [
+                        {
+                            "id": "minecraft:iron_sword",
+                            "name": "Famine's Fang",
+                            "enchantments": {"sharpness": 6},
+                            "weight": 1,
+                            "locked": True,
+                            "merges": {"sharpness": 7},
+                            "lightning": False,
+                        }
+                    ],
                     "weapon_chance": 0.5,
                 }
             ],
@@ -203,7 +209,9 @@ async def test_the_site_shows_what_the_server_sent_last(client, token) -> None:
     pull = shown["creatures"]["champions"][0]["abilities"][0]
     assert pull["settings"]["burst"] is False
     assert shown["drops"]["pool"] == sent["drops"]["pool"]
-    assert shown["drops"]["champions"][0]["weapon"]["name"] == "Famine's Fang"
+    weapon = shown["drops"]["champions"][0]["weapons"][0]
+    assert weapon["name"] == "Famine's Fang"
+    assert weapon["locked"] is True and weapon["merges"] == {"sharpness": 7}
     assert "platform" not in shown
 
     # A reload: the new values replace the old ones, and a part that isn't shared anymore is gone.

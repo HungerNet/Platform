@@ -1750,6 +1750,9 @@ h3.smp-subhead,
 .smp-champion-weapon .smp-items {
   margin: 0;
 }
+.smp-items .smp-weapon-rule {
+  margin-top: var(--space-2);
+}
 .smp-champion-loot {
   margin-top: var(--space-6);
 }

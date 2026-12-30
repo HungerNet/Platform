@@ -5,7 +5,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { App } from "../src/App";
-import { abilityText, between, dropsIn, duration, itemNotes, percent } from "../src/feastAndFamine";
+import { abilityText, between, dropsIn, duration, itemNotes, percent, weaponRules } from "../src/feastAndFamine";
 import defaults from "../src/feastAndFamineDefaults.json";
 
 /** What the mod sends with the settings it ships with, in Famine II. */
@@ -63,19 +63,32 @@ describe("the Feast & Famine page", () => {
     expect(screen.getByText("Shatter the Mirage")).toBeInTheDocument();
   });
 
-  it("shows how strong Blighted Creatures and champions are, and what they can do", async () => {
+  it("shows how strong Blighted Creatures and Scourges are, and what they can do", async () => {
     open(faf);
     const blighted = await screen.findByRole("region", { name: "How strong Blighted Creatures are" });
     expect(row(blighted, "Witch").getByText("×1.5")).toBeInTheDocument();
     expect(row(blighted, "Witch").getByText("Swift, Bulwark")).toBeInTheDocument();
     const mirage = within(screen.getByRole("heading", { name: "The Mirage" }).closest("li")!);
     expect(mirage.getByText("250")).toBeInTheDocument();
-    expect(mirage.getByText("Illusioner · 28.6% of champions")).toBeInTheDocument();
+    expect(mirage.getByText("Illusioner · 28.6% of Scourges")).toBeInTheDocument();
     expect(mirage.getByRole("heading", { name: "Below 66% health" })).toBeInTheDocument();
-    expect(mirage.getByText("Mirage Bow")).toBeInTheDocument();
+    expect(mirage.getByText("Shatterglass")).toBeInTheDocument();
+    expect(mirage.getByText("Combine two in an anvil for one more level of Multishot, up to Multishot X.")).toBeInTheDocument();
+    expect(mirage.getByText("Takes no other enchantments.")).toBeInTheDocument();
   });
 
-  it("shows champions with only what is shared about them", async () => {
+  it("shows both of the Drowned King's weapons, and how likely each is", async () => {
+    open(faf);
+    const king = within((await screen.findByRole("heading", { name: "The Drowned King" })).closest("li")!);
+    expect(king.getByRole("heading", { name: "Drops one of these 50% of the time" })).toBeInTheDocument();
+    expect(king.getByText("Tidebreaker")).toBeInTheDocument();
+    expect(king.getByText("Stormcaller")).toBeInTheDocument();
+    expect(king.getAllByText("50% of its weapons")).toHaveLength(2);
+    expect(king.getByText(/lightning strikes wherever it lands/)).toBeInTheDocument();
+    expect(king.getByText(/^With Channeling III, real lightning/)).toBeInTheDocument();
+  });
+
+  it("shows Scourges with only what is shared about them", async () => {
     open({ ...faf, drops: null });
     expect(await screen.findByRole("heading", { name: "The Hollow" })).toBeInTheDocument();
     expect(screen.queryByText("Voidrender")).not.toBeInTheDocument();
@@ -137,7 +150,8 @@ describe("numbers in words", () => {
 
   it("items", () => {
     const hollow = faf.drops!.champions.find((champion) => champion.id === "hollow")!;
-    expect(itemNotes(hollow.weapon!)).toContain("Sharpness VI");
-    expect(itemNotes(hollow.weapon!)).toContain("+1 reach");
+    expect(itemNotes(hollow.weapons[0]!)).toBe("Netherite sword, Sharpness VII, Sweeping edge III");
+    expect(weaponRules(hollow.weapons[0]!)).toEqual(["Takes no other enchantments."]);
+    expect(itemNotes({ ...hollow.weapons[0]!, reach: 1 })).toContain("+1 reach");
   });
 });

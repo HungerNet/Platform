@@ -121,13 +121,25 @@ class FafSurgeDrops(BaseModel):
     blighted_multiplier: Factor = 1
 
 
+class FafWeapon(FafItem):
+    # How often it's the one that drops, relative to the champion's others.
+    weight: Factor = 1
+    # Takes no other enchantments.
+    locked: bool = False
+    # What two of it in an anvil raise by a level, and up to which one.
+    merges: dict[str, Amount] = Field(default_factory=dict, max_length=64)
+    # Calls lightning where it lands in rain and thunderstorms.
+    lightning: bool = False
+
+
 class FafChampion(BaseModel):
     id: Annotated[str, Field(max_length=80, pattern=r"^[a-z0-9_]+$")]
     name: Name
     color: Color = "white"
     # How often it's the one that comes, relative to the others.
     weight: Factor = 1
-    weapon: FafItem | None = None
+    # At most one of them drops.
+    weapons: list[FafWeapon] = Field(default_factory=list, max_length=50)
     weapon_chance: Share = 0
 
 
