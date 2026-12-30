@@ -94,6 +94,13 @@ describe("the Feast & Famine page", () => {
     expect(screen.queryByText("Voidrender")).not.toBeInTheDocument();
   });
 
+  it("still works with an API that doesn't send weapons yet", async () => {
+    const champions = faf.drops!.champions.map((champion) => ({ ...champion, weapons: undefined }));
+    open({ ...faf, drops: { ...faf.drops, champions } });
+    expect(await screen.findByRole("heading", { name: "The Hollow" })).toBeInTheDocument();
+    expect(screen.queryByText("Voidrender")).not.toBeInTheDocument();
+  });
+
   it("follows what the owner shares and calls states", async () => {
     open({ ...faf, drops: null, states: [{ id: "blight", name: "The Rot" }] });
     expect(await screen.findByRole("heading", { name: "The Rot" })).toBeInTheDocument();

@@ -481,7 +481,8 @@ function Scourges({ creatures, drops, name }: { creatures: FafCreatures | null; 
                   ))}
                 </>
               )}
-              {drop && drop.weapons.length > 0 && <Weapons weapons={drop.weapons} chance={drop.weapon_chance} />}
+              {/* The site can be newer than the API, which then sends no weapons. */}
+              {drop?.weapons?.length ? <Weapons weapons={drop.weapons} chance={drop.weapon_chance} /> : null}
             </li>
           );
         })}
