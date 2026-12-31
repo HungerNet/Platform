@@ -8,7 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-from app.schemas.feast_and_famine import FeastAndFamineLinkInfo
+from app.schemas.feast_and_famine import FeastAndFamineInfo
 from app.schemas.public import ProfilePerson
 
 logger = logging.getLogger("hungernet.api")
@@ -70,6 +70,8 @@ class BridgeReport(BaseModel):
     platform: str | None = Field(default=None, max_length=32)
     minecraft_version: str | None = Field(default=None, max_length=32)
     mod_version: str | None = Field(default=None, max_length=32)
+    # Whether the server has Feast & Famine and shares it. Before 1.5.0 the mod doesn't say.
+    feast_and_famine: bool | None = None
     players: list[BridgePlayer] = Field(default_factory=list, max_length=MAX_REPORTED_PLAYERS)
 
     @field_validator("players", mode="before")
@@ -379,7 +381,7 @@ class ServerAdminResponse(BaseModel):
     bot_token_created_at: datetime | None = None
     bot_seen_at: datetime | None = None
     # ``None`` when its Feast & Famine isn't linked.
-    feast_and_famine: FeastAndFamineLinkInfo | None = None
+    feast_and_famine: FeastAndFamineInfo | None = None
 
 
 class ServerWriteRequest(BaseModel):

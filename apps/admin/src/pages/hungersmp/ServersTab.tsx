@@ -46,6 +46,19 @@ function connection(server: MinecraftServer) {
     : { tone: "danger" as const, label: `Silent since ${relativeTime(server.reported_at)}` };
 }
 
+/** Comes with the server's own reports; there is nothing to set up. */
+function feastAndFamine({ feast_and_famine: found, website_url }: MinecraftServer): React.ReactNode {
+  if (!found) return "Not on this server";
+  const text = `${found.mod_version ?? "Unknown version"}${found.live ? "" : `, silent since ${relativeTime(found.reported_at)}`}`;
+  return website_url ? (
+    <>
+      {text}, on <a href={`${website_url}/feast-and-famine`}>its site</a>
+    </>
+  ) : (
+    text
+  );
+}
+
 /** Servers whose players are counted, and the mod and bot that report to HungerNet. */
 export function ServersTab() {
   const servers = useApiQuery<MinecraftServer[]>(SERVERS_PATH, { refetchInterval: 30_000 });
@@ -184,6 +197,7 @@ function ServerCard({ server, onEdit, reload }: { server: MinecraftServer; onEdi
             detail: server.platform ? `${server.platform} ${server.minecraft_version ?? ""}, HungerSMPLink ${server.mod_version ?? "?"}` : "Unknown until the mod reports",
           },
           { term: "Players", detail: `${server.known_players.toLocaleString()} with statistics, ${server.linked_players.toLocaleString()} linked` },
+          { term: "Feast & Famine", detail: feastAndFamine(server) },
           {
             term: "Discord role",
             detail: (
@@ -205,7 +219,7 @@ function ServerCard({ server, onEdit, reload }: { server: MinecraftServer; onEdi
       <Dialog
         open={token !== null}
         onOpenChange={(open) => !open && setToken(null)}
-        title={token?.program === "bot" ? `Give linked players of ${server.name} a role` : `Connect the mod on ${server.name}`}
+        title={token?.program === "bot" ? `Connect the Discord bot to ${server.name}` : `Connect the mod on ${server.name}`}
         description={
           token?.program === "bot"
             ? "Add this line to the server's entry in HungerNet Bot's data/server.yaml, and restart the bot. The token is only shown now."
@@ -221,7 +235,7 @@ function ServerCard({ server, onEdit, reload }: { server: MinecraftServer; onEdi
           <div className="hn-stack">
             <CopyField label="line" value={`hungernet: {token: ${token.value}}`} />
             <Callout tone="info">
-              Then choose the role on Discord with <code>linked-role set</code>, one of the bot&apos;s commands for this server. Whoever has this token can see which Discord accounts have linked a player.
+              The bot then has the leaderboards, the role for linked players (<code>linked-role set</code>) and the news of Feast &amp; Famine (<code>faf channel</code>). Whoever has this token can see which Discord accounts have linked a player.
             </Callout>
           </div>
         )}

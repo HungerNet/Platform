@@ -25,13 +25,13 @@ The server's mod (``Authorization: Bearer hnmc_…``)
   GET    /minecraft/bridge/players/{uuid}           linked? hidden?
   PUT    /minecraft/bridge/players/{uuid}/privacy   hide or show
   DELETE /minecraft/bridge/players/{uuid}/link      unlink
-
-The server's Feast & Famine mod (``Authorization: Bearer hnff_…``)
-  POST   /minecraft/bridge/feast-and-famine         its configuration, and the world's state
+  POST   /minecraft/bridge/feast-and-famine         its Feast & Famine configuration and world
+  POST   /minecraft/bridge/feast-and-famine/events  and what happened there
 
 HungerNet Bot (``Authorization: Bearer hnmb_…``)
   GET    /minecraft/bot/links                       Discord accounts with a linked player
   GET    /minecraft/bot/leaderboards/{board}        the top of one, for /<server> top
+  GET    /minecraft/bot/feast-and-famine?after=     its world, and the news after that id
 """
 
 from __future__ import annotations
@@ -56,8 +56,10 @@ from app.db.models import (
 )
 from app.db.session import lock_row
 from app.schemas.feast_and_famine import (
+    BotFafResponse,
+    FafAccepted,
+    FafEvents,
     FafSnapshot,
-    FafSnapshotResponse,
     FeastAndFamineResponse,
 )
 from app.schemas.minecraft import (
@@ -616,6 +618,8 @@ async def report(
     server.platform = payload.platform
     server.minecraft_version = payload.minecraft_version
     server.mod_version = payload.mod_version
+    if payload.feast_and_famine is False:
+        await feast_and_famine.forget(db, server)
     recorded = await players.record(db, server, payload.players)
     resend = await players.to_resend(db, server)
     await db.commit()
@@ -635,23 +639,26 @@ async def report(
     )
 
 
-@bridge.post("/feast-and-famine", response_model=FafSnapshotResponse)
+@bridge.post("/feast-and-famine", response_model=FafAccepted)
 async def report_feast_and_famine(
     payload: FafSnapshot,
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    server: MinecraftServer = Depends(bridge_server),
     db: AsyncSession = Depends(get_db),
-) -> FafSnapshotResponse:
-    token = credentials.credentials if credentials else ""
-    link = await feast_and_famine.link_for_token(db, token)
-    if link is None:
-        raise HTTPException(status_code=401, detail="Unknown or replaced Feast & Famine token")
-    server = await db.get_one(MinecraftServer, link.server_id)
-    link.reported_at = datetime.now(UTC)
-    snapshot = payload.model_dump(mode="json")
-    if link.snapshot != snapshot:
-        link.snapshot = snapshot
+) -> FafAccepted:
+    await feast_and_famine.store(db, server, payload)
     await db.commit()
-    return FafSnapshotResponse(server=server.name)
+    return FafAccepted(server=server.name)
+
+
+@bridge.post("/feast-and-famine/events", response_model=FafAccepted)
+async def feast_and_famine_events(
+    payload: FafEvents,
+    server: MinecraftServer = Depends(bridge_server),
+    db: AsyncSession = Depends(get_db),
+) -> FafAccepted:
+    await feast_and_famine.add_events(db, server, payload.events)
+    await db.commit()
+    return FafAccepted(server=server.name)
 
 
 @bridge.post("/link-codes", response_model=BridgeLinkResponse)
@@ -748,6 +755,16 @@ async def discord_links(
     result = BotLinksResponse(server=server.name, discord_ids=await players.linked_discord_ids(db))
     await db.commit()
     return result
+
+
+@router.get("/minecraft/bot/feast-and-famine", response_model=BotFafResponse)
+async def discord_feast_and_famine(
+    after: Annotated[int | None, Query(ge=0, le=2**62)] = None,
+    server: MinecraftServer = Depends(bot_server),
+    db: AsyncSession = Depends(get_db),
+) -> BotFafResponse:
+    """The world of the server's Feast & Famine, and its news since ``after``."""
+    return await feast_and_famine.for_bot(db, server, after)
 
 
 @router.get("/minecraft/bot/leaderboards/{board}", response_model=BotLeaderboardResponse)

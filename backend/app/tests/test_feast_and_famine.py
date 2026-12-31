@@ -1,28 +1,29 @@
-"""Feast & Famine's link: what a server's mod sends, and what its site and the admin app show."""
+"""Feast & Famine: what a server sends, and what its site, the admin app and the bot get."""
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import select, update
 
-from app.db.models import AuditEvent, FeastAndFamineLink, MinecraftServer
+from app.core.security import hash_token
+from app.db.models import FeastAndFamineEvent, FeastAndFamineReport, MinecraftServer
 from app.services.minecraft import players
 from app.tests.helpers import make_user, sign_in
 
 API = "/api/v1"
 ADMIN = f"{API}/admin/minecraft/servers"
 BRIDGE = f"{API}/minecraft/bridge/feast-and-famine"
+BOT = f"{API}/minecraft/bot/feast-and-famine"
 PUBLIC = f"{API}/minecraft/servers/hungersmp/feast-and-famine"
 
 RANGE = {"min": 240, "typical": 360, "max": 540}
 
 
 def _snapshot(**changes) -> dict:
-    """The shape of the mod's ``LinkSnapshot``."""
+    """The shape of the mod's ``WorldSnapshot``."""
     return {
         "format": 1,
         "mod_version": "1.0-dev.10",
@@ -169,12 +170,20 @@ async def server(db) -> MinecraftServer:
 
 
 @pytest_asyncio.fixture
-async def token(client, db, server) -> str:
-    admin = await make_user(db, "admin", "admin.access", "admin.minecraft.manage")
-    await sign_in(client, db, admin, sudo=True, app="admin")
-    response = await client.post(f"{ADMIN}/{server.id}/feast-and-famine")
-    assert response.status_code == 200, response.text
-    return response.json()["token"]
+async def token(db, server) -> str:
+    """Hunger SMP Link's, which sends this too."""
+    value = players.new_server_token()
+    server.token_hash = hash_token(value)
+    await db.commit()
+    return value
+
+
+@pytest_asyncio.fixture
+async def bot_token(db, server) -> str:
+    value = players.new_bot_token()
+    server.bot_token_hash = hash_token(value)
+    await db.commit()
+    return value
 
 
 async def _send(client, token: str, status: int = 200, **changes) -> dict:
@@ -186,9 +195,9 @@ async def _send(client, token: str, status: int = 200, **changes) -> dict:
 
 
 @pytest.mark.asyncio
-async def test_a_server_that_is_not_linked_shows_nothing(client, server) -> None:
+async def test_a_server_without_the_mod_shows_nothing(client, server) -> None:
     shown = (await client.get(PUBLIC)).json()
-    assert shown["linked"] is False and shown["live"] is False
+    assert shown["installed"] is False and shown["live"] is False
     assert shown["timings"] is shown["drops"] is shown["world"] is None
     missing = await client.get(f"{API}/minecraft/servers/other/feast-and-famine")
     assert missing.status_code == 404
@@ -196,9 +205,6 @@ async def test_a_server_that_is_not_linked_shows_nothing(client, server) -> None
 
 @pytest.mark.asyncio
 async def test_the_site_shows_what_the_server_sent_last(client, token) -> None:
-    waiting = (await client.get(PUBLIC)).json()
-    assert waiting["linked"] is True and waiting["live"] is False and waiting["drops"] is None
-
     assert await _send(client, token) == {"server": "Hunger SMP"}
     response = await client.get(PUBLIC)
     assert response.headers["cache-control"] == "public, max-age=15"
@@ -228,29 +234,20 @@ async def test_a_server_that_went_quiet_keeps_its_configuration_but_not_its_stat
 ) -> None:
     await _send(client, token)
     earlier = datetime.now(UTC) - timedelta(minutes=10)
-    await db.execute(update(FeastAndFamineLink).values(reported_at=earlier))
+    await db.execute(update(FeastAndFamineReport).values(reported_at=earlier))
     await db.commit()
     shown = (await client.get(PUBLIC)).json()
-    assert shown["linked"] is True and shown["live"] is False and shown["world"] is None
+    assert shown["installed"] is True and shown["live"] is False and shown["world"] is None
     assert shown["timings"]["blights_per_day"] == 1
 
 
 @pytest.mark.asyncio
-async def test_only_the_linked_mod_can_send(client, db, server, token) -> None:
-    other = players.new_server_token()
-    for wrong in (other, "", "hnff_wrong", token[:-1]):
-        response = await client.post(
-            BRIDGE, json=_snapshot(), headers={"Authorization": f"Bearer {wrong}"}
-        )
-        assert response.status_code == 401, wrong
-    assert (await client.post(BRIDGE, json=_snapshot())).status_code == 401  # a signed-in admin
-    # And it can do nothing else.
-    report = await client.post(
-        f"{API}/minecraft/bridge/report",
-        json={"online": 0, "max_players": 1},
-        headers={"Authorization": f"Bearer {token}"},
-    )
-    assert report.status_code == 401
+async def test_only_the_server_can_send(client, token, bot_token) -> None:
+    for wrong in (players.new_server_token(), "", "hnff_earlier", token[:-1], bot_token):
+        headers = {"Authorization": f"Bearer {wrong}"}
+        for path, body in ((BRIDGE, _snapshot()), (f"{BRIDGE}/events", {"events": []})):
+            assert (await client.post(path, json=body, headers=headers)).status_code == 401, wrong
+    assert (await client.get(BOT, headers={"Authorization": f"Bearer {token}"})).status_code == 401
 
 
 @pytest.mark.asyncio
@@ -277,45 +274,136 @@ async def test_what_does_not_fit_is_refused(client, token) -> None:
 
 
 @pytest.mark.asyncio
-async def test_admins_link_replace_and_unlink(client, db, server, token) -> None:
+async def test_a_server_that_lost_the_mod_shows_nothing_again(client, db, token) -> None:
+    async def report(**more) -> None:
+        response = await client.post(
+            f"{API}/minecraft/bridge/report",
+            json={"online": 0, "max_players": 1, **more},
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert response.status_code == 200, response.text
+
     await _send(client, token)
-    [listed] = (await client.get(ADMIN)).json()
-    link = listed["feast_and_famine"]
-    assert link["live"] is True and link["platform"] == "paper"
-    assert link["shares"] == ["timings", "drops", "creatures", "world"]
-    assert token not in json.dumps(listed)
-
-    url = f"{ADMIN}/{server.id}/feast-and-famine"
-    new = (await client.post(url)).json()["token"]
-    await _send(client, token, status=401)
-    await _send(client, new)
-    # The site keeps what it had while a token is replaced.
-    assert (await client.get(PUBLIC)).json()["drops"] is not None
-
-    assert (await client.delete(url)).status_code == 204
-    assert (await client.delete(url)).status_code == 204
-    await _send(client, new, status=401)
-    assert (await client.get(PUBLIC)).json()["linked"] is False
-    assert (await client.get(ADMIN)).json()[0]["feast_and_famine"] is None
-    actions = [action for action in await db.scalars(select(AuditEvent.action))]
-    assert actions.count("minecraft.feast_and_famine_linked") == 2
-    assert actions.count("minecraft.feast_and_famine_unlinked") == 1
+    for still_there in ({}, {"feast_and_famine": True}):
+        await report(**still_there)
+        assert (await client.get(PUBLIC)).json()["installed"] is True
+    await report(feast_and_famine=False)
+    assert (await client.get(PUBLIC)).json()["installed"] is False
+    assert await db.scalar(select(FeastAndFamineReport)) is None
 
 
 @pytest.mark.asyncio
-async def test_linking_needs_the_permission_and_sudo_mode(client, db, server) -> None:
-    url = f"{ADMIN}/{server.id}/feast-and-famine"
-    helper = await make_user(db, "helper", "admin.access")
-    await sign_in(client, db, helper, sudo=True, app="admin")
-    assert (await client.post(url)).status_code == 403
+async def test_the_admin_app_shows_it(client, db, server, token) -> None:
     admin = await make_user(db, "admin", "admin.access", "admin.minecraft.manage")
     await sign_in(client, db, admin, app="admin")
-    assert (await client.post(url)).json()["code"] == "sudo_required"
-    assert await db.scalar(select(FeastAndFamineLink)) is None
+    assert (await client.get(ADMIN)).json()[0]["feast_and_famine"] is None
+    await _send(client, token)
+    found = (await client.get(ADMIN)).json()[0]["feast_and_famine"]
+    assert found["live"] is True and found["mod_version"] == "1.0-dev.10"
+
+
+def _event(number: int, **more) -> dict:
+    return {"event": "faf_state_changed", "event_id": f"e{number}", "world": {"n": number}, **more}
+
+
+async def _news(client, token: str, *events, status: int = 200) -> None:
+    response = await client.post(
+        f"{BRIDGE}/events",
+        json={"events": list(events)},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == status, response.text
 
 
 @pytest.mark.asyncio
-async def test_deleting_a_linked_server(client, db, server, token) -> None:
+async def test_the_bot_gets_the_world_and_every_piece_of_news_once(
+    client, db, token, bot_token
+) -> None:
+    async def ask(**params) -> dict:
+        response = await client.get(
+            BOT, params=params, headers={"Authorization": f"Bearer {bot_token}"}
+        )
+        assert response.status_code == 200, response.text
+        return response.json()
+
+    empty = await ask()
+    assert empty == {
+        "installed": False,
+        "live": False,
+        "states": [],
+        "world": None,
+        "last": 0,
+        "events": [],
+    }
+
     await _send(client, token)
+    await _news(client, token, _event(1), _event(2))
+    # A bot that is new here starts with what happens next.
+    first = await ask()
+    assert first["installed"] is first["live"] is True and first["events"] == []
+    assert first["world"]["state"] == "balance"
+    assert first["states"][0] == {"id": "balance", "name": "Balance"}
+
+    # The server didn't get the answer and sends the second one again.
+    await _news(client, token, _event(2), _event(3), _event(4), _event(4))
+    news = await ask(after=first["last"])
+    assert [event["data"]["event_id"] for event in news["events"]] == ["e3", "e4"]
+    assert news["events"][0]["data"] == _event(3)
+    assert news["events"][0]["at"].endswith(("Z", "+00:00"))
+    assert await ask(after=news["last"]) == news | {"events": []}
+
+    # Another server's news is its own.
+    other = MinecraftServer(
+        key="other",
+        name="Other",
+        token_hash=hash_token("hnmc_other"),
+        bot_token_hash=hash_token("hnmb_other"),
+    )
+    db.add(other)
+    await db.commit()
+    await _news(client, "hnmc_other", _event(3))
+    assert (await ask(after=news["last"]))["events"] == []
+
+    # News is kept for a day, and what was asked for after that is never a repeat.
+    await db.execute(
+        update(FeastAndFamineEvent).values(created_at=datetime.now(UTC) - timedelta(days=2))
+    )
+    await db.commit()
+    await _news(client, token, _event(5))
+    assert len(list(await db.scalars(select(FeastAndFamineEvent)))) == 1
+    late = await ask(after=news["last"])
+    assert [event["data"]["event_id"] for event in late["events"]] == ["e5"]
+
+
+@pytest.mark.asyncio
+async def test_news_that_does_not_fit_is_refused(client, token) -> None:
+    for event in ({"event": "x"}, {"event": "x", "event_id": ""}, _event(1, text="x" * 20_000)):
+        await _news(client, token, event, status=422)
+    await _news(client, token, *map(_event, range(51)), status=422)
+
+
+@pytest.mark.asyncio
+async def test_a_bot_far_behind_catches_up_in_order(client, token, bot_token) -> None:
+    await _news(client, token, *map(_event, range(50)))
+    await _news(client, token, *map(_event, range(50, 80)))
+    after, seen = 0, []
+    for _ in range(3):
+        answer = (
+            await client.get(
+                BOT, params={"after": after}, headers={"Authorization": f"Bearer {bot_token}"}
+            )
+        ).json()
+        after = answer["last"]
+        seen += [event["data"]["world"]["n"] for event in answer["events"]]
+    assert seen == list(range(80))
+
+
+@pytest.mark.asyncio
+async def test_deleting_a_server(client, db, server, token) -> None:
+    await _send(client, token)
+    await _news(client, token, _event(1))
+    admin = await make_user(db, "admin", "admin.access", "admin.minecraft.manage")
+    await sign_in(client, db, admin, sudo=True, app="admin")
     assert (await client.delete(f"{ADMIN}/{server.id}")).status_code == 204
-    assert await db.scalar(select(FeastAndFamineLink)) is None
+    assert await db.scalar(select(FeastAndFamineReport)) is None
+    assert await db.scalar(select(FeastAndFamineEvent)) is None

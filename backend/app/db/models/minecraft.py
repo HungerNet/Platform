@@ -72,19 +72,39 @@ class MinecraftServer(Base):
     )
 
 
-class FeastAndFamineLink(Base):
-    """A server whose Feast & Famine mod reports its configuration. No row means it isn't linked."""
+class FeastAndFamineReport(Base):
+    """What a server last said about its Feast & Famine. No row means it doesn't have the mod."""
 
-    __tablename__ = "feast_and_famine_links"
+    __tablename__ = "feast_and_famine_reports"
 
     server_id: Mapped[str] = mapped_column(
         ForeignKey("minecraft_servers.id", ondelete="CASCADE"), primary_key=True
     )
-    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
-    token_created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
-    reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # The last report, a ``FafSnapshot``.
-    snapshot: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
+    reported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    # A ``FafSnapshot``.
+    snapshot: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+
+
+class FeastAndFamineEvent(Base):
+    """News of a server's Feast & Famine, kept for a day for HungerNet Bot."""
+
+    __tablename__ = "feast_and_famine_events"
+    __table_args__ = (
+        UniqueConstraint("server_id", "event_id", name="uq_feast_and_famine_events_event"),
+        # An id is never used again: the bot asks for everything after the last one it had.
+        {"sqlite_autoincrement": True},
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    server_id: Mapped[str] = mapped_column(
+        ForeignKey("minecraft_servers.id", ondelete="CASCADE"), nullable=False
+    )
+    # The mod's own, so news sent twice is kept once.
+    event_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_now, nullable=False
+    )
+    body: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
 
 
 class MinecraftSample(Base):

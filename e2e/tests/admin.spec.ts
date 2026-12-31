@@ -3,6 +3,8 @@ import { ACCOUNT, ADMIN, API, HUB, mailTo, signIn, SUPERUSER, totp } from "./sup
 
 let page: Page;
 let secret = "";
+/** Of the Minecraft server one of the tests adds. */
+let serverToken = "";
 
 test.describe.configure({ mode: "serial" });
 
@@ -122,6 +124,7 @@ test("connect a Minecraft server, then link a player with the code from the game
   await card.getByRole("button", { name: "Connect the mod" }).click();
   const command = await page.locator(".hn-copy-value", { hasText: "smplink setup" }).innerText();
   const token = command.replace("smplink setup ", "");
+  serverToken = token;
   await page.getByRole("button", { name: "Done" }).click();
 
   // What HungerSMPLink sends.
@@ -154,28 +157,19 @@ test("connect a Minecraft server, then link a player with the code from the game
   await player.close();
 });
 
-test("link Feast & Famine, and its settings are there for the server's site", async ({ request }) => {
+test("a server's Feast & Famine comes with its token, for its site and the Discord bot", async ({ request }) => {
   await page.goto(`${ADMIN}/hungersmp`);
-  await page.getByRole("navigation", { name: "Sections", exact: true }).getByRole("link", { name: "Feast & Famine" }).click();
-  await expect(page).toHaveURL(`${ADMIN}/hungersmp/feast-and-famine`);
   // The server the test before this one added.
   const card = page.locator(".hn-card", { hasText: "Test Realm" });
-  await expect(card.getByText("Not linked")).toBeVisible();
-  await card.getByRole("button", { name: "Link the server" }).click();
-  const shown = page.locator(".hn-copy-value", { hasText: "faf link setup" });
-  // Sudo may still be on from before.
-  const confirm = page.getByRole("dialog", { name: "Confirm it's you" });
-  await shown.or(confirm).first().waitFor();
-  if (await confirm.isVisible()) await confirmIdentity(1);
-  const token = (await shown.innerText()).replace("faf link setup ", "");
-  await page.getByRole("button", { name: "Done" }).click();
+  await expect(card.getByText("Not on this server")).toBeVisible();
+  const mod = { Authorization: `Bearer ${serverToken}` };
 
-  // What Feast & Famine sends.
+  // What HungerSMPLink sends of it.
   const report = await request.post(`${API}/api/v1/minecraft/bridge/feast-and-famine`, {
-    headers: { Authorization: `Bearer ${token}` },
+    headers: mod,
     data: {
       format: 1,
-      mod_version: "1.0-dev.10",
+      mod_version: "1.0-dev.15",
       minecraft_version: "26.4.1",
       platform: "paper",
       states: [{ id: "balance", name: "Balance" }],
@@ -185,9 +179,25 @@ test("link Feast & Famine, and its settings are there for the server's site", as
     },
   });
   expect(await report.json()).toEqual({ server: "Test Realm" });
-  await expect(card.getByText("Timings, The world right now")).toBeVisible({ timeout: 30_000 });
+  await expect(card.getByText(/^1\.0-dev\.15/)).toBeVisible({ timeout: 40_000 });
   const site = await request.get(`${API}/api/v1/minecraft/servers/test-realm/feast-and-famine`);
-  expect(await site.json()).toMatchObject({ linked: true, live: true, drops: null, world: { state: "balance", tier: "Settled" } });
+  expect(await site.json()).toMatchObject({ installed: true, live: true, drops: null, world: { state: "balance", tier: "Settled" } });
+
+  await card.getByRole("button", { name: "Connect the Discord bot" }).click();
+  const line = page.locator(".hn-copy-value", { hasText: "hnmb_" });
+  // Sudo may still be on from before.
+  const confirm = page.getByRole("dialog", { name: "Confirm it's you" });
+  await line.or(confirm).first().waitFor();
+  if (await confirm.isVisible()) await confirmIdentity(1);
+  const bot = { Authorization: `Bearer ${(await line.innerText()).match(/hnmb_[\w-]+/)?.[0]}` };
+  await page.getByRole("button", { name: "Done" }).click();
+  const news = `${API}/api/v1/minecraft/bot/feast-and-famine`;
+  const { last } = (await (await request.get(news, { headers: bot })).json()) as { last: number };
+  const event = { event: "faf_state_changed", event_id: "e2e-1" };
+  const sent = await request.post(`${API}/api/v1/minecraft/bridge/feast-and-famine/events`, { headers: mod, data: { events: [event] } });
+  expect(sent.ok()).toBe(true);
+  const heard = await request.get(`${news}?after=${last}`, { headers: bot });
+  expect(await heard.json()).toMatchObject({ installed: true, world: { state: "balance" }, events: [{ data: event }] });
 });
 
 test("make a badge, give it to someone, change a built-in one, and find both on their profile", async ({ browser }) => {

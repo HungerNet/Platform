@@ -72,45 +72,16 @@ describe("Minecraft servers", () => {
     expect(api.sent("DELETE /admin/minecraft/servers/s1/bot-token")).toHaveLength(1);
   });
 
-  it("link Feast & Famine from the sidebar", async () => {
-    const link = { token_created_at: new Date().toISOString(), reported_at: null, live: false, mod_version: null, minecraft_version: null, platform: null, shares: [] };
-    const path = "/admin/minecraft/servers/s1/feast-and-famine";
-    const api = open({ [`POST ${path}`]: { token: "hnff_secret" }, [`DELETE ${path}`]: reply(204) });
-    expect(await screen.findByText("No mod connected")).toBeInTheDocument(); // the servers, where it opens
-    const sidebar = screen.getByRole("navigation", { name: "Sections" });
-    await userEvent.click(within(sidebar).getByRole("link", { name: "Feast & Famine" }));
-    expect(await screen.findByText("Not linked")).toBeInTheDocument();
-    api.on({ "GET /admin/minecraft/servers": [{ ...server, feast_and_famine: link }] });
-    await userEvent.click(screen.getByRole("button", { name: "Link the server" }));
-    expect(await screen.findByText("faf link setup hnff_secret")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Done" }));
-    await waitFor(() => expect(screen.queryByText(/hnff_secret/)).not.toBeInTheDocument());
-    expect(await screen.findByText("Waiting for the server")).toBeInTheDocument();
-
-    // Replacing it asks first; unlinking takes the values off the site.
-    await userEvent.click(screen.getByRole("button", { name: "New token" }));
-    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
-    expect(api.sent(`POST ${path}`)).toHaveLength(1);
-    api.on({ "GET /admin/minecraft/servers": [server] });
-    await userEvent.click(screen.getByRole("button", { name: "Unlink" }));
-    await userEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Unlink" }));
-    expect(await screen.findByText("Not linked")).toBeInTheDocument();
-    expect(api.sent(`DELETE ${path}`)).toHaveLength(1);
-  });
-
-  it("show what a linked server shares", async () => {
+  it("show the Feast & Famine they run", async () => {
     const now = new Date().toISOString();
-    open({
-      "GET /admin/minecraft/servers": [
-        { ...server, feast_and_famine: { token_created_at: now, reported_at: now, live: true, mod_version: "1.0-dev.10", minecraft_version: "26.4", platform: "paper", shares: ["timings", "drops"] } },
-      ],
-    });
-    expect(await screen.findByText("No mod connected")).toBeInTheDocument();
-    await userEvent.click(within(screen.getByRole("navigation", { name: "Sections" })).getByRole("link", { name: "Feast & Famine" }));
-    expect(await screen.findByText("Linked")).toBeInTheDocument();
-    expect(screen.getByText("Feast & Famine 1.0-dev.10 on paper 26.4")).toBeInTheDocument();
-    expect(screen.getByText("Timings, Drops")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See the page" })).toHaveAttribute("href", "https://hungersmp.com/feast-and-famine");
+    const api = open();
+    expect(await screen.findByText("Not on this server")).toBeInTheDocument();
+    api.on({ "GET /admin/minecraft/servers": [{ ...server, feast_and_famine: { reported_at: now, live: true, mod_version: "1.0-dev.15" } }] });
+    // Read again after a change.
+    api.on({ "POST /admin/minecraft/servers/s1/token": { token: "hnmc_secret" } });
+    await userEvent.click(screen.getByRole("button", { name: "Connect the mod" }));
+    expect(await screen.findByText(/^1\.0-dev\.15, on/)).toBeInTheDocument();
+    expect(screen.getByText("its site")).toHaveAttribute("href", "https://hungersmp.com/feast-and-famine");
   });
 
   it("ask before a token is replaced or a server deleted", async () => {
@@ -142,6 +113,5 @@ describe("Minecraft servers", () => {
     open({}, ["admin.access", "admin.audit.read"]);
     expect(await screen.findByText("Not found or not permitted")).toBeInTheDocument();
     expect(screen.queryByText("Hunger SMP")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Feast & Famine" })).not.toBeInTheDocument();
   });
 });

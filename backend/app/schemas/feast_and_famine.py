@@ -1,16 +1,20 @@
-"""What a server linked through the Feast & Famine mod says about itself (format 1).
+"""What a server says about its Feast & Famine (format 1), and the news its mod has.
 
-The mod builds it in ``LinkSnapshot``. It holds the configuration in use and the state of the
-world now, and nothing about what comes next or about players. Fields it doesn't know are ignored,
-so a newer mod keeps working.
+The mod builds the first in ``WorldSnapshot``; Hunger SMP Link sends both. It holds the
+configuration in use and the state of the world now, and nothing about what comes next or about
+players. Fields it doesn't know are ignored, so a newer mod keeps working.
 """
 
 from __future__ import annotations
 
+import json
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, BeforeValidator, Field, field_validator
+
+MAX_EVENTS = 50
+MAX_EVENT_SIZE = 16_000
 
 StateId = Literal["plenty", "balance", "famine_1", "famine_2", "famine_3", "blight"]
 
@@ -270,14 +274,31 @@ class FafSnapshot(BaseModel):
         return value
 
 
-class FafSnapshotResponse(BaseModel):
+class FafEvents(BaseModel):
+    """News, as the mod words it (``WebhookPayloads``): the bot knows what to make of it."""
+
+    events: list[dict[str, Any]] = Field(max_length=MAX_EVENTS)
+
+    @field_validator("events")
+    @classmethod
+    def check_events(cls, value: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        for event in value:
+            for key in ("event", "event_id"):
+                if not isinstance(event.get(key), str) or not 0 < len(event[key]) <= 64:
+                    raise ValueError(f"an event needs a short {key}")
+            if len(json.dumps(event)) > MAX_EVENT_SIZE:
+                raise ValueError("an event is too large")
+        return value
+
+
+class FafAccepted(BaseModel):
     server: str
 
 
 class FeastAndFamineResponse(BaseModel):
-    """For the server's site. Everything is empty when the server isn't linked."""
+    """For the server's site. Everything is empty when the server doesn't have the mod."""
 
-    linked: bool = False
+    installed: bool = False
     # The server reported in the last minutes. The configuration stays when it stops.
     live: bool = False
     reported_at: datetime | None = None
@@ -290,14 +311,29 @@ class FeastAndFamineResponse(BaseModel):
     world: FafWorld | None = None
 
 
-class FeastAndFamineLinkInfo(BaseModel):
+class FeastAndFamineInfo(BaseModel):
     """For the admin app."""
 
-    token_created_at: datetime
-    reported_at: datetime | None = None
+    reported_at: datetime
     live: bool = False
     mod_version: str | None = None
-    minecraft_version: str | None = None
-    platform: str | None = None
-    # Which of ``timings``, ``drops``, ``creatures`` and ``world`` the server's link.yaml shares.
-    shares: list[str] = Field(default_factory=list)
+
+
+class BotFafEvent(BaseModel):
+    id: int
+    at: datetime
+    # As the mod sent it.
+    data: dict[str, Any]
+
+
+class BotFafResponse(BaseModel):
+    """For HungerNet Bot, which asks every few seconds."""
+
+    installed: bool = False
+    live: bool = False
+    states: list[FafState] = Field(default_factory=list)
+    # ``None`` when the server isn't live or doesn't share it.
+    world: FafWorld | None = None
+    # What to ask ``after`` next time.
+    last: int = 0
+    events: list[BotFafEvent] = Field(default_factory=list)

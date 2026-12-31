@@ -740,7 +740,8 @@ export interface FafWorld {
 
 /** `GET /minecraft/servers/{key}/feast-and-famine`. A part the owner doesn't share is `null`. */
 export interface FeastAndFamine {
-  linked: boolean;
+  /** The server has the mod. */
+  installed: boolean;
   /** Reported in the last minutes. The settings stay when it stops. */
   live: boolean;
   reported_at: string | null;

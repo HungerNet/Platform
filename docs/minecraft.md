@@ -7,11 +7,11 @@ HungerNet knows about Minecraft servers: how many people are on, how that change
 | The mod that runs on the server | [HungerNet/Hunger-SMP-Link](https://github.com/HungerNet/Hunger-SMP-Link), a repository of its own |
 | API | `backend/app/api/v1/endpoints/minecraft.py`, `…/admin/minecraft.py`, `backend/app/services/minecraft/` |
 | Players, leaderboards, player count history | hungersmp.com: `/players`, `/leaderboards`, `/player/<name>`; `/user/<HungerNet username>` leads to that person's player ([routing.md](routing.md#page-addresses)) |
-| Feast & Famine's timings and drops, live | hungersmp.com: `/feast-and-famine`, from the [Feast & Famine](https://github.com/HungerNet/Feast-and-Famine) mod, linked in Admin → Hunger SMP → Feast & Famine ([below](#feast--famine)) |
+| Feast & Famine's timings and drops, live | hungersmp.com: `/feast-and-famine`, from the [Feast & Famine](https://github.com/HungerNet/Feast-and-Famine) mod, through HungerSMPLink ([below](#feast--famine)) |
 | Linking a player | Account → Minecraft (`/minecraft`) |
 | Servers and tokens | Admin → Hunger SMP → Servers (`admin.minecraft.manage`) |
 | Tokens to read the server with | [HungerAPI](hungerapi.md), which uses HungerBridge, not this mod |
-| `/<server> top` and the role for linked players on Discord | [HungerNet Bot](https://github.com/HungerNet/Bot), a repository of its own |
+| `/<server> top`, the role for linked players and Feast & Famine's news on Discord | [HungerNet Bot](https://github.com/HungerNet/Bot), a repository of its own |
 
 ## Connecting a server
 
@@ -43,23 +43,22 @@ It also lists players to send again (`resend`), though nothing about them change
 
 ## Feast & Famine
 
-The [Feast & Famine](https://github.com/HungerNet/Feast-and-Famine) mod (1.0-dev.11 and later) can tell the API how it's configured, so hungersmp.com always shows the timings, drops, Blighted Creatures and Scourges the server really uses. It has a link of its own: a server can have it without HungerSMPLink, and the other way around.
-
-1. Admin → Hunger SMP → Feast & Famine → the server → **Link the server** makes a token (`hnff_…`), shown once.
-2. In the server console: `faf link setup <token>`.
-
-**New token** and **Unlink** are there too. All three need [Sudo Mode](sudo-mode.md) and are in the audit log. The token can do nothing but this.
+When the server also runs the [Feast & Famine](https://github.com/HungerNet/Feast-and-Famine) mod (1.0-dev.15 and later), HungerSMPLink (1.5.0 and later) finds it by itself and sends what it's doing with the server's own token. There is nothing to set up. The mod knows nothing about HungerNet: it offers this to any mod on the same server.
 
 | Request | Does |
 | --- | --- |
-| `POST /minecraft/bridge/feast-and-famine` | From the mod: when it starts, after a change or `/faf reload`, and every minute |
-| `GET /minecraft/servers/{key}/feast-and-famine` | Public: the last configuration, whether it's live, and the world right now |
+| `POST /minecraft/bridge/feast-and-famine` | How the mod is configured and the world right now: at the start, after a change or `/faf reload`, and every minute |
+| `POST /minecraft/bridge/feast-and-famine/events` | Its news, such as a new state or a Scourge: up to 50 at once |
+| `GET /minecraft/servers/{key}/feast-and-famine` | Public, for the site: the last configuration, whether it's live, and the world right now |
+| `GET /minecraft/bot/feast-and-famine?after={id}` | For HungerNet Bot (`hnmb_…`): the world, and the news after the last it had. Without `after` no news, only where to start |
 
-Only the last report is kept (`feast_and_famine_links`). A server that hasn't reported for 3 minutes isn't live: the page then keeps its numbers, says how old they are, and shows no state of the world. An empty server is paused by Minecraft: it still reports, with `world.paused`, and the world's age doesn't move. Without a link, the page describes the mod without numbers.
+Only the last report is kept (`feast_and_famine_reports`). A server that hasn't reported for 3 minutes isn't live: the page then keeps its numbers, says how old they are, and shows no state of the world. An empty server is paused by Minecraft: it still reports, with `world.paused`, and the world's age doesn't move. When the ordinary report says the server doesn't have the mod (`feast_and_famine: false`), the numbers go, and the page describes the mod without them.
 
-The server's `link.yaml` decides what is shared: `timings`, `drops`, `creatures` (Blighted Creatures and Scourges) and `world`. The mod never sends what comes next (the chance of a change, where it leads, a Scourge that isn't announced yet), or anything about players.
+News is kept for a day (`feast_and_famine_events`), each `event_id` once per server. It's passed on as the mod wrote it (`WebhookPayloads`); the bot turns it into messages.
 
-The report has a `format`. `backend/app/schemas/feast_and_famine.py` and the mod's `LinkSnapshot` describe format 1; unknown fields are ignored, so adding one needs no new format. `apps/hungersmp/src/feastAndFamineDefaults.json` is a real report with the mod's own defaults, without a world; the page F&F (Dev) shows it. Update it when the mod's defaults change.
+`feast-and-famine` in HungerSMPLink's `config.yaml` decides what the site shows: `timings`, `drops`, `creatures` (Blighted Creatures and Scourges) and `world`. The report never has what comes next (the chance of a change, where it leads, a Scourge that isn't announced yet), or anything about players.
+
+The report has a `format`. `backend/app/schemas/feast_and_famine.py` and the mod's `WorldSnapshot` describe format 1; unknown fields are ignored, so adding one needs no new format. `apps/hungersmp/src/feastAndFamineDefaults.json` is a real report with the mod's own defaults, without a world; the page F&F (Dev) shows it. Update it when the mod's defaults change.
 
 ## Linking a player
 

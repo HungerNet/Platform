@@ -11,7 +11,7 @@ import { useFeastAndFamine } from "../stats";
 /** What the mod reports with the settings it ships with. */
 const DEFAULTS = defaults as unknown as Data;
 
-/** With the settings of the linked server, live. */
+/** With the settings of the server, live. */
 export function FeastAndFamine() {
   usePageTitle(PAGES["/feast-and-famine"].title);
   return <Page {...useFeastAndFamine()} />;

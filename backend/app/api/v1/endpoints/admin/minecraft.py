@@ -12,7 +12,6 @@ from app.api.v1.endpoints.admin.common import SENSITIVE, audit
 from app.core.deps import get_current_user, get_db, require_permission
 from app.core.security import hash_token
 from app.db.models import (
-    FeastAndFamineLink,
     MinecraftPlayer,
     MinecraftServer,
     MinecraftStats,
@@ -170,48 +169,6 @@ async def revoke_bot_token(
     server.bot_token_hash = server.bot_token_created_at = server.bot_seen_at = None
     audit(db, actor, "minecraft.bot_token_revoked", "minecraft_server", server.id, server.name)
     await db.commit()
-
-
-@router.post(
-    "/{server_id}/feast-and-famine",
-    response_model=ServerTokenResponse,
-    dependencies=[*SENSITIVE, MANAGE],
-)
-async def link_feast_and_famine(
-    server_id: str,
-    actor: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> ServerTokenResponse:
-    """A new token for the server's Feast & Famine mod, shown once. The old one stops working."""
-    server = await _load(db, server_id)
-    token = await feast_and_famine.replace_token(db, server)
-    audit(
-        db, actor, "minecraft.feast_and_famine_linked", "minecraft_server", server.id, server.name
-    )
-    await db.commit()
-    return ServerTokenResponse(token=token)
-
-
-@router.delete("/{server_id}/feast-and-famine", status_code=204, dependencies=[*SENSITIVE, MANAGE])
-async def unlink_feast_and_famine(
-    server_id: str,
-    actor: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> None:
-    """Its site no longer shows any of it."""
-    server = await _load(db, server_id)
-    link = await db.get(FeastAndFamineLink, server.id)
-    if link is not None:
-        await db.delete(link)
-        audit(
-            db,
-            actor,
-            "minecraft.feast_and_famine_unlinked",
-            "minecraft_server",
-            server.id,
-            server.name,
-        )
-        await db.commit()
 
 
 @router.delete("/{server_id}", status_code=204, dependencies=[*SENSITIVE, MANAGE])

@@ -16,7 +16,7 @@ const faf = {
   reported_at: "2026-12-20T10:00:00Z",
   world: { state: "famine_2", tier: null, age_seconds: 4980, change_coming: false, surge: false, champions: [] },
 } as unknown as FeastAndFamine;
-const UNLINKED: FeastAndFamine = { linked: false, live: false, reported_at: null, mod_version: null, states: [], timings: null, drops: null, creatures: null, world: null };
+const UNLINKED: FeastAndFamine = { installed: false, live: false, reported_at: null, mod_version: null, states: [], timings: null, drops: null, creatures: null, world: null };
 
 function open(answer: unknown, path = "/feast-and-famine") {
   const api = fakeApi({ "GET /minecraft/servers/hungersmp": refuse(404, "not_found", "Server not found"), "GET /minecraft/servers/hungersmp/feast-and-famine": answer });

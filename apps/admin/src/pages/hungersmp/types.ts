@@ -27,17 +27,8 @@ export interface MinecraftServer {
   has_bot_token: boolean;
   bot_token_created_at: string | null;
   bot_seen_at: string | null;
-  /** Null when its Feast & Famine isn't linked. */
-  feast_and_famine: {
-    token_created_at: string;
-    reported_at: string | null;
-    live: boolean;
-    mod_version: string | null;
-    minecraft_version: string | null;
-    platform: string | null;
-    /** Of "timings", "drops", "creatures" and "world". */
-    shares: string[];
-  } | null;
+  /** Null when the server doesn't have the mod, or doesn't share it. */
+  feast_and_famine: { reported_at: string; live: boolean; mod_version: string | null } | null;
 }
 
 export interface AdminScope extends ApiScope {
