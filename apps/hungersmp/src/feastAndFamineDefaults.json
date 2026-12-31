@@ -2,7 +2,7 @@
  "linked": false,
  "live": false,
  "reported_at": null,
- "mod_version": "1.0-dev.11",
+ "mod_version": "1.0-dev.12",
  "states": [
   {
    "id": "plenty",
@@ -1212,10 +1212,11 @@
       "below": 1,
       "abilities": [
        {
-        "type": "invisibility",
+        "type": "decoys",
         "settings": {
-         "duration": 6,
-         "cooldown": 6
+         "count": 2,
+         "swap_every": 14,
+         "cooldown": 25
         }
        },
        {
