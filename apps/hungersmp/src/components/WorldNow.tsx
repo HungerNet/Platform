@@ -11,13 +11,14 @@ export function WorldNow({ data }: { data: FeastAndFamine | undefined }) {
   return (
     <div className="smp-world" data-state={world.state} aria-live="polite">
       <span className="smp-world-label">
-        <span className="smp-live-dot hn-ping" data-online aria-hidden="true" /> The world right now
+        <span className={world.paused ? "smp-live-dot" : "smp-live-dot hn-ping"} data-online={world.paused ? undefined : true} aria-hidden="true" /> The world right now
       </span>
       <strong>
         {name}
         {world.tier && <span> · {world.tier}</span>}
       </strong>
-      <span className="smp-world-age">For {duration(Math.max(60, world.age_seconds))}</span>
+      <span className="smp-world-age">For {world.age_seconds < 60 ? "less than a minute" : duration(world.age_seconds)}</span>
+      {world.paused && <span className="smp-world-age">Paused until someone joins</span>}
       {(world.change_coming || world.surge || world.champions.length > 0) && (
         <span className="hn-cluster">
           {world.change_coming && <Badge tone="warning">Something is about to change</Badge>}

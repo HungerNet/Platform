@@ -245,6 +245,8 @@ class FafWorld(BaseModel):
     change_coming: bool = False
     surge: bool = False
     champions: list[Name] = Field(default_factory=list, max_length=100)
+    # An empty server is paused, and the world's time stands still. Older mods don't say.
+    paused: bool = False
 
 
 class FafSnapshot(BaseModel):

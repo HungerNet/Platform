@@ -734,6 +734,8 @@ export interface FafWorld {
   change_coming: boolean;
   surge: boolean;
   champions: string[];
+  /** Nobody is on the server, so its time stands still. Missing from an API that doesn't know it yet. */
+  paused?: boolean;
 }
 
 /** `GET /minecraft/servers/{key}/feast-and-famine`. A part the owner doesn't share is `null`. */

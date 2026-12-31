@@ -42,6 +42,12 @@ describe("the Feast & Famine page", () => {
     expect(screen.getByText(/settings the server is using right now/)).toBeInTheDocument();
   });
 
+  it("says when the server is paused, and doesn't invent an age", async () => {
+    open({ ...faf, world: { ...faf.world, age_seconds: 0, paused: true } });
+    expect(await screen.findByText("Paused until someone joins")).toBeInTheDocument();
+    expect(screen.getByText("For less than a minute")).toBeInTheDocument();
+  });
+
   it("has a dev page with the mod's defaults, whatever the server uses", async () => {
     const api = open({ ...faf, timings: null, drops: null, creatures: null }, "/feast-and-famine/dev");
     expect(await screen.findByRole("heading", { level: 1, name: "Feast & Famine (Dev)" })).toBeInTheDocument();

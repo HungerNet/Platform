@@ -55,7 +55,7 @@ The [Feast & Famine](https://github.com/HungerNet/Feast-and-Famine) mod (1.0-dev
 | `POST /minecraft/bridge/feast-and-famine` | From the mod: when it starts, after a change or `/faf reload`, and every minute |
 | `GET /minecraft/servers/{key}/feast-and-famine` | Public: the last configuration, whether it's live, and the world right now |
 
-Only the last report is kept (`feast_and_famine_links`). A server that hasn't reported for 3 minutes isn't live: the page then keeps its numbers, says how old they are, and shows no state of the world. Without a link, the page describes the mod without numbers.
+Only the last report is kept (`feast_and_famine_links`). A server that hasn't reported for 3 minutes isn't live: the page then keeps its numbers, says how old they are, and shows no state of the world. An empty server is paused by Minecraft: it still reports, with `world.paused`, and the world's age doesn't move. Without a link, the page describes the mod without numbers.
 
 The server's `link.yaml` decides what is shared: `timings`, `drops`, `creatures` (Blighted Creatures and Scourges) and `world`. The mod never sends what comes next (the chance of a change, where it leads, a Scourge that isn't announced yet), or anything about players.
 

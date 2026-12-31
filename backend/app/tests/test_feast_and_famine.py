@@ -155,6 +155,7 @@ def _snapshot(**changes) -> dict:
             "change_coming": False,
             "surge": False,
             "champions": [],
+            "paused": False,
         },
     } | changes
 
@@ -269,6 +270,10 @@ async def test_what_does_not_fit_is_refused(client, token) -> None:
     shown = await client.get(PUBLIC)
     assert "next_state" not in shown.text and "secret" not in shown.text
     assert len(shown.json()["world"]["champions"][0]) == 120
+    # Older mods don't say whether the server is paused.
+    assert shown.json()["world"]["paused"] is False
+    await _send(client, token, world=world | {"paused": True})
+    assert (await client.get(PUBLIC)).json()["world"]["paused"] is True
 
 
 @pytest.mark.asyncio
