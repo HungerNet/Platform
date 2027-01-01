@@ -442,6 +442,20 @@ async def end_all(db: AsyncSession, user_id: str, reason: str) -> None:
     )
 
 
+async def let_go(db: AsyncSession, user_id: str) -> None:
+    """Untie an account's tokens from it before it's deleted. The caller commits.
+
+    Left to the foreign keys, PostgreSQL may delete the request first and then refuse to change
+    the token that still names it.
+    """
+    await db.execute(
+        update(HungerApiToken)
+        .where(HungerApiToken.user_id == user_id)
+        .values(user_id=None, request_id=None)
+        .execution_options(synchronize_session=False)
+    )
+
+
 async def remove_ended(db: AsyncSession) -> int:
     """Remove ended tokens from the server. Whatever doesn't work now is tried again later.
 

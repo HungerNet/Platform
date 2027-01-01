@@ -139,6 +139,7 @@ async def delete_account(
     )
     # Their HungerAPI tokens stay on record until the Minecraft server has removed them.
     await hungerapi.end_all(db, user.id, "The account was deleted")
+    await hungerapi.let_go(db, user.id)
     await db.execute(
         update(AuditEvent).where(AuditEvent.actor_user_id == user.id).values(actor_user_id=None)
     )

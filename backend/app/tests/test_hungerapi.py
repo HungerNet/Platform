@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import httpx
 import pytest
 import pytest_asyncio
-from sqlalchemy import select, update
+from sqlalchemy import select, text, update
 
 from app.db.models import (
     AuditEvent,
@@ -448,6 +448,31 @@ async def test_tokens_end_with_the_account(client, db, server, tier, boss, how) 
     assert server.made() == []
     token = await db.scalar(select(HungerApiToken).execution_options(populate_existing=True))
     assert token is not None and token.ended_at and token.removed_at
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("last", ["hungerapi_requests", "hungerapi_tokens"])
+async def test_an_account_is_deleted_in_any_order(client, db, server, tier, last) -> None:
+    """PostgreSQL follows foreign keys in the order of their internal names, which differs."""
+    if db.bind.dialect.name == "postgresql":
+        key = f"{last}_user_id_fkey"
+        action = "CASCADE" if last == "hungerapi_requests" else "SET NULL"
+        await db.execute(text(f"ALTER TABLE {last} DROP CONSTRAINT {key}"))
+        await db.execute(
+            text(
+                f"ALTER TABLE {last} ADD CONSTRAINT {key} FOREIGN KEY (user_id)"
+                f" REFERENCES users (id) ON DELETE {action}"
+            )
+        )
+        await db.commit()
+    alex = await _member(client, db)
+    await _token(client, tier)
+    superuser = await make_user(db, "root", "*", totp_enabled=True)
+    await sign_in(client, db, superuser, sudo=True, app="admin")
+    assert (await client.delete(f"{API}/admin/users/{alex.id}")).status_code == 204
+    token = await db.scalar(select(HungerApiToken).execution_options(populate_existing=True))
+    assert token is not None and token.ended_at and token.removed_at
+    assert token.user_id is None and token.request_id is None
 
 
 @pytest.mark.asyncio
