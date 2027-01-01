@@ -24,6 +24,6 @@
   "devDependencies": {
     "@hungernet/testing": "workspace:*",
     "jsdom": "^31.3.0",
-    "vitest": "^4.1.11"
+    "vitest": "^5.1.2"
   }
 }
