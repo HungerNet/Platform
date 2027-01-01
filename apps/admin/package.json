@@ -20,7 +20,7 @@
     "@hungernet/styles": "workspace:*",
     "@hungernet/types": "workspace:*",
     "@hungernet/ui": "workspace:*",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "radix-ui": "^1.9.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -38,6 +38,6 @@
     "typescript": "^6.0.3",
     "vite": "^8.4.4",
     "vitest": "^4.1.11",
-    "wrangler": "4.176.0"
+    "wrangler": "4.177.0"
   }
 }
