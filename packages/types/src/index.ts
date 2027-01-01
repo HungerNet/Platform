@@ -680,9 +680,14 @@ export interface FafDrops {
   golden_apple_chance: number | null;
   champion_chance: number | null;
   champions: FafChampion[];
+  /** Defeated Blighted Creatures draw out more in the same Blight. Missing in answers of an older API, `null` when it's off. */
+  hunt?: { max_champions: number; kills: number; kills_per_player: number; stronger: number; weapon_chance: number; more_rolls: number } | null;
   champion_rolls: number;
   champion_pool: FafPoolEntry[];
-  bounties: { id: string; name: string; description: string; rewards: FafItem[] }[];
+  /** Those that rotate are only there in the Blights they are drawn for. */
+  bounties: { id: string; name: string; description: string; rewards: FafItem[]; rotates?: boolean }[];
+  bounty_rotation?: number;
+  special_food?: { name: string; chance: number; relief_seconds: number } | null;
   farming: { window_seconds: number; full_kills: number; no_kills: number } | null;
 }
 

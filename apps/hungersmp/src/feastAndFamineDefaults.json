@@ -1,1295 +1,1844 @@
 {
- "installed": false,
- "live": false,
- "reported_at": null,
- "mod_version": "1.0-dev.12",
- "states": [
-  {
-   "id": "plenty",
-   "name": "Plenty"
-  },
-  {
-   "id": "balance",
-   "name": "Balance"
-  },
-  {
-   "id": "famine_1",
-   "name": "Famine I"
-  },
-  {
-   "id": "famine_2",
-   "name": "Famine II"
-  },
-  {
-   "id": "famine_3",
-   "name": "Famine III"
-  },
-  {
-   "id": "blight",
-   "name": "Blight"
-  }
- ],
- "timings": {
+  "installed": false,
+  "live": false,
+  "reported_at": null,
+  "mod_version": "1.0-dev.18",
   "states": [
-   {
-    "id": "plenty",
-    "average_seconds": 5406.768348,
-    "reconsiders": {
-     "min": 900,
-     "typical": 1200,
-     "max": 1500
-    },
-    "tiers": [
-     {
-      "name": "Bountiful",
-      "from_seconds": 0
-     },
-     {
-      "name": "Waning",
-      "from_seconds": 1860
-     },
-     {
-      "name": "Fragile",
-      "from_seconds": 4320
-     }
-    ]
-   },
-   {
-    "id": "balance",
-    "average_seconds": 10798.854097,
-    "reconsiders": {
-     "min": 900,
-     "typical": 1200,
-     "max": 1500
-    },
-    "tiers": [
-     {
-      "name": "Settled",
-      "from_seconds": 0
-     },
-     {
-      "name": "Restless",
-      "from_seconds": 3840
-     },
-     {
-      "name": "Crossroads",
-      "from_seconds": 9180
-     }
-    ]
-   },
-   {
-    "id": "famine_1",
-    "average_seconds": 5403.110751,
-    "reconsiders": {
-     "min": 600,
-     "typical": 900,
-     "max": 1200
-    },
-    "tiers": []
-   },
-   {
-    "id": "famine_2",
-    "average_seconds": 3602.347623,
-    "reconsiders": {
-     "min": 480,
-     "typical": 660,
-     "max": 900
-    },
-    "tiers": []
-   },
-   {
-    "id": "famine_3",
-    "average_seconds": 2698.132076,
-    "reconsiders": {
-     "min": 300,
-     "typical": 420,
-     "max": 600
-    },
-    "tiers": []
-   },
-   {
-    "id": "blight",
-    "average_seconds": 3598.996804,
-    "reconsiders": {
-     "min": 600,
-     "typical": 900,
-     "max": 1200
-    },
-    "tiers": []
-   }
-  ],
-  "blights_per_day": 1.000886,
-  "warning": {
-   "min": 45,
-   "typical": 60,
-   "max": 90
-  },
-  "champion": {
-   "appears_after": {
-    "min": 240,
-    "typical": 360,
-    "max": 540
-   },
-   "warning_seconds": 120
-  },
-  "surge": {
-   "states": [
-    "blight"
-   ],
-   "quiet_seconds": 300,
-   "duration": {
-    "min": 360,
-    "typical": 480,
-    "max": 600
-   },
-   "cooldown_seconds": 1200
-  },
-  "endless_night": true
- },
- "drops": {
-  "states": [
-   {
-    "id": "plenty",
-    "rare_multiplier": 1,
-    "bonus_chance": 0,
-    "blighted": 0,
-    "illusioners": 0
-   },
-   {
-    "id": "balance",
-    "rare_multiplier": 1,
-    "bonus_chance": 0,
-    "blighted": 0,
-    "illusioners": 0
-   },
-   {
-    "id": "famine_1",
-    "rare_multiplier": 1.25,
-    "bonus_chance": 0.004,
-    "blighted": 0.02,
-    "illusioners": 0
-   },
-   {
-    "id": "famine_2",
-    "rare_multiplier": 1.5,
-    "bonus_chance": 0.008,
-    "blighted": 0.04,
-    "illusioners": 0
-   },
-   {
-    "id": "famine_3",
-    "rare_multiplier": 2,
-    "bonus_chance": 0.015,
-    "blighted": 0.07,
-    "illusioners": 0
-   },
-   {
-    "id": "blight",
-    "rare_multiplier": 2.5,
-    "bonus_chance": 0.03,
-    "blighted": 0.12,
-    "illusioners": 0.02
-   }
-  ],
-  "surge": {
-   "rare_multiplier": 1.4,
-   "bonus_multiplier": 1.5,
-   "blighted_multiplier": 2
-  },
-  "blighted_bonus_multiplier": 4,
-  "pool": [
-   {
-    "item": {
-     "id": "minecraft:iron_ingot",
-     "min": 2,
-     "max": 5,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 14,
-    "from_state": "famine_1"
-   },
-   {
-    "item": {
-     "id": "minecraft:gold_ingot",
-     "min": 2,
-     "max": 4,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 13,
-    "from_state": "famine_1"
-   },
-   {
-    "item": {
-     "id": "minecraft:emerald",
-     "min": 1,
-     "max": 3,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 12,
-    "from_state": "famine_1"
-   },
-   {
-    "item": {
-     "id": "minecraft:experience_bottle",
-     "min": 4,
-     "max": 4,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 11,
-    "from_state": "famine_1"
-   },
-   {
-    "item": {
-     "id": "minecraft:diamond",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 12,
-    "from_state": "famine_2"
-   },
-   {
-    "item": {
-     "id": "minecraft:golden_apple",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 8,
-    "from_state": "famine_2"
-   },
-   {
-    "item": {
-     "id": "minecraft:book",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 15,
-     "max_levels": 25,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 10,
-    "from_state": "famine_2"
-   },
-   {
-    "item": {
-     "id": "minecraft:diamond",
-     "min": 2,
-     "max": 2,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 6,
-    "from_state": "famine_3"
-   },
-   {
-    "item": {
-     "id": "minecraft:book",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 30,
-     "max_levels": 30,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 5,
-    "from_state": "famine_3"
-   },
-   {
-    "item": {
-     "id": "minecraft:diamond_pickaxe",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 20,
-     "max_levels": 30,
-     "worn": true,
-     "reach": 0
-    },
-    "weight": 2,
-    "from_state": "famine_3"
-   },
-   {
-    "item": {
-     "id": "minecraft:diamond_sword",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 20,
-     "max_levels": 30,
-     "worn": true,
-     "reach": 0
-    },
-    "weight": 2,
-    "from_state": "famine_3"
-   },
-   {
-    "item": {
-     "id": "minecraft:netherite_scrap",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 2,
-    "from_state": "blight"
-   },
-   {
-    "item": {
-     "id": "minecraft:totem_of_undying",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 2,
-    "from_state": "blight"
-   },
-   {
-    "item": {
-     "id": "minecraft:enchanted_golden_apple",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 1,
-    "from_state": "blight"
-   }
-  ],
-  "golden_apple_chance": 0.1,
-  "champion_chance": 0.75,
-  "champions": [
-   {
-    "id": "starved",
-    "name": "The Starved",
-    "color": "red",
-    "weight": 1,
-    "weapon_chance": 0.5,
-    "weapons": [
-     {
-      "id": "minecraft:iron_sword",
-      "min": 1,
-      "max": 1,
-      "name": "Famine's Fang",
-      "enchantments": {
-       "minecraft:looting": 5,
-       "minecraft:sharpness": 6,
-       "minecraft:unbreaking": 5
-      },
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0.0,
-      "weight": 1.0,
-      "locked": false,
-      "merges": {},
-      "lightning": false
-     }
-    ]
-   },
-   {
-    "id": "withered_archer",
-    "name": "The Withered Archer",
-    "color": "white",
-    "weight": 1,
-    "weapon_chance": 0.5,
-    "weapons": [
-     {
-      "id": "minecraft:bow",
-      "min": 1,
-      "max": 1,
-      "name": "Bow of Decay",
-      "enchantments": {
-       "minecraft:infinity": 1,
-       "minecraft:power": 5,
-       "minecraft:punch": 3,
-       "minecraft:unbreaking": 5
-      },
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0.0,
-      "weight": 1.0,
-      "locked": false,
-      "merges": {},
-      "lightning": false
-     }
-    ]
-   },
-   {
-    "id": "hollow",
-    "name": "The Hollow",
-    "color": "purple",
-    "weight": 1,
-    "weapon_chance": 0.5,
-    "weapons": [
-     {
-      "id": "minecraft:netherite_sword",
-      "min": 1,
-      "max": 1,
-      "name": "Voidrender",
-      "enchantments": {
-       "minecraft:sharpness": 7,
-       "minecraft:sweeping_edge": 3
-      },
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0.0,
-      "weight": 1.0,
-      "locked": true,
-      "merges": {},
-      "lightning": false
-     }
-    ]
-   },
-   {
-    "id": "drowned_king",
-    "name": "The Drowned King",
-    "color": "blue",
-    "weight": 1,
-    "weapon_chance": 0.5,
-    "weapons": [
-     {
-      "id": "minecraft:trident",
-      "min": 1,
-      "max": 1,
-      "name": "Tidebreaker",
-      "enchantments": {
-       "minecraft:mending": 1,
-       "minecraft:riptide": 5,
-       "minecraft:unbreaking": 5
-      },
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0.0,
-      "weight": 1.0,
-      "locked": false,
-      "merges": {},
-      "lightning": false
-     },
-     {
-      "id": "minecraft:trident",
-      "min": 1,
-      "max": 1,
-      "name": "Stormcaller",
-      "enchantments": {
-       "minecraft:channeling": 2,
-       "minecraft:loyalty": 5,
-       "minecraft:mending": 1,
-       "minecraft:unbreaking": 5
-      },
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0.0,
-      "weight": 1.0,
-      "locked": false,
-      "merges": {
-       "minecraft:channeling": 3
-      },
-      "lightning": true
-     }
-    ]
-   },
-   {
-    "id": "barren_gale",
-    "name": "The Barren Gale",
-    "color": "yellow",
-    "weight": 1,
-    "weapon_chance": 0.5,
-    "weapons": [
-     {
-      "id": "minecraft:mace",
-      "min": 1,
-      "max": 1,
-      "name": "Windfall",
-      "enchantments": {
-       "minecraft:mending": 1,
-       "minecraft:unbreaking": 5,
-       "minecraft:wind_burst": 5
-      },
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0.0,
-      "weight": 1.0,
-      "locked": false,
-      "merges": {},
-      "lightning": false
-     }
-    ]
-   },
-   {
-    "id": "mirage",
-    "name": "The Mirage",
-    "color": "pink",
-    "weight": 2,
-    "weapon_chance": 0.5,
-    "weapons": [
-     {
-      "id": "minecraft:crossbow",
-      "min": 1,
-      "max": 1,
-      "name": "Shatterglass",
-      "enchantments": {
-       "minecraft:multishot": 3,
-       "minecraft:piercing": 4,
-       "minecraft:unbreaking": 5
-      },
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0.0,
-      "weight": 1.0,
-      "locked": true,
-      "merges": {
-       "minecraft:multishot": 10
-      },
-      "lightning": false
-     }
-    ]
-   }
-  ],
-  "champion_rolls": 4,
-  "champion_pool": [
-   {
-    "item": {
-     "id": "minecraft:diamond",
-     "min": 1,
-     "max": 3,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 10,
-    "from_state": "famine_1"
-   },
-   {
-    "item": {
-     "id": "minecraft:emerald",
-     "min": 4,
-     "max": 8,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 8,
-    "from_state": "famine_1"
-   },
-   {
-    "item": {
-     "id": "minecraft:golden_apple",
-     "min": 1,
-     "max": 2,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 8,
-    "from_state": "famine_1"
-   },
-   {
-    "item": {
-     "id": "minecraft:book",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 25,
-     "max_levels": 30,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 8,
-    "from_state": "famine_1"
-   },
-   {
-    "item": {
-     "id": "minecraft:experience_bottle",
-     "min": 8,
-     "max": 16,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 6,
-    "from_state": "famine_1"
-   },
-   {
-    "item": {
-     "id": "minecraft:netherite_scrap",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 3,
-    "from_state": "famine_3"
-   },
-   {
-    "item": {
-     "id": "minecraft:totem_of_undying",
-     "min": 1,
-     "max": 1,
-     "name": null,
-     "enchantments": {},
-     "min_levels": 0,
-     "max_levels": 0,
-     "worn": false,
-     "reach": 0
-    },
-    "weight": 2,
-    "from_state": "blight"
-   }
-  ],
-  "bounties": [
-   {
-    "id": "cull",
-    "name": "Cull the Blighted",
-    "description": "Defeat 10 Blighted Creatures",
-    "rewards": [
-     {
-      "id": "minecraft:diamond",
-      "min": 3,
-      "max": 3,
-      "name": null,
-      "enchantments": {},
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0
-     },
-     {
-      "id": "minecraft:golden_apple",
-      "min": 1,
-      "max": 1,
-      "name": null,
-      "enchantments": {},
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0
-     }
-    ]
-   },
-   {
-    "id": "named_prey",
-    "name": "Named Prey",
-    "description": "Defeat a Scourge",
-    "rewards": [
-     {
-      "id": "minecraft:diamond",
-      "min": 5,
-      "max": 5,
-      "name": null,
-      "enchantments": {},
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0
-     },
-     {
-      "id": "minecraft:book",
-      "min": 1,
-      "max": 1,
-      "name": null,
-      "enchantments": {},
-      "min_levels": 30,
-      "max_levels": 30,
-      "worn": false,
-      "reach": 0
-     }
-    ]
-   },
-   {
-    "id": "ride_the_surge",
-    "name": "Ride the Surge",
-    "description": "Defeat 8 monsters in a single Blight Surge",
-    "rewards": [
-     {
-      "id": "minecraft:golden_apple",
-      "min": 2,
-      "max": 2,
-      "name": null,
-      "enchantments": {},
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0
-     },
-     {
-      "id": "minecraft:experience_bottle",
-      "min": 16,
-      "max": 16,
-      "name": null,
-      "enchantments": {},
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0
-     }
-    ]
-   },
-   {
-    "id": "three_crowns",
-    "name": "Three Crowns",
-    "description": "Defeat 3 different Scourges",
-    "rewards": [
-     {
-      "id": "minecraft:netherite_scrap",
-      "min": 1,
-      "max": 1,
-      "name": null,
-      "enchantments": {},
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0
-     },
-     {
-      "id": "minecraft:diamond",
-      "min": 8,
-      "max": 8,
-      "name": null,
-      "enchantments": {},
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0
-     }
-    ]
-   },
-   {
-    "id": "shatter_the_mirage",
-    "name": "Shatter the Mirage",
-    "description": "Defeat The Mirage",
-    "rewards": [
-     {
-      "id": "minecraft:enchanted_golden_apple",
-      "min": 1,
-      "max": 1,
-      "name": null,
-      "enchantments": {},
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0
-     },
-     {
-      "id": "minecraft:netherite_ingot",
-      "min": 1,
-      "max": 1,
-      "name": null,
-      "enchantments": {},
-      "min_levels": 0,
-      "max_levels": 0,
-      "worn": false,
-      "reach": 0
-     }
-    ]
-   }
-  ],
-  "farming": {
-   "window_seconds": 600,
-   "full_kills": 25,
-   "no_kills": 60
-  }
- },
- "world": null,
- "creatures": {
-  "blighted": {
-   "scale": 1.1,
-   "follow_range": 64,
-   "mobs": [
     {
-     "id": "minecraft:zombie",
-     "health": 2,
-     "damage": 1.4,
-     "speed": 1.1,
-     "traits": [
-      "ravenous",
-      "ashen",
-      "swift",
-      "bulwark"
-     ]
+      "id": "plenty",
+      "name": "Plenty"
     },
     {
-     "id": "minecraft:husk",
-     "health": 2,
-     "damage": 1.4,
-     "speed": 1.1,
-     "traits": [
-      "ravenous",
-      "ashen",
-      "swift",
-      "bulwark"
-     ]
+      "id": "balance",
+      "name": "Balance"
     },
     {
-     "id": "minecraft:zombie_villager",
-     "health": 2,
-     "damage": 1.4,
-     "speed": 1.1,
-     "traits": [
-      "ravenous",
-      "ashen",
-      "swift",
-      "bulwark"
-     ]
+      "id": "famine_1",
+      "name": "Famine I"
     },
     {
-     "id": "minecraft:drowned",
-     "health": 2,
-     "damage": 1.4,
-     "speed": 1.1,
-     "traits": [
-      "ravenous",
-      "ashen",
-      "swift",
-      "bulwark"
-     ]
+      "id": "famine_2",
+      "name": "Famine II"
     },
     {
-     "id": "minecraft:skeleton",
-     "health": 2,
-     "damage": 1.4,
-     "speed": 1.1,
-     "traits": [
-      "ashen",
-      "swift",
-      "bulwark"
-     ]
+      "id": "famine_3",
+      "name": "Famine III"
     },
     {
-     "id": "minecraft:stray",
-     "health": 2,
-     "damage": 1.4,
-     "speed": 1.1,
-     "traits": [
-      "ashen",
-      "swift",
-      "bulwark"
-     ]
-    },
-    {
-     "id": "minecraft:bogged",
-     "health": 2,
-     "damage": 1.4,
-     "speed": 1.1,
-     "traits": [
-      "ashen",
-      "swift",
-      "bulwark"
-     ]
-    },
-    {
-     "id": "minecraft:spider",
-     "health": 2,
-     "damage": 1.4,
-     "speed": 1.1,
-     "traits": [
-      "ravenous",
-      "swift"
-     ]
-    },
-    {
-     "id": "minecraft:witch",
-     "health": 1.5,
-     "damage": 1.4,
-     "speed": 1.1,
-     "traits": [
-      "swift",
-      "bulwark"
-     ]
-    },
-    {
-     "id": "minecraft:enderman",
-     "health": 2,
-     "damage": 1.2,
-     "speed": 1.1,
-     "traits": [
-      "ravenous",
-      "bulwark"
-     ]
+      "id": "blight",
+      "name": "Blight"
     }
-   ]
+  ],
+  "timings": {
+    "states": [
+      {
+        "id": "plenty",
+        "average_seconds": 5406.768348,
+        "reconsiders": {
+          "min": 900.0,
+          "typical": 1200.0,
+          "max": 1500.0
+        },
+        "tiers": [
+          {
+            "name": "Bountiful",
+            "from_seconds": 0.0
+          },
+          {
+            "name": "Waning",
+            "from_seconds": 1860.0
+          },
+          {
+            "name": "Fragile",
+            "from_seconds": 4320.0
+          }
+        ]
+      },
+      {
+        "id": "balance",
+        "average_seconds": 10798.854097,
+        "reconsiders": {
+          "min": 900.0,
+          "typical": 1200.0,
+          "max": 1500.0
+        },
+        "tiers": [
+          {
+            "name": "Settled",
+            "from_seconds": 0.0
+          },
+          {
+            "name": "Restless",
+            "from_seconds": 3840.0
+          },
+          {
+            "name": "Crossroads",
+            "from_seconds": 9180.0
+          }
+        ]
+      },
+      {
+        "id": "famine_1",
+        "average_seconds": 5403.110751,
+        "reconsiders": {
+          "min": 600.0,
+          "typical": 900.0,
+          "max": 1200.0
+        },
+        "tiers": []
+      },
+      {
+        "id": "famine_2",
+        "average_seconds": 3602.347623,
+        "reconsiders": {
+          "min": 480.0,
+          "typical": 660.0,
+          "max": 900.0
+        },
+        "tiers": []
+      },
+      {
+        "id": "famine_3",
+        "average_seconds": 2698.132076,
+        "reconsiders": {
+          "min": 300.0,
+          "typical": 420.0,
+          "max": 600.0
+        },
+        "tiers": []
+      },
+      {
+        "id": "blight",
+        "average_seconds": 3598.996804,
+        "reconsiders": {
+          "min": 600.0,
+          "typical": 900.0,
+          "max": 1200.0
+        },
+        "tiers": []
+      }
+    ],
+    "blights_per_day": 1.000886,
+    "warning": {
+      "min": 45.0,
+      "typical": 60.0,
+      "max": 90.0
+    },
+    "champion": {
+      "appears_after": {
+        "min": 240.0,
+        "typical": 360.0,
+        "max": 540.0
+      },
+      "warning_seconds": 120.0
+    },
+    "surge": {
+      "states": ["blight"],
+      "quiet_seconds": 300.0,
+      "duration": {
+        "min": 360.0,
+        "typical": 480.0,
+        "max": 600.0
+      },
+      "cooldown_seconds": 1200.0
+    },
+    "endless_night": true
   },
-  "champions": [
-   {
-    "id": "starved",
-    "name": "The Starved",
-    "color": "red",
-    "mob": "minecraft:zombie",
-    "health": 80,
-    "health_per_player": 0.3,
-    "damage": 7,
-    "ranged_damage": 7,
-    "speed": 1.15,
-    "knockback_resistance": 0.5,
-    "scale": 1,
-    "follow_range": 64,
-    "totems": 1,
-    "abilities": [
-     {
-      "type": "on_hit_effect",
-      "settings": {
-       "effect": "minecraft:hunger",
-       "level": 2,
-       "duration": 8
+  "drops": {
+    "states": [
+      {
+        "id": "plenty",
+        "rare_multiplier": 1.0,
+        "bonus_chance": 0.0,
+        "blighted": 0.0,
+        "illusioners": 0.0
+      },
+      {
+        "id": "balance",
+        "rare_multiplier": 1.0,
+        "bonus_chance": 0.0,
+        "blighted": 0.0,
+        "illusioners": 0.0
+      },
+      {
+        "id": "famine_1",
+        "rare_multiplier": 1.25,
+        "bonus_chance": 0.008,
+        "blighted": 0.02,
+        "illusioners": 0.0
+      },
+      {
+        "id": "famine_2",
+        "rare_multiplier": 1.5,
+        "bonus_chance": 0.015,
+        "blighted": 0.04,
+        "illusioners": 0.0
+      },
+      {
+        "id": "famine_3",
+        "rare_multiplier": 2.0,
+        "bonus_chance": 0.03,
+        "blighted": 0.07,
+        "illusioners": 0.0
+      },
+      {
+        "id": "blight",
+        "rare_multiplier": 3.0,
+        "bonus_chance": 0.05,
+        "blighted": 0.12,
+        "illusioners": 0.02
       }
-     },
-     {
-      "type": "leap",
-      "settings": {
-       "cooldown": 8,
-       "warning": 0.5,
-       "min_range": 5,
-       "max_range": 12
-      }
-     },
-     {
-      "type": "devour",
-      "settings": {
-       "food_at_most": 6,
-       "heals": 6
-      }
-     }
     ],
-    "phases": []
-   },
-   {
-    "id": "withered_archer",
-    "name": "The Withered Archer",
-    "color": "white",
-    "mob": "minecraft:skeleton",
-    "health": 60,
-    "health_per_player": 0.3,
-    "damage": 4,
-    "ranged_damage": 6,
-    "speed": 1,
-    "knockback_resistance": 0.5,
-    "scale": 1,
-    "follow_range": 64,
-    "totems": 1,
-    "abilities": [
-     {
-      "type": "on_hit_effect",
-      "settings": {
-       "effect": "minecraft:wither",
-       "level": 2,
-       "duration": 5
+    "surge": {
+      "rare_multiplier": 1.4,
+      "bonus_multiplier": 1.5,
+      "blighted_multiplier": 2.0
+    },
+    "blighted_bonus_multiplier": 4.0,
+    "pool": [
+      {
+        "item": {
+          "id": "minecraft:iron_ingot",
+          "min": 4,
+          "max": 8,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 14.0,
+        "from_state": "famine_1"
+      },
+      {
+        "item": {
+          "id": "minecraft:gold_ingot",
+          "min": 3,
+          "max": 6,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 13.0,
+        "from_state": "famine_1"
+      },
+      {
+        "item": {
+          "id": "minecraft:emerald",
+          "min": 2,
+          "max": 5,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 12.0,
+        "from_state": "famine_1"
+      },
+      {
+        "item": {
+          "id": "minecraft:experience_bottle",
+          "min": 6,
+          "max": 10,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 11.0,
+        "from_state": "famine_1"
+      },
+      {
+        "item": {
+          "id": "minecraft:diamond",
+          "min": 1,
+          "max": 2,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 12.0,
+        "from_state": "famine_2"
+      },
+      {
+        "item": {
+          "id": "minecraft:golden_apple",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 8.0,
+        "from_state": "famine_2"
+      },
+      {
+        "item": {
+          "id": "minecraft:book",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 15,
+          "max_levels": 25,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 10.0,
+        "from_state": "famine_2"
+      },
+      {
+        "item": {
+          "id": "minecraft:diamond",
+          "min": 2,
+          "max": 4,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 6.0,
+        "from_state": "famine_3"
+      },
+      {
+        "item": {
+          "id": "minecraft:book",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 30,
+          "max_levels": 30,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 5.0,
+        "from_state": "famine_3"
+      },
+      {
+        "item": {
+          "id": "minecraft:diamond_pickaxe",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 20,
+          "max_levels": 30,
+          "worn": true,
+          "reach": 0.0
+        },
+        "weight": 2.0,
+        "from_state": "famine_3"
+      },
+      {
+        "item": {
+          "id": "minecraft:diamond_sword",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 20,
+          "max_levels": 30,
+          "worn": true,
+          "reach": 0.0
+        },
+        "weight": 2.0,
+        "from_state": "famine_3"
+      },
+      {
+        "item": {
+          "id": "minecraft:netherite_scrap",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 4.0,
+        "from_state": "blight"
+      },
+      {
+        "item": {
+          "id": "minecraft:totem_of_undying",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 3.0,
+        "from_state": "blight"
+      },
+      {
+        "item": {
+          "id": "minecraft:diamond_chestplate",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 25,
+          "max_levels": 30,
+          "worn": true,
+          "reach": 0.0
+        },
+        "weight": 2.0,
+        "from_state": "blight"
+      },
+      {
+        "item": {
+          "id": "minecraft:netherite_upgrade_smithing_template",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 1.0,
+        "from_state": "blight"
+      },
+      {
+        "item": {
+          "id": "minecraft:enchanted_golden_apple",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 1.0,
+        "from_state": "blight"
       }
-     },
-     {
-      "type": "volley",
-      "settings": {
-       "cooldown": 9,
-       "warning": 1,
-       "arrows": 3,
-       "spread": 9,
-       "range": 24
-      }
-     },
-     {
-      "type": "backstep",
-      "settings": {
-       "cooldown": 6,
-       "range": 4
-      }
-     }
     ],
-    "phases": []
-   },
-   {
-    "id": "hollow",
-    "name": "The Hollow",
-    "color": "purple",
-    "mob": "minecraft:enderman",
-    "health": 100,
-    "health_per_player": 0.3,
-    "damage": 9,
-    "ranged_damage": 9,
-    "speed": 1,
-    "knockback_resistance": 0.5,
-    "scale": 1,
-    "follow_range": 64,
-    "totems": 1,
-    "abilities": [
-     {
-      "type": "on_hit_effect",
-      "settings": {
-       "effect": "minecraft:weakness",
-       "level": 2,
-       "duration": 4
+    "golden_apple_chance": 0.1,
+    "champion_chance": 0.75,
+    "champions": [
+      {
+        "id": "starved",
+        "name": "The Starved",
+        "color": "red",
+        "weight": 1.0,
+        "weapons": [
+          {
+            "id": "minecraft:iron_sword",
+            "min": 1,
+            "max": 1,
+            "name": "Famine's Fang",
+            "enchantments": {
+              "minecraft:looting": 5,
+              "minecraft:sharpness": 6,
+              "minecraft:unbreaking": 5
+            },
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0,
+            "weight": 1.0,
+            "locked": false,
+            "merges": {},
+            "lightning": false
+          }
+        ],
+        "weapon_chance": 0.5
+      },
+      {
+        "id": "withered_archer",
+        "name": "The Withered Archer",
+        "color": "white",
+        "weight": 1.0,
+        "weapons": [
+          {
+            "id": "minecraft:bow",
+            "min": 1,
+            "max": 1,
+            "name": "Bow of Decay",
+            "enchantments": {
+              "minecraft:infinity": 1,
+              "minecraft:power": 5,
+              "minecraft:punch": 3,
+              "minecraft:unbreaking": 5
+            },
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0,
+            "weight": 1.0,
+            "locked": false,
+            "merges": {},
+            "lightning": false
+          }
+        ],
+        "weapon_chance": 0.5
+      },
+      {
+        "id": "hollow",
+        "name": "The Hollow",
+        "color": "purple",
+        "weight": 1.0,
+        "weapons": [
+          {
+            "id": "minecraft:netherite_sword",
+            "min": 1,
+            "max": 1,
+            "name": "Voidrender",
+            "enchantments": {
+              "minecraft:sharpness": 7,
+              "minecraft:sweeping_edge": 3
+            },
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0,
+            "weight": 1.0,
+            "locked": true,
+            "merges": {},
+            "lightning": false
+          }
+        ],
+        "weapon_chance": 0.5
+      },
+      {
+        "id": "drowned_king",
+        "name": "The Drowned King",
+        "color": "blue",
+        "weight": 1.0,
+        "weapons": [
+          {
+            "id": "minecraft:trident",
+            "min": 1,
+            "max": 1,
+            "name": "Tidebreaker",
+            "enchantments": {
+              "minecraft:mending": 1,
+              "minecraft:riptide": 5,
+              "minecraft:unbreaking": 5
+            },
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0,
+            "weight": 1.0,
+            "locked": false,
+            "merges": {},
+            "lightning": false
+          },
+          {
+            "id": "minecraft:trident",
+            "min": 1,
+            "max": 1,
+            "name": "Stormcaller",
+            "enchantments": {
+              "minecraft:channeling": 2,
+              "minecraft:loyalty": 5,
+              "minecraft:mending": 1,
+              "minecraft:unbreaking": 5
+            },
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0,
+            "weight": 1.0,
+            "locked": false,
+            "merges": {
+              "minecraft:channeling": 3
+            },
+            "lightning": true
+          }
+        ],
+        "weapon_chance": 0.5
+      },
+      {
+        "id": "barren_gale",
+        "name": "The Barren Gale",
+        "color": "yellow",
+        "weight": 1.0,
+        "weapons": [
+          {
+            "id": "minecraft:mace",
+            "min": 1,
+            "max": 1,
+            "name": "Windfall",
+            "enchantments": {
+              "minecraft:mending": 1,
+              "minecraft:unbreaking": 5,
+              "minecraft:wind_burst": 5
+            },
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0,
+            "weight": 1.0,
+            "locked": false,
+            "merges": {},
+            "lightning": false
+          }
+        ],
+        "weapon_chance": 0.5
+      },
+      {
+        "id": "mirage",
+        "name": "The Mirage",
+        "color": "pink",
+        "weight": 2.0,
+        "weapons": [
+          {
+            "id": "minecraft:crossbow",
+            "min": 1,
+            "max": 1,
+            "name": "Shatterglass",
+            "enchantments": {
+              "minecraft:multishot": 3,
+              "minecraft:piercing": 4,
+              "minecraft:unbreaking": 5
+            },
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0,
+            "weight": 1.0,
+            "locked": true,
+            "merges": {
+              "minecraft:multishot": 10
+            },
+            "lightning": false
+          }
+        ],
+        "weapon_chance": 0.5
       }
-     },
-     {
-      "type": "blink_strike",
-      "settings": {
-       "cooldown": 10,
-       "warning": 0.75,
-       "range": 16
-      }
-     },
-     {
-      "type": "swap_places",
-      "settings": {
-       "below_health": 0.5,
-       "warning": 0.5,
-       "range": 24
-      }
-     }
     ],
-    "phases": []
-   },
-   {
-    "id": "drowned_king",
-    "name": "The Drowned King",
-    "color": "blue",
-    "mob": "minecraft:drowned",
-    "health": 100,
-    "health_per_player": 0.3,
-    "damage": 8,
-    "ranged_damage": 9,
-    "speed": 1,
-    "knockback_resistance": 0.5,
-    "scale": 1,
-    "follow_range": 64,
-    "totems": 1,
-    "abilities": [
-     {
-      "type": "pull",
-      "settings": {
-       "cooldown": 14,
-       "warning": 0.75,
-       "duration": 2,
-       "range": 12,
-       "strength": 1.2,
-       "burst": false,
-       "in_water": false
+    "hunt": {
+      "max_champions": 3,
+      "kills": 12,
+      "kills_per_player": 6,
+      "stronger": 0.25,
+      "weapon_chance": 0.5,
+      "more_rolls": 2
+    },
+    "champion_rolls": 6,
+    "champion_pool": [
+      {
+        "item": {
+          "id": "minecraft:diamond",
+          "min": 3,
+          "max": 6,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 10.0,
+        "from_state": "famine_1"
+      },
+      {
+        "item": {
+          "id": "minecraft:emerald",
+          "min": 8,
+          "max": 16,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 8.0,
+        "from_state": "famine_1"
+      },
+      {
+        "item": {
+          "id": "minecraft:golden_apple",
+          "min": 2,
+          "max": 4,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 8.0,
+        "from_state": "famine_1"
+      },
+      {
+        "item": {
+          "id": "minecraft:book",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 30,
+          "max_levels": 30,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 8.0,
+        "from_state": "famine_1"
+      },
+      {
+        "item": {
+          "id": "minecraft:experience_bottle",
+          "min": 16,
+          "max": 32,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 6.0,
+        "from_state": "famine_1"
+      },
+      {
+        "item": {
+          "id": "minecraft:netherite_scrap",
+          "min": 1,
+          "max": 2,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 5.0,
+        "from_state": "famine_3"
+      },
+      {
+        "item": {
+          "id": "minecraft:totem_of_undying",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 3.0,
+        "from_state": "blight"
+      },
+      {
+        "item": {
+          "id": "minecraft:netherite_ingot",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 2.0,
+        "from_state": "blight"
+      },
+      {
+        "item": {
+          "id": "minecraft:netherite_upgrade_smithing_template",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 2.0,
+        "from_state": "blight"
+      },
+      {
+        "item": {
+          "id": "minecraft:enchanted_golden_apple",
+          "min": 1,
+          "max": 1,
+          "name": null,
+          "enchantments": {},
+          "min_levels": 0,
+          "max_levels": 0,
+          "worn": false,
+          "reach": 0.0
+        },
+        "weight": 2.0,
+        "from_state": "blight"
       }
-     },
-     {
-      "type": "dash",
-      "settings": {
-       "cooldown": 7,
-       "warning": 0.5,
-       "range": 14,
-       "strength": 1.2,
-       "in_water": false
-      }
-     }
     ],
-    "phases": []
-   },
-   {
-    "id": "barren_gale",
-    "name": "The Barren Gale",
-    "color": "yellow",
-    "mob": "minecraft:breeze",
-    "health": 90,
-    "health_per_player": 0.3,
-    "damage": 6,
-    "ranged_damage": 6,
-    "speed": 1,
-    "knockback_resistance": 0.5,
-    "scale": 1,
-    "follow_range": 64,
-    "totems": 1,
-    "abilities": [
-     {
-      "type": "updraft",
-      "settings": {
-       "cooldown": 14,
-       "warning": 1,
-       "height": 8,
-       "range": 5
+    "bounties": [
+      {
+        "id": "cull",
+        "name": "Cull the Blighted",
+        "description": "Defeat 10 Blighted Creatures",
+        "rewards": [
+          {
+            "id": "minecraft:diamond",
+            "min": 3,
+            "max": 3,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          },
+          {
+            "id": "minecraft:golden_apple",
+            "min": 1,
+            "max": 1,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          }
+        ],
+        "rotates": false
+      },
+      {
+        "id": "named_prey",
+        "name": "Named Prey",
+        "description": "Defeat a Scourge",
+        "rewards": [
+          {
+            "id": "minecraft:diamond",
+            "min": 5,
+            "max": 5,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          },
+          {
+            "id": "minecraft:book",
+            "min": 1,
+            "max": 1,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 30,
+            "max_levels": 30,
+            "worn": false,
+            "reach": 0.0
+          }
+        ],
+        "rotates": false
+      },
+      {
+        "id": "ride_the_surge",
+        "name": "Ride the Surge",
+        "description": "Defeat 8 monsters in a single Blight Surge",
+        "rewards": [
+          {
+            "id": "minecraft:golden_apple",
+            "min": 2,
+            "max": 2,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          },
+          {
+            "id": "minecraft:experience_bottle",
+            "min": 16,
+            "max": 16,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          }
+        ],
+        "rotates": false
+      },
+      {
+        "id": "three_crowns",
+        "name": "Three Crowns",
+        "description": "Defeat 3 different Scourges",
+        "rewards": [
+          {
+            "id": "minecraft:netherite_scrap",
+            "min": 1,
+            "max": 1,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          },
+          {
+            "id": "minecraft:diamond",
+            "min": 8,
+            "max": 8,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          }
+        ],
+        "rotates": false
+      },
+      {
+        "id": "shatter_the_mirage",
+        "name": "Shatter the Mirage",
+        "description": "Defeat The Mirage",
+        "rewards": [
+          {
+            "id": "minecraft:enchanted_golden_apple",
+            "min": 1,
+            "max": 1,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          },
+          {
+            "id": "minecraft:netherite_ingot",
+            "min": 1,
+            "max": 1,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          }
+        ],
+        "rotates": false
+      },
+      {
+        "id": "long_hunt",
+        "name": "The Long Hunt",
+        "description": "Defeat 30 Blighted Creatures in this Blight",
+        "rewards": [
+          {
+            "id": "minecraft:diamond",
+            "min": 6,
+            "max": 6,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          },
+          {
+            "id": "minecraft:netherite_scrap",
+            "min": 1,
+            "max": 1,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          }
+        ],
+        "rotates": true
+      },
+      {
+        "id": "four_afflictions",
+        "name": "Four Afflictions",
+        "description": "Defeat a Ravenous, an Ashen, a Swift and a Bulwark Blighted Creature",
+        "rewards": [
+          {
+            "id": "minecraft:golden_apple",
+            "min": 3,
+            "max": 3,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          },
+          {
+            "id": "minecraft:diamond",
+            "min": 3,
+            "max": 3,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          }
+        ],
+        "rotates": true
+      },
+      {
+        "id": "unbroken",
+        "name": "Unbroken",
+        "description": "Defeat 10 Blighted Creatures without dying",
+        "rewards": [
+          {
+            "id": "minecraft:totem_of_undying",
+            "min": 1,
+            "max": 1,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          },
+          {
+            "id": "minecraft:experience_bottle",
+            "min": 16,
+            "max": 16,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          }
+        ],
+        "rotates": true
+      },
+      {
+        "id": "the_last_crown",
+        "name": "The Last Crown",
+        "description": "Defeat the third Scourge of this Blight",
+        "rewards": [
+          {
+            "id": "minecraft:netherite_ingot",
+            "min": 1,
+            "max": 1,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          },
+          {
+            "id": "minecraft:enchanted_golden_apple",
+            "min": 1,
+            "max": 1,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          }
+        ],
+        "rotates": true
+      },
+      {
+        "id": "storm_chaser",
+        "name": "Storm Chaser",
+        "description": "Defeat Blighted Creatures in 2 different surges",
+        "rewards": [
+          {
+            "id": "minecraft:diamond",
+            "min": 5,
+            "max": 5,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          },
+          {
+            "id": "minecraft:book",
+            "min": 1,
+            "max": 1,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 30,
+            "max_levels": 30,
+            "worn": false,
+            "reach": 0.0
+          }
+        ],
+        "rotates": true
+      },
+      {
+        "id": "until_the_dawn",
+        "name": "Until the Dawn",
+        "description": "Defeat 15 Blighted Creatures, and be here when the Blight ends",
+        "rewards": [
+          {
+            "id": "minecraft:diamond",
+            "min": 8,
+            "max": 8,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          },
+          {
+            "id": "minecraft:golden_apple",
+            "min": 4,
+            "max": 4,
+            "name": null,
+            "enchantments": {},
+            "min_levels": 0,
+            "max_levels": 0,
+            "worn": false,
+            "reach": 0.0
+          }
+        ],
+        "rotates": true
       }
-     },
-     {
-      "type": "pull",
-      "settings": {
-       "cooldown": 20,
-       "warning": 0.75,
-       "duration": 3,
-       "range": 8,
-       "strength": 1,
-       "burst": true,
-       "in_water": false
-      }
-     }
     ],
-    "phases": []
-   },
-   {
-    "id": "mirage",
-    "name": "The Mirage",
-    "color": "pink",
-    "mob": "minecraft:illusioner",
-    "health": 250,
-    "health_per_player": 0.3,
-    "damage": 5,
-    "ranged_damage": 6,
-    "speed": 1.1,
-    "knockback_resistance": 0.5,
-    "scale": 1,
-    "follow_range": 64,
-    "totems": 1,
-    "abilities": [],
-    "phases": [
-     {
-      "below": 1,
-      "abilities": [
-       {
-        "type": "decoys",
-        "settings": {
-         "count": 2,
-         "swap_every": 14,
-         "cooldown": 25
+    "bounty_rotation": 3,
+    "special_food": {
+      "name": "Grave Bread",
+      "chance": 0.12,
+      "relief_seconds": 180.0
+    },
+    "farming": {
+      "window_seconds": 600.0,
+      "full_kills": 25,
+      "no_kills": 60
+    }
+  },
+  "world": null,
+  "creatures": {
+    "blighted": {
+      "scale": 1.1,
+      "follow_range": 64.0,
+      "mobs": [
+        {
+          "id": "minecraft:zombie",
+          "health": 2.0,
+          "damage": 1.4,
+          "speed": 1.1,
+          "traits": ["ravenous", "ashen", "swift", "bulwark"]
+        },
+        {
+          "id": "minecraft:husk",
+          "health": 2.0,
+          "damage": 1.4,
+          "speed": 1.1,
+          "traits": ["ravenous", "ashen", "swift", "bulwark"]
+        },
+        {
+          "id": "minecraft:zombie_villager",
+          "health": 2.0,
+          "damage": 1.4,
+          "speed": 1.1,
+          "traits": ["ravenous", "ashen", "swift", "bulwark"]
+        },
+        {
+          "id": "minecraft:drowned",
+          "health": 2.0,
+          "damage": 1.4,
+          "speed": 1.1,
+          "traits": ["ravenous", "ashen", "swift", "bulwark"]
+        },
+        {
+          "id": "minecraft:skeleton",
+          "health": 2.0,
+          "damage": 1.4,
+          "speed": 1.1,
+          "traits": ["ashen", "swift", "bulwark"]
+        },
+        {
+          "id": "minecraft:stray",
+          "health": 2.0,
+          "damage": 1.4,
+          "speed": 1.1,
+          "traits": ["ashen", "swift", "bulwark"]
+        },
+        {
+          "id": "minecraft:bogged",
+          "health": 2.0,
+          "damage": 1.4,
+          "speed": 1.1,
+          "traits": ["ashen", "swift", "bulwark"]
+        },
+        {
+          "id": "minecraft:spider",
+          "health": 2.0,
+          "damage": 1.4,
+          "speed": 1.1,
+          "traits": ["ravenous", "swift"]
+        },
+        {
+          "id": "minecraft:witch",
+          "health": 1.5,
+          "damage": 1.4,
+          "speed": 1.1,
+          "traits": ["swift", "bulwark"]
+        },
+        {
+          "id": "minecraft:enderman",
+          "health": 2.0,
+          "damage": 1.2,
+          "speed": 1.1,
+          "traits": ["ravenous", "bulwark"]
         }
-       },
-       {
-        "type": "volley",
-        "settings": {
-         "cooldown": 8,
-         "warning": 1,
-         "arrows": 3,
-         "spread": 9,
-         "range": 28
-        }
-       }
       ]
-     },
-     {
-      "below": 0.66,
-      "abilities": [
-       {
-        "type": "decoys",
-        "settings": {
-         "count": 3,
-         "swap_every": 12,
-         "cooldown": 25
-        }
-       },
-       {
-        "type": "volley",
-        "settings": {
-         "cooldown": 8,
-         "warning": 1,
-         "arrows": 3,
-         "spread": 9,
-         "range": 28
-        }
-       }
-      ]
-     },
-     {
-      "below": 0.33,
-      "abilities": [
-       {
-        "type": "decoys",
-        "settings": {
-         "count": 4,
-         "swap_every": 9,
-         "cooldown": 20
-        }
-       },
-       {
-        "type": "volley",
-        "settings": {
-         "cooldown": 5,
-         "warning": 0.75,
-         "arrows": 5,
-         "spread": 8,
-         "range": 28
-        }
-       },
-       {
-        "type": "curse",
-        "settings": {
-         "effect": "minecraft:blindness",
-         "level": 1,
-         "duration": 3,
-         "cooldown": 18,
-         "warning": 1.5,
-         "range": 14
-        }
-       }
-      ]
-     }
+    },
+    "champions": [
+      {
+        "id": "starved",
+        "name": "The Starved",
+        "color": "red",
+        "mob": "minecraft:zombie",
+        "health": 220.0,
+        "health_per_player": 0.7,
+        "damage": 9.0,
+        "ranged_damage": 9.0,
+        "speed": 1.15,
+        "knockback_resistance": 0.5,
+        "scale": 1.0,
+        "follow_range": 64.0,
+        "totems": 1,
+        "abilities": [
+          {
+            "type": "on_hit_effect",
+            "settings": {
+              "effect": "minecraft:hunger",
+              "level": 2.0,
+              "duration": 8.0
+            }
+          },
+          {
+            "type": "leap",
+            "settings": {
+              "cooldown": 8.0,
+              "warning": 0.5,
+              "min_range": 5.0,
+              "max_range": 12.0
+            }
+          },
+          {
+            "type": "devour",
+            "settings": {
+              "food_at_most": 6.0,
+              "heals": 6.0
+            }
+          }
+        ],
+        "phases": [
+          {
+            "below": 0.6,
+            "abilities": [
+              {
+                "type": "dash",
+                "settings": {
+                  "cooldown": 9.0,
+                  "warning": 0.5,
+                  "range": 14.0,
+                  "strength": 1.0,
+                  "in_water": false
+                }
+              },
+              {
+                "type": "curse",
+                "settings": {
+                  "effect": "minecraft:hunger",
+                  "level": 3.0,
+                  "duration": 10.0,
+                  "cooldown": 18.0,
+                  "warning": 1.5,
+                  "range": 10.0
+                }
+              }
+            ]
+          },
+          {
+            "below": 0.3,
+            "abilities": [
+              {
+                "type": "dash",
+                "settings": {
+                  "cooldown": 5.0,
+                  "warning": 0.5,
+                  "range": 16.0,
+                  "strength": 1.2,
+                  "in_water": false
+                }
+              },
+              {
+                "type": "pull",
+                "settings": {
+                  "cooldown": 14.0,
+                  "warning": 0.75,
+                  "duration": 2.0,
+                  "range": 10.0,
+                  "strength": 1.0,
+                  "burst": false,
+                  "in_water": false
+                }
+              },
+              {
+                "type": "curse",
+                "settings": {
+                  "effect": "minecraft:hunger",
+                  "level": 4.0,
+                  "duration": 10.0,
+                  "cooldown": 14.0,
+                  "warning": 1.5,
+                  "range": 12.0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "withered_archer",
+        "name": "The Withered Archer",
+        "color": "white",
+        "mob": "minecraft:skeleton",
+        "health": 180.0,
+        "health_per_player": 0.7,
+        "damage": 5.0,
+        "ranged_damage": 7.5,
+        "speed": 1.0,
+        "knockback_resistance": 0.5,
+        "scale": 1.0,
+        "follow_range": 64.0,
+        "totems": 1,
+        "abilities": [
+          {
+            "type": "on_hit_effect",
+            "settings": {
+              "effect": "minecraft:wither",
+              "level": 2.0,
+              "duration": 5.0
+            }
+          },
+          {
+            "type": "volley",
+            "settings": {
+              "cooldown": 9.0,
+              "warning": 1.0,
+              "arrows": 3.0,
+              "spread": 9.0,
+              "range": 24.0
+            }
+          },
+          {
+            "type": "backstep",
+            "settings": {
+              "cooldown": 6.0,
+              "range": 4.0
+            }
+          }
+        ],
+        "phases": [
+          {
+            "below": 0.6,
+            "abilities": [
+              {
+                "type": "volley",
+                "settings": {
+                  "cooldown": 6.0,
+                  "warning": 1.0,
+                  "arrows": 5.0,
+                  "spread": 8.0,
+                  "range": 28.0
+                }
+              },
+              {
+                "type": "curse",
+                "settings": {
+                  "effect": "minecraft:slowness",
+                  "level": 2.0,
+                  "duration": 4.0,
+                  "cooldown": 16.0,
+                  "warning": 1.5,
+                  "range": 14.0
+                }
+              }
+            ]
+          },
+          {
+            "below": 0.3,
+            "abilities": [
+              {
+                "type": "volley",
+                "settings": {
+                  "cooldown": 4.0,
+                  "warning": 0.75,
+                  "arrows": 7.0,
+                  "spread": 7.0,
+                  "range": 28.0
+                }
+              },
+              {
+                "type": "invisibility",
+                "settings": {
+                  "duration": 4.0,
+                  "cooldown": 12.0
+                }
+              },
+              {
+                "type": "curse",
+                "settings": {
+                  "effect": "minecraft:slowness",
+                  "level": 2.0,
+                  "duration": 4.0,
+                  "cooldown": 12.0,
+                  "warning": 1.5,
+                  "range": 14.0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "hollow",
+        "name": "The Hollow",
+        "color": "purple",
+        "mob": "minecraft:enderman",
+        "health": 240.0,
+        "health_per_player": 0.7,
+        "damage": 11.0,
+        "ranged_damage": 11.0,
+        "speed": 1.0,
+        "knockback_resistance": 0.5,
+        "scale": 1.0,
+        "follow_range": 64.0,
+        "totems": 1,
+        "abilities": [
+          {
+            "type": "on_hit_effect",
+            "settings": {
+              "effect": "minecraft:weakness",
+              "level": 2.0,
+              "duration": 4.0
+            }
+          },
+          {
+            "type": "blink_strike",
+            "settings": {
+              "cooldown": 10.0,
+              "warning": 0.75,
+              "range": 16.0
+            }
+          }
+        ],
+        "phases": [
+          {
+            "below": 0.6,
+            "abilities": [
+              {
+                "type": "blink_strike",
+                "settings": {
+                  "cooldown": 7.0,
+                  "warning": 0.75,
+                  "range": 20.0
+                }
+              },
+              {
+                "type": "swap_places",
+                "settings": {
+                  "below_health": 0.6,
+                  "warning": 0.5,
+                  "range": 24.0
+                }
+              },
+              {
+                "type": "curse",
+                "settings": {
+                  "effect": "minecraft:darkness",
+                  "level": 1.0,
+                  "duration": 6.0,
+                  "cooldown": 20.0,
+                  "warning": 1.5,
+                  "range": 14.0
+                }
+              }
+            ]
+          },
+          {
+            "below": 0.3,
+            "abilities": [
+              {
+                "type": "blink_strike",
+                "settings": {
+                  "cooldown": 5.0,
+                  "warning": 0.75,
+                  "range": 24.0
+                }
+              },
+              {
+                "type": "swap_places",
+                "settings": {
+                  "below_health": 0.3,
+                  "warning": 0.5,
+                  "range": 24.0
+                }
+              },
+              {
+                "type": "decoys",
+                "settings": {
+                  "count": 2.0,
+                  "swap_every": 10.0,
+                  "cooldown": 25.0
+                }
+              },
+              {
+                "type": "curse",
+                "settings": {
+                  "effect": "minecraft:darkness",
+                  "level": 1.0,
+                  "duration": 6.0,
+                  "cooldown": 16.0,
+                  "warning": 1.5,
+                  "range": 14.0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "drowned_king",
+        "name": "The Drowned King",
+        "color": "blue",
+        "mob": "minecraft:drowned",
+        "health": 260.0,
+        "health_per_player": 0.7,
+        "damage": 10.0,
+        "ranged_damage": 11.0,
+        "speed": 1.0,
+        "knockback_resistance": 0.5,
+        "scale": 1.0,
+        "follow_range": 64.0,
+        "totems": 1,
+        "abilities": [
+          {
+            "type": "pull",
+            "settings": {
+              "cooldown": 14.0,
+              "warning": 0.75,
+              "duration": 2.0,
+              "range": 12.0,
+              "strength": 1.2,
+              "burst": false,
+              "in_water": false
+            }
+          },
+          {
+            "type": "dash",
+            "settings": {
+              "cooldown": 7.0,
+              "warning": 0.5,
+              "range": 14.0,
+              "strength": 1.2,
+              "in_water": false
+            }
+          }
+        ],
+        "phases": [
+          {
+            "below": 0.6,
+            "abilities": [
+              {
+                "type": "dash",
+                "settings": {
+                  "cooldown": 5.0,
+                  "warning": 0.5,
+                  "range": 16.0,
+                  "strength": 1.3,
+                  "in_water": false
+                }
+              },
+              {
+                "type": "curse",
+                "settings": {
+                  "effect": "minecraft:slowness",
+                  "level": 2.0,
+                  "duration": 4.0,
+                  "cooldown": 16.0,
+                  "warning": 1.5,
+                  "range": 12.0
+                }
+              }
+            ]
+          },
+          {
+            "below": 0.3,
+            "abilities": [
+              {
+                "type": "dash",
+                "settings": {
+                  "cooldown": 4.0,
+                  "warning": 0.5,
+                  "range": 16.0,
+                  "strength": 1.4,
+                  "in_water": false
+                }
+              },
+              {
+                "type": "pull",
+                "settings": {
+                  "cooldown": 10.0,
+                  "warning": 0.75,
+                  "duration": 2.0,
+                  "range": 14.0,
+                  "strength": 1.4,
+                  "burst": true,
+                  "in_water": false
+                }
+              },
+              {
+                "type": "curse",
+                "settings": {
+                  "effect": "minecraft:mining_fatigue",
+                  "level": 2.0,
+                  "duration": 6.0,
+                  "cooldown": 14.0,
+                  "warning": 1.5,
+                  "range": 12.0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "barren_gale",
+        "name": "The Barren Gale",
+        "color": "yellow",
+        "mob": "minecraft:breeze",
+        "health": 220.0,
+        "health_per_player": 0.7,
+        "damage": 7.5,
+        "ranged_damage": 7.5,
+        "speed": 1.0,
+        "knockback_resistance": 0.5,
+        "scale": 1.0,
+        "follow_range": 64.0,
+        "totems": 1,
+        "abilities": [
+          {
+            "type": "updraft",
+            "settings": {
+              "cooldown": 14.0,
+              "warning": 1.0,
+              "height": 8.0,
+              "range": 5.0
+            }
+          },
+          {
+            "type": "pull",
+            "settings": {
+              "cooldown": 20.0,
+              "warning": 0.75,
+              "duration": 3.0,
+              "range": 8.0,
+              "strength": 1.0,
+              "burst": true,
+              "in_water": false
+            }
+          }
+        ],
+        "phases": [
+          {
+            "below": 0.6,
+            "abilities": [
+              {
+                "type": "dash",
+                "settings": {
+                  "cooldown": 7.0,
+                  "warning": 0.5,
+                  "range": 16.0,
+                  "strength": 1.2,
+                  "in_water": false
+                }
+              },
+              {
+                "type": "updraft",
+                "settings": {
+                  "cooldown": 12.0,
+                  "warning": 1.0,
+                  "height": 10.0,
+                  "range": 7.0
+                }
+              }
+            ]
+          },
+          {
+            "below": 0.3,
+            "abilities": [
+              {
+                "type": "dash",
+                "settings": {
+                  "cooldown": 5.0,
+                  "warning": 0.5,
+                  "range": 18.0,
+                  "strength": 1.3,
+                  "in_water": false
+                }
+              },
+              {
+                "type": "pull",
+                "settings": {
+                  "cooldown": 12.0,
+                  "warning": 0.75,
+                  "duration": 2.0,
+                  "range": 12.0,
+                  "strength": 1.3,
+                  "burst": true,
+                  "in_water": false
+                }
+              },
+              {
+                "type": "curse",
+                "settings": {
+                  "effect": "minecraft:levitation",
+                  "level": 2.0,
+                  "duration": 3.0,
+                  "cooldown": 16.0,
+                  "warning": 1.5,
+                  "range": 10.0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mirage",
+        "name": "The Mirage",
+        "color": "pink",
+        "mob": "minecraft:illusioner",
+        "health": 400.0,
+        "health_per_player": 0.7,
+        "damage": 6.0,
+        "ranged_damage": 7.5,
+        "speed": 1.1,
+        "knockback_resistance": 0.5,
+        "scale": 1.0,
+        "follow_range": 64.0,
+        "totems": 1,
+        "abilities": [],
+        "phases": [
+          {
+            "below": 1.0,
+            "abilities": [
+              {
+                "type": "decoys",
+                "settings": {
+                  "count": 2.0,
+                  "swap_every": 14.0,
+                  "cooldown": 25.0
+                }
+              },
+              {
+                "type": "volley",
+                "settings": {
+                  "cooldown": 8.0,
+                  "warning": 1.0,
+                  "arrows": 3.0,
+                  "spread": 9.0,
+                  "range": 28.0
+                }
+              }
+            ]
+          },
+          {
+            "below": 0.66,
+            "abilities": [
+              {
+                "type": "decoys",
+                "settings": {
+                  "count": 3.0,
+                  "swap_every": 12.0,
+                  "cooldown": 25.0
+                }
+              },
+              {
+                "type": "volley",
+                "settings": {
+                  "cooldown": 8.0,
+                  "warning": 1.0,
+                  "arrows": 3.0,
+                  "spread": 9.0,
+                  "range": 28.0
+                }
+              }
+            ]
+          },
+          {
+            "below": 0.33,
+            "abilities": [
+              {
+                "type": "decoys",
+                "settings": {
+                  "count": 4.0,
+                  "swap_every": 9.0,
+                  "cooldown": 20.0
+                }
+              },
+              {
+                "type": "volley",
+                "settings": {
+                  "cooldown": 5.0,
+                  "warning": 0.75,
+                  "arrows": 5.0,
+                  "spread": 8.0,
+                  "range": 28.0
+                }
+              },
+              {
+                "type": "curse",
+                "settings": {
+                  "effect": "minecraft:blindness",
+                  "level": 1.0,
+                  "duration": 3.0,
+                  "cooldown": 18.0,
+                  "warning": 1.5,
+                  "range": 14.0
+                }
+              }
+            ]
+          }
+        ]
+      }
     ]
-   }
-  ]
- }
+  }
 }

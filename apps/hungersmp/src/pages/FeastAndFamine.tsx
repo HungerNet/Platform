@@ -207,6 +207,8 @@ function Timings({ timings, name }: { timings: FafTimings; name: Name }) {
 
 function Drops({ drops, now, name }: { drops: FafDrops; now: FafStateId | undefined; name: Name }) {
   const { surge, farming } = drops;
+  const rotation = drops.bounty_rotation ?? 0;
+  const rotating = drops.bounties.filter((bounty) => bounty.rotates).length;
   return (
     <section aria-labelledby="drops-title">
       <div className="smp-section-head">
@@ -242,6 +244,11 @@ function Drops({ drops, now, name }: { drops: FafDrops; now: FafStateId | undefi
             value: `${times(drops.blighted_bonus_multiplier)} bonus drops`,
             note: "Stronger versions of ordinary monsters",
           },
+          !!drops.special_food && {
+            label: drops.special_food.name,
+            value: `${percent(drops.special_food.chance)} of Blighted Creatures`,
+            note: `Eaten in a ${name("blight")}, it keeps the hunger away for ${duration(drops.special_food.relief_seconds)}`,
+          },
           surge && {
             label: "During a Blight Surge",
             value: `${times(surge.rare_multiplier)} rare, ${times(surge.bonus_multiplier)} bonus drops`,
@@ -263,10 +270,16 @@ function Drops({ drops, now, name }: { drops: FafDrops; now: FafStateId | undefi
       {drops.bounties.length > 0 && (
         <>
           <h3 className="smp-subhead">Bounties</h3>
+          {rotating > 0 && rotation > 0 && (
+            <p className="smp-intro">
+              Of those marked “In some {name("blight")}s”, each {name("blight")} has {Math.min(rotation, rotating)}. They only count in that one.
+            </p>
+          )}
           <ul className="smp-loot-cards">
             {drops.bounties.map((bounty) => (
               <li key={bounty.id}>
                 <h4>{bounty.name}</h4>
+                {bounty.rotates && <p>In some {name("blight")}s</p>}
                 {bounty.description && <p>{bounty.description}</p>}
                 <ItemList items={bounty.rewards} />
               </li>
@@ -446,6 +459,7 @@ function Scourges({ creatures, drops, name }: { creatures: FafCreatures | null; 
   const fights = new Map((creatures?.champions ?? []).map((champion) => [champion.id, champion]));
   const champions = creatures?.champions.length ? creatures.champions : (drops?.champions ?? []);
   if (champions.length === 0) return null;
+  const hunt = drops?.hunt;
   const perPlayer = creatures?.champions[0]?.health_per_player ?? 0;
   return (
     <section aria-labelledby="champions-title">
@@ -454,11 +468,16 @@ function Scourges({ creatures, drops, name }: { creatures: FafCreatures | null; 
       </div>
       <p className="smp-intro">
         {!drops
-          ? `A ${name("blight")} can bring one Scourge to the world's spawn.`
+          ? `A ${name("blight")} can bring Scourges to the world's spawn.`
           : drops.champion_chance === null
             ? "Scourges don't come on their own at the moment."
-            : `A ${name("blight")} has a ${percent(drops.champion_chance)} chance to bring one Scourge to the world's spawn.`}
-        {perPlayer > 0 && ` It has ${percent(perPlayer)} more health for each further player nearby. Two points of health or damage are one heart.`}
+            : `A ${name("blight")} has a ${percent(drops.champion_chance)} chance to bring a Scourge to the world's spawn by itself.`}
+        {!!hunt &&
+          hunt.max_champions > 1 &&
+          ` When it is defeated, or when none came, players draw out the next by defeating ${hunt.kills} Blighted Creatures${
+            hunt.kills_per_player > 0 ? `, and ${hunt.kills_per_player} more for each further player` : ""
+          }. At most ${hunt.max_champions} come in a ${name("blight")}, one after the other, each stronger than the last.`}
+        {perPlayer > 0 && ` A Scourge has ${percent(perPlayer)} more health for each further player nearby. Two points of health or damage are one heart.`}
       </p>
       <ul className="smp-champions">
         {champions.map(({ id, name: title, color }) => {

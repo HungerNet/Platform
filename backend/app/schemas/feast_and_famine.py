@@ -152,6 +152,31 @@ class FafBounty(BaseModel):
     name: Name
     description: Text = ""
     rewards: list[FafItem] = Field(default_factory=list, max_length=50)
+    # Only there in the Blights it is drawn for.
+    rotates: bool = False
+
+
+class FafHunt(BaseModel):
+    """Defeated Blighted Creatures draw out more champions in a Blight, one after the other."""
+
+    # With the one that came by itself.
+    max_champions: Amount
+    kills: Amount
+    kills_per_player: Amount = 0
+    # More health for the second, twice that for the third.
+    stronger: Factor = 0
+    # Multiplies the chance of a weapon.
+    weapon_chance: Factor = 1
+    # More rolls for the second, twice that for the third.
+    more_rolls: Amount = 0
+
+
+class FafSpecialFood(BaseModel):
+    """Some Blighted Creatures carry it. In a Blight it keeps hunger away for a while."""
+
+    name: Name
+    chance: Share
+    relief_seconds: Seconds = 0
 
 
 class FafFarming(BaseModel):
@@ -173,9 +198,14 @@ class FafDrops(BaseModel):
     # That a Blight brings one. ``None`` when none come.
     champion_chance: Share | None = None
     champions: list[FafChampion] = Field(default_factory=list, max_length=100)
+    # ``None`` when that's off, or the mod is older than 1.0-dev.18.
+    hunt: FafHunt | None = None
     champion_rolls: Amount = 0
     champion_pool: list[FafPoolEntry] = Field(default_factory=list, max_length=300)
     bounties: list[FafBounty] = Field(default_factory=list, max_length=200)
+    # How many of those that rotate each Blight has.
+    bounty_rotation: Amount = 0
+    special_food: FafSpecialFood | None = None
     farming: FafFarming | None = None
 
 

@@ -75,7 +75,10 @@ describe("the Feast & Famine page", () => {
     expect(row(blighted, "Witch").getByText("×1.5")).toBeInTheDocument();
     expect(row(blighted, "Witch").getByText("Swift, Bulwark")).toBeInTheDocument();
     const mirage = within(screen.getByRole("heading", { name: "The Mirage" }).closest("li")!);
-    expect(mirage.getByText("250")).toBeInTheDocument();
+    expect(mirage.getByText("400")).toBeInTheDocument();
+    expect(screen.getByText(/draw out the next by defeating 12 Blighted Creatures, and 6 more/)).toBeInTheDocument();
+    expect(screen.getAllByText("In some Blights")).toHaveLength(6);
+    expect(screen.getByText("Grave Bread")).toBeInTheDocument();
     expect(mirage.getByText("Illusioner · 28.6% of Scourges")).toBeInTheDocument();
     expect(mirage.getByRole("heading", { name: "Below 66% health" })).toBeInTheDocument();
     expect(mirage.getByText("Shatterglass")).toBeInTheDocument();

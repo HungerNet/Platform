@@ -105,9 +105,27 @@ def _snapshot(**changes) -> dict:
                     "weapon_chance": 0.5,
                 }
             ],
+            "hunt": {
+                "max_champions": 3,
+                "kills": 12,
+                "kills_per_player": 6,
+                "stronger": 0.25,
+                "weapon_chance": 0.5,
+                "more_rolls": 2,
+            },
             "champion_rolls": 4,
             "champion_pool": [],
-            "bounties": [],
+            "bounties": [
+                {
+                    "id": "unbroken",
+                    "name": "Unbroken",
+                    "description": "",
+                    "rewards": [],
+                    "rotates": True,
+                }
+            ],
+            "bounty_rotation": 3,
+            "special_food": {"name": "Grave Bread", "chance": 0.12, "relief_seconds": 180},
             "farming": {"window_seconds": 600, "full_kills": 25, "no_kills": 60},
         },
         "creatures": {
